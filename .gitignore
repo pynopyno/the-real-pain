@@ -5,3 +5,5 @@ __pycache__/
 *.zip
 # originale di Quaternius: i modelli derivati stanno in assets/corpi, il file da solo non si ridistribuisce
 strumenti/scheletro.glb
+# animali di iStep (Frontier Animals): si possono usare nel gioco, non ridistribuire come file. Senza, il gioco parte lo stesso
+assets/animali/

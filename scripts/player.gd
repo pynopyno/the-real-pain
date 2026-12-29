@@ -289,6 +289,13 @@ func damage(v: float, why := "") -> void:
 		untie()
 		game.on_death(why)
 
+var venom := 0.0               ## vita che il veleno deve ancora togliere
+
+func poison(v: float) -> void:
+	if not alive or _safe > 0.0: return
+	if venom <= 0.0: game.hud.say("Avvelenato! Una benda o il siero fermano il veleno.")
+	venom = minf(Bal.VENOM_MAX, venom + v)
+
 ## Rianimato da un compagno, dove giaceva il corpo.
 func rise(pos: Vector3, bags: Dictionary) -> void:
 	if bags.has(0): wear(Bag.from(bags[0]))      # le tasche erano rimaste a lui
@@ -306,6 +313,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	_eye = 0.4
 	_rc = Vector2.ZERO; _rc_to = Vector2.ZERO
 	hp = Bal.REVIVE_HP
+	venom = 0.0
 	stamina = max_stamina() * 0.5
 	_safe = Bal.REVIVE_SAFE
 	visible = true
@@ -478,6 +486,11 @@ func _vitals(dt: float) -> void:
 		_rested[_rest_id] = _rested.get(_rest_id, 0.0) + r
 		fear = maxf(0.0, fear - 4.0 * dt)
 	stamina = clampf(stamina, 0.0, max_stamina())
+	if venom > 0.0:
+		var v := minf(venom, Bal.VENOM_RATE * dt)
+		venom -= v
+		if hp > v: hp -= v      # non passa da damage: niente scossoni, la vita cala e basta
+		else: damage(v + 1.0, "ucciso dal veleno")
 	if global_position.y < -gen.depth - 60.0:
 		damage(999, "caduto nel nulla")
 
@@ -1259,10 +1272,12 @@ func _hold_done(w: String) -> void:
 		"bandage":
 			bag.remove("bandage")
 			hp = minf(100.0, hp + 38.0)
+			venom = 0.0
 			Sfx.play("rope", -8.0, 1.4)
 		"serum":
 			bag.remove("serum")
 			hp = minf(100.0, hp + 60.0)
+			venom = 0.0
 			fatigue = 0.0
 			fear = 0.0
 			Sfx.play("web_hit", -8.0, 1.4)

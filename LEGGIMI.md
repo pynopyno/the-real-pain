@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.21
+# The Real Pain, prototipo 0.22
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -61,6 +61,12 @@ Il gioco non si ferma mentre lo zaino e' aperto.
   - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.
   - **Il Verme Antico:** quando la roccia trema, spostati. Si puo' colpire solo mentre e' fuori.
   - Se vi allontanate tutti per un po' torna a dormire e recupera meta' della vita persa.
+
+## Bestiole e veleno
+- Nella caverna girano armadilli e salamandre (innocui, scappano), scorpioni e serpenti a sonagli.
+- **Scorpione e serpente avvertono** prima di colpire: se senti il sonaglio, allontanati. Se restano vicini mordono e ti **avvelenano**: la vita cala piano, la parte verde della barra è quella che perderai. Benda e siero fermano il veleno.
+- Uccidendole lasciano **carne**: tre pezzi fanno una razione.
+- L'asino accanto al fuoco è vostro, lasciatelo in pace.
 
 ## Rianimare
 - Il corpo di chi muore resta li' per tutto il livello, segnato da una croce rossa con la distanza. Raggiungilo, guardalo e **tieni premuto E** per 5 secondi.

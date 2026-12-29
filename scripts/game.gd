@@ -181,6 +181,7 @@ func _build_places() -> void:
 	ViewModel.part(tent, pr, ViewModel.mat(Color(0.42, 0.09, 0.05), 0.9), Vector3(0, 0.75, 0))
 	pr = PrismMesh.new(); pr.size = Vector3(1.4, 1.2, 0.02)
 	ViewModel.part(tent, pr, ViewModel.mat(Color(0.01, 0.01, 0.01), 1.0), Vector3(0, 0.55, -1.505))
+	Critters.mule(self)
 	for r in gen.rests:
 		_rest(r, r == gen.rests[0])
 	# casse e cadaveri

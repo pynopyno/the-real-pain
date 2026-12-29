@@ -148,7 +148,10 @@ func _bars(S: Vector2, p: Player) -> void:
 	var y := S.y - 96.0
 	_c.draw_rect(Rect2(x, y, w, 26), INK)
 	_c.draw_rect(Rect2(x, y, w * p.hp / 100.0, 26), RED)
-	_t(Vector2(x + 8, y + 20), "Vita", 20, BONE, f_h)
+	if p.venom > 0.0:      # la parte che il veleno si portera' via
+		var lost := minf(p.venom, p.hp)
+		_c.draw_rect(Rect2(x + w * (p.hp - lost) / 100.0, y, w * lost / 100.0, 26), Color(0.42, 0.62, 0.16))
+	_t(Vector2(x + 8, y + 20), "Avvelenato" if p.venom > 0.0 else "Vita", 20, BONE, f_h)
 	if p.armor > 0.0:
 		_c.draw_rect(Rect2(x, y - 14, w, 10), INK)
 		_c.draw_rect(Rect2(x, y - 14, w * p.armor / Bal.ARMOR, 10), Color(0.62, 0.68, 0.74))
@@ -265,6 +268,8 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 		"metal":
 			A.call(Vector2.ZERO, 9, 5)
 			for i in 6: L.call(Vector2.RIGHT.rotated(i * PI / 3) * 10, Vector2.RIGHT.rotated(i * PI / 3) * 17, 6)
+		"meat":
+			L.call(Vector2(-16, 12), Vector2(-4, 3), 4); A.call(Vector2(4, -3), 8, 10); A.call(Vector2(-17, 13), 2, 5)
 		"cloth":
 			for i in 3: L.call(Vector2(-15, -10 + i * 9), Vector2(15, -7 + i * 9), 7)
 		"powder":

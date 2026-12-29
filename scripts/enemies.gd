@@ -16,6 +16,7 @@ var raiders: Raiders
 var director: Director
 var zombies: Zombies
 var bosses: Bosses
+var critters: Critters
 var lair := -1                        ## hall del boss: niente tane ne' zombie
 var mates: Mates
 var shots: Shots
@@ -62,6 +63,10 @@ func _ready() -> void:
 	bosses.enemies = self
 	bosses.game = game
 	add_child(bosses)
+	critters = Critters.new()
+	critters.enemies = self
+	critters.game = game
+	add_child(critters)
 	mates = Mates.new()
 	mates.enemies = self
 	mates.game = game
@@ -624,6 +629,12 @@ func aimed(o: Vector3, d: Vector3, reach: float) -> Dictionary:
 		var l: float = v.length() - b[2]
 		if l < bd and (l < 0.4 or v.normalized().dot(d) > 0.6):
 			bd = l; best = {"kind": "boss", "id": b[0], "pos": b[1] - v.normalized() * b[2]}
+	for id in critters.vis:
+		var b := critters.ball(id)
+		var v: Vector3 = b[0] - o
+		var l: float = v.length() - b[1]
+		if l < bd and v.normalized().dot(d) > 0.75:
+			bd = l; best = {"kind": "critter", "id": id, "pos": b[0]}
 	for w in _worms:
 		if not w.hit or w.t > Bal.WORM_WARN + 2.6 or w.zone < 0: continue
 		for k: float in [0.4, 1.3, 2.2]:
@@ -681,6 +692,10 @@ func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
 		var t := _ball_hit(o, d, b[1], b[2])
 		hit.call("boss", b[0], -1.0 if b[3] else t, t if b[3] else -1.0)
 		bd = best.get("dist", far)
+	for id in critters.vis:
+		var b := critters.ball(id)
+		hit.call("critter", id, _ball_hit(o, d, b[0], b[1] * 0.8), -1.0)
+		bd = best.get("dist", far)
 	return best
 
 ## Solo host: qualcuno ha colpito un nemico.
@@ -703,6 +718,7 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 	elif kind == "raider": raiders.hurt(id, dmg, 1)
 	elif kind == "zombie": zombies.hurt(id, dmg, from)
 	elif kind == "boss": bosses.hurt(dmg)
+	elif kind == "critter": critters.hurt(id, dmg)
 	elif kind == "worm" and id >= 0 and id < zones.size() and zones[id].hp > 0.0:
 		zones[id].hp -= dmg
 		if zones[id].hp <= 0.0: Net.send_effect("worm_die", [id])
@@ -743,6 +759,7 @@ func _packet(c: Vector3) -> PackedFloat32Array:
 	out.append_array(mates.packet(c))
 	out.append_array(raiders.packet(c))
 	out.append_array(zombies.packet(c))
+	out.append_array(critters.packet(c))
 	for nest in nests:
 		if nest.pos.distance_squared_to(c) > 150.0 * 150.0: continue
 		for s in nest.sp:
@@ -771,6 +788,9 @@ func _on_foes(a: PackedFloat32Array) -> void:
 	for i in a.size() / 8:
 		var k := i * 8
 		var id := int(a[k])
+		if id >= Critters.BASE:
+			critters.see(a.slice(k, k + 8))
+			continue
 		if id >= Bosses.BASE:
 			bosses.see(a.slice(k, k + 8))
 			continue
@@ -861,6 +881,9 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 	elif kind == "zombie":
 		Sfx.at("splat", p.chest(), 0.0, 0.85)
 		p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie")
+	elif kind == "venom":
+		p.struck(Bal.PET_STING, from, 0.5, false, "avvelenato")
+		p.poison(dmg)
 	elif kind == "boss": p.struck(dmg, from, 6.0, false, "ucciso da un boss")
 	else:
 		p.struck(dmg, from, 0.4, false, "ucciso da un altro esploratore")
@@ -868,6 +891,9 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 func _on_effect(kind: String, d: Array) -> void:
 	if kind.begins_with("boss"):
 		bosses.effect(kind, d)
+		return
+	if kind.begins_with("critter"):
+		critters.effect(kind, d[0])
 		return
 	match kind:
 		"snd":

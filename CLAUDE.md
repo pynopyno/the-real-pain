@@ -37,6 +37,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 | `outline.gd` | contorno grigio di cio' che si puo' prendere, da vicino (stencil 7, mesh saldata) |
 | `zombies.gd` | zombie: a piedi, solo da vicino |
 | `bosses.gd` | i tre boss |
+| `critters.gd` | bestiole, veleno, asino al bivacco |
 | `raiders.gd` | esploratori nemici: sparano ai mutanti, poi a voi |
 | `shots.gd` | ragnatele e sputi: li lancia l'host, ognuno decide sul proprio schermo se e' stato colpito |
 | `mates.gd` | compagni bot, simulati dall'host |
@@ -81,6 +82,12 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Repo pubblica su GitHub. `strumenti/scheletro.glb` (originale Quaternius) resta fuori dal git: non si ridistribuisce da solo. Mai email o dati personali nei commit: si usa l'indirizzo noreply di GitHub.
 - `launcher/Launcher.cs` (C# 5, `compila.ps1`): legge l'ultima release, scarica `TheRealPain.zip`, controlla lo sha256 dichiarato da GitHub, installa in `%LOCALAPPDATA%\TheRealPain` e avvia. Si aggiorna da solo se la release contiene `TheRealPain-Launcher.exe`. Senza rete avvia la versione che c'e'.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
+
+## Bestiole (0.22)
+- `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
+- **Modelli in `assets/animali/`: Frontier Animals di iStep, fuori dal git** (licenza: si' nel gioco, no ridistribuire i file). Chi clona la repo gioca senza bestiole (`has_model`). Per esportare servono: copiarli dal pacchetto (glb e png di Armadillo, Scorpion, Lizard, Rattlesnake, Mule).
+- `gen.drop` si ferma fino a 25 cm sopra il pavimento: per cose basse usare `Critters.floor_at`.
+- Prove: `bestie`, `foto_bestie`, `rete_bestie` (due processi).
 
 ## Progressione, boss e ventaglio (0.21)
 - **Profilo:** `Main.profile` tiene `credits`, `up` (livelli di `Bal.UPGRADES`), `know` (schemi) e `trophies` (uno per tipo di boss). `Main.up()/buy()/knows()/learn()`, pagina `_workshop` ("Officina"). `Bag.pockets` = colonne di tasche in piu'. Leggendo dal JSON i numeri tornano float: usare `int()`.

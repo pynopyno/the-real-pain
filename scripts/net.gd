@@ -24,7 +24,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 20
+const VERSION := 21
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"

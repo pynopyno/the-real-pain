@@ -9,3 +9,4 @@ Survival horror cooperativo in prima persona (fino a 8 giocatori) in caverne gen
 ## Materiali di altri
 - Caratteri Barlow e Grenze Gotisch: SIL Open Font License (testi in `assets/fonts`).
 - Scheletro e animazioni dei personaggi: Quaternius. Il file originale, che serve solo a `strumenti/forme.py`, non è incluso.
+- Animali: "Animals by iStep" (istep94.itch.io). I modelli non si possono ridistribuire e non sono in questa repo: ci sono solo nel gioco già pronto. Compilandolo da qui, il gioco parte senza animali.

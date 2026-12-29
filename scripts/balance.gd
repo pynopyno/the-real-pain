@@ -299,6 +299,24 @@ const BOSS_WORM := 32.0
 const BOSS_WORM_R := 3.2
 const BOSS_WARN := 1.7             ## secondi di preavviso del verme
 const BOSS_STUN := 3.2             ## finita la carica contro la roccia: danni doppi
+# --- Bestiole: scorpione, serpente, salamandra, armadillo (e l'asino, solo per la grandezza) ---
+const PET_SCALE := [2.0, 1.6, 1.8, 1.5, 1.0]
+const PET_HP := [30.0, 34.0, 30.0, 60.0]
+const PET_MEAT := [1, 1, 1, 2]
+const PET_HALLS := Vector2i(0, 2)  ## quante per hall
+const PET_ROOMS := 0.25            ## probabilita' per sala, per tratto di galleria
+const PET_TUNNELS := 0.06
+const PET_SAFE := 25.0             ## metri attorno alla partenza senza bestie velenose
+const PET_WARN := 3.2              ## entro qui avvertono
+const PET_PATIENCE := 1.0          ## secondi di avvertimento prima di colpire
+const PET_REACH := [1.1, 1.7]
+const PET_WIND := 0.4
+const PET_COOL := 3.0
+const PET_FLEE := 5.0
+const PET_VENOM := [14.0, 20.0]    ## vita persa piano: scorpione, serpente
+const PET_STING := 3.0             ## vita persa subito
+const VENOM_RATE := 1.0            ## al secondo
+const VENOM_MAX := 40.0
 const START_MELEE := "pipe"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
@@ -306,7 +324,7 @@ const ITEMS := {
 	"rope": {"name": "Corda 40 m", "kg": 4.0, "cost": 9, "kit": 1, "max": 5, "size": Vector2i(2, 2)},
 	"ladder": {"name": "Scala", "kg": 7.0, "cost": 12, "kit": 0, "max": 3, "size": Vector2i(1, 3)},
 	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 2, "max": 10, "stack": 3, "text": "Toglie la fatica."},
-	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita."},
+	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
 	"battery": {"name": "Batteria", "kg": 0.15, "cost": 8, "kit": 0, "max": 2, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
 ## Cio' che si trova o si costruisce.
@@ -332,7 +350,8 @@ const THINGS := {
 	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 14, "text": "Più svelta della mazza."},
 	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "use": "indossa", "text": "Assorbono gran parte dei colpi finché reggono."},
 	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
-	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.75, 0.40, 0.95), "text": "Ridà 60 di vita e cancella fatica e paura."},
+	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.75, 0.40, 0.95), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
+	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.80, 0.34, 0.28), "text": "Tre pezzi fanno una razione."},
 	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.85, 0.72, 0.60), "text": "Da smontare."},
 	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
 	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
@@ -340,6 +359,7 @@ const THINGS := {
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
 const RECIPES := [
 	{"out": "bandage", "need": {"cloth": 2}},
+	{"out": "ration", "need": {"meat": 3}},
 	{"out": "bullets", "n": 12, "need": {"metal": 1, "powder": 1}},
 	{"out": "shells", "n": 5, "need": {"metal": 1, "powder": 1, "cloth": 1}},
 	{"out": "piton", "n": 2, "need": {"metal": 2}},
