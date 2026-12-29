@@ -122,11 +122,15 @@ func _ready():
 	ok("provata una galleria", done)
 	# mirando lontano si ammucchia a circa 7 m; mirando a terra si forma ai piedi, senza murare chi spara
 	var K = G.halls[1]; await put(G.drop(K.pos) + Vector3.UP * 0.2); p.bag = Bag.new(3); p.bag.add("foam", 1); p._select(Bal.HAND_ITEMS.find("foam")); p.mags["foam"] = 8
-	await aim(p.cam.global_position + Vector3(20, 1, 0))
+	var dv = Vector3.RIGHT; var free = 0.0      # la direzione piu' libera: davanti puo' esserci una roccia
+	for a in 16:
+		var e = Vector3.RIGHT.rotated(Vector3.UP, a * TAU / 16); var l = G.march(p.cam.global_position, (e * 20 + Vector3.UP).normalized(), 14.0); l = 14.0 if l < 0 else l
+		if l > free: free = l; dv = e
+	await aim(p.cam.global_position + dv * 20 + Vector3.UP)
 	for z in 3:
 		await tap("use"); await w(0.4)
 	var ds = things("foam").map(func(i): return Vector2(Net.objs[i].data.pos.x - p.global_position.x, Net.objs[i].data.pos.z - p.global_position.z).length()); print("  mirando lontano: ", ds); ok("a circa 7 metri", ds.size() == 3 and ds.max() < 9.5 and ds.min() > 4.0)
-	await aim(p.cam.global_position + Vector3(-0.3, -1, 0)); await tap("use"); await w(0.4); var f4 = Net.objs[things("foam")[-1]].data.pos; ok("ai piedi", things("foam").size() == 4 and f4.distance_to(p.chest()) < 2.6, f4 - p.global_position)
+	await aim(p.cam.global_position - dv * 0.3 - Vector3.UP); await tap("use"); await w(0.4); var f4 = Net.objs[things("foam")[-1]].data.pos; ok("ai piedi", things("foam").size() == 4 and f4.distance_to(p.chest()) < 2.6, f4 - p.global_position)
 	var g0 = p.global_position; p.yaw = 0; p.bot = {"fwd": true}; await w(1.5); p.bot = {"x": 1}; ok("non resta murato", p.global_position.distance_to(g0) > 1.5, p.global_position.distance_to(g0))
 	for id in things("foam"): Net._remove.rpc(id, "break")
 	await w(0.2)
