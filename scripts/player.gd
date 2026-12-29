@@ -398,7 +398,7 @@ var _good := Vector3.INF      ## ultimo posto col petto all'aria
 ## Il corpo non resta mai dentro la roccia: da dentro le facce non fermano piu' nulla e si precipiterebbe.
 func _stay_out() -> void:
 	var c := chest()
-	if gen.sdf(c) < -0.6 or not _inside(c):
+	if gen.bare(c) < -0.6 or not _inside(c):
 		_good = c
 		return
 	if _good.distance_to(c) < 3.0: global_position += _good - c
@@ -413,7 +413,7 @@ func _inside(c: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(c, c + gen.normal(c, 0.4) * 3.0, 1)
 	var sp := get_world_3d().direct_space_state
 	var back := sp.intersect_ray(q)
-	if back.is_empty() or gen.sdf(c) > 0.8: return gen.sdf(c) > 0.8
+	if back.is_empty() or gen.bare(c) > 0.8: return gen.bare(c) > 0.8
 	q.hit_back_faces = false
 	var front := sp.intersect_ray(q)
 	return front.is_empty() or front.position.distance_to(c) > back.position.distance_to(c) + 0.01

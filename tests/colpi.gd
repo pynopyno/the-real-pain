@@ -52,6 +52,6 @@ func _ready():
 			caps += 1; var best = 99.0
 			for y in 2: for q in G.trail_of(k + Vector3i(0, y, 0)): var e = l[0] + off - q; best = minf(best, Vector2(e.x, e.z).length())
 			if best < 1.2: mid += 1
-	print("  blocchi %d, %.1f ms l'uno, peggiore %.0f, vertici max %d" % [blocks, tt / 1000.0 / maxi(blocks, 1), worst / 1000.0, vert]); ok("oggetti mai dentro la roccia", deep <= pieces * 0.02, [deep, pieces]); ok("quota di materiali", absf(float(lk) / maxi(all, 1) - 0.25) < 0.1, [lk, all]); ok("funghi ai lati, non sulla linea", caps > 0 and mid == 0, [mid, caps])
+	print("  blocchi %d, %.1f ms l'uno, peggiore %.0f, vertici max %d" % [blocks, tt / 1000.0 / maxi(blocks, 1), worst / 1000.0, vert]); ok("oggetti mai dentro la roccia", deep <= pieces * 0.02, [deep, pieces]); ok("quota di materiali", absf(float(lk) / maxi(all, 1) - 0.25) < maxf(0.06, 3.0 * sqrt(0.1875 / maxi(all, 1))), [lk, all]); ok("funghi ai lati, non sulla linea", caps > 0 and mid == 0, [mid, caps])
 	Net.loot = 3; var full = true; for D in W.digs.values().reduce(func(a, b): return a + b, []): full = full and (Junk.lucky(G, D.id, D.kind) or D.kind == "grass" or D.kind == "heap" and D.pile >= 0)
 	ok("con 'dappertutto' danno tutti", full); print("FALLITI ", fails); get_tree().quit()

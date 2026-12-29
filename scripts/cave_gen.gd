@@ -103,7 +103,120 @@ func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
 	_open_ways(old)
 	_folds()
 	_mark_trail()
+	_statues()
 	_scatter()
+
+## Statue nelle sale grandi: {pos, kind, look, h, inv, r}. Mai sulle vie, sugli orli o in acqua; quelle enormi si
+## rimpiccioliscono finche' ci stanno. Per i nemici sono roccia (sdf), la mesh della caverna non le vede (bare).
+var statues: Array[Dictionary] = []
+var _si := {}                     ## cella -> statue che la toccano
+func _statues() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "statue"])
+	var keep := PackedVector3Array([start_pos, exit_pos])
+	for c in caches: keep.append(c.pos)
+	for r in rests: keep.append(r.pos)
+	keep.append_array(braziers)
+	keep.append_array(heaps)
+	for n in niches: keep.append(n.lip)
+	for k in marks:
+		for m in marks[k]: keep.append(m[0])
+	var wide: Array[Dictionary] = halls + rooms
+	for hi in range(1, wide.size()):
+		var H: Dictionary = wide[hi]
+		var hall := hi < halls.size()
+		if not hall and H.r < 7.0: continue
+		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y): continue
+		var segs := []
+		for l in links:
+			var pts: PackedVector3Array = l.pts
+			for i in range(1, pts.size()):
+				if Geometry3D.get_closest_point_to_segment(H.pos, pts[i - 1], pts[i]).distance_to(H.pos) < H.r * 1.8 + 12.0: segs.append([pts[i - 1], pts[i]])
+		var near := PackedVector3Array()
+		for k in keep:
+			if k.distance_to(H.pos) < H.r * 2.0 + 10.0: near.append(k)
+		var tall := []
+		if hall and g.randf() < Bal.STATUES.z: tall.append(H.r * 1.4)
+		elif hall: tall.append(g.randf_range(4.0, 9.0))
+		else: tall.append(g.randf_range(2.2, 5.0))
+		for i in (g.randi_range(0, 3) if hall else 0): tall.append(g.randf_range(1.9, 4.5))
+		for want: float in tall:
+			var list: Array = Statues.BIG if want > 5.0 else Statues.SMALL
+			var kind: String = list[g.randi() % list.size()]
+			for o in statues:      # due uguali nella stessa sala no
+				if o.kind == kind and o.pos.distance_to(H.pos) < H.r * 2.0: kind = list[(list.find(kind) + 1) % list.size()]
+			var lean := g.randf_range(0.05, 0.2) if g.randf() < 0.3 and want < 12.0 else 0.0
+			var best := {}
+			for t in 26:
+				# le vie si fermano a mezzo raggio dal centro: i colossi stanno li' in mezzo, le altre dove capita
+				var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * (g.randf() * 0.25 if t % 2 == 0 and want > 9.0 else sqrt(g.randf()) * 0.95)
+				var turn := g.randf_range(-0.5, 0.5)
+				var side := g.randf() * TAU
+				if sdf(p) > -1.5: continue
+				var f := drop(p, 40.0)
+				if p.y - f.y > 38.0: continue
+				var h := want
+				while h > maxf(1.8, want * 0.3):
+					if not best.is_empty() and h <= best.h: break
+					var to: Vector3 = H.pos - f
+					var b := Basis(_dir(side), lean) * Basis(Vector3.UP, atan2(to.x, to.z) + turn)      # guarda verso il centro
+					var st := _statue_fits(kind, f, b, h, segs, near)
+					if not st.is_empty():
+						best = st
+						break
+					h *= 0.85
+				if not best.is_empty() and best.h > want * 0.9: break
+			if best.is_empty(): continue
+			best.look = "moss" if g.randf() < 0.35 else ("dirt" if g.randf() < 0.55 else "clean")
+			statues.append(best)
+			var ex: Vector3 = Vector3.ONE * (best.r + 3.0)
+			_insert(_si, statues.size() - 1, AABB(best.pos - Vector3(ex.x, 3.0, ex.z), Vector3(ex.x * 2.0, best.h + 6.0, ex.z * 2.0)))
+
+## La statua, se in quel punto ci sta: base sul pavimento, corpo all'aria, vie libere attorno. Altrimenti vuoto.
+func _statue_fits(kind: String, f: Vector3, b: Basis, h: float, segs: Array, near: PackedVector3Array) -> Dictionary:
+	var sh: Array = Statues.SHAPE[kind]
+	var wide := 0.0
+	for s: Vector3 in sh: wide = maxf(wide, Vector2(s.x, s.y).length() + s.z)
+	wide *= h
+	var low := 0.0      # ingombro ad altezza d'uomo: ali e braccia in alto non tolgono strada
+	for i in clampi(ceili(3.5 / h * 12.0), 1, 12): low = maxf(low, Vector2(sh[i].x, sh[i].y).length() + sh[i].z)
+	low *= h
+	for s in segs:
+		for y: float in [1.5, h * 0.5, h]:
+			var q := Geometry3D.get_closest_point_to_segment(f + Vector3.UP * y, s[0], s[1])
+			var up := q.y - f.y
+			if up > -5.0 and up < h + 3.0 and Vector2(q.x - f.x, q.z - f.z).length() < (low if up < 5.0 else wide) + 2.3: return {}
+	for k in near:
+		if Vector2(k.x - f.x, k.z - f.z).length() < wide + 2.5 and k.y - f.y > -9.0 and k.y - f.y < h + 4.0: return {}
+	for o in statues:
+		if Vector2(o.pos.x - f.x, o.pos.z - f.z).length() < wide + o.r + 2.0 and absf(o.pos.y - f.y) < maxf(h, o.h) + 2.0: return {}
+	# il corpo sta nell'aria, con un po' di spazio per girarci attorno in basso
+	for i in range(2, 12):
+		var s: Vector3 = sh[i]
+		var c := f + b * (Vector3(s.x, (i + 0.5) / 12.0, s.y) * h)
+		if bare(c) > -(s.z * h + 0.2): return {}
+	# pavimento quasi piano sotto la base, senza orli
+	var lo := f.y
+	var hi := f.y
+	var r0: float = maxf(sh[0].z, sh[1].z) * h
+	for i in 10:
+		var o := _dir(i * TAU / 10) * r0
+		var y := 0.0
+		var from := f + o + Vector3.UP * minf(2.0, 0.6 + h * 0.1)
+		if bare(from) > -0.1: return {}
+		while y < 5.0 and bare(from + Vector3.DOWN * y) < 0.0: y += 0.2
+		lo = minf(lo, from.y - y)
+		hi = maxf(hi, from.y - y)
+	if hi - lo > 0.35 + h * 0.05: return {}
+	if water_at(f).x > 0.05 or water_at(f + Vector3.DOWN * 0.5).x > 0.05: return {}
+	for l in lakes:
+		if Vector2(l.pos.x - f.x, l.pos.z - f.z).length() < l.r + wide + 1.0 and absf(l.pos.y - f.y) < 12.0: return {}
+	return {"pos": Vector3(f.x, lo - 0.05 - h * 0.012, f.z), "kind": kind, "look": "clean", "h": h, "inv": b.inverse(), "r": wide}
+
+func statue_near(p: Vector3, m: float) -> bool:
+	for i: int in _si.get(cell(p), _none):
+		if Statues.dist(statues[i], p) < m: return true
+	return false
 
 ## Mucchi di rifiuti da frugare, all'asciutto e in piano. Solo aspetto: non chiudono niente.
 var piles := PackedVector3Array()
@@ -1503,9 +1616,16 @@ func foam_near(p: Vector3, m: float) -> int:
 func sdf(p: Vector3) -> float:
 	var k := cell(p)
 	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	if _si.has(k):
+		for i in _si[k]: d = maxf(d, -Statues.dist(statues[i], p))
 	if foams.is_empty() or OS.get_thread_caller_id() != _main_id: return d
 	for id in _fi.get(k, {}): d = maxf(d, foams[id][1] - foams[id][0].distance_to(p))
 	return d
+
+## Solo roccia, senza statue ne' schiuma: la forma vera della caverna.
+func bare(p: Vector3) -> float:
+	var k := cell(p)
+	return sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
 
 func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 	var n := _n1.get_noise_3dv(p)
@@ -1547,9 +1667,11 @@ func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 		var cs := _sy[i]
 		q = Vector3(q.x * cs.x + q.z * cs.y, q.y, q.z * cs.x - q.x * cs.y)
 		var sr := _sr[i]
-		var k0 := (q / sr).length()
+		var u := (q / sr).abs()
+		# blocco squadrato e smussato, sempre dentro l'ellissoide di raggi sr
+		var k0 := maxf(maxf(u.x, maxf(u.y, u.z)) * 1.13, (u.x + u.y + u.z) * 0.71)
 		var k1 := (q / (sr * sr)).length()
-		var e := -(k0 * (k0 - 1.0) / maxf(k1, 0.0001)) + n2 * 0.5
+		var e := -(u.length() * (k0 - 1.0) / maxf(k1, 0.0001)) + n2 * 0.35
 		var h := maxf(1.0 - absf(d - e), 0.0)
 		d = maxf(d, e) + h * h * 0.25
 	return d + n2 * 0.3

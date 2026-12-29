@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.24
+# The Real Pain, prototipo 0.25
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -105,6 +105,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 ## Trovare la strada
 - E' quasi buio: i **funghetti blu** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
 - La **torcia** sta al petto e lascia le mani libere. Una batteria dura circa il 5% della discesa (almeno 75 secondi): usala a tratti. Le batterie si trovano nelle casse, addosso ai morti e a volte ai ragni; munizioni e batterie si raccolgono passandoci sopra.
+- **Statue:** nelle sale grandi, da due metri fino a colossi alti quasi quanto la sala, con dei lumini ai piedi. Sono di pietra vera: ci si arrampica e ci si ripara dietro.
 - La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi blu, pochi e ai lati del cammino: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
 - **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
 - **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
@@ -143,3 +144,6 @@ Font: Grenze Gotisch e Barlow Condensed, licenza OFL. Suoni e texture sono gener
 
 ## Crediti
 I cinque Reietti sono modellati per il gioco. Scheletro e animazioni: Quaternius, *Ultimate Modular Men* (CC0).
+
+- Statue: *Low Poly Cemetery Statues* di EmacEArt (emaceart.dev). Fanno parte del gioco: non estrarle e non ridistribuirle da sole.
+- La divisione fra terra e roccia nello shader riprende un'idea di *Low Poly Terrain Builder*, (c) 2026 Fabian S (78sForge), licenza MIT.

@@ -20,6 +20,8 @@ var _t := 0.0
 var _gen_id := 0
 var rock_mat: ShaderMaterial
 var prop_mat: ShaderMaterial
+var statue_mat: ShaderMaterial
+var statues := {}         ## numero della statua -> nodo, solo quelle vicine
 var water_mat: ShaderMaterial
 var digs := {}             ## blocco -> cio' che si rompe: {id, kind, name, snd, hp, pos, r, pile, loot, tint, v: tratti di vertici, mesh}
 var masks := {}            # facce del blocco attraversate da aria
@@ -32,6 +34,9 @@ func _ready() -> void:
 	rock_mat = ShaderMaterial.new()
 	rock_mat.shader = load("res://shaders/rock.gdshader")
 	rock_mat.set_shader_parameter("tex", load("res://assets/tex/rock.png"))
+	statue_mat = rock_mat.duplicate()
+	statue_mat.set_shader_parameter("ground", 0.0)
+	statue_mat.set_shader_parameter("dark", 1.0)
 	prop_mat = ShaderMaterial.new()
 	prop_mat.shader = load("res://shaders/prop.gdshader")
 	water_mat = ShaderMaterial.new()
@@ -49,6 +54,7 @@ func _ready() -> void:
 		_bake("moss", _lump(0.28, 0.07, 6, 5))
 		for i in 3: _bake("pebble%d" % i, _lump(0.10, 0.075, 5, 21 + i))
 		_bake("tuft", _tuft())
+		for i in ROCKS: _bake("rock%d" % i, _chisel(40 + i))
 		Junk.bake()
 	if _bugs == null: _bugs = _swarm()
 
@@ -87,6 +93,35 @@ func _lump(r: float, h: float, seg: int, sd: int) -> ArrayMesh:
 				for q: Vector3 in [a, b, d0, a, d0, c0]: st.add_vertex(q)
 	for j in seg:
 		for q: Vector3 in [rings[2][j], rings[2][(j + 1) % seg], Vector3(0, h, 0)]: st.add_vertex(q)
+	st.generate_normals()
+	return st.commit()
+
+const ROCKS := 7
+
+## Masso scheggiato: una sfera tagliata da piani a caso, a facce larghe. Raggio 1, un po' schiacciato.
+static func _chisel(sd: int) -> ArrayMesh:
+	var g := RandomNumberGenerator.new()
+	g.seed = sd
+	var cut := []
+	for i in 9:
+		var z := 1.0 - 2.0 * (i + 0.5) / 9.0
+		var a := i * 2.4 + g.randf_range(-0.5, 0.5)
+		cut.append([Vector3(cos(a) * sqrt(1.0 - z * z), z, sin(a) * sqrt(1.0 - z * z)), g.randf_range(0.55, 0.95)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var put := func(p: Vector3) -> Vector3:
+		var d := p.normalized()
+		var r := 1.15
+		for c in cut:
+			var k: float = d.dot(c[0])
+			if k > 0.05: r = minf(r, c[1] / k)
+		return d * r * Vector3(1, 0.8, 1)
+	var m := SphereMesh.new()
+	m.radial_segments = 8
+	m.rings = 4
+	var s := m.get_mesh_arrays()
+	for i: int in s[Mesh.ARRAY_INDEX]: st.add_vertex(put.call(s[Mesh.ARRAY_VERTEX][i]))
 	st.generate_normals()
 	return st.commit()
 
@@ -180,6 +215,8 @@ func clear() -> void:
 		if chunks[k]:
 			chunks[k].queue_free()
 	chunks.clear()
+	for i in statues: statues[i].queue_free()
+	statues.clear()
 	digs.clear()
 	masks.clear()
 	_pending.clear()
@@ -239,6 +276,20 @@ func _scan() -> void:
 			chunks.erase(k)
 			digs.erase(k)
 			masks.erase(k)
+	for i in gen.statues.size():
+		var st: Dictionary = gen.statues[i]
+		var far: float = focus.distance_to(st.pos + Vector3.UP * st.h * 0.5)
+		if far < 85.0 and not statues.has(i):
+			statues[i] = Statues.node(st, statue_mat)
+			if st.h > 7.0:
+				var foot := gen.drop(st.pos + (st.inv as Basis).inverse() * Vector3(0, 0, Statues.SHAPE[st.kind][0].z * st.h + 0.7) + Vector3.UP * 1.5, 6.0)
+				for j in 8: foot.y -= clampf(-gen.sdf(foot), 0.0, 0.08)      # drop() si ferma un palmo sopra
+				Statues.candles(statues[i], foot - st.pos, st, i)
+			add_child(statues[i])
+			if _announced: break      # una per volta, o si sente
+		elif far > 105.0 and statues.has(i):
+			statues[i].queue_free()
+			statues.erase(i)
 	var maxt := maxi(1, OS.get_processor_count() / 2)
 	if _tasks.size() >= maxt * 2:
 		return
@@ -273,10 +324,10 @@ static func _facet(g: CaveGen, c: Vector3i) -> Array:
 	var p := seed_p
 	var n := Vector3.ZERO
 	for i in 2:
-		var a := g.sdf(p + Vector3(0.6, -0.6, -0.6))
-		var b := g.sdf(p + Vector3(-0.6, -0.6, 0.6))
-		var e := g.sdf(p + Vector3(-0.6, 0.6, -0.6))
-		var f := g.sdf(p + Vector3(0.6, 0.6, 0.6))
+		var a := g.bare(p + Vector3(0.6, -0.6, -0.6))
+		var b := g.bare(p + Vector3(-0.6, -0.6, 0.6))
+		var e := g.bare(p + Vector3(-0.6, 0.6, -0.6))
+		var f := g.bare(p + Vector3(0.6, 0.6, 0.6))
 		var v := -(Vector3(1, -1, -1) * a + Vector3(-1, -1, 1) * b + Vector3(-1, 1, -1) * e + Vector3(1, 1, 1) * f)
 		if v.length_squared() < 1e-8: break
 		n = v.normalized()
@@ -389,11 +440,11 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 			for x in range(1, N + 1):
 				var a := d[i] < 0.0
 				if a != (d[i + 1] < 0.0):
-					_quad(idx, vid[i - S - 324], vid[i - 324], vid[i], vid[i - S], a)
+					_quad(idx, verts, vid[i - S - 324], vid[i - 324], vid[i], vid[i - S], a)
 				if a != (d[i + S] < 0.0):
-					_quad(idx, vid[i - 324 - 1], vid[i - 1], vid[i], vid[i - 324], a)
+					_quad(idx, verts, vid[i - 324 - 1], vid[i - 1], vid[i], vid[i - 324], a)
 				if a != (d[i + 324] < 0.0):
-					_quad(idx, vid[i - 1 - S], vid[i - S], vid[i], vid[i - 1], a)
+					_quad(idx, verts, vid[i - 1 - S], vid[i - S], vid[i], vid[i - 1], a)
 				i += 1
 	if idx.is_empty():
 		return {"empty": true, "mask": mask}
@@ -412,11 +463,18 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		var nf := cr / area if area > 1e-5 else norms[ia]
 		faces[j] = va; faces[j + 1] = vb; faces[j + 2] = vc
 		fn[j] = nf; fn[j + 1] = nf; fn[j + 2] = nf
-		fc[j] = cols[ia]; fc[j + 1] = cols[ib]; fc[j + 2] = cols[ic]
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
+		var tone := (cols[ia] + cols[ib] + cols[ic]) / 3.0      # una tinta per faccia: il muschio non sfuma
+		fc[j] = tone; fc[j + 1] = tone; fc[j + 2] = tone
 	# dettagli fusi in due sole mesh: roccia (con stalattiti) e oggetti
 	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
+	# pietre staccate ai piedi delle pareti: le piu' grosse sono solide, le altre solo da vedere
+	var loose := _scree(g, k, org, verts, norms, cols, pr)
+	for x in loose:
+		if x[3]: _merge(x[0], x[1], x[2], faces, fn, fc)
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	for x in loose:
+		if not x[3]: _merge(x[0], x[1], x[2], faces, fn, fc)
 	for j in pr.spike.size():
 		_merge("spike", pr.spike[j], pr.col[j], faces, fn, fc)
 	for j in range(tot, faces.size(), 3):
@@ -499,11 +557,64 @@ static func _water(g: CaveGen, k: Vector3i, org: Vector3) -> Array:
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
 	return arr
 
-static func _quad(idx: PackedInt32Array, a: int, b: int, c: int, e: int, fwd: bool) -> void:
+## Il quadrato si taglia sulla diagonale che piega di meno: gli spigoli cadono dove la roccia gira davvero.
+static func _quad(idx: PackedInt32Array, p: PackedVector3Array, a: int, b: int, c: int, e: int, fwd: bool) -> void:
+	var ac := p[c] - p[a]
+	var ab := p[b] - p[a]
+	var ae := p[e] - p[a]
+	var be := ae - ab
+	var bc := ac - ab
+	var m := ab.cross(ac)
+	# quasi piano: una diagonale vale l'altra, e il conto lungo si salta
+	if absf(ae.dot(m)) > 0.06 and m.normalized().dot(ac.cross(ae).normalized()) < ab.cross(ae).normalized().dot(bc.cross(be).normalized()) - 0.002:
+		var t := a
+		a = b; b = c; c = e; e = t
 	if fwd:
 		idx.append(a); idx.append(b); idx.append(c); idx.append(a); idx.append(c); idx.append(e)
 	else:
 		idx.append(a); idx.append(c); idx.append(b); idx.append(a); idx.append(e); idx.append(c)
+
+## Frane di massi scheggiati dove il pavimento incontra la parete: [modello, posa, colore, solido]. RNG a parte.
+static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, pr: Dictionary) -> Array:
+	var out := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([g.seed_v, g.level, k, "frana"])
+	var foot := PackedInt32Array()
+	for i in v.size():
+		if n[i].y > 0.6 and n[i].y < 0.93: foot.append(i)
+	if foot.size() < 5: return out
+	var road := g.trail_of(k) + g.trail_of(k + Vector3i.UP)
+	for t in mini(8, 2 + foot.size() / 14):
+		var i := foot[rng.randi() % foot.size()]
+		var p := v[i]
+		var big := rng.randf_range(0.28, 0.8)
+		var many := rng.randi_range(2, 6)
+		var sd := g.sdf(org + p + Vector3.UP * 0.9)
+		if sd > -0.05 or sd < -1.3: continue
+		var wall := g.normal(org + p + Vector3.UP * 0.9, 0.6)
+		var out_dir := Vector3(wall.x, 0, wall.z).normalized()
+		var wide := g.sdf(org + p + Vector3.UP * 1.2 + out_dir * 1.8) < -1.3      # nelle strettoie niente di solido
+		for j in many:
+			var r := big if j == 0 else big * rng.randf_range(0.18, 0.6)
+			var a := rng.randf() * TAU
+			var q := p + (Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.5, 1.6) * (big + 0.3) if j > 0 else Vector3.ZERO)
+			var b := Basis(Vector3(cos(a), 0, sin(a)), rng.randf_range(-0.5, 0.5)) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.65, 1.1), rng.randf_range(0.8, 1.25)) * r)
+			var kind := "rock%d" % (rng.randi() % ROCKS)
+			var tone := rng.randf_range(0.85, 1.12)
+			if j > 0:
+				for z in 3: q.y += clampf(g.bare(org + q + Vector3.UP * 0.02), -0.6, 0.6)
+				if absf(g.bare(org + q)) > 0.2: continue
+			var ok := true
+			for o in road: ok = ok and Vector2(o.x - org.x - q.x, o.z - org.z - q.z).length() > r + 1.7
+			for up in 2:
+				for m in g.marks.get(k + Vector3i(0, up, 0), []): ok = ok and m[0].distance_to(org + q) > r + 1.4
+			for D in pr.digs: ok = ok and (D.v.is_empty() and D.pos == Vector3.ZERO or D.pos.distance_to(q) > r * 1.2 + D.r)
+			for list: Array in [g.caches, g.rests]:
+				for o in list: ok = ok and o.pos.distance_squared_to(org + q) > 9.0
+			if not ok or (org + q).distance_to(g.start_pos) < 4.0 or (org + q).distance_to(g.exit_pos) < 4.0: continue
+			var col := c[i]
+			out.append([kind, Transform3D(b, q + Vector3.UP * r * 0.18), Color(col.r * tone, col.g * tone, col.b * tone, col.a), wide and r > 0.32])
+	return out
 
 static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, gr: Ground) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -515,6 +626,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 		var i := rng.randi_range(0, v.size() - 1)
 		var p := v[i]; var nn := n[i]
 		var r := rng.randf()
+		if g.statue_near(org + p, 0.7): r = 0.9      # attorno alle statue niente
 		var yaw := Basis(Vector3.UP, rng.randf() * TAU)
 		if nn.y < -0.72 and r < 0.5:
 			var h := rng.randf_range(0.5, 2.8)
@@ -548,6 +660,11 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 	var floors := PackedInt32Array()
 	for i in v.size():
 		if n[i].y > 0.76: floors.append(i)
+	if not g._si.is_empty():      # niente oggetti infilati nelle basi delle statue
+		var clear := PackedInt32Array()
+		for i in floors:
+			if not g.statue_near(org + v[i], 0.9): clear.append(i)
+		floors = clear
 	if floors.size() >= 6:
 		_trash(g, k, org, gr, floors, v, rng, out)
 		_plants(g, k, org, gr, floors, v, c, out)
@@ -928,6 +1045,11 @@ func _visibility() -> void:
 			if not seen.has(t):
 				seen[t] = true
 				q.append([t, went | (1 << d)])
+	for j in statues:
+		var st: Dictionary = gen.statues[j]
+		var on := false
+		for h: float in [0.1, 0.5, 0.95]: on = on or seen.has(CaveGen.cell(st.pos + Vector3.UP * st.h * h))
+		statues[j].visible = on
 	for k in chunks:
 		var n: Node3D = chunks[k]
 		if n:

@@ -7,3 +7,5 @@ __pycache__/
 strumenti/scheletro.glb
 # animali di iStep (Frontier Animals): si possono usare nel gioco, non ridistribuire come file. Senza, il gioco parte lo stesso
 assets/animali/
+# statue di EmacEArt (Low Poly Cemetery Statues): nel gioco si, come file no. Si rifanno con strumenti/cuoci_statue.gd
+assets/statue/

@@ -401,6 +401,7 @@ const DIG := 1 << 40               ## indici della spazzatura scavata in Net.ope
 const LOOTS := [0.12, 0.25, 0.5, 1.0]
 const STONES := 0.55               ## probabilita' di una pietra da lancio per blocco di pavimento
 const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
+const STATUES := Vector3(0.45, 0.2, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
 const POOLS := Vector2(0.5, 0.12)  ## pozze di melma: per hall, per sala
 const POOL_WAIT := 90.0            ## secondi prima di poter riattingere alla stessa pozza
 const STONE_SPEED := 19.0

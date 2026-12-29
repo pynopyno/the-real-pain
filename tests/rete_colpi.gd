@@ -6,7 +6,7 @@ func until(f, s = 14.0):
 func sign_():
 	var o = []
 	for k in g.world.digs: for D in g.world.digs[k]: if D.pos.distance_to(g.gen.start_pos) < 22: o.append([D.id, D.kind, D.loot, D.v.size()])
-	o.sort(); return [o.size(), hash(o)]
+	o.sort(); return [o.size(), hash(o), g.gen.statues.size(), hash(g.gen.statues.map(func(x): return [x.kind, x.look, x.pos, x.h]))]
 func _ready():
 	var H = dev.a.get("ruolo", "host") == "host"; await get_tree().process_frame; var seen = []; var firma = []
 	Net.effect.connect(func(k, d): seen.append([k, d]))
