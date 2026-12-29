@@ -1,0 +1,45 @@
+class_name News
+extends RefCounted
+## Novita' per versione, dalla piu' recente. "+" (verde) = aggiunto o migliorato, "-" (rosso) = tolto o reso piu' duro.
+## A ogni uscita si aggiunge una voce in cima, con lo stesso numero di config/version: compare le prime SHOWS volte che si apre il gioco.
+
+const SHOWS := 3
+const MANY := 3                ## versioni saltate mostrate al massimo
+const LIST := [
+	{"v": "0.23", "notes": [
+		["+", "Questo riquadro: le novità di ogni versione, le prime 3 volte che apri il gioco."],
+	]},
+	{"v": "0.22", "notes": [
+		["+", "Un asino accanto al fuoco del bivacco."],
+		["+", "Armadilli e salamandre nella caverna: scappano, e lasciano carne."],
+		["+", "Nuova ricetta: 3 pezzi di carne fanno una razione."],
+		["+", "Benda e siero fermano il veleno."],
+		["-", "Scorpioni e serpenti avvelenano chi resta vicino: la vita cala piano."],
+	]},
+	{"v": "0.21", "notes": [
+		["+", "Officina: spendi i crediti in migliorie permanenti."],
+		["+", "Tre boss, con trofei e bottino."],
+		["+", "Tieni premuto Q o G per scegliere da un ventaglio."],
+		["-", "Piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola: prima va trovato lo schema."],
+		["-", "G non lancia più la melma: la prende in mano, si lancia col clic."],
+	]},
+]
+
+static func version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", ""))
+
+## Segna un'apertura del gioco. Restituisce le voci da mostrare: la versione nuova e quelle saltate, o niente se viste abbastanza.
+static func due(profile: Dictionary, newcomer: bool) -> Array:
+	var now := version()
+	var n: Dictionary = profile.get("news", {})
+	if n.get("v", "") != now: n = {"v": now, "n": 0, "from": n.get("v", LIST[1].v if newcomer else "")}
+	n.n = int(n.n) + 1
+	profile["news"] = n
+	return since(n.from) if n.n <= SHOWS else []
+
+static func since(from: String) -> Array:
+	var out := []
+	for e in LIST:
+		if e.v == from or out.size() >= MANY: break
+		out.append(e)
+	return out

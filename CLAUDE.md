@@ -83,6 +83,10 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `launcher/Launcher.cs` (C# 5, `compila.ps1`): legge l'ultima release, scarica `TheRealPain.zip`, controlla lo sha256 dichiarato da GitHub, installa in `%LOCALAPPDATA%\TheRealPain` e avvia. Si aggiorna da solo se la release contiene `TheRealPain-Launcher.exe`. Senza rete avvia la versione che c'e'.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
+## Novita' (0.23)
+- **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collega con la 0.22.
+
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
 - **Modelli in `assets/animali/`: Frontier Animals di iStep, fuori dal git** (licenza: si' nel gioco, no ridistribuire i file). Chi clona la repo gioca senza bestiole (`has_model`). Per esportare servono: copiarli dal pacchetto (glb e png di Armadillo, Scorpion, Lizard, Rattlesnake, Mule).

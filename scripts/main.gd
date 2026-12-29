@@ -16,6 +16,7 @@ const COLORS := [Color(0.72, 0.10, 0.07), Color(0.85, 0.47, 0.08), Color(0.13, 0
 
 func _ready() -> void:
 	_inputs()
+	var newcomer := not FileAccess.file_exists("user://profilo.json")
 	if FileAccess.file_exists("user://profilo.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
 		if d is Dictionary:
@@ -36,6 +37,9 @@ func _ready() -> void:
 	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())
 	Net.servers_changed.connect(func(): if ui and ui.name == "Menu": _fill_servers())
 	_to_menu()
+	var fresh := News.due(profile, newcomer)
+	save()
+	if not fresh.is_empty(): _news(fresh)
 	if ResourceLoader.exists("res://scripts/dev.gd"):
 		_dev = load("res://scripts/dev.gd").new()
 		_dev.main = self
@@ -198,6 +202,32 @@ func _col(p: Node, w: int) -> VBoxContainer:
 	p.add_child(v)
 	return v
 
+## Riquadro sopra il menu con cio' che e' cambiato: verde aggiunto o migliorato, rosso tolto o piu' duro.
+func _news(list: Array) -> void:
+	var veil := ColorRect.new()
+	veil.name = "Novita"
+	veil.color = Color(0, 0, 0, 0.75)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(veil)
+	var mid := CenterContainer.new()
+	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.add_child(mid)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.042, 0.04), Color(Hud.BONE, 0.25), 36.0))
+	mid.add_child(box)
+	var v := _col(box, 900)
+	_lab(v, "Novità", 54, Hud.BONE, true)
+	for e in list:
+		_lab(v, "Versione " + e.v, 28, Hud.YEL)
+		for n in e.notes:
+			var r := _row(v, 14)
+			var c := Color(0.45, 0.85, 0.32) if n[0] == "+" else Color(0.95, 0.35, 0.25)
+			_lab(r, "+" if n[0] == "+" else "−", 24, c).custom_minimum_size.x = 18
+			var l := _lab(r, n[1], 24, c)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn(v, "Chiudi", veil.queue_free).grab_focus()
+
 var _servers: VBoxContainer
 
 func _to_menu() -> void:
@@ -236,7 +266,9 @@ func _to_menu() -> void:
 	ip.text_submitted.connect(func(_t): _do_join(ip.text))
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): _do_join(ip.text)).disabled = _joining
-	_btn(a, "Esci", func(): save(); get_tree().quit())
+	var er := _row(a, 14)
+	_btn(er, "Novità", func(): _news(News.since("")), 223)
+	_btn(er, "Esci", func(): save(); get_tree().quit(), 223)
 	if _err != "":
 		var l := _lab(a, _err, 22, Color(0.95, 0.35, 0.25))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
