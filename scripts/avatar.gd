@@ -1,0 +1,126 @@
+class_name Avatar
+extends Node3D
+## Corpo degli altri esploratori, amici e nemici: posizione dalla rete, torcia, arma, nome. Il corpo vero e' Body.
+
+var pid := 0
+var _to := Vector3.ZERO
+var _yaw := 0.0
+var _body := Node3D.new()
+var _man: Body
+var _eyes := Node3D.new()
+var _light: SpotLight3D
+var _beam: MeshInstance3D
+var _bulb: MeshInstance3D
+var _tag: Label3D
+var ext := []                  ## stato imposto dall'esterno (esploratori nemici)
+var mate := false             ## con ext: compagno bot, non nemico
+var zed := false              ## con ext: zombie, senza torcia ne' armi, occhi rossi
+var down := false
+var _guns := {}
+var _sack: Node3D
+var _was := Vector3.INF
+var _vel := Vector3.ZERO
+var _hp := 100.0
+
+func setup(id: int, color: Color, n: String, look := 0) -> void:
+	pid = id
+	add_child(_body)
+	_man = Body.make(look, color)
+	_body.add_child(_man)
+	_body.add_child(_eyes)
+	# torcia al petto; gli esploratori nemici ce l'hanno fredda, e occhi viola che si vedono al buio
+	var foe := not ext.is_empty() and not mate
+	_light = Player.chest_lamp(Color(0.72, 0.84, 1.0) if foe else Color(1.0, 0.93, 0.78))
+	_light.light_energy *= 0.7
+	_bulb = ViewModel.part(_body, ViewModel.cyl(0.035, 0.045, 0.06), ViewModel.mat(Color(0.7, 0.7, 0.65), 0.3, Color(3.0, 3.0, 2.8)), Vector3(0.09, 1.3, -0.19), Vector3(-PI / 2, 0, 0))
+	if foe:
+		var em := ShaderMaterial.new()
+		em.shader = load("res://shaders/creature.gdshader")
+		for sx: float in [-1.0, 1.0]:
+			var sp := SphereMesh.new(); sp.radius = 0.027 if zed else 0.02; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
+			var e := ViewModel.part(_eyes, sp, em, Vector3(0.036 * sx, 0.10, -0.155))
+			e.set_instance_shader_parameter("eyes", Color(1.0, 0.03, 0.02) if zed else Color(0.75, 0.2, 1.0))
+			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_light.position = Vector3(0.09, 1.3, -0.26)
+	_body.add_child(_light)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.03; cone.bottom_radius = 8.0 * tan(deg_to_rad(Bal.TORCH_ANGLE * 0.8)); cone.height = 8.0
+	cone.cap_top = false; cone.cap_bottom = false; cone.radial_segments = 20; cone.rings = 1
+	var bm := ShaderMaterial.new()
+	bm.shader = load("res://shaders/beam.gdshader")
+	bm.set_shader_parameter("tint", _light.light_color)
+	_beam = MeshInstance3D.new()
+	_beam.mesh = cone
+	_beam.material_override = bm
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.rotation.x = PI / 2
+	_beam.position.z = -4.0
+	_light.add_child(_beam)
+	for k in ([] if zed else ["pistol", "shotgun", "pipe"]):
+		var g := Node3D.new()
+		ViewModel.build_gun(g, k)
+		g.visible = false
+		_body.add_child(g)
+		_guns[k] = g
+	_tag = Label3D.new()
+	_tag.text = n
+	_tag.font = load("res://assets/fonts/body.woff2")
+	_tag.font_size = 40
+	_tag.pixel_size = 0.0035
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.modulate = Color(0.9, 0.86, 0.78, 0.7)
+	_tag.position.y = 2.0
+	_tag.visibility_range_end = 25.0
+	add_child(_tag)
+
+func apply(s: Array) -> void:
+	if position.distance_to(s[0]) > 12.0:
+		position = s[0]
+	_to = s[0]
+
+func _process(dt: float) -> void:
+	if ext.is_empty() and not Net.states.has(pid):
+		return
+	var s: Array = ext if not ext.is_empty() else Net.states[pid]
+	position = position.lerp(_to, 1.0 - exp(-dt * 14.0))
+	var m: int = s[3] % 10
+	var hanging: bool = (int(s[3]) / 10) % 2 == 1
+	var crouch: bool = s[3] >= 20
+	var yaw: float = s[1]
+	var wn: Vector3 = s[10]
+	if m == Player.M.CLIMB:
+		yaw = atan2(wn.x, wn.z)
+	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-dt * 12.0))
+	_body.rotation.y = _yaw
+	# la velocita' si ricava dallo spostamento: serve sapere anche la direzione, per scegliere il passo
+	if _was != Vector3.INF and dt > 0.0: _vel = _vel.lerp((position - _was) / dt, 1.0 - exp(-dt * 10.0))
+	_was = position
+	var gun := ""
+	for w in _guns:
+		_guns[w].visible = not down and s[5] == w and (w != "shotgun" or m == Player.M.WALK and not hanging)
+		if _guns[w].visible: gun = w
+	var mode := "climb" if m == Player.M.CLIMB or m == Player.M.LADDER else ("hang" if hanging else "walk")
+	if down: mode = "down"
+	if zed:
+		gun = "zed" if s[5] != "calm" else ""
+		# si alzano piano e calano di scatto
+		_man.lunge = move_toward(_man.lunge, 1.0 if s[5] == "lunge" else 0.0, dt * (3.0 if s[5] == "lunge" else 9.0))
+	var v := _vel.rotated(Vector3.UP, -_yaw)
+	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
+	if float(s[6]) < _hp - 3.0: _man.hurt()
+	_hp = float(s[6])
+	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, gun)
+	if _guns.has(gun): _guns[gun].transform = grip
+	if s.size() > 11 and s[11] and _sack == null:
+		_sack = ViewModel.part(_body, ViewModel.box(Vector3(0.24, 0.42, 0.36)), ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(-0.42, 0.55, 0.05))
+	if _sack: _sack.visible = s.size() > 11 and s[11] and not down
+	_eyes.transform = Transform3D(_man.head_rot, _man.head)
+	_bulb.position = _man.chest + Vector3(0.09, -0.04, -0.17 - _man.bulge)
+	_light.position = _man.chest + Vector3(0.09, -0.04, -0.24 - _man.bulge)
+	_light.visible = s[4]
+	_bulb.visible = s[4]
+	_man.lamp(s[4])
+	_light.rotation.x = clampf(s[2], -1.2, 1.2)
+	var fl := Player.flicker(Time.get_ticks_msec() * 0.001, pid % 97, 1.0)
+	_light.light_energy = Bal.TORCH_ENERGY * fl
+	_beam.set_instance_shader_parameter("power", fl)

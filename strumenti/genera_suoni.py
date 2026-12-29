@@ -1,0 +1,76 @@
+"""Suoni di acqua e armi, senza librerie: python strumenti/genera_suoni.py (dalla cartella del progetto)."""
+import math, random, struct, wave
+SR = 32000
+R = random.Random(7)
+
+def lp(x, hz):
+    a = 1 - math.exp(-2 * math.pi * hz / SR); y = 0.0; o = []
+    for v in x: y += a * (v - y); o.append(y)
+    return o
+def hp(x, hz): return [a - b for a, b in zip(x, lp(x, hz))]
+def noise(s): return [R.gauss(0, 1) for _ in range(int(s * SR))]
+def env(x, a, d): return [v * min(1, i / SR / a) * math.exp(-i / SR / d) for i, v in enumerate(x)]
+def add(*l):
+    o = [0.0] * max(map(len, l))
+    for x in l:
+        for i, v in enumerate(x): o[i] += v
+    return o
+def gain(x, g): return [v * g for v in x]
+def at(x, s): return [0.0] * int(s * SR) + x
+def norm(x, g=1.0):
+    m = max(abs(v) for v in x); return [v / m * g for v in x]
+def thump(s, f0, f1, d):
+    o = []; ph = 0
+    for i in range(int(s * SR)):
+        t = i / SR; ph += 2 * math.pi * (f1 + (f0 - f1) * math.exp(-t * 28)) / SR; o.append(math.sin(ph) * math.exp(-t / d))
+    return o
+def cave(x, wet=.4, tail=1.6):
+    """Eco di caverna: riflessioni sparse sempre piu' cupe."""
+    o = x + [0.0] * int(tail * SR); src = lp(x, 1500)
+    for _ in range(26):
+        t = R.uniform(.03, tail * .9); g = wet * math.exp(-t * 3.2) * R.choice([-1, 1]) * R.uniform(.5, 1); k = int(t * SR)
+        for i, v in enumerate(src): o[k + i] += v * g if k + i < len(o) else 0
+    return o
+def save(n, x, g):
+    with wave.open('assets/sfx/%s.wav' % n, 'w') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(b''.join(struct.pack('<h', int(v * 32000)) for v in norm(x, g)))
+
+# acqua: solo fruscio cupo e irregolare, lungo 25 s, senza bolle riconoscibili; fine e inizio sfumati insieme
+T, F = 25, 4
+x = hp(lp(lp(noise(T + F), 520), 900), 120)
+slow = norm(lp(lp(noise(T + F), .35), .35))
+x = [v * (1 + .35 * s) for v, s in zip(x, slow)]
+n, f = T * SR, F * SR
+for i in range(f):
+    k = i / f; x[i] = x[i] * math.sin(k * math.pi / 2) + x[n + i] * math.cos(k * math.pi / 2)
+save('water', x[:n], .5)
+
+s = .45
+save('pistol', cave([math.tanh(v * 2.2) for v in add(gain(env(lp(noise(s), 6500), .0005, .035), .9), gain(thump(s, 230, 62, .07), .9))], .35), .85)
+save('shotgun', cave([math.tanh(v * 2.6) for v in add(gain(env(lp(noise(.6), 3200), .0005, .075), 1.1), gain(thump(.6, 170, 42, .13), 1.2))], .5, 2.0), .95)
+click = lambda hz, d: env(hp(lp(noise(.09), hz), 700), .0006, d)
+save('pump', add(click(5000, .02), at(gain(env(hp(lp(noise(.12), 2600), 500), .02, .05), .6), .02), at(click(4200, .025), .2), at(gain(click(3000, .03), 1.2), .22)), .6)
+save('reload', add(click(4500, .015), at(gain(env(hp(lp(noise(.14), 2400), 400), .03, .05), .5), .05), at(gain(click(3500, .03), 1.3), .2)), .55)
+save('empty', click(6000, .012), .4)
+
+# ragnatela: schiocco umido, poi il filo che fischia via e si tende
+def sweep(s, f0, f1, d):
+    o = []; ph = 0
+    for i in range(int(s * SR)):
+        t = i / SR; f = f1 + (f0 - f1) * math.exp(-t / d); ph += 2 * math.pi * f / SR; o.append(math.sin(ph))
+    return o
+fz = hp(lp(noise(.32), 5200), 1600)
+hiss = [v * math.sin(math.pi * min(1, i / len(fz))) ** 2 for i, v in enumerate(fz)]
+tw = env([a * .6 + b * .4 for a, b in zip(sweep(.3, 1900, 420, .06), sweep(.3, 2870, 610, .05))], .002, .07)
+save('web', cave(add(gain(env(lp(noise(.08), 1400), .001, .018), 1.0), at(gain(norm(hiss), .8), .02), at(gain(tw, .7), .03)), .25, .8), .75)
+# presa: colpo appiccicoso e scricchiolio di corda tesa
+cr = [0.0] * int(.9 * SR); t = .1
+while t < .8:
+    k = int(t * SR)
+    for i, v in enumerate(env(lp(hp(noise(.03), 900), 3000), .0005, .006)): cr[k + i] += v * (1 - t) if k + i < len(cr) else 0
+    t += R.uniform(.012, .05)
+save('web_hit', add(gain(env(lp(noise(.2), 700), .001, .05), 1.3), gain(thump(.25, 180, 70, .06), .8), gain(norm(cr), .55)), .75)
+# sputo: gorgoglio che scatta
+gl = [math.tanh(2 * v * (1 + .8 * math.sin(2 * math.pi * 38 * i / SR))) for i, v in enumerate(env(lp(noise(.28), 900), .006, .07))]
+save('spit', cave(add(gain(norm(gl), .9), gain(env(sweep(.28, 700, 160, .07), .004, .08), .6)), .25, .8), .7)

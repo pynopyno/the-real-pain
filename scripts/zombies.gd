@@ -1,0 +1,248 @@
+class_name Zombies
+extends Node3D
+## Zombie: solo a piedi, senza armi. Vagano finche' non ti vedono o ti sentono, poi arrivano a braccia tese e colpiscono da vicino.
+## Come gli esploratori nemici: simulati dall'host con gen.sdf(), corpi disegnati con Avatar. Non si arrampicano.
+
+const BASE := 30000            ## i numeri da qui in su, nei pacchetti, sono zombie
+const NONE := Vector3.INF
+const COAT := Body.ZED
+enum { IDLE, HUNT }
+
+var game: Game
+var enemies: Enemies
+var gen: CaveGen
+var men := {}                         ## id -> zombie (solo host)
+var vis := {}                         ## id -> Avatar
+var _seen := {}
+var _moan := {}
+var _acc := 0.0
+var _next_id := BASE
+
+func _ready() -> void:
+	gen = game.gen
+	if not Net.is_host(): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([gen.seed_v, gen.level, "zombie"])
+	var busy := enemies.raiders.groups.map(func(g): return g.nest.hall)      # dove gli esploratori sparano ai ragni non ci stanno
+	var wide: Array[Dictionary] = gen.halls + gen.rooms
+	for hi in wide.size():
+		var H: Dictionary = wide[hi]
+		var room := hi >= gen.halls.size()
+		var f := gen.danger(H.pos.y)
+		var odds: Vector2 = Bal.ZED_ROOMS if room else Bal.ZED_HALLS
+		if rng.randf() > lerpf(odds.x, odds.y, f) or (not room and (hi in busy or hi == enemies.lair)): continue
+		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 2.0 if room else 2.5 + f * 2.0) * Net.mob), rng)
+	for l in gen.links:
+		if l.kind != "galleria": continue
+		for i in range(4, l.pts.size(), 12):
+			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 2.0) * Net.mob), rng)
+
+func _pack(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
+	for k in n * 5:
+		if n <= 0: return
+		var a := rng.randf() * TAU
+		var q := c + Vector3(cos(a), 0, sin(a)) * r * rng.randf()
+		if gen.sdf(q) > -0.6: continue
+		var p := enemies.raiders.ground(gen.drop(q, 60.0) + Vector3.UP * 0.3)
+		if p == NONE or gen.water_at(p).x > 0.6 or p.distance_to(gen.start_pos) < Bal.ZED_SAFE or enemies.director._resting(p): continue
+		_rise(p, a)
+		n -= 1
+
+func _rise(p: Vector3, yaw: float) -> Dictionary:
+	var f := gen.danger(p.y)
+	var roll := randf()
+	var hp: float = Bal.ZED_HP[0 if roll < 0.4 - f * 0.2 else (1 if roll < 0.9 - f * 0.25 else 2)]
+	var z := {"zed": true, "id": _next_id, "pos": p, "home": p, "yaw": yaw, "hp": hp, "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "run": randf_range(Bal.ZED_RUN.x, Bal.ZED_RUN.y),
+		"mood": IDLE, "who": 0, "last": p, "lost": 0.0, "eye": randf() * 0.4, "see": false, "cool": 0.0, "wind": 0.0, "stun": 0.0, "t": 0.0, "dir": Vector3.ZERO}
+	_next_id += 1
+	men[z.id] = z
+	return z
+
+## Orda mandata dal regista: arriva seguendo le tracce. Restituisce quanti ne sono nati.
+func horde(p: Vector3, n: int, nest: Dictionary) -> int:
+	var out := 0
+	for i in n:
+		var g := enemies.raiders.ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.4, randf_range(-1, 1)) * i * 0.6, 20.0) + Vector3.UP * 0.3)
+		if g == NONE: continue
+		var z := _rise(g, 0.0)
+		z.mood = HUNT
+		z.who = nest.wild
+		z.last = nest.pos
+		z.nest = nest
+		out += 1
+	return out
+
+## Uno sparo li richiama.
+func hear(p: Vector3) -> void:
+	for id in men:
+		var z: Dictionary = men[id]
+		if z.mood == IDLE and z.pos.distance_to(p) < Bal.ZED_HEAR:
+			z.mood = HUNT; z.last = p; z.who = 0; z.lost = 0.0
+
+func _physics_process(dt: float) -> void:
+	if not Net.is_host() or not Net.running: return
+	_acc += dt
+	if _acc < 0.1: return
+	var tg := enemies._targets() + enemies.mates.as_targets()
+	for id in men.keys():
+		var z: Dictionary = men[id]
+		var near := 1e9
+		for t in tg: near = minf(near, z.pos.distance_to(t[1]))
+		if near > 70.0:
+			if z.has("nest"): men.erase(id)
+			continue
+		_think(z, _acc, tg)
+		if z.has("nest") and z.lost > 30.0 and not enemies.director._watched(z.pos + Vector3.UP, tg): men.erase(id)      # orda persa: sparisce
+	_acc = 0.0
+
+func _think(z: Dictionary, dt: float, tg: Array) -> void:
+	z.cool -= dt
+	z.eye -= dt
+	z.sp = 0.0
+	if z.stun > 0.0:
+		z.stun -= dt
+		return
+	var eye: Vector3 = z.pos + Vector3.UP * 1.5
+	if z.eye <= 0.0:
+		z.eye = randf_range(0.3, 0.5)
+		z.see = false
+		var bd := 40.0
+		for t in tg:
+			var d: float = eye.distance_to(t[1])
+			# al buio ti notano solo da vicino, la torcia accesa ti tradisce
+			if d < (bd if z.mood == HUNT else minf(bd, Bal.ZED_SIGHT.y if t[2] else Bal.ZED_SIGHT.x)) and enemies.raiders.sees(eye, t[1]):
+				bd = d; z.who = t[0]; z.see = true
+		if z.see:
+			if z.mood == IDLE: Net.send_effect("moan", [z.id])
+			z.mood = HUNT
+	var prey := []
+	for t in tg: if t[0] == z.who: prey = t
+	if z.wind > 0.0:
+		# braccia gia' alzate: chi si sposta in tempo la scampa
+		z.wind -= dt
+		if z.wind > 0.0: return
+		z.cool = Bal.ZED_COOL
+		if prey.is_empty() or not _reach(z, prey, Bal.ZED_REACH + 0.35): return
+		if prey[0] <= -Mates.BASE: enemies.mates.hurt(-prey[0], Bal.ZED_DAMAGE)
+		else: Net.hit_player(prey[0], "zombie", Bal.ZED_DAMAGE, z.pos + Vector3.UP * 1.2)
+		return
+	var goal: Vector3 = z.pos
+	var speed := 0.0
+	if z.mood == HUNT:
+		if z.see and not prey.is_empty(): z.last = prey[1]; z.lost = 0.0; z.met = true
+		else: z.lost += dt
+		speed = z.run
+		goal = z.last
+		if not z.see:
+			if z.has("nest") and not z.has("met"): goal = enemies.director.way_on(z, z.nest, eye)
+			elif z.who > 0: goal = enemies.director.trail_to(z.who, eye, z.last)
+			if z.lost > Bal.ZED_LOST and not z.has("nest"): z.mood = IDLE; z.who = 0; z.home = z.pos
+		if z.see and not prey.is_empty() and _reach(z, prey, Bal.ZED_REACH):
+			speed = 0.0
+			if z.cool <= 0.0: z.wind = Bal.ZED_WIND
+	else:
+		# vaga attorno a dov'era
+		z.t -= dt
+		if z.t <= 0.0:
+			z.t = randf_range(2.0, 6.0)
+			var a := randf() * TAU
+			z.dir = Vector3.ZERO if randf() < 0.5 else (Vector3(cos(a), 0, sin(a)) if z.pos.distance_to(z.home) < 5.0 else z.home - z.pos)
+		goal = z.pos + z.dir
+		speed = 0.7
+	var dir: Vector3 = goal - z.pos
+	dir.y = 0.0
+	if dir.length() > 0.05:
+		z.yaw = lerp_angle(z.yaw, atan2(-dir.x, -dir.z), 0.4)
+		dir = dir.normalized()
+	if speed <= 0.0 or (z.mood == HUNT and Vector2(goal.x - z.pos.x, goal.z - z.pos.z).length() < 0.8): return
+	for id in men:      # non si sovrappongono
+		var v: Vector3 = z.pos - men[id].pos
+		if id != z.id and v.length_squared() < 0.9: dir += Vector3(v.x, 0, v.z).normalized() * 0.7 if v.length() > 0.05 else Vector3(z.side, 0, 0)
+	if dir.length() > 0.05: enemies.raiders._walk(z, dir.normalized(), speed, dt)
+
+## Il petto della preda e' a portata di mano.
+func _reach(z: Dictionary, prey: Array, r: float) -> bool:
+	var v: Vector3 = prey[1] - z.pos - Vector3.UP
+	return Vector2(v.x, v.z).length() < r and v.y > -1.3 and v.y < 1.7 and enemies.raiders.sees(z.pos + Vector3.UP * 1.3, prey[1])
+
+## Solo host.
+func hurt(id: int, dmg: float, from: Vector3) -> void:
+	if not men.has(id): return
+	var z: Dictionary = men[id]
+	z.hp -= dmg
+	z.mood = HUNT
+	z.lost = 0.0
+	if not z.see: z.last = from
+	var away: Vector3 = z.pos - from
+	away.y = 0.0
+	if z.hp > 0.0:
+		z.stun = Bal.ZED_STUN
+		z.wind = 0.0
+		if away.length() > 0.05: enemies.raiders._walk(z, away.normalized(), clampf(dmg * 0.015, 0.2, 0.7), 1.0)
+		return
+	men.erase(id)
+	Net.send_effect("zombie_die", [id])
+	Net.send_effect("corpse", [z.pos, COAT, look_of(id), z.yaw, 60.0])
+	var it := {}
+	if randf() < 0.30: it["cloth"] = randi_range(1, 2)
+	if randf() < 0.20: it["bullets"] = randi_range(4, 10)
+	if randf() < 0.08: it["battery"] = 1
+	if randf() < 0.08: it["bandage"] = 1
+	if randf() < 0.03: it["pistol"] = 1
+	if it.is_empty(): return
+	enemies.director._bags[Net._next] = 120.0
+	Net.drop_items(z.pos + Vector3(0.4, 0.05, 0.3), it)
+
+# ------------------------------------------------------------- rete e corpi
+
+func packet(c: Vector3) -> PackedFloat32Array:
+	var near := []
+	for id in men:
+		var d: float = men[id].pos.distance_squared_to(c)
+		if d < 60.0 * 60.0: near.append([d, men[id]])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	var out := PackedFloat32Array()
+	for n in near.slice(0, 12):
+		var z: Dictionary = n[1]
+		out.append_array([z.id, z.pos.x, z.pos.y, z.pos.z, z.yaw, 1.0 if z.wind > 0.0 else (2.0 if z.mood == IDLE else 0.0), z.sp, z.hp])
+	return out
+
+func see(a: PackedFloat32Array) -> void:
+	var id := int(a[0])
+	var s := [Vector3(a[1], a[2], a[3]), a[4], 0.0, 0, false, ["zed", "lunge", "calm"][int(a[5])], a[7], 0, PackedVector3Array(), a[6], Vector3.BACK]
+	if not vis.has(id):
+		var v := Avatar.new()
+		v.ext = s
+		v.zed = true
+		v._hp = a[7]
+		v.position = s[0]
+		add_child(v)
+		v.setup(id, COAT, "", look_of(id))
+		vis[id] = v
+		_moan[id] = randf_range(1.0, 9.0)
+	vis[id].ext = s
+	vis[id].apply(s)
+	_seen[id] = 0.0
+
+## Lo stesso corpo per tutti i giocatori.
+static func look_of(id: int) -> int:
+	return id * 3 % Body.NAMES.size()
+
+func moan(id: int, loud := 0.0) -> void:
+	if vis.has(id): Sfx.at("growl", vis[id].position + Vector3.UP * 1.5, -9.0 + loud, randf_range(1.25, 1.6))
+
+func gone(id: int) -> void:
+	if not vis.has(id): return
+	vis[id].queue_free()
+	vis.erase(id)
+	_seen.erase(id)
+	_moan.erase(id)
+
+func _process(dt: float) -> void:
+	for id in _seen.keys():
+		_seen[id] += dt
+		_moan[id] -= dt
+		if _moan[id] <= 0.0:
+			_moan[id] = randf_range(5.0, 14.0)
+			moan(id)
+		if _seen[id] > 1.0: gone(id)

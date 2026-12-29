@@ -1,0 +1,1601 @@
+class_name CaveGen
+extends RefCounted
+## Genera un livello intero dal solo seed: stesso seed = stessa caverna su ogni PC.
+## La forma e' un campo di distanza (SDF): d < 0 = aria, d > 0 = roccia.
+
+const CELL := 16.0
+
+var seed_v := 0
+var level := 1
+var size := 1.0                        ## lunghezza del livello, vedi Bal.SIZES
+var depth := 0.0
+var start_pos := Vector3.ZERO
+var exit_pos := Vector3.ZERO
+var halls: Array[Dictionary] = []      ## nodi: {pos, floor, r, band, lake, h, ports}
+var rooms: Array[Dictionary] = []      ## sale lungo le gallerie: {pos, floor, r, link}
+var links: Array[Dictionary] = []      ## archi: {a, b, kind, safe, hidden, pts, climb}
+var path := PackedVector3Array()       ## la via sicura piu' corta dal bivacco alla botola
+var heaps := PackedVector3Array()      ## cumuli di rifiuti che coprono un passaggio
+var lakes: Array[Dictionary] = []      ## {pos (superficie), r, fall}
+var falls := []                        ## cascate dei fiumi: [dietro l'orlo, orlo, fondo]
+var rivers: Array[Dictionary] = []     ## {pts, w, push}
+var _iw := {}
+var caches: Array[Dictionary] = []     ## {pos, kind, items, loot}
+var braziers := PackedVector3Array()
+var rests: Array[Dictionary] = []      ## {pos, kind, yaw}: sedie in cerchio o panchina
+var hides: Array[Dictionary] = []      ## rocce, crateri e buchi dietro cui nascondersi: {pos, r, hall}
+var _spots := PackedVector3Array()
+
+var _pa := PackedVector3Array()
+var _ab := PackedVector3Array()
+var _il := PackedFloat32Array()
+var _ra := PackedFloat32Array()
+var _rb := PackedFloat32Array()
+var _fl := PackedFloat32Array()   # altezza pavimento (frazione di r), 0 = nessuno
+var _te := PackedFloat32Array()   # altezza gradoni, 0 = liscio
+var _sc := PackedVector3Array()   # solidi (cenge, ponti, colonne)
+var _sr := PackedVector3Array()
+var _sy := PackedVector2Array()
+var _ip := {}
+var _is := {}
+var _none := PackedInt32Array()
+
+var _n1 := FastNoiseLite.new()
+var _n2 := FastNoiseLite.new()
+var _n3 := FastNoiseLite.new()
+var _rng := RandomNumberGenerator.new()
+var _biomes := [0, 1, 2]
+
+const BIOME_NAME := ["Gole d'ocra", "Budella di basalto", "Marmo gelido", "Pietra viva"]
+const BIOME_COL := [Color(0.62, 0.47, 0.32), Color(0.27, 0.27, 0.30), Color(0.36, 0.56, 0.58), Color(0.46, 0.19, 0.17)]
+
+func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
+	size = p_size
+	seed_v = p_seed
+	level = p_level
+	_rng.seed = hash([p_seed, p_level])
+	_n1.seed = _rng.randi() & 0xffffff
+	_n1.frequency = 0.045
+	_n1.fractal_octaves = 2
+	_n2.seed = _n1.seed + 7
+	_n2.frequency = 0.15
+	_n2.fractal_octaves = 1
+	_n3.seed = _n1.seed + 13
+	_n3.frequency = 0.03
+	_n3.fractal_octaves = 1
+	var b := [0, 1, 2, 3]
+	for i in range(3, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var t: int = b[i]; b[i] = b[j]; b[j] = t
+	if level == 1 and b[0] == 3:
+		b[0] = b[3]; b[3] = 3
+	_biomes = b.slice(0, 3)
+	_layout()
+	_springs()
+	_build_index()
+	_clear_passages()
+	_open_ways()
+	_fill_lakes()
+	_index_water()
+	_busy.clear()
+	for c in caches:
+		c.pos = drop(c.pos, 14.0)
+	for i in braziers.size():
+		braziers[i] = drop(braziers[i], 16.0)
+	for i in heaps.size():
+		heaps[i] = drop(heaps[i], 8.0)
+	start_pos = drop(start_pos, 20.0)
+	var side := (path[1] - start_pos).normalized().rotated(Vector3.UP, 1.9)
+	rests.append({"pos": drop(start_pos + side * 2.6 + Vector3.UP * 1.5), "kind": 0, "yaw": atan2(side.x, side.z)})
+	# pochi ristori, ben distanziati lungo la discesa
+	var want := maxi(1, roundi(_rng.randi_range(Bal.REST_PER_LEVEL.x, Bal.REST_PER_LEVEL.y) * size))
+	for i in want:
+		var y := -depth * (i + _rng.randf_range(0.35, 0.95)) / want
+		var best := _spots[0]
+		for s in _spots:
+			if absf(s.y - y) < absf(best.y - y): best = s
+		best = drop(best, 14.0)
+		if best.distance_to(rests[-1].pos) > 60.0:
+			rests.append({"pos": best, "kind": _rng.randi_range(0, 1), "yaw": _rng.randf() * TAU})
+	exit_pos = drop(exit_pos, 30.0)
+	var old := _sc.size()
+	_rubble()
+	_open_ways(old)
+	_folds()
+	_mark_trail()
+	_scatter()
+
+## Mucchi di rifiuti da frugare, all'asciutto e in piano. Solo aspetto: non chiudono niente.
+var piles := PackedVector3Array()
+func _scatter() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "mucchi"])
+	var at := PackedVector3Array()
+	for h in halls:
+		for i in int(Bal.PILES.x) + g.randi_range(-1, 1): at.append(h.pos + _dir(g.randf() * TAU) * h.r * g.randf_range(0.3, 0.8))
+	for r in rooms:
+		if g.randf() < Bal.PILES.y: at.append(r.pos + _dir(g.randf() * TAU) * r.r * g.randf_range(0.2, 0.7))
+	for l in links:
+		if g.randf() < Bal.PILES.z: at.append(l.pts[g.randi_range(1, l.pts.size() - 2)] if l.pts.size() > 2 else l.pts[0])
+	for p in at:
+		if sdf(p) > -0.6: continue
+		var q := drop(p, 34.0)
+		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.75 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
+		var ok := q.distance_to(start_pos) > 8.0 and q.distance_to(exit_pos) > 5.0
+		for o in piles: ok = ok and o.distance_to(q) > 5.0
+		for c in caches: ok = ok and c.pos.distance_to(q) > 3.0
+		if ok: piles.append(q)
+
+# ---------------------------------------------------------------- struttura
+# Il livello e' una rete: grandi hall su fasce di profondita', unite da collegamenti.
+# Ogni hall ha almeno una discesa "sicura" (percorribile a piedi, al massimo brevi risalite):
+# da qualunque punto della rete si arriva quindi alla botola. Tutto il resto e' in piu'.
+
+func _prim(a: Vector3, b: Vector3, ra: float, rb: float, fl := 0.0, te := 0.0) -> void:
+	_pa.append(a); _ab.append(b - a)
+	_il.append(1.0 / maxf((b - a).length_squared(), 0.0001))
+	_ra.append(ra); _rb.append(rb); _fl.append(fl); _te.append(te)
+
+func _solid(c: Vector3, r: Vector3, yaw: float) -> void:
+	_sc.append(c); _sr.append(r); _sy.append(Vector2(cos(yaw), sin(yaw)))
+
+static func _dir(h: float) -> Vector3:
+	return Vector3(cos(h), 0, sin(h))
+
+func _r(a: float, b: float) -> float:
+	return _rng.randf_range(a, b)
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+const SAFE_SLOPE := 0.53          ## tangente della pendenza massima a piedi (28 gradi)
+var _busy := {}                   ## spazio occupato: cella da 24 m -> [[punto, raggio, hall]]
+
+func _layout() -> void:
+	var target := _r(Bal.DEPTH_MIN, Bal.DEPTH_MAX) * size
+	var h0 := _r(0, TAU)
+	start_pos = Vector3.ZERO
+	halls.append({"pos": Vector3.ZERO, "floor": -3.6, "r": 9.0, "band": 0, "lake": false, "h": h0, "ports": [h0 - 1.9]})
+	var nb := maxi(3, int(round(target / 112.0)))
+	var gap := target / nb
+	var bands := [[0]]
+	for b in range(1, nb):
+		bands.append(_place_band(b, nb, gap, bands[b - 1]))
+	# sala finale con la botola: tutta la rete converge qui
+	var mid := Vector3.ZERO
+	for i in bands[nb - 1]: mid += halls[i].pos
+	mid /= bands[nb - 1].size()
+	bands.append([_hall(Vector3(mid.x, -target, mid.z), _r(13, 16), nb, false)])
+	var fin: Dictionary = halls[-1]
+	depth = target
+	for i in halls.size(): _build_hall(i)
+
+	# 1) le discese sicure, che nessun altro collegamento potra' poi bucare
+	for b in nb:
+		var fed := {}
+		for i in bands[b]:
+			var j := _nearest(i, bands[b + 1], [])
+			_connect(i, j, "galleria", true)
+			fed[j] = true
+		for j in bands[b + 1]:
+			if not fed.has(j):
+				_connect(_nearest(j, bands[b], []), j, "galleria", true)
+	# 2) le alternative: verso il basso, di lato, due fasce piu' giu', da risalire
+	for b in nb:
+		for i in bands[b]:
+			var used := []
+			for l in links:
+				if l.a == i: used.append(l.b)
+			var more := 2 if b == 0 else _rng.randi_range(1, 3)
+			for n in more:
+				var x := _rng.randf()
+				if x < 0.16 and b + 2 <= nb:
+					_connect(i, _nearest(i, bands[b + 2], []), "abisso", false)
+					continue
+				var j := _nearest(i, bands[b + 1], used)
+				used.append(j)
+				var kind := "pozzo" if x < 0.58 else ("strettoia" if x < 0.74 else ("fiume" if x < 0.92 and b > 0 else "galleria"))
+				_connect(i, j, kind, false)
+			if b > 0 and _rng.randf() < 0.45 and bands[b].size() > 1:
+				var j := _nearest(i, bands[b], [i])
+				if not _linked(i, j):
+					_connect(i, j, "camino" if _rng.randf() < 0.6 else "galleria", false)
+			if b > 1 and _rng.randf() < 0.22:
+				var j := _nearest(i, bands[b - 1], [])
+				_connect(j, i, "camino", false)
+	# 3) vicoli ciechi con qualcosa in fondo
+	for i in range(1, halls.size() - 1):
+		if _rng.randf() < 0.45: _branch(i)
+
+	exit_pos = Vector3(fin.pos.x, fin.floor + 2.0, fin.pos.z)
+	braziers.append(fin.pos + _dir(fin.h + 1.4) * 5.0)
+	_rooms()
+	_holes()
+	_niches()
+	_route()
+
+## Quanto lontano dall'asse puo' stare una hall: la rete si apre fino a meta' e poi si richiude.
+func _spread(b: int, nb: int) -> float:
+	return Bal.CAVE_WIDTH * _wide() * 0.5 * sin(PI * pow(float(b) / nb, 0.85))
+
+## I livelli corti sono anche piu' stretti; quelli lunghi non si allargano, o il PC fatica a generarli.
+func _wide() -> float:
+	return minf(1.0, pow(size, 0.7))
+
+func _place_band(b: int, nb: int, gap: float, up: Array) -> Array:
+	var out := []
+	var rad := _spread(b, nb)
+	var n := clampi(int(round(1.4 + Bal.HALLS_PER_BAND * _wide() * sin(PI * float(b) / nb))), 2, 12)
+	var reach := maxf(150.0, absf(rad - _spread(b - 1, nb)) + 70.0)
+	for k in n:
+		var best := Vector3.INF
+		var bs := -1e9
+		for t in 24:
+			var u: Vector3 = halls[up[_rng.randi() % up.size()]].pos
+			var p := _flat(u) + _dir(_r(0, TAU)) * _r(35, reach)
+			if p.length() > rad + 25.0: continue
+			var s := 260.0
+			for o in out: s = minf(s, _flat(halls[o].pos).distance_to(p))
+			if s < 85.0: continue
+			s += p.length() * 0.25
+			if s > bs: bs = s; best = p
+		if best != Vector3.INF:
+			out.append(_hall(Vector3(best.x, -gap * b + _r(-16, 16), best.z), _r(12, 22), b, _rng.randf() < Bal.LAKES))
+	# nessuna hall sopra deve restare troppo lontana da questa fascia
+	for i in up:
+		var u := _flat(halls[i].pos)
+		var near := 1e9
+		for o in out: near = minf(near, _flat(halls[o].pos).distance_to(u))
+		if near > 230.0 or out.is_empty():
+			var p := u.limit_length(maxf(rad, 30.0)) + _dir(_r(0, TAU)) * 30.0
+			out.append(_hall(Vector3(p.x, -gap * b + _r(-16, 16), p.z), _r(12, 20), b, _rng.randf() < Bal.LAKES))
+	return out
+
+func _hall(p: Vector3, rad: float, band: int, lake: bool) -> int:
+	halls.append({"pos": p, "floor": p.y - rad * 0.42, "r": rad, "band": band, "lake": lake, "h": _r(0, TAU), "ports": []})
+	return halls.size() - 1
+
+func _build_hall(i: int) -> void:
+	var H: Dictionary = halls[i]
+	var c: Vector3 = H.pos
+	var rad: float = H.r
+	var d := _dir(H.h)
+	_occupy(c, rad * 1.45, i)
+	if i == 0:
+		_prim(c, d * 6.0, 9.0, 8.0, 0.4)
+		return
+	_prim(c - d * rad * 0.35, c + d * rad * 0.35, rad, rad * 0.92, 0.42)
+	if H.band == halls[-1].band:
+		return
+	if H.lake:
+		# conca sotto il pavimento: il livello dell'acqua si decide in _fill_lakes()
+		var rl := rad * 0.55
+		_prim(Vector3(c.x, H.floor - 2.3 + rl * 0.35, c.z), Vector3(c.x, H.floor - 2.3 + rl * 0.35, c.z) + d * rad * 0.2, rl, rl * 0.9, 0.35)
+	for k in _rng.randi_range(1, 4):
+		_solid(c + _dir(_r(0, TAU)) * rad * _r(0.55, 0.8), Vector3(_r(1.4, 2.8), rad * 1.6, _r(1.4, 2.8)), _r(0, PI))
+	if _rng.randf() < 0.3: braziers.append(c + _dir(_r(0, TAU)) * rad * 0.72)
+	if _rng.randf() < 0.5: _cache(c + _dir(_r(0, TAU)) * rad * 0.7)
+	_spots.append(c + _dir(_r(0, TAU)) * rad * 0.7)
+
+func _nearest(i: int, among: Array, skip: Array) -> int:
+	var best: int = among[0]
+	var bd := 1e9
+	for pass_n in 2:
+		for j in among:
+			if j == i or (pass_n == 0 and j in skip): continue
+			var d := _flat(halls[i].pos).distance_to(_flat(halls[j].pos))
+			if d < bd: bd = d; best = j
+		if bd < 1e9: break
+	return best
+
+func _linked(a: int, b: int) -> bool:
+	for l in links:
+		if (l.a == a and l.b == b) or (l.a == b and l.b == a): return true
+	return false
+
+# ----- spazio occupato
+
+static func _bcell(p: Vector3) -> Vector3i:
+	return Vector3i((p / 24.0).floor())
+
+func _occupy(p: Vector3, r: float, hall := -1) -> void:
+	var e := [p, r, hall]
+	var a := _bcell(p - Vector3.ONE * r)
+	var b := _bcell(p + Vector3.ONE * r)
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			for z in range(a.z, b.z + 1):
+				var k := Vector3i(x, y, z)
+				if not _busy.has(k): _busy[k] = []
+				_busy[k].append(e)
+
+## Quante volte una lista di primitive urta cio' che esiste gia' (le due hall alle estremita' non contano).
+func _hits(pr: Array, ha: int, hb: int, stop: int) -> int:
+	var n := 0
+	var A: Dictionary = halls[ha]
+	var B: Dictionary = halls[hb]
+	for w in pr.size():
+		var q: Array = pr[w]
+		var mid := w > 0 and w < pr.size() - 1
+		var L: float = q[0].distance_to(q[1])
+		var m := maxi(1, int(ceil(L / 7.0)))
+		for s in m + 1:
+			var t := float(s) / m
+			var p: Vector3 = q[0].lerp(q[1], t)
+			var r := lerpf(q[2], q[3], t) * 1.3 + 3.0
+			var home: bool = p.distance_to(A.pos) < A.r * 1.4 + 1.0 or p.distance_to(B.pos) < B.r * 1.4 + 1.0
+			# fuori dagli imbocchi non si passa ne' sopra ne' sotto le proprie hall
+			var hit: bool = mid and (p.distance_to(A.pos) < A.r * 1.3 + r - 3.0 or p.distance_to(B.pos) < B.r * 1.3 + r - 3.0)
+			var a := _bcell(p - Vector3.ONE * r)
+			var b := _bcell(p + Vector3.ONE * r)
+			for x in range(a.x, b.x + 1):
+				for y in range(a.y, b.y + 1):
+					for z in range(a.z, b.z + 1):
+						for e in _busy.get(Vector3i(x, y, z), []):
+							if home or e[2] == ha or e[2] == hb: continue
+							if p.distance_to(e[0]) < r + e[1]: hit = true; break
+						if hit: break
+					if hit: break
+				if hit: break
+			if hit:
+				n += 1
+				if n > stop: return n
+	return n
+
+## Una spirale non deve sfondare il proprio pavimento un giro piu' sotto.
+func _self_hits(all: Array) -> int:
+	var n := 0
+	# i pozzi delle voragini si toccano fra loro apposta: contano solo contro tratti lontani della stessa via
+	var pr := []
+	for i in all.size():
+		if all[i].size() < 8:
+			pr.append(all[i])
+			continue
+		for j in all.size():
+			if absi(i - j) < 7 or all[j].size() > 7: continue
+			var c := Geometry3D.get_closest_points_between_segments(all[i][0], all[i][1], all[j][0], all[j][1])
+			if c[0].distance_to(c[1]) < (all[i][3] + maxf(all[j][2], all[j][3])) * 1.3 + 1.0: n += 1; break
+	for i in pr.size():
+		var walked := 0.0
+		if i > 0:
+			var u := _flat(pr[i - 1][1] - pr[i - 1][0])
+			var v := _flat(pr[i][1] - pr[i][0])
+			if u.length() > 1.0 and v.length() > 1.0 and u.normalized().dot(v.normalized()) < 0.5: n += 1
+		for j in range(i + 1, pr.size()):
+			if j > i + 1: walked += pr[j - 1][0].distance_to(pr[j - 1][1])
+			if walked < 4.0: continue
+			var c := Geometry3D.get_closest_points_between_segments(pr[i][0], pr[i][1], pr[j][0], pr[j][1])
+			var gap := c[0].distance_to(c[1])
+			# in linea retta gap e strada percorsa coincidono: se gap e' molto minore, si sta ripiegando
+			if gap < walked * 0.7 and gap < (maxf(pr[i][2], pr[i][3]) + maxf(pr[j][2], pr[j][3])) * 1.3 + 2.0: n += 1
+	return n
+
+# ----- collegamenti
+
+## Direzione libera attorno alla hall, la piu' vicina a quella voluta.
+func _port(i: int, want: float, gap := 0.62) -> float:
+	for k in 24:
+		var h := want + (ceilf(k / 2.0) * (0.27 if k % 2 == 0 else -0.27))
+		var ok := true
+		for o in halls[i].ports:
+			if absf(angle_difference(h, o)) < gap: ok = false; break
+		if ok: return h
+	return want + _r(-0.5, 0.5)
+
+## Curva percorribile a piedi. Se il dislivello e' troppo per la distanza, inserisce giri completi
+## di raggio costante, tangenti alla curva: una spirale vera, che non si ripiega mai su se' stessa.
+func _curve(p: Vector3, dp: Vector3, q: Vector3, dq: Vector3, slope: float, step := 10.0) -> PackedVector3Array:
+	var L := maxf(_flat(q - p).length(), 24.0)
+	var c1 := p + dp * L * 0.38
+	var c2 := q + dq * L * 0.38
+	var base := PackedVector3Array()
+	var n := maxi(12, int(L / 3.0))
+	for i in n + 1:
+		base.append(_flat(p.bezier_interpolate(c1, c2, q, float(i) / n)))
+	var need := absf(q.y - p.y) / slope - length_of(base)
+	var pts := base
+	if need > 0.0:
+		var k := maxi(1, int(round(need / (TAU * _r(17, 25)))))
+		var rr := maxf(need / (TAU * k), 13.0)
+		var at := clampi(int(n * _r(0.25, 0.75)), 1, n - 1)
+		var sg := 1.0 if _rng.randf() < 0.5 else -1.0
+		var f := (base[at + 1] - base[at - 1]).normalized()
+		var out_n := Vector3(-f.z, 0, f.x) * sg      # dal centro del giro verso il punto di innesto
+		var cen := base[at] - out_n * rr
+		# senso di marcia concorde con la curva
+		var tan0 := Vector3(-out_n.z, 0, out_n.x)
+		var w := 1.0 if tan0.dot(f) > 0.0 else -1.0
+		var a0 := atan2(out_n.z, out_n.x)
+		pts = base.slice(0, at + 1)
+		var m2 := 40 * k
+		for i in range(1, m2 + 1):
+			pts.append(cen + _dir(a0 + w * TAU * k * i / m2) * rr)
+		pts.append_array(base.slice(at + 1))
+	var acc := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()): acc.append(acc[i - 1] + pts[i].distance_to(pts[i - 1]))
+	var total := acc[acc.size() - 1]
+	var m := maxi(2, int(round(total / step)))
+	var out := PackedVector3Array([p])
+	var j := 0
+	for i in range(1, m):
+		var want := total * i / m
+		while acc[j + 1] < want: j += 1
+		var v := pts[j].lerp(pts[j + 1], (want - acc[j]) / maxf(acc[j + 1] - acc[j], 0.001))
+		v.y = lerpf(p.y, q.y, float(i) / m)
+		out.append(v)
+	out.append(q)
+	return out
+
+## Galleria lungo una serie di punti. mode: 0 normale, 1 strettoia, 2 fiume.
+func _tube(c: Dictionary, pts: PackedVector3Array, mode := 0) -> void:
+	var r0 := 2.9
+	for i in range(1, pts.size()):
+		var r1 := 2.9 if i == pts.size() - 1 else _r(2.6, 4.4)
+		if mode == 1: r0 = 1.65; r1 = 1.65
+		elif mode == 2: r0 = 2.3; r1 = 2.3
+		# pavimento continuo: la quota dell'asse segue il raggio
+		var fl := 0.42 if mode == 1 else 0.5
+		var base := 1.45 if mode == 0 else r0 * fl
+		var te := _r(1.0, 1.7) if mode == 0 and _rng.randf() < 0.3 and i > 1 and i < pts.size() - 1 and absf(pts[i].y - pts[i - 1].y) > 2.0 else 0.0
+		c.prims.append([pts[i - 1] + Vector3.UP * (r0 * fl - base), pts[i] + Vector3.UP * (r1 * fl - base), r0, r1, fl, te])
+		r0 = r1
+	c.pts.append_array(pts)
+
+## Via fra due punti che scende a salti: tratti quasi piani interrotti da pozzetti verticali, a volte da pareti da risalire.
+## A piedi non si perde quasi quota: per scendere davvero servono picchetti e corda.
+func _descend(c: Dictionary, p: Vector3, dp: Vector3, q: Vector3, dq: Vector3, mode: int, ups: bool) -> void:
+	var span := maxf(_flat(q - p).length(), 24.0)
+	var net := p.y - q.y
+	var walk := clampf(net, -span * 0.12, span * _r(0.05, 0.12))
+	net -= walk
+	var ev: Array[float] = []             # positivo = salto in basso, negativo = parete da risalire
+	if net > 0.5:
+		var rise := []
+		if ups:
+			for k in _rng.randi_range(1, 2): rise.append(_r(Bal.WALL_UP.x, Bal.WALL_UP.y))
+		for h in rise: net += h
+		var n := maxi(1, ceili(net / _r(Bal.LEDGE_DROP.x, Bal.LEDGE_DROP.y)))
+		var w := []
+		var tot := 0.0
+		for k in n:
+			w.append(_r(0.92, 1.08)); tot += w[k]
+		for k in n: ev.append(net * w[k] / tot)
+		for h in rise: ev.insert(_rng.randi_range(0, ev.size() - 1), -h)
+	elif net < -0.5:
+		var n := maxi(1, ceili(-net / Bal.WALL_UP.y))
+		for k in n: ev.append(net / n)
+	if ev.is_empty():
+		_run(c, _curve(p, dp, q, dq, SAFE_SLOPE), mode, true, true)
+		return
+	# traversate: il pavimento sparisce in una voragine, si passa solo di lato aggrappati alla parete
+	var cross := 0
+	if mode != 2 and (ups or span > 30.0): cross = int(_rng.randf() < Bal.CROSSINGS.x) + int(_rng.randf() < Bal.CROSSINGS.y)
+	# la strada in pianta, lunga abbastanza da distanziare i salti; se non basta _curve fa un giro
+	var want := ev.size() * 20.0 + cross * 32.0 + 24.0
+	var e := Vector3(q.x, p.y - signf(walk if walk != 0.0 else 1.0) * maxf(absf(walk), 1.0), q.z)
+	var pts := _curve(p, dp, e, dq, minf(maxf(absf(walk), 1.0) / want, SAFE_SLOPE))
+	var m := pts.size() - 1
+	var at := {}
+	for k in ev.size(): at[clampi(roundi(m * (k + 0.8) / (ev.size() + 0.6)), 1, m - 1)] = 0.0
+	var ks := at.keys()
+	for k in ev.size(): at[ks[mini(k, ks.size() - 1)]] += ev[k]
+	var gaps := {}
+	for t in 40:
+		if gaps.size() >= cross or m < 4: break
+		var i := _rng.randi_range(1, m - 2)
+		var ok := not at.has(i) and not at.has(i + 1)
+		for o in range(i - 2, i + 3): ok = ok and not gaps.has(o)
+		if ok: gaps[i] = true
+	var fix := q.y - e.y                   # quello che i salti devono togliere, preciso
+	var off := 0.0
+	var sum := 0.0
+	for h in ev: sum += h
+	for k in at: at[k] *= -fix / sum if absf(sum) > 0.1 else 1.0
+	var run := PackedVector3Array([p])
+	var first := true
+	for i in range(1, m + 1):
+		var v := pts[i] + Vector3.DOWN * off
+		run.append(v)
+		if gaps.has(i):
+			_run(c, run, mode, first, false)
+			first = false
+			_chasm(c, v, pts[i + 1] + Vector3.DOWN * off, mode)
+			run = PackedVector3Array()
+			continue
+		if not at.has(i): continue
+		var h: float = at[i]
+		if absf(h) < 0.1: continue
+		_run(c, run, mode, first, false)
+		first = false
+		off += h
+		var f := _flat(pts[i + 1] - pts[i]).normalized()
+		if h < 0.0:
+			var top := v + f * 2.2 + Vector3.UP * -h
+			c.prims.append([v, top, 2.7, 2.7, 0.0, 0.0])
+			c.climb = maxf(c.climb, -h)
+			run = PackedVector3Array([top])
+			continue
+		var r := _r(2.3, 3.0) if mode == 1 else _r(3.4, 5.4)
+		var bot := v + Vector3.DOWN * h
+		var zr := r + _r(1.6, 4.0)
+		var fy := bot.y - 1.45
+		if h > 14.0 and _rng.randf() < Bal.BELLS:
+			# a campana: imbocco stretto, poi la parete si allontana. A mani nude non si tiene, serve la corda
+			var neck := _r(2.0, 4.0)
+			var big := minf(r + _r(3.0, 5.0), (h - neck) * 0.42)
+			c.prims.append([v + Vector3.UP, v + Vector3.DOWN * (neck + big), r, r, 0.0, 0.0, true])
+			c.prims.append([v + Vector3.DOWN * (neck + big * 0.9), Vector3(v.x, fy + big * 0.95, v.z), big, big, 0.0, 0.0, true])
+			zr = big + _r(0.3, 1.5)
+		else:
+			c.prims.append([v + Vector3.UP, Vector3(v.x, fy + r * 1.1, v.z), r, r * 1.1, 0.0, 0.0, true])
+		var z := Vector3(v.x, fy + zr * 0.42, v.z)
+		c.prims.append([z - f * zr * 0.2, z + f * zr * 0.3, zr, zr * 0.9, 0.42, 0.0])
+		c.edges.append([v, f, r])
+		c.drops += 1
+		if mode == 2: c.falls.append([v - f * r, v, bot])
+		if _rng.randf() < Bal.LEDGE_CACHE: c.caches.append(z - f * zr * 0.55)
+		run = PackedVector3Array([bot])
+	_run(c, run, mode, first, true)
+
+## Funghi pallidi sull'orlo dei salti, dalla parte da cui si arriva.
+func _rims(edges: Array, cross: Array) -> void:
+	for e in cross:      # ambrati dove si passa in parete
+		for k in 3: _mark(e[0] - e[1] * 0.6 + e[1].rotated(Vector3.UP, PI / 2) * (k - 1) * 1.5 + Vector3.UP * 0.2, 3)
+	for e in edges:
+		var back := atan2(-e[1].z, -e[1].x)
+		for k in 5: _mark(e[0] + _dir(back + (k - 2) * 0.35) * (e[2] + 0.7) + Vector3.UP * 0.2, 1)
+
+## Voragine fra due punti della via, alla stessa quota: una fila di pozzi uniti, larga quanto la galleria.
+func _chasm(c: Dictionary, a: Vector3, b: Vector3, mode: int) -> void:
+	var r := 2.5 if mode == 1 else 3.1
+	var deep := _r(20.0, 28.0)
+	var f := _flat(b - a).normalized()
+	var s := Vector3(-f.z, 0, f.x) * (0.0 if mode == 1 else 2.3)      # due file: nessuna cengia lungo le pareti
+	for t: float in [0.33, 0.67]:
+		for k: float in ([0.0] if mode == 1 else [-1.0, 1.0]):
+			var p := a.lerp(b, t) + s * k
+			c.prims.append([p + Vector3.UP * 0.5, Vector3(p.x, a.y - deep + r, p.z), r, r * 1.05, 0.0, 0.0, true, true])
+	c.gaps.append((a + b) * 0.5)
+	c.rims.append([a, f]); c.rims.append([b, -f])
+	if _rng.randf() < 0.6: c.caches.append(Vector3(a.x + b.x, 0.0, a.z + b.z) * 0.5 + Vector3.UP * (a.y - deep + 2.0))      # chi scende trova qualcosa
+
+## Un tratto fra due salti. I fiumi e i rivoli si fermano sull'orlo.
+func _run(c: Dictionary, pts: PackedVector3Array, mode: int, first: bool, last: bool) -> void:
+	_tube(c, pts, mode)
+	c.runs.append([pts.duplicate(), first, last])
+
+## Pozzo con cenge a portata di corda e saletta sul fondo. Restituisce il punto di uscita in basso.
+func _well(c: Dictionary, lip: Vector3, dep: float, r: float, d: Vector3) -> Vector3:
+	var big := r > 12.0
+	var top := lip + d * r * 0.95
+	var bot := top + Vector3.DOWN * dep + Vector3(_r(-1, 1), 0, _r(-1, 1)) * dep * 0.07
+	var r1 := r * _r(0.85, 1.2)
+	c.prims.append([lip, top, 2.7, 2.7, 0.5, 0.0])
+	c.prims.append([top, bot, r, r1, 0.0, 0.0])
+	var y := _r(16, 26)
+	var ang := atan2(d.z, d.x) + PI + _r(0.8, 2.0)
+	while y < dep - 8.0:
+		var ax := top.lerp(bot, y / dep)
+		var rr := lerpf(r, r1, y / dep)
+		var w := rr * 0.42 + 1.3
+		c.solids.append([ax + _dir(ang) * rr * 1.02, Vector3(w, 1.2, w), 0.0])
+		if _rng.randf() < 0.15: c.caches.append(ax + _dir(ang) * rr * 0.8 + Vector3.UP * 2.5)
+		if big and _rng.randf() < 0.45:
+			c.solids.append([ax + Vector3.DOWN * 6.0, Vector3(rr * 1.5, _r(1.2, 2.0), _r(1.6, 3.0)), _r(0, PI)])
+		y += _r(17, 28)
+		ang += _r(1.4, 3.4)
+	var hr := maxf(r * 1.1, 5.5) if big or r < 4.0 else _r(7.5, 11)
+	var hc := bot + Vector3.DOWN * hr * 0.3
+	c.prims.append([hc - d * hr * 0.2, hc + d * hr * 0.4, hr, hr * 0.85, 0.42, 0.0])
+	if _rng.randf() < 0.3: c.caches.append(hc)
+	c.pts.append_array([lip, top, bot])
+	return Vector3(hc.x, hc.y - hr * 0.42 + 1.45, hc.z)
+
+func _connect(ia: int, ib: int, kind: String, safe: bool) -> bool:
+	if ia == ib: return false
+	var best := {}
+	var bh := 1 << 30
+	for t in (32 if safe else 22):
+		var c := _candidate(ia, ib, kind, safe, t)
+		if c.is_empty(): continue
+		var h := _self_hits(c.prims)
+		if h < bh: h += _hits(c.prims, ia, ib, bh)
+		if h < bh: bh = h; best = c
+		if h == 0: break
+	if best.is_empty() or (bh > 0 and not safe):
+		return false
+	for q in best.prims:
+		if q.size() > 6: _shaft[_pa.size()] = true
+		_prim(q[0], q[1], q[2], q[3], q[4], q[5])
+		var m := maxi(1, int(ceil(q[0].distance_to(q[1]) / 7.0)))
+		for s in m + 1:
+			_occupy(q[0].lerp(q[1], float(s) / m), lerpf(q[2], q[3], float(s) / m) * 1.3, -2 - links.size())
+	for s in best.solids: _solid(s[0], s[1], s[2])
+	for p in best.caches: _cache(p)
+	halls[ia].ports.append(best.ha)
+	halls[ib].ports.append(best.hb)
+	if best.has("heap"): heaps.append(best.heap)
+	links.append({"a": ia, "b": ib, "kind": kind, "safe": safe, "hidden": best.hidden, "pts": best.pts, "climb": best.climb, "drops": best.drops, "gaps": best.gaps})
+	_rims(best.edges, best.rims)
+	if kind == "fiume":
+		for r in best.runs: _add_river(r[0], 1.9, true, r[1], r[2])
+		falls.append_array(best.falls)
+	elif kind == "galleria" and best.climb == 0.0 and _rng.randf() < Bal.BROOKS:
+		for r in best.runs: _add_river(r[0], 0.8, false, r[1], r[2])
+	return true
+
+func _candidate(ia: int, ib: int, kind: String, safe: bool, tries: int) -> Dictionary:
+	var A: Dictionary = halls[ia]
+	var B: Dictionary = halls[ib]
+	var c := {"prims": [], "solids": [], "caches": [], "pts": PackedVector3Array(), "climb": 0.0, "hidden": false, "edges": [], "falls": [], "runs": [], "drops": 0, "gaps": [], "rims": []}
+	var to := _flat(B.pos - A.pos)
+	var want := atan2(to.z, to.x) if to.length() > 1.0 else _r(0, TAU)
+	var wob := minf(0.25 + tries * 0.15, 2.6)
+	var ha := _port(ia, want + _r(-wob, wob))
+	var hb := _port(ib, want + PI + _r(-wob, wob))
+	c.ha = ha; c.hb = hb
+	var da := _dir(ha)
+	var db := _dir(hb)
+	var fa := Vector3(A.pos.x, A.floor + 1.45, A.pos.z)
+	var fb := Vector3(B.pos.x, B.floor + 1.45, B.pos.z)
+	var mode := 1 if kind == "strettoia" else (2 if kind == "fiume" else 0)
+	# le scorciatoie si nascondono: in alto sulla parete, o dietro un cumulo di rifiuti
+	if not safe and ia > 0 and kind != "fiume" and _rng.randf() < Bal.HIDDEN:
+		c.hidden = true
+		if _rng.randf() < 0.55:
+			fa.y += _r(4.5, 8.0)
+			c.solids.append([fa + da * A.r * 1.0 + Vector3.DOWN * 2.3, Vector3(3.2, 0.9, 3.2), 0.0])
+		else:
+			c.heap = fa + da * A.r * 0.92
+	var a0: Vector3 = fa + da * A.r * (0.72 if c.hidden else 0.55)
+	var a1: Vector3 = fa + da * (A.r * 1.4 + 3.0)
+	var b1: Vector3 = fb + db * (B.r * 1.4 + 3.0)
+	var b0: Vector3 = fb + db * B.r * 0.55
+	var small := 1.65 if c.hidden or mode == 1 else (2.3 if mode == 2 else 2.9)
+	c.prims.append([a0, a1, small, small, 0.5, 0.0])
+	c.pts.append(a0)
+	match kind:
+		"pozzo", "abisso", "camino":
+			var r := _r(4.5, 8.5) if kind == "pozzo" else (_r(14, 19) if kind == "abisso" else _r(2.7, 3.6))
+			var gap_h := _flat(b1 - a1).length()
+			var u := _r(0.2, 0.7)
+			var side := to.normalized().rotated(Vector3.UP, PI / 2) if to.length() > 1.0 else da
+			var lip: Vector3 = a1.lerp(b1, u) + side * _r(-1, 1) * (15.0 + tries * 6.0)
+			if _flat(lip - a1).length() < 12.0: lip = a1 + da * 14.0
+			var walk1 := _flat(lip - a1).length()
+			lip.y = a1.y - walk1 * _r(0.04, 0.12)
+			var d := _flat(b1 - lip).normalized()
+			if d.length() < 0.5: d = da
+			var rest := maxf(_flat(b1 - lip).length() - r * 2.0, 10.0)
+			var dep: float = lip.y - b1.y - rest * _r(0.04, 0.12)
+			if kind == "camino": dep = _r(15, 34)
+			if dep < 15.0 or gap_h < 8.0: return {}
+			_tube(c, _curve(a1, da, lip, -d, SAFE_SLOPE))
+			var ex := _well(c, lip, dep, r, d)
+			var ed := ex + d * maxf(r, 6.0) * 1.7
+			_tube(c, PackedVector3Array([ex, ed]))
+			_descend(c, ed, d, b1, db, 0, false)
+			c.drops += 1
+		"strettoia":
+			_descend(c, a1, da, b1, db, 1, false)
+		"fiume":
+			_descend(c, a1, da, b1, db, 2, false)
+		_:
+			_descend(c, a1, da, b1, db, 0, tries < 20 and _rng.randf() < Bal.SAFE_CLIMBS)
+	c.prims.append([b1, b0, 2.9 if mode == 0 else small, 2.9 if mode == 0 else small, 0.5, 0.0])
+	c.pts.append(b0)
+	return c
+
+func _branch(i: int) -> void:
+	var H: Dictionary = halls[i]
+	var h := _port(i, _r(0, TAU))
+	var f := Vector3(H.pos.x, H.floor + 1.3, H.pos.z)
+	var p: Vector3 = f + _dir(h) * H.r * 0.6
+	var pr := []
+	var a := h
+	for k in _rng.randi_range(1, 3):
+		var l: float = _r(9, 17) + (H.r * 0.9 if k == 0 else 0.0)
+		var q: Vector3 = p + _dir(a) * l + Vector3.UP * (0.0 if k == 0 else l * _r(-0.35, 0.3))
+		pr.append([p, q, _r(1.9, 3.0), _r(1.9, 3.0), 0.5, 0.0])
+		p = q
+		a += _r(-0.8, 0.8)
+	var e: Vector3 = p + _dir(a) * 3.0
+	pr.append([p, e, 4.2, 3.4, 0.45, 0.0])
+	if _hits(pr, i, i, 0) > 0: return
+	for q in pr:
+		_prim(q[0], q[1], q[2], q[3], q[4], q[5])
+		_occupy(q[0], q[2] * 1.3); _occupy(q[1], q[3] * 1.3)
+	H.ports.append(h)
+	_cache(e, true)
+
+## Sale di ogni misura infilate nelle gallerie, cosi' i tunnel restano brevi. Il pavimento della sala e' lo stesso
+## piano inclinato della galleria (te >= 100: non si ferma alle estremita'), quindi non nascono gradini.
+func _rooms() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "sale"])
+	for li in links.size():
+		var l: Dictionary = links[li]
+		if l.kind == "fiume" or l.kind == "strettoia": continue
+		var pts: PackedVector3Array = l.pts
+		var acc := PackedFloat32Array([0.0])
+		for i in range(1, pts.size()): acc.append(acc[i - 1] + pts[i].distance_to(pts[i - 1]))
+		var total := acc[acc.size() - 1]
+		var from: float = halls[l.a].r * 0.9          # fin qui si e' ancora nella hall di partenza
+		var end: float = total - halls[l.b].r * 0.9
+		var s := from + g.randf_range(Bal.TUNNEL.x, Bal.TUNNEL.y)
+		while s < end - Bal.TUNNEL.x:
+			var x := g.randf()
+			var r := g.randf_range(5.5, 7.5) if x < Bal.ROOMS.x else (g.randf_range(7.5, 11.5) if x < Bal.ROOMS.y else g.randf_range(11.5, 18.0))
+			var fl := g.randf_range(0.2, 0.5)
+			var long := g.randf_range(0.15, 0.75)
+			var off := g.randf_range(-0.35, 0.35)
+			var te := g.randf_range(0.7, 1.4) if g.randf() < 0.4 else 0.0
+			if l.safe: te = 0.0      # i gradoni si sommerebbero alla pendenza
+			var done := false
+			while r > 4.8 and not done:
+				done = _room(li, acc, s + r * 0.6, r, long, fl, off, te, g)
+				if not done: r *= 0.78
+			s += (r * (1.6 + long) if done else 4.0) + (g.randf_range(Bal.TUNNEL.x, Bal.TUNNEL.y) if done else 0.0)
+
+static func _along(pts: PackedVector3Array, acc: PackedFloat32Array, s: float) -> Vector3:
+	var i := 1
+	while i < acc.size() - 1 and acc[i] < s: i += 1
+	return pts[i - 1].lerp(pts[i], clampf((s - acc[i - 1]) / maxf(acc[i] - acc[i - 1], 0.001), 0.0, 1.0))
+
+func _room(li: int, acc: PackedFloat32Array, s: float, r: float, long: float, fl: float, off: float, te: float, g: RandomNumberGenerator) -> bool:
+	var l: Dictionary = links[li]
+	var pts: PackedVector3Array = l.pts
+	var h := r * long
+	if s - h < 0.0 or s + h > acc[acc.size() - 1]: return false
+	var a := _along(pts, acc, s - h)
+	var b := _along(pts, acc, s + h)
+	# dove la via e' ripida (pozzi, gradoni) o curva stretta il pavimento non combacerebbe
+	var flat := _flat(b - a).length()
+	if flat < h * 1.7 or absf(b.y - a.y) > flat * 0.75: return false
+	var slope := (b.y - a.y) / flat
+	var fwd := _flat(b - a) / flat
+	for k: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		var q := _along(pts, acc, clampf(s + k * (h + r), 0.0, acc[acc.size() - 1]))
+		if absf(a.y + (q - a).dot(fwd) * slope - q.y) > (0.45 if l.safe else 0.9): return false
+	var side := Vector3(-fwd.z, 0, fwd.x) * off * r
+	var up := Vector3.UP * (r * fl - 1.45)
+	var A := a + side + up
+	var B := b + side + up
+	var mid := (A + B) * 0.5
+	var R := r * 1.3 + 2.0
+	for q: Vector3 in l.get("gaps", []):      # una sala sopra una voragine offrirebbe un giro a piedi
+		if q.distance_to(mid) < h + R + 9.0: return false
+	# la propria galleria qui dentro va bene, un altro suo giro no
+	for i in pts.size():
+		if absf(acc[i] - s) > h + R + 5.0 and pts[i].distance_to(mid) < h + R + 4.0: return false
+	for c: Vector3 in [A, mid, B]:
+		var ca := _bcell(c - Vector3.ONE * R)
+		var cb := _bcell(c + Vector3.ONE * R)
+		for x in range(ca.x, cb.x + 1):
+			for y in range(ca.y, cb.y + 1):
+				for z in range(ca.z, cb.z + 1):
+					for e in _busy.get(Vector3i(x, y, z), []):
+						if e[2] != -2 - li and c.distance_to(e[0]) < R + e[1]: return false
+	_prim(A, B, r, r * g.randf_range(0.85, 1.0) if absf(slope) < 0.05 else r, fl, 100.0 + te)
+	for c: Vector3 in [A, mid, B]: _occupy(c, r * 1.3, -2 - li)
+	if r > 7.0:      # colonne: quelle sulla via le toglie _clear_passages
+		for k in g.randi_range(0, 3):
+			_solid(mid + _dir(g.randf() * TAU) * r * g.randf_range(0.5, 0.85), Vector3(g.randf_range(1.0, 2.4), r * 1.7, g.randf_range(1.0, 2.4)), g.randf() * PI)
+	var fy := (a.y + b.y) * 0.5 - 1.45
+	rooms.append({"pos": Vector3(mid.x, fy + r * 0.42, mid.z), "floor": fy, "r": r, "link": li, "band": halls[l.a].band, "h": g.randf() * TAU, "fwd": fwd, "slope": slope, "lake": false})
+	if r > 6.5 and g.randf() < Bal.ROOM_CACHE: _cache(Vector3(mid.x, fy + 1.5, mid.z) + side.normalized() * r * 0.6)
+	return true
+
+# ----- buchi e nicchie
+
+var _shaft := {}                  ## primitive verticali da tenere sgombre
+var marks := {}                   ## cella -> [[punto vicino al pavimento, 1 = orlo di un buco, 2 = nicchia da scalare]]
+var _spot_grid := {}              ## cella da 64 m -> hall e sale
+
+func _mark(p: Vector3, kind: int) -> void:
+	var k := cell(p)
+	if not marks.has(k): marks[k] = []
+	marks[k].append([p, kind])
+
+func _file(X: Dictionary) -> void:
+	var k := Vector3i((X.pos / 64.0).floor())
+	if not _spot_grid.has(k): _spot_grid[k] = []
+	_spot_grid[k].append(X)
+
+func _floor_at(X: Dictionary, p: Vector3) -> float:
+	if not X.has("fwd"): return X.floor
+	return X.floor + (p - X.pos).dot(X.fwd) * float(X.slope)
+
+## I collegamenti che passano per una hall o sala.
+func _through(X: Dictionary, hi: int) -> Array:
+	var out := []
+	if X.has("link"):      # la sua galleria e quelle che partono dalle stesse hall
+		var me: Dictionary = links[X.link]
+		for l in links:
+			if l.a == me.a or l.b == me.b or l.a == me.b or l.b == me.a: out.append(l.pts)
+		return out
+	for l in links:
+		if l.a == hi or l.b == hi: out.append(l.pts)
+	return out
+
+static func _way_off(p: Vector3, ways: Array) -> float:
+	var d := 1e9
+	for w: PackedVector3Array in ways:
+		for i in range(1, w.size()):
+			if absf(w[i].x - p.x) > 45.0 or absf(w[i].z - p.z) > 45.0: continue
+			d = minf(d, Geometry3D.get_closest_point_to_segment(p, w[i - 1], w[i]).distance_to(p))
+	return d
+
+## Vero se una sfera non tocca nulla, a parte cio' che sta dentro le sale indicate.
+func _free(p: Vector3, R: float, homes: Array) -> bool:
+	var a := _bcell(p - Vector3.ONE * R)
+	var b := _bcell(p + Vector3.ONE * R)
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			for z in range(a.z, b.z + 1):
+				for e in _busy.get(Vector3i(x, y, z), []):
+					if p.distance_to(e[0]) >= R + e[1]: continue
+					var mine := false
+					for H in homes: mine = mine or e[0].distance_to(H.pos) < H.r * 1.7 + 2.0
+					if not mine: return false
+	return true
+
+## Buchi a strapiombo nel pavimento: scendono dritti in una sala nuova, che puo' bucarsi ancora
+## e alla fine ritrova la rete con una breve galleria. Sono la via veloce, per chi ha picchetti e corda.
+func _holes() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "buchi"])
+	var all: Array[Dictionary] = halls + rooms
+	for X in all: _file(X)
+	for i in range(1, all.size()):
+		var X := all[i]
+		if i == halls.size() - 1 or X.lake or X.r < 7.0: continue
+		var odds: float = Bal.HOLES.x if i < halls.size() else (Bal.HOLES.y if links[X.link].safe else Bal.HOLES.z)
+		if g.randf() > odds: continue
+		for t in 9:
+			if _hole(X, i, g): break
+
+func _hole(first: Dictionary, hi: int, g: RandomNumberGenerator) -> bool:
+	var X := first
+	var ways := _through(X, hi)
+	var chain := []
+	for k in 3:
+		var got := {}
+		for t in 10:
+			var hr := g.randf_range(1.9, 3.1)
+			var p: Vector3 = X.pos + _dir(g.randf() * TAU) * X.r * g.randf_range(0.25, 0.65)
+			p.y = _floor_at(X, p)
+			var dep := g.randf_range(Bal.HOLE_DROP.x, Bal.HOLE_DROP.y)
+			var zr := g.randf_range(5.5, 12.0)
+			if _way_off(p + Vector3.UP * 1.45, ways) < hr + 3.4: continue
+			var o := _dir(g.randf() * TAU) * zr * 0.4
+			var Z := {"pos": Vector3(p.x + o.x, p.y - dep + zr * 0.42, p.z + o.z), "floor": p.y - dep, "r": zr, "band": X.band, "h": g.randf() * TAU, "lake": false, "link": links.size()}
+			if not _free(Z.pos, zr * 1.3 + 2.5, []): continue
+			var ok := true
+			var y := 5.0
+			while ok and y < dep - zr:
+				ok = _free(p + Vector3.DOWN * y, hr * 1.3 + 2.0, [X])
+				y += 5.0
+			if ok: got = {"p": p, "r": hr, "Z": Z}; break
+		if got.is_empty(): return false
+		chain.append(got)
+		X = got.Z
+		ways = [PackedVector3Array([got.p + Vector3.UP * 3.0, got.p + Vector3.DOWN * 40.0])]      # il prossimo buco non sotto questo
+		if (k > 0 or g.randf() < 0.6) and _hole_exit(chain, first, hi): return true
+	return false
+
+func _hole_exit(chain: Array, first: Dictionary, hi: int) -> bool:
+	var Z: Dictionary = chain[-1].Z
+	var near := []
+	var c := Vector3i((Z.pos / 64.0).floor())
+	for x in range(-2, 3):
+		for y in range(-1, 2):
+			for z in range(-2, 3):
+				for W in _spot_grid.get(c + Vector3i(x, y, z), []):
+					var d: float = _flat(W.pos - Z.pos).length() - W.r - Z.r
+					if d < 9.0 or d > 105.0 or W.lake or first.floor - W.floor < 14.0: continue
+					var dy: float = Z.floor - W.floor
+					if dy > d * 0.1 + Bal.LEDGE_DROP.y or dy < -4.0: continue
+					near.append([d, W])
+	near.sort_custom(func(u, v): return u[0] < v[0])
+	for i in mini(7, near.size()):
+		var W: Dictionary = near[i][1]
+		var da := _flat(W.pos - Z.pos).normalized()
+		var a0: Vector3 = Vector3(Z.pos.x, Z.floor + 1.45, Z.pos.z) + da * Z.r * 0.5
+		var a1: Vector3 = Vector3(Z.pos.x, Z.floor + 1.45, Z.pos.z) + da * (Z.r * 1.1 + 2.0)
+		var b1: Vector3 = W.pos - da * (W.r * 1.1 + 2.0)
+		b1.y = _floor_at(W, b1) + 1.45
+		var b0: Vector3 = W.pos - da * W.r * 0.5
+		b0.y = _floor_at(W, b0) + 1.45
+		var t := {"prims": [[a0, a1, 2.9, 2.9, 0.5, 0.0]], "pts": PackedVector3Array([a0]), "climb": 0.0, "caches": [], "edges": [], "falls": [], "runs": [], "drops": 0, "gaps": [], "rims": []}
+		_descend(t, a1, da, b1, -da, 0, false)
+		t.prims.append([b1, b0, 2.9, 2.9, 0.5, 0.0])
+		t.pts.append(b0)
+		var ok := true
+		for q in t.prims:
+			for s: float in [0.0, 0.5, 1.0]:
+				var p: Vector3 = q[0].lerp(q[1], s)
+				ok = ok and _free(p, lerpf(q[2], q[3], s) * 1.3 + 2.0, [W])
+			if not ok: break
+		if not ok: continue
+		_dig(chain, t, W, hi)
+		return true
+	return false
+
+func _dig(chain: Array, t: Dictionary, W: Dictionary, hi: int) -> void:
+	var li := links.size()
+	var tag := -2 - li
+	var pts := PackedVector3Array()
+	for h in chain:
+		var Z: Dictionary = h.Z
+		var top: Vector3 = h.p + Vector3.UP * 1.2
+		var bot := Vector3(h.p.x, Z.floor + 2.5, h.p.z)
+		_shaft[_pa.size()] = true
+		_prim(top, bot, h.r, h.r * 1.1)
+		for i in int((top.y - bot.y) / 5.0): _occupy(top + Vector3.DOWN * i * 5.0, h.r * 1.3, tag)
+		var d: Vector3 = _dir(Z.h) * Z.r * 0.25
+		_prim(Z.pos - d, Z.pos + d, Z.r, Z.r * 0.93, 0.42)
+		_occupy(Z.pos, Z.r * 1.4, tag)
+		rooms.append(Z)
+		_file(Z)
+		pts.append(top)
+		pts.append(bot)
+		for i in 7: _mark(h.p + _dir(TAU * i / 7.0) * (h.r + 0.7) + Vector3.UP * 1.2, 1)
+	for q in t.prims:
+		if q.size() > 6: _shaft[_pa.size()] = true
+		_prim(q[0], q[1], q[2], q[3], q[4], q[5])
+		for s in maxi(1, ceili(q[0].distance_to(q[1]) / 10.0)): _occupy(q[0].move_toward(q[1], 5.0 + s * 10.0), maxf(q[2], q[3]) * 1.3 + 1.0, tag)
+	for c in t.caches: _cache(c)
+	_rims(t.edges, t.rims)
+	pts.append_array(t.pts)
+	var from: int = hi if hi < halls.size() else links[rooms[hi - halls.size()].link].a
+	var to: int = links[W.link].b if W.has("link") else halls.find(W)
+	links.append({"a": from, "b": to, "kind": "buco", "safe": false, "hidden": false, "pts": pts, "climb": 0.0, "drops": chain.size() + t.drops, "gaps": t.gaps})
+
+## Nicchie in alto sulle pareti: si raggiungono solo scalando e non portano piu' in basso.
+## Spesso nascondono risorse buone; alcune proseguono in un camino verso una seconda nicchia, sempre ricca.
+var niches: Array[Dictionary] = []
+func _niches() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "nicchie"])
+	var all: Array[Dictionary] = halls + rooms
+	for i in range(1, all.size()):
+		var X := all[i]
+		if i == halls.size() - 1 or X.r < 6.5: continue
+		if g.randf() > (Bal.NICHES.x if i < halls.size() else Bal.NICHES.y): continue
+		var ways := _through(X, i)
+		for t in 6:
+			var hgt: float = maxf(5.0, X.r * g.randf_range(0.6, 0.98))
+			var dy: float = hgt - X.r * 0.42
+			var hz := sqrt(maxf(X.r * X.r - dy * dy, 1.0))
+			var d := _dir(g.randf() * TAU)
+			var r := g.randf_range(2.8, 4.6)
+			var fy: float = X.floor + hgt
+			var c := Vector3(X.pos.x, fy + r * 0.42, X.pos.z) + d * (hz * 1.12 + r * 0.6 + 2.5)
+			if not _free(c, r * 1.3 + 2.0, [X]) or _way_off(c, ways) < r * 1.3 + 6.0: continue
+			var lip := Vector3(X.pos.x, fy + 1.0, X.pos.z) + d * hz
+			_prim(lip - d * hz * 0.25, Vector3(c.x, fy + 1.0, c.z), 2.0, 2.0, 0.5)
+			_prim(c, c + d, r, r * 0.9, 0.42)
+			_occupy(c, r * 1.4, -1)
+			_solid(lip + Vector3.DOWN * 2.0, Vector3(2.4, 0.8, 2.4), 0.0)
+			for s: float in [-1.0, 0.0, 1.0]: _mark(Vector3(lip.x, fy + 1.0, lip.z) + d * 1.6 + Vector3(-d.z, 0, d.x) * s, 2)
+			var end := c + d * r * 0.4
+			var up := g.randf_range(9.0, 15.0)
+			var c2 := c + d * (r + 1.0) + Vector3.UP * (up + 2.0)
+			var more := g.randf() < 0.35 and _free(c2, 6.0, [X]) and _free(c + Vector3.UP * up * 0.6, 4.0, [X])
+			if more:
+				_shaft[_pa.size()] = true
+				_prim(c, c + Vector3.UP * up, 1.9, 1.8)
+				_prim(c + Vector3.UP * up, c2, 2.0, 2.0, 0.5)
+				_prim(c2, c2 + d * 2.0, 3.4, 3.0, 0.42)
+				_occupy(c2, 5.0, -1)
+				_occupy(c + Vector3.UP * up * 0.5, 4.0, -1)
+				end = c2 + d * 1.5
+			if more or g.randf() < Bal.TREASURE: _treasure(end, more, g)
+			elif g.randf() < 0.5: _cache(end)
+			niches.append({"pos": end, "lip": lip, "h": hgt + (up if more else 0.0), "from": X.pos})
+			break
+
+func _treasure(p: Vector3, best: bool, g: RandomNumberGenerator) -> void:
+	var it := {"bullets": g.randi_range(16, 36), "shells": g.randi_range(6, 14), "battery": 1, "piton": g.randi_range(3, 6)}
+	if g.randf() < 0.6: it["bandage"] = g.randi_range(1, 2)
+	if g.randf() < 0.5: it["ration"] = 1
+	if g.randf() < 0.35: it["rope"] = 1
+	var lt := []
+	for i in g.randi_range(2, 3) + int(best): lt.append(g.randi_range(0, Bal.LOOT.size() - 1))
+	caches.append({"pos": p, "kind": "crate", "items": it, "loot": lt, "yaw": g.randf() * TAU, "rich": true})
+
+## Il percorso a piedi piu' corto dal bivacco alla botola, usando solo discese sicure.
+func _route() -> void:
+	var dist := {0: 0.0}
+	var from := {}
+	for i in halls.size():      # le hall sono in ordine di fascia e le discese sicure scendono sempre
+		if not dist.has(i): continue
+		for l in links:
+			if not l.safe or l.a != i: continue
+			var d: float = dist[i] + length_of(l.pts)
+			if d < dist.get(l.b, 1e9): dist[l.b] = d; from[l.b] = l
+	var k := halls.size() - 1
+	var seq := []
+	while k != 0 and from.has(k):
+		seq.push_front(from[k]); k = from[k].a
+	path = PackedVector3Array([start_pos])
+	for l in seq: path.append_array(l.pts)
+	path.append(exit_pos)
+
+static func length_of(p: PackedVector3Array) -> float:
+	var t := 0.0
+	for i in range(1, p.size()): t += p[i].distance_to(p[i - 1])
+	return t
+
+# ------------------------------------------------------------------- acqua
+
+## Fiumi: punti ogni 2 m lungo l'asse. push = corrente che trascina verso valle.
+func _add_river(pts: PackedVector3Array, w: float, push: bool, first: bool, last: bool) -> void:
+	if pts.size() < 2: return
+	# si ferma poco oltre gli imbocchi: nelle hall il pavimento e' troppo mosso per un nastro
+	pts = pts.duplicate()
+	if first: pts[0] = pts[1].lerp(pts[0], 0.35)
+	if last: pts[pts.size() - 1] = pts[pts.size() - 2].lerp(pts[pts.size() - 1], 0.35)
+	var out := PackedVector3Array([pts[0]])
+	for i in range(1, pts.size()):
+		var n := maxi(1, int(round(pts[i].distance_to(pts[i - 1]) / 2.0)))
+		for k in range(1, n + 1): out.append(pts[i - 1].lerp(pts[i], float(k) / n))
+	rivers.append({"pts": out, "w": w, "push": push, "edge": not last})
+
+## Livello dei laghi: appena sotto il punto piu' basso della riva, cosi' l'acqua non trabocca mai.
+func _fill_lakes() -> void:
+	for H in halls:
+		if not H.lake: continue
+		var c: Vector3 = Vector3(H.pos.x, H.floor + 1.5, H.pos.z) + _dir(H.h) * H.r * 0.1
+		var bed := drop(c, 8.0).y
+		var best := {}
+		for f: float in [0.8, 0.7, 0.6, 0.5, 0.4]:
+			var rr: float = H.r * f
+			var low := 1e9
+			for k in 20:
+				var q: Vector3 = c + _dir(TAU * k / 20.0) * rr
+				if sdf(q) > -0.2: continue
+				low = minf(low, drop(q, 8.0).y)
+			if low < 1e8 and low - 0.12 - bed > best.get("dep", 0.45):
+				best = {"dep": low - 0.12 - bed, "y": low - 0.12, "r": rr}
+		if best.is_empty(): continue
+		var lk := {"pos": Vector3(c.x, best.y, c.z), "r": best.r, "fall": PackedVector3Array()}
+		lakes.append(lk)
+		if H.has("spring"):
+			# la cascata parte dal labbro del cunicolo da cui esce l'acqua
+			var sp: Array = H.spring
+			for k in 60:
+				var q: Vector3 = sp[1].lerp(sp[0], k / 59.0)
+				if sdf(q) > -0.3: continue
+				var fl := drop(q, 14.0)
+				if q.y - fl.y > 2.6:
+					lk.fall = PackedVector3Array([sp[1].lerp(q, 0.2) + Vector3.DOWN * 0.7, q + Vector3.DOWN * 0.6, Vector3(q.x, minf(fl.y, best.y), q.z) + _flat(q - sp[1]).normalized() * 0.7])
+					break
+
+## Cunicoli in alto da cui l'acqua cade nei laghi: troppo stretti e ripidi per passarci.
+func _springs() -> void:
+	for i in halls.size():
+		var H: Dictionary = halls[i]
+		if not H.lake or _rng.randf() > 0.6: continue
+		var h := _port(i, _r(0, TAU), 0.5)
+		var c := Vector3(H.pos.x, H.floor + _r(6.0, 8.5), H.pos.z)
+		var a: Vector3 = c + _dir(h) * H.r * 0.6
+		var b: Vector3 = c + _dir(h) * (H.r * 1.5 + 3.0) + Vector3.UP * 2.0
+		if _hits([[a, b, 1.3, 1.3]], i, i, 0) > 0: continue
+		_prim(a, b, 1.3, 1.1, 0.0)
+		H.spring = [a, b]
+
+func _index_water() -> void:
+	for f in falls:      # le cascate dei fiumi: dalla superficie sull'orlo al fondo del salto
+		f[0] = drop(f[0], 3.0) + Vector3.UP * 0.32
+		f[1] = Vector3(f[0].x, f[0].y, f[0].z) + _flat(f[1] - f[0]) * 0.25
+		f[2] = drop(f[2] + Vector3.UP * 2.0, 8.0)
+	for i in rivers.size():
+		var p: PackedVector3Array = rivers[i].pts
+		for j in p.size() - 1:
+			var a := cell(p[j] - Vector3(2.5, 3, 2.5))
+			var b := cell(p[j] + Vector3(2.5, 3, 2.5))
+			for x in range(a.x, b.x + 1):
+				for y in range(a.y, b.y + 1):
+					for z in range(a.z, b.z + 1):
+						var k := Vector3i(x, y, z)
+						if not _iw.has(k): _iw[k] = PackedInt32Array()
+						_iw[k].append(i << 16 | j)
+
+func river_points(k: Vector3i) -> PackedInt32Array:
+	return _iw.get(k, _none)
+
+## Superficie del fiume nel punto j: il pavimento vero, appena smussato.
+func river_y(i: int, j: int) -> float:
+	var p: PackedVector3Array = rivers[i].pts
+	var s := 0.0
+	for o in [-1, 0, 1]:
+		s += drop(p[clampi(j + o, 0, p.size() - 1)], 3.0).y
+	return s / 3.0 + (0.32 if rivers[i].push else 0.10)
+
+## Acqua nel punto p (i piedi): x = profondita' sopra i piedi, yzw = corrente.
+func water_at(p: Vector3) -> Vector4:
+	for l in lakes:
+		if p.y < l.pos.y and p.y > l.pos.y - 5.0 and Vector2(p.x - l.pos.x, p.z - l.pos.z).length() < l.r:
+			return Vector4(l.pos.y - p.y, 0, 0, 0)
+	var bd := 1e9
+	var bk := -1
+	for k in river_points(cell(p)):
+		var d: float = rivers[k >> 16].pts[k & 0xffff].distance_squared_to(p)
+		if d < bd: bd = d; bk = k
+	if bk < 0: return Vector4.ZERO
+	var R: Dictionary = rivers[bk >> 16]
+	var j := bk & 0xffff
+	var q: Vector3 = R.pts[j]
+	if _flat(p - q).length() > R.w + 0.6 or absf(p.y - q.y + 1.2) > 1.2: return Vector4.ZERO
+	if not R.push: return Vector4(0.1, 0, 0, 0)
+	var f: Vector3 = (R.pts[j + 1] - q).normalized() * Bal.RIVER_PUSH
+	if R.edge: f *= clampf((R.pts.size() - 6 - j) / 5.0, 0.0, 1.0)      # prima di un salto la corrente si calma: non butta di sotto
+	return Vector4(0.4, f.x, f.y, f.z)
+
+## Quanto si sente l'acqua da qui: 0..1.
+func water_near(p: Vector3) -> float:
+	var v := 0.0
+	for l in lakes:
+		if not l.fall.is_empty():
+			v = maxf(v, 1.0 - l.fall[2].distance_to(p) / 34.0)
+	for k in river_points(cell(p)):
+		v = maxf(v, 0.75 if rivers[k >> 16].push else 0.3)
+	return clampf(v, 0.0, 1.0)
+
+func _cache(p: Vector3, rich := false) -> void:
+	var it := {"piton": _rng.randi_range(2, 5)}
+	if _rng.randf() < 0.3: it["rope"] = 1
+	if _rng.randf() < 0.12: it["ladder"] = 1
+	if _rng.randf() < 0.4: it["ration"] = 1
+	if _rng.randf() < 0.3: it["bandage"] = 1
+	if _rng.randf() < 0.45: it["battery"] = 1
+	var lt := []
+	for i in (_rng.randi_range(1, 3) if rich else (1 if _rng.randf() < 0.5 else 0)):
+		lt.append(_rng.randi_range(0, Bal.LOOT.size() - 1))
+	caches.append({"pos": p, "kind": "corpse" if _rng.randf() < 0.6 else "crate", "items": it, "loot": lt, "yaw": _r(0, TAU)})
+
+# --------------------------------------------------------- rocce e crateri
+
+## Rocce sporgenti, crateri e buchi. RNG separato e ultimo passo: la rete non cambia.
+## Restano lontani dai collegamenti, cosi' nessuna discesa viene chiusa o interrotta.
+func _rubble() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "rocce"])
+	var keep := PackedVector3Array([start_pos, exit_pos])
+	for c in caches: keep.append(c.pos)
+	for r in rests: keep.append(r.pos)
+	keep.append_array(braziers)
+	keep.append_array(heaps)
+	for n in niches: keep.append(n.lip)
+	var wide: Array[Dictionary] = halls + rooms      # indice oltre le hall: sala di galleria
+	# tratti dei collegamenti per cella: cercarli tutti per ogni sala costava due terzi della generazione
+	var grid := {}
+	var count := 0
+	for l in links:
+		var pts: PackedVector3Array = l.pts
+		for i in range(1, pts.size()):
+			var lo := _bcell(pts[i - 1].min(pts[i]))
+			var up := _bcell(pts[i - 1].max(pts[i]))
+			count += 1
+			for x in range(lo.x, up.x + 1):
+				for y in range(lo.y, up.y + 1):
+					for z in range(lo.z, up.z + 1):
+						var k := Vector3i(x, y, z)
+						if not grid.has(k): grid[k] = []
+						grid[k].append([pts[i - 1], pts[i], count])
+	for hi in wide.size():
+		var H: Dictionary = wide[hi]
+		var hr: float = H.r
+		var hp: Vector3 = H.pos
+		var segs := []
+		var reach := Vector3.ONE * (hr * 1.6 + 14.0)
+		var ca := _bcell(hp - reach)
+		var cb := _bcell(hp + reach)
+		var seen := {}
+		for x in range(ca.x, cb.x + 1):
+			for y in range(ca.y, cb.y + 1):
+				for z in range(ca.z, cb.z + 1):
+					for e in grid.get(Vector3i(x, y, z), []):
+						if seen.has(e[2]): continue
+						seen[e[2]] = true
+						if Geometry3D.get_closest_point_to_segment(hp, e[0], e[1]).distance_to(hp) < reach.x: segs.append(e)
+		var near := PackedVector3Array()
+		for k in keep:
+			if k.distance_to(hp) < hr * 2.0 + 8.0: near.append(k)
+		var free := func(p: Vector3, m: float) -> bool:
+			for s in segs:
+				if Geometry3D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < m + 2.6: return false
+			for k in near:
+				if k.distance_to(p) < m + 2.5: return false
+			for l in lakes:
+				if Vector2(l.pos.x - p.x, l.pos.z - p.z).length() < l.r + m + 1.5 and absf(l.pos.y - p.y) < 12.0: return false
+			return true
+		for i in int(hr * Bal.ROCKS):
+			# il quadrato rende comuni i piccoli e rari i grandi
+			var big := pow(g.randf(), 2.2)
+			var wall := g.randf() < 0.4
+			var hole := g.randf() < 0.33
+			var size := lerpf(0.8, 3.0, big)
+			var a := g.randf() * TAU
+			var up := g.randf_range(-0.1, 0.8)
+			var q := Vector3(g.randf_range(0.7, 1.3), g.randf_range(0.7, 1.7), g.randf_range(0.7, 1.3))
+			var yaw := g.randf() * PI
+			var well := g.randf() < 0.25
+			var away := sqrt(g.randf()) * hr * 0.95
+			var p := Vector3.ZERO
+			if wall:
+				var d := Vector3(cos(a), up, sin(a)).normalized()
+				var t := march(hp, d, hr * 2.0)
+				if t < 3.0: continue
+				p = hp + d * t
+				if hole: p += d * size * 0.35
+			else:
+				var o := hp + _dir(a) * away
+				if sdf(o) > -1.0: continue
+				p = drop(o, hr * 2.5)
+				if sdf(p + Vector3.DOWN * 0.6) < 0.0: continue
+			if not free.call(p, size * 1.4): continue
+			if hole:
+				var deep := Vector3.ZERO
+				if not wall and size > 1.6 and well: deep = Vector3.DOWN * g.randf_range(2.5, 4.5)
+				var c := p if wall else p + Vector3.UP * size * 0.25
+				_prim(c, c + deep + Vector3.DOWN * 0.01, size, size * 0.8)
+				var n := _pa.size() - 1
+				_insert(_ip, n, AABB(c, Vector3.ZERO).expand(c + deep).grow(size * 1.4 + 3.5))
+			else:
+				var r := q * size
+				if not wall:      # dal pavimento spunta per meta' abbondante
+					r.y *= 1.25
+					p += Vector3.UP * r.y * 0.3
+				_solid(p, r, yaw)
+				var m := maxf(r.x, r.z)
+				_insert(_is, _sc.size() - 1, AABB(p - Vector3(m, r.y, m), Vector3(m, r.y, m) * 2.0).grow(2.0))
+			if size > 0.9: hides.append({"pos": p, "r": size, "hall": hi, "solid": -1 if hole else _sc.size() - 1})
+
+## Pieghe nei tunnel: sacche nel soffitto e conche basse a lato del pavimento. Da li' sbucano i nemici.
+## RNG a parte. Le conche hanno bordi dolci (si attraversano a piedi) e non toccano mai acqua, casse o ristori.
+var nooks := {}                   ## cella -> [[fondo, imbocco, verso della roccia]]
+func _folds() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "pieghe"])
+	var keep := PackedVector3Array([start_pos, exit_pos])
+	for c in caches: keep.append(c.pos)
+	for r in rests: keep.append(r.pos)
+	keep.append_array(braziers)
+	keep.append_array(heaps)
+	for l in links:
+		if l.kind == "fiume" or l.kind == "buco": continue
+		var pts: PackedVector3Array = l.pts
+		var left := g.randf_range(8.0, 16.0)
+		for i in range(1, pts.size()):
+			var len := pts[i].distance_to(pts[i - 1])
+			while left < len:
+				var q := pts[i - 1].lerp(pts[i], left / len)
+				left += g.randf_range(Bal.FOLD_STEP.x, Bal.FOLD_STEP.y)
+				var roof := g.randf() < 0.6
+				var a := g.randf() * TAU
+				var r := g.randf_range(0.9, 1.4) if roof else g.randf_range(2.0, 2.5)
+				var deep := g.randf_range(1.0, 2.2)
+				if sdf(q) > -0.8: continue
+				var up := Vector3.UP if roof else Vector3.DOWN
+				var t := march(q if roof else q + Vector3(cos(a), 0, sin(a)) * 1.5, up, 9.0)
+				if t < 0.6: continue
+				var p := q + up * t
+				if not roof: p = q + Vector3(cos(a), 0, sin(a)) * 1.5 + up * t
+				# serve roccia piena oltre la piega, o si sfonda in un altro passaggio
+				if sdf(p + up * ((deep + r) if roof else 1.2)) < 1.2: continue
+				if water_at(p - up * 0.3).x > 0.0 or water_near(p) > 0.25: continue
+				var ok := true
+				for k in keep: ok = ok and k.distance_to(p) > 5.0
+				if not ok: continue
+				var c0 := p if roof else p + Vector3.UP * r * 0.66
+				var c1 := p + up * deep if roof else c0 + Vector3.DOWN * 0.01
+				_prim(c0, c1, r, r * 0.85 if roof else r)
+				_insert(_ip, _pa.size() - 1, AABB(c0, Vector3.ZERO).expand(c1).grow(r * 1.4 + 3.5))
+				var bed := c1 + up * r * (0.5 if roof else 0.9)
+				var k0 := cell(p)
+				if not nooks.has(k0): nooks[k0] = []
+				nooks[k0].append([bed, p - up * 0.7, up])
+			left -= len
+
+## Pieghe entro una certa distanza (al massimo 16 m).
+func nooks_near(p: Vector3, r: float) -> Array:
+	var out := []
+	var c := cell(p)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				for n in nooks.get(c + Vector3i(x, y, z), []):
+					if n[1].distance_to(p) < r: out.append(n)
+	return out
+
+## Pericolo da 0 a 1: cresce scendendo, da un livello all'altro, e nei livelli lunghi arriva piu' in alto.
+func danger(y: float) -> float:
+	return clampf(minf(Bal.DANGER_LEVEL * (level - 1), 0.5) + clampf(-y / depth, 0.0, 1.0) * minf(1.0, sqrt(size)), 0.0, 1.0)
+
+## Funghi blu lungo le discese sicure: al buio ci si orienta con quelli. L'altezza vera la trova il blocco.
+var _trail := {}
+func _mark_trail() -> void:
+	for l in links:
+		if not l.safe: continue
+		var pts: PackedVector3Array = l.pts
+		var left := 0.0
+		for i in range(1, pts.size()):
+			var len := pts[i].distance_to(pts[i - 1])
+			while left < len:
+				var p := pts[i - 1].lerp(pts[i], left / len)
+				var k := cell(p)
+				if not _trail.has(k): _trail[k] = PackedVector3Array()
+				_trail[k].append(p)
+				left += Bal.TRAIL_STEP
+			left -= len
+
+## Vero lungo la discesa a piedi, quella segnata dai funghi blu.
+func on_trail(p: Vector3) -> bool:
+	var k := cell(p)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				for q in trail_of(k + Vector3i(x, y, z)):
+					if q.distance_squared_to(p) < 196.0: return true
+	return false
+
+func trail_of(k: Vector3i) -> PackedVector3Array:
+	return _trail.get(k, PackedVector3Array())
+
+# ------------------------------------------------------------------- indice
+
+## Toglie colonne e cenge che tapperebbero una galleria. Usa l'indice delle primitive gia' pronto.
+func _clear_passages() -> void:
+	for i in range(_sc.size() - 1, -1, -1):
+		var seen := {}
+		var g := _sr[i] + Vector3.ONE * 3.3
+		var a := cell(_sc[i] - g)
+		var b := cell(_sc[i] + g)
+		for x in range(a.x, b.x + 1):
+			for y in range(a.y, b.y + 1):
+				for z in range(a.z, b.z + 1):
+					for j in prims_of(Vector3i(x, y, z)): seen[j] = true
+		for j in seen:
+			if not _shaft.has(j) and (_fl[j] <= 0.0 or minf(_ra[j], _rb[j]) > 5.3):
+				continue
+			var t := clampf((_sc[i] - _pa[j]).dot(_ab[j]) * _il[j], 0.0, 1.0)
+			var q := _pa[j] + _ab[j] * t - _sc[i]
+			var s := _sr[i] + Vector3.ONE * (minf(maxf(_ra[j], _rb[j]), 3.0) + 0.3)
+			if Vector2(q.x, q.z).length() < maxf(s.x, s.z) and absf(q.y) < s.y:
+				_sc.remove_at(i); _sr.remove_at(i); _sy.remove_at(i)
+				break
+	for i in _sc.size():
+		var r := _sr[i]
+		var h := maxf(r.x, r.z)
+		_insert(_is, i, AABB(_sc[i] - Vector3(h, r.y, h), Vector3(h, r.y, h) * 2.0).grow(2.0))
+
+## Nessun solido (colonna, lastra, masso) puo' stare dove si cammina: percorre ogni via a piedi e toglie dall'indice
+## quelli che entrano in un corridoio largo 3,6 m e alto quanto una persona. first = primo solido da controllare.
+func _open_ways(first := 0) -> void:
+	var gone := {}
+	for l in links:
+		var pts: PackedVector3Array = l.pts
+		for i in range(1, pts.size()):
+			var v := pts[i] - pts[i - 1]
+			var flat := Vector2(v.x, v.z).length()
+			if flat < 1.0 or absf(v.y) > flat * 1.3: continue
+			var side := Vector3(-v.z, 0, v.x) / flat
+			var n := ceili(v.length() / 0.8)
+			for k in n + 1:
+				var c := pts[i - 1] + v * (float(k) / n)
+				var near := PackedInt32Array()
+				for w: Vector3 in [c, c + side * 1.8, c - side * 1.8, c + Vector3.DOWN * 3.0]:
+					for j in solids_of(cell(w)):
+						if j < first or gone.has(j) or near.has(j): continue
+						var q := _sc[j] - c
+						var m := maxf(_sr[j].x, _sr[j].z) + 2.6
+						if q.x * q.x + q.z * q.z < m * m and absf(q.y) < _sr[j].y + 13.0: near.append(j)
+				if near.is_empty(): continue
+				# il pavimento che ci sarebbe senza solidi
+				var f := c
+				for q in 36:
+					if sdf_with(f, prims_of(cell(f)), _none) > -0.1: break
+					f.y -= 0.35
+				for o: float in [-1.8, -0.9, 0.0, 0.9, 1.8]:
+					for y: float in [0.5, 1.2, 1.9]:
+						var p := f + side * o + Vector3.UP * y
+						var ce := cell(p)
+						for j in near:
+							if gone.has(j) or _solid_at(j, p) < -0.6: continue
+							if sdf_with(p, prims_of(ce), _none) < -0.3: gone[j] = true
+	if gone.is_empty(): return
+	for k in _is:
+		var keep := PackedInt32Array()
+		for j in _is[k]:
+			if not gone.has(j): keep.append(j)
+		_is[k] = keep
+	hides = hides.filter(func(h): return not gone.has(h.get("solid", -1)))
+
+## Quanto un punto e' dentro un solido (positivo = dentro), in metri circa.
+func _solid_at(i: int, p: Vector3) -> float:
+	var q := p - _sc[i]
+	var cs := _sy[i]
+	q = Vector3(q.x * cs.x + q.z * cs.y, q.y, q.z * cs.x - q.x * cs.y)
+	var k0 := (q / _sr[i]).length()
+	return -(k0 * (k0 - 1.0) / maxf((q / (_sr[i] * _sr[i])).length(), 0.0001))
+
+func _build_index() -> void:
+	for i in _pa.size():
+		var m := maxf(_ra[i], _rb[i]) * 1.4 + 3.5
+		_insert(_ip, i, AABB(_pa[i], Vector3.ZERO).expand(_pa[i] + _ab[i]).grow(m))
+
+func _insert(d: Dictionary, i: int, bb: AABB) -> void:
+	var a := cell(bb.position)
+	var b := cell(bb.end)
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			for z in range(a.z, b.z + 1):
+				var k := Vector3i(x, y, z)
+				if not d.has(k):
+					d[k] = PackedInt32Array()
+				d[k].append(i)
+
+static func cell(p: Vector3) -> Vector3i:
+	return Vector3i((p / CELL).floor())
+
+func has_cell(k: Vector3i) -> bool:
+	return _ip.has(k)
+
+func prims_of(k: Vector3i) -> PackedInt32Array:
+	return _ip.get(k, _none)
+
+func solids_of(k: Vector3i) -> PackedInt32Array:
+	return _is.get(k, _none)
+
+# --------------------------------------------------------------------- SDF
+
+## Schiuma indurita: vale come roccia per nemici, sguardi e picchetti. I blocchi si generano in altri thread e non la vedono.
+var foams := {}                   ## id -> [centro, raggio]
+var _fi := {}
+var _main_id := OS.get_thread_caller_id()
+
+func add_foam(id: int, c: Vector3, r: float) -> void:
+	foams[id] = [c, r]
+	_foam_cells(id, c, r, true)
+
+func del_foam(id: int) -> void:
+	if not foams.has(id): return
+	_foam_cells(id, foams[id][0], foams[id][1], false)
+	foams.erase(id)
+
+func _foam_cells(id: int, c: Vector3, r: float, on: bool) -> void:
+	var a := cell(c - Vector3.ONE * (r + 1.5))
+	var b := cell(c + Vector3.ONE * (r + 1.5))
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			for z in range(a.z, b.z + 1):
+				var k := Vector3i(x, y, z)
+				if on:
+					if not _fi.has(k): _fi[k] = {}
+					_fi[k][id] = true
+				elif _fi.has(k): _fi[k].erase(id)
+
+func foam_near(p: Vector3, m: float) -> int:
+	for id in _fi.get(cell(p), {}):
+		if foams[id][0].distance_to(p) < foams[id][1] + m: return id
+	return 0
+
+func sdf(p: Vector3) -> float:
+	var k := cell(p)
+	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	if foams.is_empty() or OS.get_thread_caller_id() != _main_id: return d
+	for id in _fi.get(k, {}): d = maxf(d, foams[id][1] - foams[id][0].distance_to(p))
+	return d
+
+func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
+	var n := _n1.get_noise_3dv(p)
+	var n2 := _n2.get_noise_3dv(p)
+	var d := 12.0
+	var gr := 1.0 + 0.5 * n
+	# strati di roccia: mensole e rientranze a cui aggrapparsi
+	var st := absf(fposmod(p.y * 0.23 + n * 1.3, 1.0) - 0.5) - 0.25
+	for i in pl:
+		var ap := p - _pa[i]
+		var ab := _ab[i]
+		var t := clampf(ap.dot(ab) * _il[i], 0.0, 1.0)
+		var r := lerpf(_ra[i], _rb[i], t)
+		var ln := (ap - ab * t).length()
+		var e := ln - maxf(r * gr, minf(r, 2.0))
+		if r > 3.6:
+			e += st * minf(r * 0.24, 2.0) + n2 * minf(r * 0.12, 1.1)
+		var fl := _fl[i]
+		if fl > 0.0 and e < 4.0:
+			var fy := _pa[i].y + ab.y * t - r * fl
+			var te := _te[i]
+			if te >= 100.0:
+				te -= 100.0
+				fy = _pa[i].y + ab.y * ap.dot(ab) * _il[i] - r * fl
+			if te > 0.0:
+				var f := fy / te
+				var ff := floorf(f)
+				fy = te * (ff + smoothstep(0.62, 1.0, f - ff))
+			var g := fy - p.y + n2 * 0.45 + n * minf(r * 0.12, 1.6)
+			# smax
+			var hh := maxf(1.0 - absf(e - g), 0.0)
+			e = maxf(e, g) + hh * hh * 0.25
+			if r < 2.0:      # strettoie: un budello minimo sempre libero
+				e = minf(e, ln - 0.95)
+		var h := maxf(2.0 - absf(d - e), 0.0) * 0.5
+		d = minf(d, e) - h * h * 0.5
+	for i in sl:
+		var q := p - _sc[i]
+		var cs := _sy[i]
+		q = Vector3(q.x * cs.x + q.z * cs.y, q.y, q.z * cs.x - q.x * cs.y)
+		var sr := _sr[i]
+		var k0 := (q / sr).length()
+		var k1 := (q / (sr * sr)).length()
+		var e := -(k0 * (k0 - 1.0) / maxf(k1, 0.0001)) + n2 * 0.5
+		var h := maxf(1.0 - absf(d - e), 0.0)
+		d = maxf(d, e) + h * h * 0.25
+	return d + n2 * 0.3
+
+## Normale della parete, rivolta verso l'aria.
+func normal(p: Vector3, e := 0.45) -> Vector3:
+	var g := Vector3(
+		sdf(p + Vector3(e, 0, 0)) - sdf(p - Vector3(e, 0, 0)),
+		sdf(p + Vector3(0, e, 0)) - sdf(p - Vector3(0, e, 0)),
+		sdf(p + Vector3(0, 0, e)) - sdf(p - Vector3(0, 0, e)))
+	return -g.normalized() if g.length_squared() > 1e-8 else Vector3.UP
+
+## Lascia cadere un punto fino al pavimento.
+func drop(p: Vector3, maxd := 40.0) -> Vector3:
+	var guard := 0
+	while sdf(p) > -0.4 and guard < 40:
+		p += normal(p, 0.8) * 0.4
+		guard += 1
+	var y := 0.0
+	while y < maxd:
+		if sdf(p + Vector3.DOWN * (y + 0.25)) > 0.0:
+			break
+		y += 0.25
+	return p + Vector3.DOWN * y
+
+## Avanza nell'aria lungo una direzione: distanza dalla roccia o -1.
+func march(p: Vector3, d: Vector3, maxd: float) -> float:
+	var t := 0.0
+	while t < maxd:
+		var s := sdf(p + d * t)
+		if s > -0.02:
+			return t
+		t += clampf(-s * 0.6, 0.15, 3.0)
+	return -1.0
+
+# ------------------------------------------------------------ zone e roccia
+
+func biome_f(y: float) -> float:
+	return clampf(-y / maxf(depth, 1.0), 0.0, 0.999) * 3.0
+
+func biome_at(y: float) -> int:
+	return _biomes[int(biome_f(y))]
+
+## 0 solida, 1 bagnata, 2 friabile, 3 ghiacciata
+func rock_kind(p: Vector3) -> int:
+	var v := _n3.get_noise_3dv(p)
+	match biome_at(p.y):
+		0: return 2 if v > 0.22 else (1 if v < -0.42 else 0)
+		1: return 1 if v > 0.05 else 0
+		2: return 3 if v > 0.18 else (1 if v < -0.4 else 0)
+		_: return 1 if v > 0.25 else (2 if v < -0.2 else 0)
+
+func tint(p: Vector3) -> Color:
+	var f := biome_f(p.y + _n1.get_noise_3dv(p) * 14.0)
+	var i := int(f)
+	var c: Color = BIOME_COL[_biomes[i]]
+	if i < 2:
+		c = c.lerp(BIOME_COL[_biomes[i + 1]], smoothstep(0.85, 1.0, f - i))
+	var wet := clampf(0.5 + _n3.get_noise_3dv(p * 2.0 + Vector3(0, 300, 0)) * 0.9, 0.2, 0.85)
+	c = c.darkened(wet * 0.22)
+	match rock_kind(p):
+		1: c = c.darkened(0.42); wet = 0.95
+		2: c = c.lerp(Color(0.72, 0.66, 0.55), 0.5); wet *= 0.45
+		3: c = c.lerp(Color(0.62, 0.85, 0.92), 0.65); wet = 1.0
+	c.a = wet
+	return c

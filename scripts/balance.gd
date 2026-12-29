@@ -1,0 +1,414 @@
+class_name Bal
+## TUTTI i numeri di bilanciamento stanno qui: cambiali e rilancia.
+
+# --- Livello e nube tossica ---
+## Lunghezza dei livelli, 1 = circa 1500 m di profondita'. In spedizione si parte dalla prima e si avanza
+## di una a ogni livello; in sandbox si sceglie, e resta quella.
+const SIZES := [0.2, 0.35, 0.5, 0.75, 1.0, 1.5, 2.0]
+const SIZE_NAMES := ["1/5", "1/3", "1/2", "3/4", "intera", "una volta e mezza", "doppia"]
+const LEVEL_MINUTES := Vector2(8.0, 32.0)  ## la nube ha invaso tutto dopo x + y * lunghezza minuti (40 se intera)
+const FOG_GRACE := Vector2(2.0, 3.0)       ## e resta ferma in superficie per x + y * lunghezza minuti (5 se intera)
+const DANGER_LEVEL := 0.12                 ## ogni livello comincia piu' pericoloso di cosi' (al massimo 0.5)
+const FOG_DAMAGE := 5.0            ## vita al secondo dentro la nube
+const DEPTH_MIN := 1320.0          ## il divario e' stretto apposta: il livello dopo e' sempre piu' profondo
+const DEPTH_MAX := 1680.0
+const CAVE_WIDTH := 1150.0         ## larghezza massima della rete, a meta' discesa
+const HALLS_PER_BAND := 6.0        ## hall affiancate nella fascia piu' larga (circa)
+const TUNNEL := Vector2(6.0, 18.0) ## metri di galleria tra una sala e l'altra
+const ROOMS := Vector2(0.3, 0.6)  ## soglie: sale piccole, medie, il resto grandi
+const ROOM_CACHE := 0.05           ## quota di sale con una cassa
+const HOLES := Vector3(1.0, 0.9, 0.4)      ## quota di hall, sale sulle discese sicure e altre sale con un buco nel pavimento
+const HOLE_DROP := Vector2(18.0, 33.0)     ## metri di strapiombo: una corda da 40 m basta sempre
+const NICHES := Vector2(0.55, 0.22)        ## quota di hall e di sale con una nicchia in alto da scalare
+const TREASURE := 0.7              ## quota di nicchie con risorse buone
+const HIDDEN := 0.4                ## quota di scorciatoie nascoste (in alto o dietro i rifiuti)
+const SAFE_CLIMBS := 0.5            ## quota di gallerie con una o due pareti da risalire
+const LEDGE_DROP := Vector2(26.0, 32.0)    ## altezza massima (circa) dei salti che interrompono ogni discesa: oltre 22 m la caduta uccide, 40 m e' la corda
+const CROSSINGS := Vector2(0.8, 0.3)       ## probabilita' di una traversata in parete su ogni via, e di una seconda
+const BELLS := 0.8                 ## quota di salti a campana, che a mani nude non si scendono
+const WALL_UP := Vector2(7.0, 13.0)        ## altezza delle pareti da risalire
+const LEDGE_CACHE := 0.2           ## quota di salti con una cassa in fondo (picchetti di riserva)
+
+# --- Acqua ---
+const LAKES := 0.35                ## quota di hall con un lago
+const BROOKS := 0.35               ## quota di gallerie con un rivolo sul pavimento
+const RIVER_PUSH := 4.6            ## corrente dei fiumi (m/s): piu' del passo, meno della corsa
+const SWIM_DEPTH := 1.25           ## oltre questa profondita' si galleggia
+
+# --- Movimento ---
+const WALK := 3.6
+const SPRINT := 5.8
+const CROUCH := 1.7
+const JUMP := 4.6
+const JUMP_BUFFER := 0.13          ## secondi: Spazio premuto poco prima di atterrare vale lo stesso
+const JUMP_CUT := 2.2              ## gravita' in salita se Spazio e' gia' lasciato: tocco breve, salto basso
+const JUMP_FALL := 1.25            ## gravita' in discesa da un salto, solo nel primo tratto: le cadute lunghe non cambiano
+const JUMP_DOWNHILL := 0.7         ## quanto della discesa sotto i piedi si toglie dalla spinta: senza, in pendenza si volava lontano
+const AIR_PUSH := 5.0              ## m/s2 di controllo in aria, mai oltre il passo o la velocita' dello stacco
+const WALL_DRAG := 0.55            ## camminando contro la roccia si rallenta di questa quota invece di scivolarci lungo
+const SCREE_DRAG := 1.2            ## attrito strisciando su roccia troppo ripida per starci in piedi
+const CLIMB_PULSE := 0.75          ## in parete: 0 = scorri a velocita' costante, 1 = ti fermi a ogni presa
+const HEAD_BOB := 1.0              ## movimento della testa: 0 = ferma
+const GRAVITY := 11.0
+
+# --- Vita e stamina ---
+const FALL_SAFE_SPEED := 9.5       ## sotto questa velocita' d'impatto nessun danno (~4 m)
+const FALL_DAMAGE := 8.0           ## danno per ogni m/s oltre la soglia (~22 m = morte)
+const STAMINA_REGEN := 17.0
+const STAMINA_REGEN_HANG := 11.0   ## recupero appeso a corda o cordino
+const FATIGUE_PER_MIN := 0.9       ## stamina massima persa ogni minuto
+const FATIGUE_MAX := 60.0
+const SPRINT_COST := 7.0
+const CARRY_LIMIT := 100.0         ## kg
+
+# --- Arrampicata ---
+const CLIMB_SPEED := 1.25
+const CLIMB_DOWN_SPEED := 1.6
+const CLIMB_COST_MOVE := 5.5       ## stamina/s su parete verticale
+const CLIMB_COST_DOWN := 1.0       ## costo di scendere in parete rispetto a salire: con 0.65 i salti si facevano senza picchetti
+const CLIMB_COST_HANG := 1.8       ## stamina/s fermo in parete
+const CLIMB_OVERHANG_MULT := 2.3   ## moltiplicatore sotto uno strapiombo
+const CLIMB_WEIGHT_MULT := 1.0     ## +100% di costo a pieno carico
+const CLIMB_LEAP_COST := 14.0
+const GRAB_MAX_SPEED := 13.0       ## corda: oltre non riesci piu' ad afferrarla cadendo
+const GRAB_REACH := 1.65          ## metri dal petto: fin qui ci si aggrappa
+const GRIP_REACH := 2.1           ## metri: in parete la presa si perde solo oltre
+const GRIP_GRACE := 0.3           ## secondi di margine prima di staccarsi, sugli spigoli
+const GRAB_SOFT := 3.0             ## sotto questa velocita' la presa e' immediata e gratuita
+const GRAB_BRAKE := 20.0           ## m/s persi al secondo strisciando sulla roccia
+const GRAB_FULL_SPEED := 16.0      ## da qui in su la frenata costa meta' della stamina massima
+const CRUMBLE_TIME := 2.6          ## secondi prima che un appiglio friabile ceda
+## solida, bagnata, friabile, ghiacciata
+const ROCK_COST := [1.0, 1.45, 1.1, 1.8]
+const ROCK_NAME := ["Roccia solida", "Roccia bagnata", "Roccia friabile", "Ghiaccio"]
+
+# --- Picchetti, corde, scale ---
+const CORD_LENGTH := 8.0           ## cordino personale
+const ROPE_LENGTH := 40.0
+const ROPE_UP := 1.5
+const ROPE_DOWN := 2.6
+const ROPE_DOWN_FAST := 6.0
+const ROPE_UP_COST := 4.0
+const LADDER_MAX := 8.0
+const LADDER_SPEED := 1.9
+const PITON_WEAK_BREAK := 5.0      ## strappo (m/s) da cui un picchetto precario rischia
+const PITON_SOLID_BREAK := 19.0
+
+# --- Ristori (sedie di fortuna tra la spazzatura) ---
+const REST_PER_LEVEL := Vector2i(5, 8)  ## in tutta la rete: in una discesa se ne incontra circa uno
+const REST_RATE := 1.6             ## fatica tolta al secondo da seduti
+const REST_TOTAL := 40.0           ## massimo recuperabile da ogni ristoro
+const TRASH := 1.0                 ## quantita' di spazzatura (0 = pulito, 2 = discarica)
+
+# --- Ragni: temono la luce, al buio attaccano ---
+## Tre taglie: la vita raddoppia ogni volta. La pistola toglie 25 al corpo, 50 alla testa.
+const SPIDER_SIZES := [
+	{"scale": 0.8, "hp": 50.0, "bite": 7.0, "speed": 5.0},
+	{"scale": 1.35, "hp": 100.0, "bite": 12.0, "speed": 4.6},
+	{"scale": 2.2, "hp": 200.0, "bite": 20.0, "speed": 4.0},
+]
+const SPIDER_MIX_TOP := Vector2(0.80, 1.0)     ## soglie piccolo / medio in superficie
+const SPIDER_MIX_DEEP := Vector2(0.45, 0.80)   ## e sul fondo
+const SPIDER_STAGGER := 0.7        ## secondi di stordimento quando li colpisci
+const TUNNEL_NESTS := Vector2(0.25, 0.50)  ## probabilita' di una tana ogni 90 m di galleria: in superficie, sul fondo
+const ZONE := 48.0                 ## lato delle zone che i ragni in caccia possono riempire, in metri
+const ZONE_STOCK := Vector2(6.0, 14.0)     ## quanti ne nascono in tutto in una zona, poi e' ripulita per sempre
+const SPIDER_NESTS := Vector2(0.35, 0.85)  ## probabilita' di una tana per hall: in superficie, sul fondo
+const SPIDER_ACTIVE := 24          ## quanti l'host ne simula insieme
+const SPIDER_LEAP := 13.0          ## m/s nel balzo
+const LEAP_MAX := 28.0             ## metri: da una parete all'altra delle sale grandi, lontano dalla preda
+const LEAP_GLOW := 0.15            ## quanto si vede la scia, da 0 a 1
+const LEAP_FAR := 14.0             ## "lontano": il balzo lungo atterra almeno a questa distanza da chi lo vede
+const LEAP_SEEN := 6.0             ## piu' vicino, con la preda in vista, solo per superare un ostacolo
+const LEAP_NEAR := 8.0             ## mai piu' vicino di cosi': l'ultimo tratto e' a piedi...
+const LEAP_HOP := 3.5              ## ...salvo un saltello oltre una sporgenza, e mai addosso (LEAP_HOP + 1 m)
+const SPIDER_SENSE := 32.0         ## metri a cui si accorgono di te
+const SPIDER_LEASH := 40.0         ## oltre questa distanza dalla tana rinunciano
+const SPIDER_LOST := 5.0           ## secondi senza vederti e perdono le tracce
+const SPIDER_CHASE := Vector2(18.0, 38.0)  ## inseguono al massimo cosi' a lungo, poi rinunciano (ferirli li rianima)
+const SPIDER_REST := 25.0          ## secondi prima che chi ha rinunciato torni a cacciare dalla tana
+const ROOM_NESTS := Vector2(0.04, 0.16)    ## probabilita' di una tana nelle sale delle gallerie, da 7,5 m in su
+
+# --- Ragnatele e sputi ---
+const WEAVERS := 0.2               ## quota di ragni che lancia ragnatele
+const SPITTERS := 0.2              ## quota che sputa
+const WEB_RANGE := Vector2(4.5, 15.0)      ## metri: ragnatela
+const SPIT_RANGE := Vector2(5.0, 20.0)     ## metri: sputo
+const WEB_EVERY := Vector2(7.0, 13.0)      ## secondi tra una ragnatela e l'altra
+const SPIT_EVERY := Vector2(2.8, 5.5)
+const SHOT_AIM := 0.6              ## secondi in cui si ferma, si impenna e fa brillare gli occhi: il momento per scansarsi
+const SHOT_LOCK := 0.3             ## secondi prima del lancio in cui la mira resta ferma
+const WEB_SPEED := 26.0
+const WEB_HIT := 0.75
+const WEB_TIME := 1.7              ## secondi di trazione
+const WEB_PULL := 9.0              ## m/s verso il ragno
+const SPIT_SPEED := 14.0
+const SPIT_HIT := 0.7
+const SPIT_DAMAGE := 0.8           ## in morsi
+const SPIDER_LIGHT := 22.0         ## metri a cui il fascio della torcia li abbaglia
+const SPIDER_DAZZLE := 0.9         ## secondi di fuga dal fascio, poi per 4 secondi lo ignorano. I grossi lo ignorano sempre
+const SPIDER_EYES := [Color(1.0, 0.62, 0.05), Color(0.25, 1.0, 0.15), Color(1.0, 0.04, 0.02)]   ## piccoli, medi, grossi
+const SPIDER_COOL := 1.7           ## secondi tra un morso e l'altro
+
+# --- Vermi: attirati da martellate e da chi resta in parete ---
+const WORM_HP := 60.0
+const WORM_ZONES := Vector2(0.25, 0.70)    ## probabilita' che un pozzo sia infestato: in alto, sul fondo
+const WORM_NOISE := 0.17           ## agitazione per martellata (a 1 attaccano)
+const GNAW := 14.0                 ## danno di un morso alla schiuma, per taglia: uno solo ci mette una ventina di secondi a grumo
+const GNAW_EVERY := 0.35           ## secondi minimi fra due morsi allo stesso grumo: un'orda non la sfonda di colpo
+const FOAM_R := 1.7                ## raggio di un grumo di schiuma indurita
+const FOAM_HP := 480.0
+const FOAM_LIFE := 150.0           ## secondi, poi si scioglie: un passaggio non resta mai chiuso
+const FOAM_REACH := 7.0             ## mirando lontano si accumula a questa distanza, dal pavimento in su
+const LAMP_LIFE := 300.0
+const LAMP_R := 7.0                ## qui attorno i ragni stanno alla larga
+const WORM_CLIMB := 0.022          ## agitazione al secondo per chi e' appeso o arrampicato
+const WORM_WARN := 2.3             ## secondi di preavviso, con la roccia che si sbriciola
+const WORM_REACH := 1.9            ## metri: piu' lontano di cosi' lo hai schivato
+const WORM_DAMAGE := 14.0
+const WORM_COOL := 9.0
+
+# --- Armi da fuoco ---
+## dmg per pallino; full/far: metri fino a cui il danno e' pieno e oltre cui vale "min"
+## Mira: apertura 0 da fermi, 1 camminando, fino a 2 di corsa o in aria. La dispersione vale spread + loose * apertura,
+## e il mirino la mostra in scala vera. Ogni colpo la apre di bloom.
+const AIM_CLIMB := 0.6             ## fermi in parete, in corda o su una scala
+const AIM_AIR := 1.6
+const AIM_CROUCH := 0.6            ## accovacciati ci si muove e si mira piu' fermi
+const AIM_MAX := 2.6
+const RECOIL_KEEP := 0.25          ## quota del rinculo che resta: il resto torna giu' da solo
+const WEAPONS := {
+	"pistol": {"ammo": "bullets", "mag": 8, "pellets": 1, "dmg": 25.0, "head": 2.0, "spread": 0.006, "cool": 0.28, "reload": 1.3, "full": 30.0, "far": 80.0, "min": 0.6, "range": 110.0, "kick": 0.034, "loose": 0.022, "bloom": 0.45},
+	"shotgun": {"ammo": "shells", "mag": 5, "pellets": 9, "dmg": 9.0, "head": 1.5, "spread": 0.075, "cool": 0.85, "reload": 0.5, "full": 6.0, "far": 24.0, "min": 0.2, "range": 45.0, "kick": 0.085, "loose": 0.024, "bloom": 0.7},
+	"foam": {"ammo": "foamcan", "mag": 8, "pellets": 0, "dmg": 0.0, "head": 1.0, "spread": 0.0, "cool": 0.35, "reload": 1.8, "full": 1.0, "far": 2.0, "min": 1.0, "range": 16.0, "kick": 0.008, "loose": 0.0, "bloom": 0.0, "can": true},      ## una bombola = 8 grumi
+}
+
+# --- Esploratori nemici ---
+const RAIDER_GROUPS := Vector2(0.18, 0.40)  ## probabilita' per hall con una tana vicina: in alto, sul fondo
+const RAIDER_HP := 100.0
+const RAIDER_WAKE := 85.0          ## metri: qui comincia la loro sparatoria coi mutanti
+const RAIDER_NEAR := 15.0          ## fin qui sono "vicini"
+const RAIDER_HIT := Vector2(0.50, 0.25)     ## precisione: vicino, lontano
+const RAIDER_DAMAGE := 0.5         ## quota del danno delle nostre armi
+const RAIDER_WALK := 2.0
+const RAIDER_RUN := 4.4
+const RAIDER_MOODS := Vector3(0.30, 0.40, 0.30)  ## finiti i mostri: si accanisce, attacca, scappa
+
+# --- Zombie: lenti a notare, testardi, solo a piedi ---
+const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di tubo
+const ZED_HALLS := Vector2(0.45, 0.65)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
+const ZED_ROOMS := Vector2(0.18, 0.30)
+const ZED_TUNNELS := Vector2(0.10, 0.20)
+const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza zombie
+const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
+const ZED_HEAR := 45.0                      ## uno sparo entro questa distanza li richiama
+const ZED_RUN := Vector2(2.5, 3.9)          ## m/s: camminando se ne semina qualcuno, correndo tutti
+const ZED_LOST := 12.0
+const ZED_REACH := 1.45
+const ZED_WIND := 0.5                       ## secondi con le braccia alzate prima del colpo
+const ZED_COOL := 0.9
+const ZED_DAMAGE := 11.0
+const ZED_STUN := 0.45
+
+# --- Armi da trovare: quota di casse e cadaveri che ne hanno. Le due piu' in alto hanno sempre una pistola ---
+const FIND := {"pistol": 0.11, "shotgun": 0.07, "foam": 0.06, "club": 0.10, "blade": 0.10}
+
+# --- Rocce sporgenti e crateri ---
+const ROCKS := 2.0                 ## tentativi per metro di raggio della hall
+
+# --- Colpo di martello ---
+const HAMMER_DAMAGE := 20.0
+const HAMMER_REACH := 2.5
+const HAMMER_COOL := 0.55
+const HAMMER_STAMINA := 7.0
+
+# --- Luce ---
+const TORCH_PATH := 0.05           ## una batteria sempre accesa dura questa quota del percorso...
+const TORCH_MIN := 75.0           ## ...ma mai meno di questi secondi, se no nei livelli corti non serve a niente
+const TRAVEL_SPEED := 2.0          ## metri al secondo reali, contando corde, pareti e scontri
+const TORCH_ENERGY := 5.0
+const TORCH_RANGE := 32.0
+const TORCH_ANGLE := 17.0          ## mezza apertura del cono, in gradi
+const TRAIL_STEP := 4.0            ## metri tra i ciuffi di funghi blu lungo le discese sicure
+const AMBIENT := 0.014             ## luce minima: quasi buio
+
+# --- Incontri: a fasi casuali, anche nei tunnel. Coppie = (vicino alla superficie, sul fondo) ---
+## Compagni bot
+const MATE_GAP := Vector2(2.5, 15.0)       ## distanza, lungo la strada, a cui ti seguono: cambia di continuo
+const MATE_LOST := 80.0                    ## piu' indietro di cosi' ricompaiono piu' avanti, non visti
+const MATE_SIGHT := 26.0
+const MATE_HIT := Vector2(0.55, 0.30)      ## precisione: vicino, lontano
+const MATE_DAMAGE := 0.6                   ## quota del danno delle nostre armi: danno una mano, non fanno tutto
+## Rianimare un compagno: il corpo resta li' per tutto il livello, senza scadenza
+const REVIVE_TIME := 5.0                   ## secondi con E premuto
+const REVIVE_HP := 40.0
+const REVIVE_SAFE := 3.0                   ## appena in piedi non si subiscono danni
+const REVIVE_REACH := 5.0                  ## quanto puo' essere lontano chi aiuta, controllo dell'host
+const MATE_RESCUE := 60.0                  ## un bot che non ti raggiunge in questo tempo rinuncia. Ognuno rialza una volta a livello
+const MATE_DOWN := 20.0                    ## secondi a terra prima di rialzarsi
+
+## Quanti mostri rispetto al normale
+const MOB_NAMES := ["facile", "normale", "difficile"]
+const MOBS := [0.7, 1.0, 1.3]
+
+const MEET_SAFE := 35.0                    ## metri attorno al bivacco iniziale senza incontri
+const MEET_CALM := Vector2(75.0, 45.0)     ## durata massima di una fase vuota (minimo 12 s)
+const MEET_TRICKLE := Vector2(8.0, 24.0)   ## stillicidio: secondi tra un arrivo e l'altro (min, max)
+const MEET_STEADY := Vector2(4.0, 11.0)    ## fase fitta: idem
+const MEET_PACK := [Vector2i(3, 5), Vector2i(6, 10)]   ## branco: da quanti a quanti
+## probabilita' della fase dopo un periodo tranquillo; il resto e' altra calma
+const MEET_ODDS := {"zombies": Vector2(0.14, 0.12), "trickle": Vector2(0.34, 0.24), "steady": Vector2(0.14, 0.26), "pack": Vector2(0.12, 0.22), "raiders": Vector2(0.08, 0.14)}
+const MEET_STEEP := 0.3                    ## nei tratti verticali ne arriva questa quota
+const MEET_WALK := 1.6                     ## sulla discesa a piedi (funghi blu), la via lenta, ne arrivano di piu'
+const HOLE_FOES := 0.35                    ## tane e vermi nei buchi e nelle sale sotto, rispetto al resto
+const MEET_BEHIND := 0.2                   ## quota che arriva alle spalle, sul percorso appena fatto
+const FOLD_STEP := Vector2(12.0, 26.0)     ## metri tra una piega e l'altra nei tunnel
+const DROP_AMMO := 0.5             ## probabilita' che un ragno morto lasci munizioni
+const SLIME_COST := 14.0
+const SLIME_REGEN := 0.55
+const SLIME_LIFE := 60.0
+
+# --- Dotazione ---
+const KIT_POINTS := 70
+const POINTS_STEP := 10            ## punti in piu' per ogni livello di "Scorte del campo"
+const TORCH_STEP := 0.2            ## durata in piu' delle batterie per livello di "Lente e contatti"
+## Migliorie permanenti: per livello [crediti, trofeo di quale boss (-1 nessuno)].
+const UPGRADES := {
+	"points": {"name": "Scorte del campo", "text": "+10 punti equipaggiamento", "lv": [[150, -1], [300, -1], [500, -1], [700, 1]]},
+	"pockets": {"name": "Tasche cucite", "text": "+3 caselle nelle tasche", "lv": [[250, -1], [600, 0]]},
+	"torch": {"name": "Lente e contatti", "text": "batterie: +20% di durata", "lv": [[150, -1], [300, -1], [450, 2]]},
+	"stock": {"name": "Cassa dei materiali", "text": "parti con qualche materiale", "lv": [[120, -1], [350, -1]]},
+}
+const STOCKS := [{}, {"cloth": 3, "wood": 1}, {"cloth": 4, "wood": 2, "metal": 2, "rubber": 1}]
+## Ricette da imparare trovando gli schemi. Le altre si sanno gia'.
+const SCHEMAS := ["pick", "hook", "armor", "serum", "club", "blade", "battery", "foamcan"]
+const SCHEMA_PER := Vector2i(1, 2)  ## schemi per livello: corto, da mezzo in su
+const SCHEMA_PAID := 60            ## crediti se li sai gia' tutti
+
+# --- Boss: uno per livello dal secondo in poi (sempre in sandbox), in una hall che si puo' aggirare ---
+const BOSS_NAMES := ["La Matriarca", "Il Colosso", "Il Verme Antico"]
+const BOSS_HP := [700.0, 850.0, 600.0]
+const BOSS_MORE := 0.6             ## vita in piu' per ogni altro giocatore; un bot conta la meta'
+const BOSS_LEASH := 30.0           ## metri oltre la hall: piu' lontano non segue
+const BOSS_BITE := 26.0
+const BOSS_SLAM := 34.0
+const BOSS_SLAM_R := 5.5           ## chi e' in aria o in parete la scampa
+const BOSS_RUSH := 30.0
+const BOSS_ROCK := 18.0
+const BOSS_WORM := 32.0
+const BOSS_WORM_R := 3.2
+const BOSS_WARN := 1.7             ## secondi di preavviso del verme
+const BOSS_STUN := 3.2             ## finita la carica contro la roccia: danni doppi
+const START_MELEE := "pipe"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
+## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
+const ITEMS := {
+	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 30, "stack": 6, "text": "Tre martellate nella roccia, poi corda o cordino."},
+	"rope": {"name": "Corda 40 m", "kg": 4.0, "cost": 9, "kit": 1, "max": 5, "size": Vector2i(2, 2)},
+	"ladder": {"name": "Scala", "kg": 7.0, "cost": 12, "kit": 0, "max": 3, "size": Vector2i(1, 3)},
+	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 2, "max": 10, "stack": 3, "text": "Toglie la fatica."},
+	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita."},
+	"battery": {"name": "Batteria", "kg": 0.15, "cost": 8, "kit": 0, "max": 2, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
+}
+## Cio' che si trova o si costruisce.
+const THINGS := {
+	"pipe": {"name": "Tubo di ferro", "kg": 1.4, "size": Vector2i(1, 2), "text": "L'arma di chi scende senza niente. Non si rompe."},
+	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
+	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
+	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64},
+	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30},
+	"foam": {"name": "Sparaschiuma", "kg": 2.6, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
+	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 2, "text": "Otto grumi per lo sparaschiuma."},
+	"slime": {"name": "Borsa di melma", "kg": 0.0, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
+	"wood": {"name": "Legno", "kg": 0.5, "stack": 6, "col": Color(0.72, 0.48, 0.25)},
+	"rubber": {"name": "Gomma", "kg": 0.4, "stack": 6, "col": Color(0.55, 0.55, 0.60)},
+	"parts": {"name": "Parti elettriche", "kg": 0.2, "stack": 6, "col": Color(0.35, 0.75, 0.70)},
+	"metal": {"name": "Scarti metallici", "kg": 0.5, "stack": 6, "col": Color(0.70, 0.74, 0.80)},
+	"cloth": {"name": "Stoffa", "kg": 0.15, "stack": 8, "col": Color(0.85, 0.72, 0.60)},
+	"powder": {"name": "Polvere da sparo", "kg": 0.1, "stack": 8, "col": Color(0.95, 0.60, 0.25)},
+	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.75, 0.40, 0.95), "text": "Pulsa. Esce dai mostri, ogni tanto."},
+	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
+	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
+	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 9, "text": "Fa molto male, dura poco."},
+	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 14, "text": "Più svelta della mazza."},
+	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "use": "indossa", "text": "Assorbono gran parte dei colpi finché reggono."},
+	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
+	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.75, 0.40, 0.95), "text": "Ridà 60 di vita e cancella fatica e paura."},
+	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.85, 0.72, 0.60), "text": "Da smontare."},
+	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
+	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
+}
+const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
+const RECIPES := [
+	{"out": "bandage", "need": {"cloth": 2}},
+	{"out": "bullets", "n": 12, "need": {"metal": 1, "powder": 1}},
+	{"out": "shells", "n": 5, "need": {"metal": 1, "powder": 1, "cloth": 1}},
+	{"out": "piton", "n": 2, "need": {"metal": 2}},
+	{"out": "rope", "need": {"cloth": 5, "rubber": 1}},
+	{"out": "ladder", "need": {"wood": 5, "metal": 1}},
+	{"out": "lamp", "need": {"parts": 1, "rubber": 1}},
+	{"out": "battery", "need": {"parts": 2, "metal": 1}},
+	{"out": "foamcan", "need": {"rubber": 2, "powder": 1}},
+	{"out": "club", "need": {"wood": 2, "metal": 1}},
+	{"out": "blade", "need": {"metal": 2, "cloth": 1}},
+	{"out": "pick", "need": {"wood": 4, "metal": 8, "rubber": 2}},
+	{"out": "hook", "need": {"metal": 3, "cloth": 3}},
+	{"out": "armor", "need": {"rubber": 4, "cloth": 2}},
+	{"out": "serum", "need": {"exotic": 2, "cloth": 1}},
+	{"out": "pack", "name": "Zaino più grande", "need": {"cloth": 6, "rubber": 2}},
+]
+## Smontare: cosa si ricava.
+const SCRAP := {
+	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
+	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
+	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
+	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
+}
+const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "pipe": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+const ARMOR := 60.0                ## punti di protezione di un set nuovo
+const ARMOR_SOAK := 0.75           ## quota dei colpi che va sulle protezioni
+const SACK_CLIMB := 1.35           ## arrampicarsi con una borsa in mano costa di piu'
+const HOOK_REACH := 20.0
+const ROPE_UNTIE := 3.2            ## la corda si toglie solo entro questi metri dal picchetto a cui e' legata, mai dal basso
+const PICK_PULL := 0.5             ## secondi di trazione a 4.2 m/s
+const PILES := Vector3(3.0, 0.6, 0.4)      ## mucchi di rifiuti da frugare: per hall, probabilita' per sala, per galleria
+const RARE := 0.12                 ## quota di mucchi con qualcosa di interessante
+const DIG := 1 << 40               ## indici della spazzatura scavata in Net.opened, vedi CaveWorld.digs
+const DIG_BLOWS := 3               ## colpi per aprire un cumulo di spazzatura: rende 1 materiale
+const DIG_ONE_IN := 4              ## solo un cumulo ogni tanti contiene qualcosa, gli altri sono scena. I mucchi da frugare sempre
+const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre quelli delle casse
+## Pesi di cio' che si trova frugando.
+const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
+
+## L'ordine decide i tasti 1..9, 0; il resto si raggiunge con la rotella.
+const HAND_ITEMS := ["pistol", "shotgun", "pipe", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime"]
+## Tenendo premuto Q o G si apre un ventaglio con questi.
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "foam"]}
+const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
+
+## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...
+static func info(k: String) -> Dictionary:
+	if ITEMS.has(k): return ITEMS[k]
+	if THINGS.has(k): return THINGS[k]
+	return LOOT[int(k.substr(1))]
+
+static func list(d: Dictionary) -> String:
+	var out := []
+	for k in d: out.append("%d %s" % [d[k], info(k).name])
+	return ", ".join(out)
+
+const LOOT := [
+	{"name": "Moneta senza volto", "kg": 0.3, "val": 25, "size": Vector2i(1, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Idolo runico", "kg": 3.5, "val": 110, "size": Vector2i(1, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cristallo nero", "kg": 6.0, "val": 170, "size": Vector2i(2, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Maschera d'osso", "kg": 1.2, "val": 80, "size": Vector2i(2, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cuore di pietra", "kg": 11.0, "val": 320, "size": Vector2i(2, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Dente di qualcosa", "kg": 2.0, "val": 65, "size": Vector2i(1, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+]
+
+## Nube: quanto si allungano l'attesa prima che parta e il tempo totale. "difficile" e' il ritmo di prima.
+const CLOUD_NAMES := ["facile", "medio", "difficile", "spenta (per prove)"]
+const CLOUD_OFF := 3
+const CLOUDS := [Vector2(4.0, 2.0), Vector2(2.2, 1.45), Vector2(1.0, 1.0), Vector2(1000.0, 1000.0)]
+static func level_seconds(size: float, cloud := 2) -> float: return (LEVEL_MINUTES.x + LEVEL_MINUTES.y * size) * 60.0 * CLOUDS[cloud].y
+static func grace_seconds(size: float, cloud := 2) -> float: return (FOG_GRACE.x + FOG_GRACE.y * size) * 60.0 * CLOUDS[cloud].x
+static func size_of_level(level: int) -> float: return SIZES[clampi(level - 1, 0, SIZES.size() - 1)]

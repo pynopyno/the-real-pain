@@ -1,0 +1,607 @@
+extends Node
+## Menu, lobby, profilo e passaggio tra livelli.
+
+var game: Game
+var carry := {}
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "up": {}, "know": [], "trophies": [0, 0, 0]}
+var ui: Control
+var layer := CanvasLayer.new()
+var _err := ""
+var _summary := []
+var _joining := false
+var _pause: Control
+var _dev: Node
+
+const COLORS := [Color(0.72, 0.10, 0.07), Color(0.85, 0.47, 0.08), Color(0.13, 0.30, 0.60), Color(0.32, 0.42, 0.18), Color(0.62, 0.58, 0.50), Color(0.42, 0.16, 0.42)]
+
+func _ready() -> void:
+	_inputs()
+	if FileAccess.file_exists("user://profilo.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
+		if d is Dictionary:
+			for k in d: profile[k] = d[k]
+			if not d.has("reject"): profile.reject = {3: 2, 4: 2, 5: 3, 6: 0, 7: 1, 8: 2, 9: 3, 10: 4}.get(int(d.get("body", 0)), 0)      # profili di quando c'erano altri corpi
+	if profile.kit.has("pistol") or not profile.kit.has("piton"): profile.kit = {}      # profilo di quando si partiva armati
+	for k in Bal.ITEMS:      # anche i profili vecchi ricevono gli oggetti nuovi
+		if not profile.kit.has(k): profile.kit[k] = Bal.ITEMS[k].kit
+	Bag.pockets = up("pockets")
+	layer.layer = 10
+	add_child(layer)
+	_theme()
+	_apply_opts()
+	Net.level_started.connect(_on_level)
+	Net.expedition_ended.connect(_on_end)
+	Net.failed.connect(func(r): _err = r; _joining = false; _to_menu())
+	Net.joined.connect(func(): _joining = false; if not Net.running: _lobby())
+	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())
+	Net.servers_changed.connect(func(): if ui and ui.name == "Menu": _fill_servers())
+	_to_menu()
+	if ResourceLoader.exists("res://scripts/dev.gd"):
+		_dev = load("res://scripts/dev.gd").new()
+		_dev.main = self
+		add_child(_dev)
+
+# ------------------------------------------------------- crediti, migliorie, schemi
+
+## Livello di una miglioria.
+func up(k: String) -> int:
+	return clampi(int(profile.up.get(k, 0)), 0, Bal.UPGRADES[k].lv.size())
+
+func points() -> int:
+	return Bal.KIT_POINTS + Bal.POINTS_STEP * up("points")
+
+func can_buy(k: String) -> bool:
+	var lv: Array = Bal.UPGRADES[k].lv
+	if up(k) >= lv.size(): return false
+	var c: Array = lv[up(k)]
+	return int(profile.credits) >= c[0] and (c[1] < 0 or int(profile.trophies[c[1]]) > 0)
+
+func buy(k: String) -> void:
+	if not can_buy(k): return
+	var c: Array = Bal.UPGRADES[k].lv[up(k)]
+	profile.credits = int(profile.credits) - c[0]
+	if c[1] >= 0: profile.trophies[c[1]] = int(profile.trophies[c[1]]) - 1
+	profile.up[k] = up(k) + 1
+	Bag.pockets = up("pockets")
+	save()
+
+func knows(what: String) -> bool:
+	return not what in Bal.SCHEMAS or what in profile.know
+
+## Impara uno schema fra quelli che mancano: roll e' uguale per tutti, cio' che si impara dipende da cosa si sa gia'.
+func learn(roll: int) -> String:
+	var left := Bal.SCHEMAS.filter(func(k): return not k in profile.know)
+	if left.is_empty():
+		profile.credits += Bal.SCHEMA_PAID
+		save()
+		return "Uno schema che conosci già: +%d crediti." % Bal.SCHEMA_PAID
+	var k: String = left[posmod(roll, left.size())]
+	profile.know.append(k)
+	save()
+	return "Schema imparato: ora sai costruire %s." % Bal.info(k).name
+
+func save() -> void:
+	var f := FileAccess.open("user://profilo.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(profile))
+
+func _inputs() -> void:
+	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "interact": KEY_E,
+		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sack": KEY_H, "melee": KEY_V, "reload": KEY_R,
+		"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "slot6": KEY_6, "slot7": KEY_7, "slot8": KEY_8, "slot9": KEY_9, "slot10": KEY_0}
+	for a in k:
+		InputMap.add_action(a)
+		var e := InputEventKey.new()
+		e.physical_keycode = k[a]
+		InputMap.action_add_event(a, e)
+	var m := {"use": MOUSE_BUTTON_LEFT, "grab": MOUSE_BUTTON_RIGHT, "next": MOUSE_BUTTON_WHEEL_DOWN, "prev": MOUSE_BUTTON_WHEEL_UP}
+	for a in m:
+		InputMap.add_action(a)
+		var e := InputEventMouseButton.new()
+		e.button_index = m[a]
+		InputMap.action_add_event(a, e)
+
+func _apply_opts() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(profile.vol, 0.001)))
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if profile.full else DisplayServer.WINDOW_MODE_WINDOWED)
+	var q := int(profile.quality)
+	RenderingServer.global_shader_parameter_set("rock_detail", 0.0 if q == 0 else 1.0)
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if q == 0 else Viewport.SCREEN_SPACE_AA_FXAA
+	get_viewport().positional_shadow_atlas_size = [1024, 2048, 4096][q]
+	_scale_max = [0.7, 1.0, 1.0][q]
+	get_viewport().scaling_3d_scale = _scale_max
+	Engine.max_fps = 144
+	if game: game.sens = profile.sens
+
+# ------------------------------------------------------------------ interfaccia
+
+var th := Theme.new()
+
+func _sb(c: Color, border := Color.TRANSPARENT, pad := 14.0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.border_color = border
+	s.set_border_width_all(2 if border.a > 0 else 0)
+	s.content_margin_left = pad; s.content_margin_right = pad
+	s.content_margin_top = pad * 0.5; s.content_margin_bottom = pad * 0.5
+	return s
+
+func _theme() -> void:
+	th.default_font = load("res://assets/fonts/body.woff2")
+	th.default_font_size = 24
+	var bone := Hud.BONE
+	th.set_color("font_color", "Label", bone)
+	for t in ["Button", "LineEdit"]:
+		th.set_color("font_color", t, bone)
+		th.set_stylebox("normal", t, _sb(Color(0.09, 0.075, 0.07)))
+		th.set_stylebox("focus", t, _sb(Color.TRANSPARENT, Color(bone, 0.6)))
+	th.set_color("font_hover_color", "Button", Color.WHITE)
+	th.set_color("font_disabled_color", "Button", Color(bone, 0.3))
+	th.set_stylebox("hover", "Button", _sb(Color(0.45, 0.09, 0.06)))
+	th.set_stylebox("pressed", "Button", _sb(Color(0.30, 0.05, 0.04)))
+	th.set_stylebox("disabled", "Button", _sb(Color(0.05, 0.045, 0.045)))
+	th.set_color("font_placeholder_color", "LineEdit", Color(bone, 0.35))
+
+func _page(n: String) -> VBoxContainer:
+	if ui:
+		ui.name = "old"
+		ui.queue_free()
+	ui = Control.new()
+	ui.name = n
+	ui.theme = th
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(ui)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/menu.gdshader")
+	sm.set_shader_parameter("tex_h", load("res://assets/tex/rock.png"))
+	bg.material = sm
+	ui.add_child(bg)
+	var mg := MarginContainer.new()
+	mg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for s in ["left", "right"]: mg.add_theme_constant_override("margin_" + s, 90)
+	for s in ["top", "bottom"]: mg.add_theme_constant_override("margin_" + s, 50)
+	ui.add_child(mg)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	mg.add_child(v)
+	return v
+
+func _lab(p: Node, t: String, sz := 24, c := Hud.BONE, title := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", c)
+	if title: l.add_theme_font_override("font", load("res://assets/fonts/title.woff2"))
+	p.add_child(l)
+	return l
+
+func _btn(p: Node, t: String, f: Callable, w := 0) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(w, 48)
+	b.pressed.connect(f)
+	p.add_child(b)
+	return b
+
+func _row(p: Node, sep := 12) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", sep)
+	p.add_child(h)
+	return h
+
+func _col(p: Node, w: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = w
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	return v
+
+var _servers: VBoxContainer
+
+func _to_menu() -> void:
+	_drop_game()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Net.listen_servers(true)
+	var v := _page("Menu")
+	_lab(v, "The Real Pain", 130, Hud.BONE, true)
+	_lab(v, "Più scendi, meno di te torna su.", 26, Color(Hud.BONE, 0.6))
+	var sp := Control.new(); sp.custom_minimum_size.y = 24; v.add_child(sp)
+	var h := _row(v, 90)
+	var a := _col(h, 460)
+	_lab(a, "Nome dell'esploratore", 20, Color(Hud.BONE, 0.6))
+	var nm := LineEdit.new()
+	nm.text = profile.name; nm.placeholder_text = "Come ti chiami?"; nm.max_length = 18
+	nm.text_changed.connect(func(t): profile.name = t)
+	a.add_child(nm)
+	var cr := _row(a, 8)
+	for i in COLORS.size():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 40)
+		var sel: bool = int(profile.color) == i
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, _sb(COLORS[i], Hud.BONE if sel else Color.TRANSPARENT))
+		b.pressed.connect(func(): profile.color = i; _to_menu())
+		cr.add_child(b)
+	var br := _row(a, 14)
+	var bd := clampi(int(profile.reject), 0, Body.NAMES.size() - 1)
+	var kin: Array = Body.WOMEN if bd in Body.WOMEN else Body.MEN
+	_btn(br, "Donna" if kin == Body.WOMEN else "Uomo", func(): profile.reject = (Body.MEN if kin == Body.WOMEN else Body.WOMEN)[0]; _to_menu())
+	_btn(br, "Reietto: " + Body.TITLES[bd], func(): profile.reject = kin[(kin.find(bd) + 1) % kin.size()]; _to_menu())
+	_btn(a, "Ospita una partita", _do_host)
+	var ip := LineEdit.new()
+	ip.placeholder_text = "IP Radmin dell'host, es. 26.12.34.56"
+	ip.text = profile.ip
+	ip.text_submitted.connect(func(_t): _do_join(ip.text))
+	a.add_child(ip)
+	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): _do_join(ip.text)).disabled = _joining
+	_btn(a, "Esci", func(): save(); get_tree().quit())
+	if _err != "":
+		var l := _lab(a, _err, 22, Color(0.95, 0.35, 0.25))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_figure(h, bd)
+	var b2 := _col(h, 420)
+	_lab(b2, "Partite trovate in rete", 20, Color(Hud.BONE, 0.6))
+	_servers = _col(b2, 420)
+	_fill_servers()
+	var o := Control.new(); o.custom_minimum_size.y = 20; b2.add_child(o)
+	_options(b2)
+	_lab(b2, "Crediti %d    Record %d m" % [profile.credits, profile.best], 22, Color(Hud.BONE, 0.6))
+
+## Il tuo esploratore, come lo vedranno gli altri.
+func _figure(p: Node, look: int) -> void:
+	var c := SubViewportContainer.new()
+	c.custom_minimum_size = Vector2(230, 430)
+	c.stretch = true
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(c)
+	var sv := SubViewport.new()
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	sv.msaa_3d = Viewport.MSAA_4X
+	c.add_child(sv)
+	var b := Body.make(look, COLORS[clampi(int(profile.color), 0, COLORS.size() - 1)])
+	b.rotation.y = 0.35
+	sv.add_child(b)
+	var cam := Camera3D.new()
+	cam.fov = 30
+	cam.position = Vector3(0, 1.0, -4.0)
+	cam.rotation.y = PI
+	sv.add_child(cam)
+	for d in [[Vector3(-0.5, 2.6, 0), 1.3, Color(1, 0.9, 0.78)], [Vector3(-0.3, -2.2, 0), 0.5, Color(0.5, 0.65, 1.0)]]:
+		var l := DirectionalLight3D.new()
+		l.rotation = d[0]
+		l.light_energy = d[1]
+		l.light_color = d[2]
+		sv.add_child(l)
+	b.preview("shotgun" if look % 2 == 1 else "pistol")
+
+func _options(p: Node) -> void:
+	for d in [["Volume", "vol", 0.0, 1.0], ["Sensibilità mouse", "sens", 0.2, 3.0]]:
+		var r := _row(p)
+		_lab(r, d[0], 22).custom_minimum_size.x = 180
+		var s := HSlider.new()
+		s.custom_minimum_size = Vector2(220, 30)
+		s.min_value = d[2]; s.max_value = d[3]; s.step = 0.05; s.value = profile[d[1]]
+		s.value_changed.connect(func(x): profile[d[1]] = x; _apply_opts())
+		r.add_child(s)
+	_btn(p, "Grafica: " + ["bassa", "media", "alta"][int(profile.quality)], _swap_low)
+	_btn(p, "Schermo intero: " + ("sì" if profile.full else "no"), _swap_full)
+
+func _swap_full() -> void:
+	profile.full = not profile.full
+	_refresh_opts()
+
+func _swap_low() -> void:
+	profile.quality = (int(profile.quality) + 1) % 3
+	if game:
+		game.apply_quality(int(profile.quality))
+	_refresh_opts()
+
+func _refresh_opts() -> void:
+	_apply_opts()
+	save()
+	if _pause:
+		_toggle_pause()
+		_toggle_pause()
+	else:
+		_to_menu()
+
+func _fill_servers() -> void:
+	for c in _servers.get_children(): c.queue_free()
+	var n := 0
+	for ip in Net.servers:
+		var s: Dictionary = Net.servers[ip]
+		if Time.get_ticks_msec() - s.t < 6000:
+			n += 1
+			_btn(_servers, "%s   (%d)   %s" % [s.name, s.n, ip], func(): _do_join(ip))
+	if n == 0:
+		_lab(_servers, "Nessuna, per ora. L'IP funziona sempre.", 20, Color(Hud.BONE, 0.4))
+
+func _ident() -> void:
+	Net.my_name = profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome"
+	Net.my_body = clampi(int(profile.reject), 0, Body.NAMES.size() - 1)
+	Net.my_color = COLORS[clampi(int(profile.color), 0, COLORS.size() - 1)]
+	save()
+
+func _do_host() -> void:
+	_ident()
+	_err = Net.host()
+	if _err != "": _to_menu()
+	else: _lobby()
+
+func _do_join(ip: String) -> void:
+	profile.ip = ip
+	_ident()
+	_err = Net.join(ip)
+	_joining = _err == ""
+	_to_menu()
+
+func kit_cost() -> int:
+	var t := 0.0
+	for k in Bal.ITEMS: t += int(profile.kit.get(k, 0)) * float(Bal.ITEMS[k].cost)
+	return ceili(t)
+
+func _kit_list(mine: bool) -> Array:
+	var l := [{"k": Bal.START_MELEE, "n": 1}]
+	for k in Bal.ITEMS:
+		var n := int(profile.kit.get(k, 0)) if mine else int(Bal.ITEMS[k].kit)
+		if n > 0: l.append({"k": k, "n": n})
+	if mine:
+		var st: Dictionary = Bal.STOCKS[up("stock")]
+		for k in st: l.append({"k": k, "n": st[k]})
+	return l
+
+func kit_fits() -> bool:
+	return Bag.new(0).fill(_kit_list(true))
+
+func _lobby() -> void:
+	Net.listen_servers(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := _page("Lobby")
+	_lab(v, "Campo base", 54, Hud.BONE, true)
+	if not _summary.is_empty():
+		var t := []
+		for s in _summary:
+			t.append("%s %s" % [s[0], ("è tornato con %d crediti da %d m" % [s[2], int(s[3])]) if s[1] == "out" else "è morto a %d m" % int(s[3])])
+		_lab(v, ".   ".join(t) + ".", 22, Hud.YEL)
+	var h := _row(v, 90)
+	var a := _col(h, 480)
+	_lab(a, "Party", 30, Hud.BONE, true)
+	var team := GridContainer.new()      # due colonne: in otto non si esce dallo schermo
+	team.columns = 2
+	team.add_theme_constant_override("h_separation", 24)
+	a.add_child(team)
+	for id in Net.players:
+		var r := _row(team)
+		var c := ColorRect.new(); c.custom_minimum_size = Vector2(8, 30); c.color = Net.players[id].color; r.add_child(c)
+		_lab(r, Net.players[id].name + ("   (host)" if id == 1 else ""))
+	var sp := Control.new(); sp.custom_minimum_size.y = 14; a.add_child(sp)
+	if Net.is_host():
+		var ad: Array = Net.my_addresses()
+		if not ad[0].is_empty():
+			_lab(a, "Dai questo IP Radmin agli amici", 20, Color(Hud.BONE, 0.6))
+			_btn(a, "%s   (copia)" % ad[0][0], func(): DisplayServer.clipboard_set(ad[0][0]))
+		else:
+			_lab(a, "Radmin VPN non rilevato", 24, Color(0.95, 0.35, 0.25))
+			var l := _lab(a, "Accendilo ed entra nella stessa rete degli amici. In LAN puoi usare: " + ", ".join(ad[1]), 20, Color(Hud.BONE, 0.6))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		var over := kit_cost() > points() or not kit_fits()
+		_btn(a, "Inizia la spedizione", func(): _go(0.0)).disabled = over
+		_lab(a, "Il primo livello è corto, ogni livello dopo è più lungo.", 20, Color(Hud.BONE, 0.6))
+		var n := clampi(int(profile.sandbox), 0, Bal.SIZES.size() - 1)
+		var sz: float = Bal.SIZES[n]
+		var sr := _row(a)
+		_btn(sr, "−", func(): _sandbox(n - 1), 48).disabled = n == 0
+		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(sz), 370).disabled = over
+		_btn(sr, "+", func(): _sandbox(n + 1), 48).disabled = n == Bal.SIZES.size() - 1
+		var cl := clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
+		if cl == Bal.CLOUD_OFF: _lab(a, "Circa %d m. Senza nube." % int(1500 * sz), 20, Color(Hud.BONE, 0.6))
+		else: _lab(a, "Circa %d m. La nube parte dopo %d minuti, copre tutto in %d." % [int(1500 * sz), roundi(Bal.grace_seconds(sz, cl) / 60.0), roundi(Bal.level_seconds(sz, cl) / 60.0)], 20, Color(Hud.BONE, 0.6))
+		var room := mini(Mates.MAX, Net.MAX_PLAYERS - Net.players.size())
+		var bt := clampi(int(profile.bots), 0, room)
+		var br := _row(a)
+		_btn(br, "−", func(): _rule("bots", bt - 1), 48).disabled = bt == 0
+		var bl := _lab(br, "Compagni bot: %d" % bt); bl.custom_minimum_size.x = 370; bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_btn(br, "+", func(): _rule("bots", bt + 1), 48).disabled = bt >= room
+		var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
+		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Bal.MOBS[mb] * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size()))
+		_btn(a, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()))
+	else:
+		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
+	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
+	var b := _col(h, 640)
+	_lab(b, "Equipaggiamento", 30, Hud.BONE, true)
+	b.add_theme_constant_override("separation", 1)
+	_lab(b, "Parti con un tubo di ferro e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
+	var kg := 4.0 + float(Bal.info(Bal.START_MELEE).kg)
+	for k in Bal.ITEMS:
+		var it: Dictionary = Bal.ITEMS[k]
+		var r := _row(b)
+		_lab(r, it.name).custom_minimum_size.x = 230
+		_btn(r, "−", func(): _kit(k, -int(it.get("step", 1))), 48)
+		var q := _lab(r, str(int(profile.kit.get(k, 0)))); q.custom_minimum_size.x = 44; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pb := _btn(r, "+", func(): _kit(k, int(it.get("step", 1))), 48)
+		pb.disabled = kit_cost() + it.cost * it.get("step", 1) > points() or int(profile.kit.get(k, 0)) >= it.max
+		var st := int(it.get("step", 1))
+		_lab(r, "%s punti, %.1f kg %s" % [str(snappedf(it.cost * st, 0.5)).trim_suffix(".0"), it.kg * st, "l'uno" if st == 1 else "ogni %d" % st], 20, Color(Hud.BONE, 0.5))
+		kg += int(profile.kit.get(k, 0)) * it.kg
+	_lab(b, "Punti %d / %d      Peso %.1f kg" % [kit_cost(), points(), kg], 24, Hud.YEL)
+	var pack := Bag.new(0)
+	if pack.fill(_kit_list(true)): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
+	else: _lab(b, "Non entra tutto nelle tasche: togli qualcosa.", 20, Color(0.95, 0.35, 0.25))
+	_btn(b, "Officina: migliorie e schemi   (%d crediti)" % int(profile.credits), _workshop)
+
+## Migliorie permanenti e schemi imparati. Ognuno ha i suoi.
+func _workshop() -> void:
+	var v := _page("Officina")
+	_lab(v, "Officina", 54, Hud.BONE, true)
+	_lab(v, "Crediti %d" % int(profile.credits), 28, Hud.YEL)
+	var h := _row(v, 90)
+	var a := _col(h, 760)
+	_lab(a, "Migliorie", 30, Hud.BONE, true)
+	for k in Bal.UPGRADES:
+		var u: Dictionary = Bal.UPGRADES[k]
+		var n := up(k)
+		var r := _row(a)
+		var t := _col(r, 430)
+		t.add_theme_constant_override("separation", 0)
+		_lab(t, "%s   %d / %d" % [u.name, n, u.lv.size()])
+		_lab(t, u.text, 20, Color(Hud.BONE, 0.6))
+		if n >= u.lv.size():
+			_lab(r, "Al massimo", 22, Hud.YEL)
+			continue
+		var c: Array = u.lv[n]
+		_btn(r, "%d crediti" % c[0] + ("" if c[1] < 0 else " e 1 trofeo"), func(): buy(k); _workshop(), 300).disabled = not can_buy(k)
+		if c[1] >= 0: _lab(t, "Serve il trofeo: " + Bal.BOSS_NAMES[c[1]], 20, Hud.YEL)
+	_lab(a, "I crediti arrivano dal bottino che riporti in superficie con il teletrasporto.", 20, Color(Hud.BONE, 0.6))
+	var b := _col(h, 480)
+	_lab(b, "Trofei", 30, Hud.BONE, true)
+	for i in 3: _lab(b, "%s: %d" % [Bal.BOSS_NAMES[i], int(profile.trophies[i])], 22, Hud.BONE if int(profile.trophies[i]) > 0 else Hud.DIM)
+	_lab(b, "Schemi   %d / %d" % [profile.know.size(), Bal.SCHEMAS.size()], 30, Hud.BONE, true)
+	for k in Bal.SCHEMAS: _lab(b, Bal.info(k).name if knows(k) else "Da trovare", 22, Hud.BONE if knows(k) else Hud.DIM)
+	_btn(a, "Torna al campo", _lobby)
+
+func _go(sz: float) -> void:
+	_summary = []
+	Net.bots = int(profile.bots)
+	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
+	Net.cloud = clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
+	Net.start_expedition(0, sz)
+
+func _rule(k: String, n: int) -> void:
+	profile[k] = n
+	save()
+	_lobby()
+
+func _sandbox(n: int) -> void:
+	profile.sandbox = clampi(n, 0, Bal.SIZES.size() - 1)
+	save()
+	_lobby()
+
+func _kit(k: String, d: int) -> void:
+	profile.kit[k] = clampi(int(profile.kit.get(k, 0)) + d, 0, Bal.ITEMS[k].max)
+	save()
+	_lobby()
+
+# --------------------------------------------------------------------- partita
+
+func _drop_game() -> void:
+	if _pause:
+		_pause.queue_free(); _pause = null
+	if game:
+		game.queue_free()
+		game = null
+	Sfx.stop_loops()
+
+func _on_level() -> void:
+	_joining = false
+	if Net.level == 1: carry = {}
+	elif game and game.player and game.player.alive:
+		var p := game.player
+		carry = {"bag": p.bag, "sack": p.sack, "armor": p.armor, "hp": p.hp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+	_drop_game()
+	if ui:
+		ui.queue_free(); ui = null
+	Net.listen_servers(false)
+	game = Game.new()
+	game.main = self
+	game.sens = profile.sens
+	add_child(game)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func load_player(p: Player) -> void:
+	if carry.is_empty():
+		var ok := kit_cost() <= points() and kit_fits()
+		p.bag.fill(_kit_list(ok))
+		p.hand = Bal.HAND_ITEMS.find(Bal.START_MELEE)
+	else:
+		p.bag = carry.bag; p.sack = carry.sack; p.armor = carry.armor; p.hp = carry.hp; p.torch_fuel = carry.fuel
+		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
+		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
+
+func bank(v: int, d: int) -> void:
+	profile.credits += v
+	profile.best = maxi(profile.best, d)
+	save()
+
+func _on_end(sum: Array) -> void:
+	_summary = sum
+	carry = {}
+	await get_tree().create_timer(5.0).timeout
+	if Net.active() and not Net.running:
+		_drop_game()
+		_lobby()
+
+func _toggle_pause() -> void:
+	if _pause:
+		_pause.queue_free(); _pause = null
+		game.menu_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		save()
+		return
+	game.menu_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_pause = ColorRect.new()
+	_pause.color = Color(0.01, 0.01, 0.012, 0.86)
+	_pause.theme = th
+	_pause.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_pause)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause.add_child(cc)
+	var v := _col(cc, 440)
+	_lab(v, "Pausa", 64, Hud.BONE, true)
+	_lab(v, "Il mondo non si ferma. Tab apre lo zaino e l'elenco dei comandi.", 21, Color(Hud.BONE, 0.6))
+	_btn(v, "Riprendi", _toggle_pause)
+	_options(v)
+	_btn(v, "Abbandona la partita", func(): _err = ""; Net.leave(); _to_menu())
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and game:
+		if game.hud.ui.visible: game.hud.ui.close()
+		else: _toggle_pause()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
+		perf_on = not perf_on
+	elif e is InputEventMouseButton and e.pressed and game and not _pause and not game.menu_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# ------------------------------------------------------- risoluzione dinamica
+
+var _scale_max := 1.0
+var _fps_t := 0.0
+var _gpu := 0.0
+var _slow := 0
+var perf_on := false
+
+## Se la scheda video non sta nei 60 fps si abbassa la risoluzione 3D, mai l'interfaccia.
+func _process(dt: float) -> void:
+	if game == null or game.loading() or _dev and _dev.a.size() > 0:
+		return
+	var vp := get_viewport()
+	var rid := vp.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	_gpu = lerpf(_gpu, RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.1)
+	_fps_t += dt
+	if _fps_t < 0.7:
+		return
+	_fps_t = 0.0
+	var sc := vp.scaling_3d_scale
+	if _gpu > 15.0 and sc > 0.5:
+		vp.scaling_3d_scale = maxf(0.5, sc - 0.08)
+		_slow = 0
+	elif _gpu < 9.0 and sc < _scale_max:
+		_slow += 1
+		if _slow > 3: vp.scaling_3d_scale = minf(_scale_max, sc + 0.05)
+
+func perf_text() -> String:
+	var vp := get_viewport()
+	var here := ""
+	if game and game.player and is_instance_valid(game.player):      # per ritrovare un punto da una schermata
+		var q: Vector3 = game.player.global_position
+		here = "   caverna %d-%d (%.2f)   punto %d %d %d" % [Net.seed_v, Net.level, Net.size, roundi(q.x), roundi(q.y), roundi(q.z)]
+	return here.strip_edges() + "   " + "%d fps   GPU %.1f ms   CPU %.1f ms   risoluzione %d%%   disegni %d   %s" % [Engine.get_frames_per_second(), _gpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, int(vp.scaling_3d_scale * 100), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_video_adapter_name()]
+
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_CLOSE_REQUEST: save()

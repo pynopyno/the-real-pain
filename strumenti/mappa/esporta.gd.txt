@@ -1,0 +1,23 @@
+extends SceneTree
+var g; var keys; var res=[]
+func job(i):
+	var k=keys[i]; var o=Vector3(k)*16.0; var pl=g.prims_of(k); var sl=g.solids_of(k); var b=PackedByteArray(); b.resize(4096); var j=0
+	for z in 16: for y in 16: for x in 16:
+		b[j]=int(clampf(128.0+g.sdf_with(o+Vector3(x,y,z),pl,sl)*20.0,0,255)); j+=1
+	res[i]=b
+func _init():
+	var s=int(OS.get_cmdline_user_args()[0]); g=load("res://scripts/cave_gen.gd").new(s,1)
+	keys=g._ip.keys(); res.resize(keys.size())
+	var t=WorkerThreadPool.add_group_task(job,keys.size()); WorkerThreadPool.wait_for_group_task_completion(t)
+	var f=FileAccess.open("/home/claude/map/%d.bin"%s,FileAccess.WRITE)
+	f.store_32(keys.size())
+	for k in keys: f.store_32(k.x+100000); f.store_32(k.y+100000); f.store_32(k.z+100000)
+	for r in res: f.store_buffer(r)
+	var v=func(p): return [p.x,p.y,p.z]
+	var m={"seed":s,"depth":g.depth,"start":v.call(g.start_pos),"exit":v.call(g.exit_pos),"path":[],"prim":[],"sec":g.links.map(func(l): return {"type":l.kind,"y0":l.pts[0].y,"y1":l.pts[-1].y}),"cache":[],"rest":[],"braz":[],"bio":g._biomes}
+	for i in g._pa.size(): m.prim.append(v.call(g._pa[i])+v.call(g._ab[i])+[g._ra[i],g._rb[i],g._fl[i]])
+	for p in g.path: m.path.append(v.call(p))
+	for c in g.caches: m.cache.append(v.call(c.pos))
+	for c in g.rests: m.rest.append(v.call(c.pos))
+	for c in g.braziers: m.braz.append(v.call(c))
+	FileAccess.open("/home/claude/map/%d.json"%s,FileAccess.WRITE).store_string(JSON.stringify(m)); print("ok ",s," ",keys.size()); quit()

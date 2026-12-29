@@ -1,0 +1,1125 @@
+class_name Enemies
+extends Node3D
+## Ragni e vermi. L'host li simula usando solo gen.sdf() e gen.normal(): niente fisica, niente blocchi caricati.
+## Tane e zone infestate nascono dal seed con un RNG separato, quindi ogni PC le vede uguali senza inviarle.
+## I ragni viaggiano a ~12 Hz, solo verso chi e' vicino. I vermi sono eventi: chi viene attaccato decide se ha schivato.
+
+const HZ := 1.0 / 20.0        ## passo della simulazione
+const HOVER := 0.32           ## distanza del corpo dalla roccia
+enum { HOME, STALK, ATTACK, FLEE }
+
+var game: Game
+var gen: CaveGen
+var nests: Array[Dictionary] = []     ## {pos, sp: [ragni]}
+var zones: Array[Dictionary] = []     ## {holes: [[pos, normale]], ag, cool, warned}
+var raiders: Raiders
+var director: Director
+var zombies: Zombies
+var bosses: Bosses
+var lair := -1                        ## hall del boss: niente tane ne' zombie
+var mates: Mates
+var shots: Shots
+var sims := {}                        ## id -> ragno (solo host)
+var _vis := {}                        ## id -> {n: nodo, p, up, t, walk, st}
+var _worms := []
+var _acc := 0.0
+var _send := 0.0
+var _mat: ShaderMaterial
+var _hunt_snd := 0.0
+var _half := 0
+var _next_id := 0
+var _told := false
+var _dead := []                       ## carcasse: {n, t}
+static var _spider: ArrayMesh
+static var _worm: ArrayMesh
+
+func _ready() -> void:
+	gen = game.gen
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://shaders/creature.gdshader")
+	if _spider == null:
+		_spider = _spider_mesh()
+		_worm = _worm_mesh()
+	lair = Bosses.lair_of(gen)
+	_place()
+	raiders = Raiders.new()
+	raiders.enemies = self
+	raiders.game = game
+	add_child(raiders)
+	shots = Shots.new()
+	shots.enemies = self
+	shots.game = game
+	add_child(shots)
+	director = Director.new()
+	director.enemies = self
+	director.game = game
+	add_child(director)
+	zombies = Zombies.new()
+	zombies.enemies = self
+	zombies.game = game
+	add_child(zombies)
+	bosses = Bosses.new()
+	bosses.enemies = self
+	bosses.game = game
+	add_child(bosses)
+	mates = Mates.new()
+	mates.enemies = self
+	mates.game = game
+	add_child(mates)
+	Net.foes.connect(_on_foes)
+	Net.foe_hit.connect(_on_hit)
+	Net.foe_struck.connect(_on_struck)
+	Net.effect.connect(_on_effect)
+
+# ------------------------------------------------------------ dove abitano
+
+func _place() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([gen.seed_v, gen.level, "nemici"])
+	var last: int = gen.halls[-1].band
+	for c in gen.caches:      # munizioni nelle casse e sui cadaveri
+		if c.has("rich"): continue
+		if rng.randf() < 0.8: c.items["bullets"] = rng.randi_range(8, 24)
+		if rng.randf() < 0.6: c.items["shells"] = rng.randi_range(4, 10)
+	_arm()
+	_schemas()
+	var wide: Array[Dictionary] = gen.halls + gen.rooms
+	for hi in wide.size():
+		var H: Dictionary = wide[hi]
+		var room := hi >= gen.halls.size()
+		if room and H.r < 7.5: continue
+		if H.band < 1 or H.band >= last: continue
+		var f := gen.danger(H.pos.y)
+		var roll := rng.randf()
+		var a := rng.randf() * TAU
+		var n := rng.randi_range(1, 2) + int(round(f * rng.randf_range(0.5, 2.0))) + gen.level / 3
+		if room: n = mini(n, 3)
+		var odds: Vector2 = Bal.ROOM_NESTS if room else Bal.SPIDER_NESTS
+		if hi == lair or roll > lerpf(odds.x, odds.y, f) * (Bal.HOLE_FOES if room and gen.links[H.link].kind == "buco" else 1.0): continue
+		# tana in alto sulla parete, lontana dalle luci fisse
+		var d := Vector3(cos(a), rng.randf_range(0.25, 0.7), sin(a)).normalized()
+		var t := gen.march(H.pos, d, 45.0)
+		if t < 3.0: continue
+		var p: Vector3 = H.pos + d * (t - HOVER)
+		# spesso la tana sta dietro una roccia o dentro un cratere
+		var hid := gen.hides.filter(func(x): return x.hall == hi)
+		var pick := rng.randi()
+		if rng.randf() < 0.7 and not hid.is_empty():
+			var x: Dictionary = hid[pick % hid.size()]
+			p = x.pos + gen.normal(x.pos, 1.0) * 0.6
+		for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
+		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
+		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.mob), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
+		for i in nest.max: _spawn(nest)
+		nests.append(nest)
+		_web(nest, rng)
+	# nelle gallerie ce ne sono piu' che nelle sale: piccole tane sul soffitto
+	for l in gen.links:
+		var pts: PackedVector3Array = l.pts
+		var left := rng.randf_range(20.0, 90.0)
+		for i in range(1, pts.size()):
+			var len := pts[i].distance_to(pts[i - 1])
+			while left < len:
+				var q := pts[i - 1].lerp(pts[i], left / len)
+				left += 90.0
+				var f := gen.danger(q.y)
+				var roll := rng.randf()
+				var a := rng.randf() * TAU
+				var n := rng.randf_range(1.5, 2.5 + f)
+				if roll > lerpf(Bal.TUNNEL_NESTS.x, Bal.TUNNEL_NESTS.y, f) or q.distance_to(gen.start_pos) < 70.0 or gen.sdf(q) > -0.8: continue
+				var t := gen.march(q, Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6), 14.0)
+				if t < 1.0: continue
+				var p := q + Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6) * (t - HOVER)
+				for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
+				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
+				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.mob), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
+				for k in nest.max: _spawn(nest)
+				nests.append(nest)
+			left -= len
+	for i in gen._pa.size():
+		if gen._fl[i] != 0.0 or gen._ab[i].y > -14.0: continue
+		var top: Vector3 = gen._pa[i]
+		var f := gen.danger(top.y)
+		if rng.randf() > lerpf(Bal.WORM_ZONES.x, Bal.WORM_ZONES.y, f) * (Bal.HOLE_FOES if gen._shaft.has(i) else 1.0) or top.y > -90.0: continue
+		var holes := []
+		for k in clampi(int(-gen._ab[i].y / 7.0), 4, 14):
+			var c: Vector3 = top + gen._ab[i] * rng.randf_range(0.05, 0.95)
+			var a := rng.randf() * TAU
+			var d := Vector3(cos(a), 0, sin(a))
+			var t := gen.march(c, d, 40.0)
+			if t < 0.8: continue
+			var p := c + d * t
+			holes.append([p, gen.normal(p)])
+		if holes.size() < 3: continue
+		zones.append({"holes": holes, "ag": 0.0, "cool": 0.0, "warned": false, "hp": Bal.WORM_HP})
+		_holes(holes, rng)
+
+## Si scende senza armi da fuoco: stanno nelle casse e addosso ai morti, le prime due pistole le piu' in alto.
+func _arm() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([gen.seed_v, gen.level, "armi"])
+	var all := gen.caches.duplicate()
+	all.sort_custom(func(a, b): return a.pos.y > b.pos.y)
+	for i in all.size():
+		var it: Dictionary = all[i].items
+		for k in Bal.FIND: if g.randf() < Bal.FIND[k]: it[k] = 1
+		if i < 2: it["pistol"] = 1
+		if it.has("pistol"): it["bullets"] = it.get("bullets", 0) + 16
+		if it.has("shotgun"): it["shells"] = it.get("shells", 0) + 8
+		if it.has("foam"): it["foamcan"] = 1
+		elif g.randf() < 0.12: it["foamcan"] = 1
+
+## Schemi: uno o due per livello, nelle nicchie da raggiungere scalando se ce ne sono.
+func _schemas() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([gen.seed_v, gen.level, "schemi"])
+	var all: Array = gen.caches.filter(func(c): return c.kind == "crate")
+	var rich: Array = all.filter(func(c): return c.has("rich"))
+	if rich.is_empty(): rich = all if not all.is_empty() else gen.caches.duplicate()
+	if rich.is_empty(): return
+	for i in Bal.SCHEMA_PER.x if Net.size < 0.5 else Bal.SCHEMA_PER.y:
+		if rich.is_empty(): return
+		rich.pop_at(g.randi() % rich.size()).schema = g.randi()
+
+## Numero intero che in media fa x: serve alla difficolta'.
+static func some(x: float) -> int:
+	return int(x) + int(randf() < x - floorf(x))
+
+## Un ragno nuovo nella tana. Dopo la partenza conta solo per l'host, quindi qui il caso puo' essere libero.
+func _spawn(nest: Dictionary) -> void:
+	var mix := Bal.SPIDER_MIX_TOP.lerp(Bal.SPIDER_MIX_DEEP, nest.f)
+	var roll := randf()
+	var size := 0 if roll < mix.x else (1 if roll < mix.y else 2)
+	var Z: Dictionary = Bal.SPIDER_SIZES[size]
+	var trick := randf()
+	var s := {"skill": "web" if trick < Bal.WEAVERS else ("spit" if trick < Bal.WEAVERS + Bal.SPITTERS else ""), "shot": randf_range(1.0, 4.0), "aim": 0.0, "eyes": 0.0, "see": false, "lost": 0.0, "chase": 0.0, "met": false, "grit": randf_range(Bal.SPIDER_CHASE.x, Bal.SPIDER_CHASE.y), "quit": 0.0, "dazz": 0.0, "blind": 0.0, "age": 0.0, "size": size, "hov": HOVER * Z.scale, "id": _next_id, "pos": nest.pos, "up": nest.n, "st": HOME, "nest": nest, "cool": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "hp": Z.hp,
+		"t": randf() * 3.0, "best": 1e9, "stuck": 0.0, "off": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 2.5}
+	_next_id += 1
+	nest.sp.append(s)
+	sims[s.id] = s
+
+func _fixed_light(p: Vector3) -> bool:
+	if p.distance_to(gen.start_pos) < 60.0: return true
+	for r in gen.rests:
+		if r.pos.distance_to(p) < 14.0: return true
+	return false
+
+# --------------------------------------------------------------- simulazione
+
+## Chi e' in caverna: [id, petto, torcia, in parete o appeso, direzione della torcia]
+func _targets() -> Array:
+	var out := []
+	for id in Net.states:
+		if not Net.players.has(id) or Net.players[id].status != "cave": continue
+		var s: Array = Net.states[id]
+		var m := int(s[3]) % 10
+		var hang := int(s[3]) >= 10 and int(s[3]) < 20
+		out.append([id, s[0] + Vector3.UP * 1.0, bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2])])
+	return out
+
+static func aim_dir(yaw: float, pitch: float) -> Vector3:
+	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
+
+static func reach_of(s: Dictionary) -> float:
+	return 1.1 + 0.65 * Bal.SPIDER_SIZES[s.size].scale
+
+## Vero se il punto sta nel fascio di una torcia.
+static func in_beam(p: Vector3, t: Array, reach := Bal.SPIDER_LIGHT) -> bool:
+	if not t[2]: return false
+	var v: Vector3 = p - t[1]
+	var l := v.length()
+	return l < reach and v.dot(t[4]) > l * cos(deg_to_rad(Bal.TORCH_ANGLE))
+
+## La zona illuminata che contiene un punto (melma, bracieri, bivacco): [centro, raggio] o [].
+## Le torce non contano: fanno un fascio, non un rifugio.
+func light_on(p: Vector3) -> Array:
+	var best := []
+	var deep := 0.0
+	var src := []
+	for b in game._balls:
+		if b.t > 6.0: src.append([b.m.position, 5.0])
+	for i in Net.lit: src.append([gen.braziers[i], 15.0])
+	for i in game.lamps: src.append([game.lamps[i], Bal.LAMP_R])
+	src.append([gen.start_pos, 40.0])
+	for s in src:
+		var d: float = s[1] - s[0].distance_to(p)
+		if d > deep: deep = d; best = s
+	return best
+
+func _physics_process(dt: float) -> void:
+	if not Net.is_host() or not Net.running: return
+	_acc += dt
+	if _acc >= HZ * 0.5:
+		# meta' dei ragni per volta: stesso lavoro, picchi dimezzati
+		var tg := _targets()
+		_half = 1 - _half
+		_spiders(_acc, tg)
+		_worm_ai(_acc, tg)
+		_acc = 0.0
+	_send -= dt
+	if _send <= 0.0:
+		_send = 1.0 / 12.0
+		_broadcast()
+
+func _spiders(dt: float, only: Array) -> void:
+	var active := 0
+	var tg := only + raiders.as_targets() + mates.as_targets()
+	for nest in nests:
+		var near := 1e9
+		for t in only: near = minf(near, nest.pos.distance_to(t[1]))
+		nest.mad = maxf(0.0, nest.mad - dt)
+		nest.alert = maxf(0.0, nest.alert - dt)
+		for s in nest.sp:
+			if active >= Bal.SPIDER_ACTIVE * maxf(1.0, Net.mob): break
+			if near > (Bal.RAIDER_WAKE + 15.0 if nest.mad > 0.0 else 60.0) and s.st == HOME and s.pos.distance_to(nest.pos) < 4.0: continue
+			active += 1
+			if s.id % 2 == _half: _think(s, dt * 2.0, tg)
+
+## I ragni non saltano mai addosso: il balzo serve a spostarsi o a superare un ostacolo, l'ultimo tratto e' a piedi.
+func _may_leap(s: Dictionary, p: Vector3) -> bool:
+	var far: float = s.pos.distance_to(p)
+	var prey: Vector3 = s.get("prey", Vector3.INF)
+	if prey == Vector3.INF: return far <= Bal.LEAP_MAX
+	var land := p.distance_to(prey)
+	if far <= Bal.LEAP_HOP: return land >= minf(Bal.LEAP_HOP + 1.0, s.pos.distance_to(prey))
+	if land < minf(Bal.LEAP_NEAR, s.pos.distance_to(prey)): return false
+	return far <= (Bal.LEAP_SEEN if s.see and land < Bal.LEAP_FAR else Bal.LEAP_MAX)
+
+## Balzo: cerca attorno un punto della roccia piu' vicino alla meta, raggiungibile in linea retta nell'aria.
+func _leap(s: Dictionary, goal: Vector3) -> bool:
+	var o: Vector3 = s.pos + s.up * 0.5
+	var gd := o.distance_to(goal)
+	var best := gd - 1.5
+	var to := Vector3.INF
+	for i in 14:
+		var d := (goal - o).normalized()
+		if i > 0: d = (d + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * (0.3 + i * 0.08)).normalized()
+		var t := gen.march(o, d, Bal.LEAP_MAX)
+		if t < 0.0:
+			# nel vuoto: si lascia cadere sotto il punto piu' lontano
+			var q := o + d * minf(gd, 26.0)
+			var g := gen.drop(q, 30.0)
+			if gen.march(o, (g - o).normalized(), o.distance_to(g) - 0.8) >= 0.0: continue
+			t = o.distance_to(g); d = (g - o).normalized()
+		if t < 2.0: continue
+		var p: Vector3 = o + d * (t - s.hov)
+		if p.distance_to(goal) < best and _may_leap(s, p) and light_on(p).is_empty() and light_on(o.lerp(p, 0.33)).is_empty() and light_on(o.lerp(p, 0.66)).is_empty():
+			best = p.distance_to(goal); to = p
+	if to == Vector3.INF: return false
+	s.leap = {"a": s.pos, "b": to, "t": 0.0, "len": maxf(0.35, s.pos.distance_to(to) / Bal.SPIDER_LEAP), "up": s.up, "n": gen.normal(to, 0.6)}
+	Net.send_effect("leap", [s.size, s.pos, to])
+	s.stuck = 0.0
+	s.best = 1e9
+	return true
+
+func _think(s: Dictionary, dt: float, tg: Array) -> void:
+	s.cool -= dt
+	s.t -= dt
+	if s.has("leap"):
+		var l: Dictionary = s.leap
+		l.t = minf(1.0, l.t + dt / l.len)
+		s.pos = l.a.lerp(l.b, l.t)
+		s.up = l.up.lerp(l.n, l.t).normalized() if l.up.dot(l.n) > -0.95 else l.n
+		if l.t >= 1.0:
+			s.erase("leap")
+			s.cool = maxf(s.cool, 0.35)      # atterra e solo dopo morde
+		return
+	var pos: Vector3 = s.pos
+	var home: Vector3 = s.nest.pos + s.off
+	var T := []
+	var bd := 1e9
+	s.prey = Vector3.INF      # il piu' vicino, anche per chi ha rinunciato: nessuno atterra addosso
+	for t in tg:
+		var d: float = pos.distance_to(t[1])
+		if s.prey == Vector3.INF or d < pos.distance_to(s.prey): s.prey = t[1]
+		var sense := Bal.SPIDER_SENSE * (1.35 if s.st != HOME or s.nest.alert > 0.0 else 1.0)
+		if t[0] < 0 and s.nest.mad > 0.0:
+			d *= 0.6         # nella mischia pensa prima a chi gli spara gia' da un pezzo
+			sense *= 1.5
+		if d < bd and d < sense and s.nest.pos.distance_to(t[1]) < Bal.SPIDER_LEASH: bd = d; T = t
+	_weary(s, T, dt)
+	if s.quit > 0.0: T = []
+	# contro gli esploratori la furia vince la paura della luce
+	if not T.is_empty():
+		bd = pos.distance_to(T[1])
+	var brave: bool = not T.is_empty() and T[0] < 0 and s.nest.mad > 0.0
+	var Z: Dictionary = Bal.SPIDER_SIZES[s.size]
+	var goal := home
+	var speed := 2.4
+	var lamp := [] if brave else light_on(pos)
+	# il fascio abbaglia per un attimo: scarta di lato, poi torna alla carica
+	var beam := []
+	s.dazz -= dt
+	if s.size < 2 and not brave:
+		if s.dazz <= 0.0:
+			for t in tg:
+				if in_beam(pos, t): beam = t; break
+		if not beam.is_empty():
+			s.blind += dt
+			if s.blind > Bal.SPIDER_DAZZLE: s.blind = 0.0; s.dazz = 4.0
+	if not beam.is_empty():
+		s.st = FLEE
+		var ax: Vector3 = beam[1] + beam[4] * (pos - beam[1]).dot(beam[4])
+		var out: Vector3 = pos - ax
+		goal = pos + (out.normalized() if out.length() > 0.2 else s.up.cross(beam[4]).normalized() * s.side) * 6.0
+		speed = Z.speed * 1.2
+	elif not lamp.is_empty():
+		# la luce brucia: via, dalla parte opposta
+		s.st = FLEE
+		goal = pos + (pos - lamp[0]).normalized() * 6.0
+		speed = Z.speed * 1.25
+	elif T.is_empty():
+		s.st = HOME
+		if s.nest.has("wild"): speed = Z.speed * (0.7 if s.quit > 0.0 else 1.0)      # quelli in caccia non vagano: vengono a cercarti
+	elif s.cool > 0.0 and s.st == ATTACK:
+		# dopo il morso si stacca un attimo
+		goal = pos + (pos - T[1]).normalized() * 4.0
+		speed = 3.0
+	elif not brave and not light_on(T[1]).is_empty():
+		# preda illuminata: gira appena fuori dalla luce e aspetta
+		s.st = STALK
+		var ring := 0.0
+		var L := light_on(T[1])
+		ring = L[1] + 1.6
+		var c: Vector3 = L[0]
+		var d := pos.distance_to(c)
+		if d > ring + 2.5: goal = c; speed = Z.speed * 0.75
+		elif d < ring: goal = pos + (pos - c).normalized() * 4.0; speed = 3.5
+		else:
+			if s.t <= 0.0:
+				s.t = randf_range(1.2, 4.0)
+				if randf() < 0.35: s.side = -s.side
+				s.still = randf() < 0.5
+			goal = pos + (c - pos).cross(s.up).normalized() * s.side * 4.0
+			speed = 0.0 if s.get("still", false) else 1.7
+	else:
+		s.st = ATTACK
+		goal = T[1]
+		speed = Z.speed
+		if T[0] > 0 and _shoot(s, T, bd, dt):
+			speed = 0.0
+		elif s.skill == "spit" and s.see and bd < 11.0 and bd > 4.0:
+			# chi sputa resta a distanza e gira di lato
+			goal = pos + (T[1] - pos).cross(s.up).normalized() * s.side * 4.0
+			speed = 2.2
+		if bd < reach_of(s) and s.cool <= 0.0:
+			s.cool = Bal.SPIDER_COOL
+			if T[0] <= -Mates.BASE: mates.hurt(-T[0], Z.bite)
+			elif T[0] < 0: raiders.hurt(-T[0], Z.bite, 0)
+			else: Net.hit_player(T[0], "spider", Z.bite, pos)
+	if s.nest.has("way") and s.st in [ATTACK, HOME] and s.cool <= 0.0:
+		# chi e' in caccia, se non ti vede, segue la scia invece di puntare dritto contro la roccia
+		s.look = s.get("look", 0.0) - dt
+		if s.look <= 0.0:
+			s.look = randf_range(0.3, 0.5)
+			var eye: Vector3 = pos + s.up * 0.5
+			s.erase("wp")
+			if s.quit > 0.0: s.wp = director.way_back(s, s.nest, eye)
+			elif T.is_empty() or not raiders.sees(eye, T[1]): s.wp = director.way_on(s, s.nest, eye)
+		if s.has("wp"): goal = s.wp; speed = Z.speed * (0.7 if s.quit > 0.0 else 1.0)
+	elif s.st == ATTACK and s.cool <= 0.0 and not s.see and T[0] > 0:
+		# anche chi vive in una tana segue le tracce, invece di spingere contro la roccia
+		s.look = s.get("look", 0.0) - dt
+		if s.look <= 0.0:
+			s.look = randf_range(0.3, 0.5)
+			s.wp = director.trail_to(T[0], pos + s.up * 0.5, T[1])
+		goal = s.get("wp", goal)
+	elif s.st == HOME and pos.distance_to(home) < 1.5: speed = 0.0
+	if s.st == ATTACK and s.cool <= 0.0 and bd < reach_of(s) - 0.25: speed = 0.0
+	# bloccato dietro una sporgenza: aggira di lato per un po'
+	var gd := pos.distance_to(goal)
+	if speed > 0.0 and (s.st != FLEE) and not (s.st == STALK and speed < 3.0) and gd > 1.6 and s.cool <= 0.0:
+		if gd < s.best - 0.3: s.best = gd; s.stuck = 0.0
+		else: s.stuck += dt
+		if s.stuck > 0.8 and _leap(s, goal): return
+		if s.stuck > 1.2: s.detour = 1.4; s.stuck = 0.0; s.best = 1e9; s.side = -s.side
+	else: s.best = 1e9
+	var dir := (goal - pos).normalized()
+	if s.get("detour", 0.0) > 0.0:
+		s.detour -= dt
+		dir = (dir * 0.3 + dir.cross(s.up).normalized() * s.side).normalized()
+	for o in s.nest.sp:
+		if o != s:
+			var v: Vector3 = pos - o.pos
+			if v.length() < 1.5: dir += (v.normalized() if v.length() > 0.05 else s.off.normalized()) * 0.8; speed = maxf(speed, 1.0)
+	crawl(s, dir, speed * dt)
+	# schiuma fra lui e la preda: la rosicchia
+	if s.st == ATTACK and not s.see and not gen.foams.is_empty():
+		s.chew = s.get("chew", 0.0) + dt
+		if s.chew > 0.6:
+			s.chew = 0.0
+			var fo := gen.foam_near(s.pos + (T[1] - s.pos).limit_length(1.0), 1.2)
+			if fo != 0 and Net.elapsed() - _bitten.get(fo, -9.0) > Bal.GNAW_EVERY:
+				_bitten[fo] = Net.elapsed()
+				Net.hit_foam(fo, Bal.GNAW * (1 + s.size))
+				Net.send_effect("snd", ["splat", s.pos, 1.7])
+	# fermo sullo stesso spigolo mentre vorrebbe muoversi: rosicchia la schiuma, o salta via
+	if speed <= 0.0 or s.pos.distance_to(s.get("was", Vector3.INF)) > 0.7:
+		s.was = s.pos
+		s.held = 0.0
+		return
+	s.held = s.get("held", 0.0) + dt
+	if s.held < 1.6: return
+	if _escape(s, goal): s.held = 0.0
+
+var _bitten := {}
+
+## Via da uno spigolo cieco: un balzo verso qualunque punto raggiungibile, meglio se vicino alla meta.
+func _escape(s: Dictionary, goal: Vector3) -> bool:
+	var o: Vector3 = s.pos + s.up * 0.5
+	for k in 6:
+		if gen.sdf(o) < -0.5: break
+		o += gen.normal(o, 1.0) * 0.4
+	var best := 1e9
+	var to := Vector3.INF
+	for i in 20:
+		var d := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var t := gen.march(o, d, 16.0)
+		if t < 1.2: continue
+		var p: Vector3 = o + d * (t - s.hov)
+		if absf(gen.sdf(p) + s.hov) > 0.4 or p.distance_to(s.pos) < 1.5 or not _may_leap(s, p): continue
+		if p.distance_to(goal) < best: best = p.distance_to(goal); to = p
+	if to == Vector3.INF: return false
+	s.leap = {"a": s.pos, "b": to, "t": 0.0, "len": maxf(0.3, s.pos.distance_to(to) / Bal.SPIDER_LEAP), "up": s.up, "n": gen.normal(to, 0.6)}
+	Net.send_effect("leap", [s.size, s.pos, to])
+	s.stuck = 0.0
+	s.best = 1e9
+	return true
+
+## Nessuno insegue per sempre: chi non ti vede da un po' perde le tracce, chi ti insegue da troppo rinuncia.
+func _weary(s: Dictionary, T: Array, dt: float) -> void:
+	if s.quit > 0.0:
+		s.quit -= dt
+		if s.quit <= 0.0: s.met = false; s.lost = 0.0; s.chase = 0.0
+		return
+	if T.is_empty() or T[0] < 0:
+		s.see = false
+		if s.met: s.lost += dt
+	else:
+		s.eyes -= dt
+		if s.eyes <= 0.0:
+			s.eyes = randf_range(0.3, 0.5)
+			s.see = raiders.sees(s.pos + s.up * 0.5, T[1])
+			if s.see: s.met = true
+		s.lost = 0.0 if s.see else s.lost + (dt if s.met else 0.0)
+	if s.met: s.chase += dt
+	if s.met and (s.lost > Bal.SPIDER_LOST or s.chase > s.grit):
+		s.quit = 1e9 if s.nest.has("wild") else Bal.SPIDER_REST
+		s.aim = 0.0
+
+## Ragnatela o sputo. Vero mentre prende la mira o tiene il filo: in quei momenti sta fermo.
+func _shoot(s: Dictionary, T: Array, d: float, dt: float) -> bool:
+	if s.skill == "": return false
+	s.shot -= dt
+	var web: bool = s.skill == "web"
+	if s.aim > 0.0:
+		s.aim -= dt
+		if s.aim > Bal.SHOT_LOCK or not s.has("aimed"): s.aimed = T[1]      # poi non corregge piu': chi si sposta la scampa
+		if s.aim > 0.0: return true
+		var o: Vector3 = s.pos + s.up * 0.4
+		if s.cool > 0.0 or not raiders.sees(o, T[1]): return false      # colpito mentre mirava, o preda nascosta
+		var dir: Vector3 = (s.aimed - o).normalized()
+		var far: float = d + 2.0 if web else Bal.SPIT_RANGE.y
+		var w := gen.march(o, dir, far)
+		if w >= 0.0: far = w
+		if web: Net.send_effect("web", [s.id, o, o + dir * far])
+		else: Net.send_effect("spit", [s.size, o, o + dir * far])
+		s.hold = Bal.WEB_TIME if web else 0.3
+		return true
+	if s.get("hold", 0.0) > 0.0:
+		s.hold -= dt
+		return true
+	var r: Vector2 = Bal.WEB_RANGE if web else Bal.SPIT_RANGE
+	if s.shot > 0.0 or not s.see or d < r.x or d > r.y: return false
+	var e: Vector2 = Bal.WEB_EVERY if web else Bal.SPIT_EVERY
+	s.shot = randf_range(e.x, e.y)
+	s.aim = Bal.SHOT_AIM
+	Net.send_effect("spider_aim", [s.id])
+	return true
+
+## Un passo lungo la superficie, su pavimento, pareti e soffitto.
+func crawl(s: Dictionary, dir: Vector3, dist: float) -> void:
+	if dist <= 0.0: return
+	var up: Vector3 = s.up
+	var tan := dir - up * dir.dot(up)
+	if tan.length() < 0.05: tan = up.cross(Vector3(0.3, 0.9, 0.2)) * s.side
+	var left := dist
+	while left > 0.0:
+		var st := minf(left, 0.25)
+		left -= st
+		var went := false
+		for a: float in [0.0, 0.6, -0.6, 1.3, -1.3, 2.1, -2.1]:      # spigolo impossibile: lo si costeggia
+			var p: Vector3 = s.pos + tan.normalized().rotated(up, a * s.side) * st
+			for k in 3:
+				p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + s.hov, -0.6, 0.6)
+			if absf(gen.sdf(p) + s.hov) > 0.5 or p.distance_to(s.pos) < st * 0.25: continue
+			s.pos = p
+			went = true
+			break
+		if not went: break
+	s.up = up.lerp(gen.normal(s.pos, 0.6), 0.45).normalized()
+
+# --------------------------------------------------------------------- vermi
+
+func noise(p: Vector3, loud := false) -> void:
+	if not Net.is_host(): return
+	if loud:
+		for n in nests:
+			if n.pos.distance_to(p) < 55.0: n.alert = 12.0
+		zombies.hear(p)
+	for z in zones:
+		var d := 1e9
+		for h in z.holes: d = minf(d, h[0].distance_to(p))
+		if d < 14.0: z.ag += Bal.WORM_NOISE
+		elif d < 35.0: z.ag += Bal.WORM_NOISE * 0.35
+
+func _worm_ai(dt: float, tg: Array) -> void:
+	for z in zones:
+		if z.hp <= 0.0: continue
+		z.cool -= dt
+		var prey := []
+		for t in tg:
+			if not t[3]: continue
+			for h in z.holes:
+				if h[0].distance_to(t[1]) < 9.0: prey.append(t); break
+		if prey.is_empty():
+			z.ag = maxf(0.0, z.ag - 0.02 * dt)
+			if z.ag < 0.3: z.warned = false
+			continue
+		z.ag += Bal.WORM_CLIMB * prey.size() * dt
+		var t: Array = prey[randi() % prey.size()]
+		if z.ag > 0.55 and not z.warned:
+			z.warned = true
+			z.cool = maxf(z.cool, 2.5)
+			var h: Array = z.holes[0]
+			for o in z.holes: if o[0].distance_to(t[1]) < h[0].distance_to(t[1]): h = o
+			Net.send_effect("tremor", [h[0], h[1], t[0]])
+		if z.ag >= 1.0 and z.cool <= 0.0:
+			# sbuca dalla roccia accanto alla preda: chi si sposta in tempo lo schiva
+			var p: Vector3 = t[1]
+			for k in 14: p += -gen.normal(p, 0.6) * clampf(-gen.sdf(p), 0.0, 1.0)
+			if p.distance_to(t[1]) > 3.2: continue       # appeso nel vuoto, lontano dalla parete
+			z.ag = 0.3
+			z.cool = Bal.WORM_COOL
+			Net.send_effect("worm", [p, gen.normal(p, 0.6), t[0], zones.find(z)])
+
+# --------------------------------------------------------------- combattimento
+
+## Il nemico davanti a chi colpisce: {kind, id, pos} o vuoto.
+func aimed(o: Vector3, d: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var bd := reach
+	for id in _vis:
+		var v: Vector3 = _vis[id].n.position - o
+		var l: float = v.length() - 0.35 * _vis[id].scale
+		if l < bd and (l < 0.9 or v.normalized().dot(d) > 0.72):
+			bd = l; best = {"kind": "spider", "id": id, "pos": _vis[id].n.position}
+	for who: Array in [["raider", raiders.vis], ["zombie", zombies.vis]]:
+		for id in who[1]:
+			var v: Vector3 = who[1][id].position + Vector3.UP * 1.2 - o
+			if v.length() < bd and v.normalized().dot(d) > 0.72:
+				bd = v.length(); best = {"kind": who[0], "id": id, "pos": o + v}
+	for b in bosses.balls():
+		var v: Vector3 = b[1] - o
+		var l: float = v.length() - b[2]
+		if l < bd and (l < 0.4 or v.normalized().dot(d) > 0.6):
+			bd = l; best = {"kind": "boss", "id": b[0], "pos": b[1] - v.normalized() * b[2]}
+	for w in _worms:
+		if not w.hit or w.t > Bal.WORM_WARN + 2.6 or w.zone < 0: continue
+		for k: float in [0.4, 1.3, 2.2]:
+			var q: Vector3 = w.p + w.n * k
+			var v := q - o
+			if v.length() < bd + 0.4 and v.normalized().dot(d) > 0.6:
+				bd = v.length(); best = {"kind": "worm", "id": w.zone, "pos": q}
+	return best
+
+static func _ball_hit(o: Vector3, d: Vector3, c: Vector3, r: float) -> float:
+	var v := c - o
+	var b := v.dot(d)
+	var q := v.length_squared() - b * b
+	if b < 0.0 or q > r * r: return -1.0
+	return maxf(0.0, b - sqrt(r * r - q))
+
+## Primo nemico su una linea di tiro: {kind, id, head, pos, dist} o vuoto. Lo decide chi spara, sul proprio schermo.
+func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
+	var best := {}
+	var bd := far
+	var hit := func(kind: String, id: int, body: float, head: float) -> void:
+		# la testa conta anche se sporge appena dal corpo
+		var is_head := head >= 0.0 and (body < 0.0 or head < body + 0.3)
+		var t := head if is_head else body
+		if t >= 0.0 and t < bd:
+			bd = t
+			best.merge({"kind": kind, "id": id, "head": is_head, "pos": o + d * t, "dist": t}, true)
+	for id in _vis:
+		var n: MeshInstance3D = _vis[id].n
+		var k: float = _vis[id].scale
+		if _ball_hit(o, d, n.position, 1.1 * k) < 0.0: continue
+		var a := _ball_hit(o, d, n.transform * Vector3(0, 0.14, -0.48), 0.40 * k)
+		var b := _ball_hit(o, d, n.transform * Vector3(0, 0.06, 0.05), 0.27 * k)
+		hit.call("spider", id, b if a < 0.0 or (b >= 0.0 and b < a) else a, _ball_hit(o, d, n.transform * Vector3(0, 0.10, 0.34), 0.19 * k))
+		bd = best.get("dist", far)
+	for w in _worms:
+		if not w.hit or w.t > Bal.WORM_WARN + 2.6 or w.zone < 0: continue
+		var b := -1.0
+		for k: float in [0.3, 0.9, 1.5]:
+			var t := _ball_hit(o, d, w.p + w.n * k, 0.5)
+			if t >= 0.0 and (b < 0.0 or t < b): b = t
+		hit.call("worm", w.zone, b, _ball_hit(o, d, w.p + w.n * 2.2, 0.5))
+		bd = best.get("dist", far)
+	for who: Array in [["raider", raiders.vis], ["zombie", zombies.vis]]:
+		for id in who[1]:
+			var f: Vector3 = who[1][id].position
+			if _ball_hit(o, d, f + Vector3.UP, 1.1) < 0.0: continue
+			var b := -1.0
+			for k: float in [0.35, 0.75, 1.12, 1.32]:
+				var t := _ball_hit(o, d, f + Vector3.UP * k, 0.27)
+				if t >= 0.0 and (b < 0.0 or t < b): b = t
+			hit.call(who[0], id, b, _ball_hit(o, d, f + Vector3.UP * 1.61, 0.18))
+			bd = best.get("dist", far)
+	for b in bosses.balls():
+		var t := _ball_hit(o, d, b[1], b[2])
+		hit.call("boss", b[0], -1.0 if b[3] else t, t if b[3] else -1.0)
+		bd = best.get("dist", far)
+	return best
+
+## Solo host: qualcuno ha colpito un nemico.
+func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
+	if kind == "spider" and sims.has(id):
+		var s: Dictionary = sims[id]
+		s.hp -= dmg
+		s.nest.alert = 12.0
+		if s.quit > 0.0 or s.met: s.quit = 0.0; s.chase = 0.0; s.lost = 0.0      # ferito: ci ripensa
+		if s.hp <= 0.0:
+			sims.erase(id)
+			s.nest.sp.erase(s)
+			Net.send_effect("spider_die", [id, s.pos, s.up])
+			director.spoils(s)
+		else:
+			Net.send_effect("spider_hit", [id, (s.pos - from).normalized(), clampf(0.6 + dmg / Bal.SPIDER_SIZES[s.size].hp, 0.0, 1.0) / (1.0 + s.size * 0.2)])
+			# piu' e' grosso, meno lo fermi
+			s.cool = maxf(s.cool, Bal.SPIDER_STAGGER / (1.0 + s.size))
+			if not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
+	elif kind == "raider": raiders.hurt(id, dmg, 1)
+	elif kind == "zombie": zombies.hurt(id, dmg, from)
+	elif kind == "boss": bosses.hurt(dmg)
+	elif kind == "worm" and id >= 0 and id < zones.size() and zones[id].hp > 0.0:
+		zones[id].hp -= dmg
+		if zones[id].hp <= 0.0: Net.send_effect("worm_die", [id])
+
+func _die(id: int, p: Vector3) -> void:
+	if not _vis.has(id): return
+	var n: MeshInstance3D = _vis[id].n
+	_vis.erase(id)
+	n.set_instance_shader_parameter("rear", 0.0)
+	n.set_instance_shader_parameter("hit", 0.0)
+	n.set_instance_shader_parameter("eyes", Color(0, 0, 0, 0))
+	_dead.append({"n": n, "t": 0.0, "to": gen.drop(p, 80.0) + Vector3.UP * 0.25, "v": 0.0})
+	Sfx.at("scream", p, -8.0, 2.2)
+	Sfx.at("splat", p, 0.0, 0.8)
+
+func _update_dead(dt: float) -> void:
+	for i in range(_dead.size() - 1, -1, -1):
+		var c: Dictionary = _dead[i]
+		c.t += dt
+		c.v += Bal.GRAVITY * dt
+		var n: MeshInstance3D = c.n
+		n.position = n.position.move_toward(c.to, c.v * dt)
+		var z := n.basis.z
+		z.y = 0.0
+		z = z.normalized() if z.length() > 0.05 else Vector3.FORWARD
+		var flat := Basis(Vector3.DOWN.cross(z).normalized(), Vector3.DOWN, z)      # zampe all'aria
+		var sc := n.basis.get_scale().x
+		n.basis = n.basis.orthonormalized().slerp(flat, 1.0 - exp(-dt * 6.0)).scaled(Vector3.ONE * sc)
+		if c.t > 45.0:
+			n.queue_free()
+			_dead.remove_at(i)
+
+# --------------------------------------------------------------- rete e corpi
+
+## Tutto cio' che si vede attorno a un punto: esploratori, poi ragni. Resta sotto un pacchetto (1392 byte).
+func _packet(c: Vector3) -> PackedFloat32Array:
+	var out := bosses.packet(c)
+	out.append_array(mates.packet(c))
+	out.append_array(raiders.packet(c))
+	out.append_array(zombies.packet(c))
+	for nest in nests:
+		if nest.pos.distance_squared_to(c) > 150.0 * 150.0: continue
+		for s in nest.sp:
+			if out.size() < 38 * 8 and s.pos.distance_squared_to(c) < 55.0 * 55.0:
+				out.append_array([s.id, s.pos.x, s.pos.y, s.pos.z, s.up.x, s.up.y, s.up.z, s.st + (10 if s.cool > 0.0 else 0) + s.size * 100])
+	return out
+
+func _broadcast() -> void:
+	for id in Net.states:
+		if not Net.players.has(id): continue
+		var c: Vector3 = Net.states[id][0]
+		if id == Net.me() and Net.my_status() != "cave": c = game.focus_pos()
+		var out := _packet(c)
+		if not out.is_empty(): Net.send_foes(id, out)
+	# anche chi guarda da morto deve vederli: riceve quelli attorno al compagno che segue
+	for id in Net.players:
+		if Net.players[id].status == "cave" or Net.states.has(id): continue
+		var at := []
+		for o in Net.states: at.append(Net.states[o][0])
+		if at.is_empty() and Net.body_of(id) != 0: at.append(Net.objs[Net.body_of(id)].data.pos)      # tutti a terra: si guarda attorno al corpo
+		for c in at:
+			var out := _packet(c)
+			if not out.is_empty(): Net.send_foes(id, out)
+
+func _on_foes(a: PackedFloat32Array) -> void:
+	for i in a.size() / 8:
+		var k := i * 8
+		var id := int(a[k])
+		if id >= Bosses.BASE:
+			bosses.see(a.slice(k, k + 8))
+			continue
+		if id >= Zombies.BASE:
+			zombies.see(a.slice(k, k + 8))
+			continue
+		if id >= Mates.BASE:
+			mates.see(a.slice(k, k + 8))
+			continue
+		if id >= Raiders.BASE:
+			raiders.see(a.slice(k, k + 8))
+			continue
+		var p := Vector3(a[k + 1], a[k + 2], a[k + 3])
+		var up := Vector3(a[k + 4], a[k + 5], a[k + 6])
+		if not _vis.has(id):
+			var m := MeshInstance3D.new()
+			m.mesh = _spider
+			m.material_override = _mat
+			m.position = p
+			m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
+			m.scale = Vector3.ONE * Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale
+			add_child(m)
+			m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[int(a[k + 7]) / 100])
+			_vis[id] = {"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "walk": randf() * 6.0, "st": 0, "tell": 0.0, "hit": 0.0, "size": int(a[k + 7]) / 100, "scale": Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale}
+		var v: Dictionary = _vis[id]
+		if v.n.position.distance_to(p) > 8.0: v.n.position = p
+		v.p = p; v.up = up; v.st = int(a[k + 7]) % 100; v.t = 0.0
+
+func _process(dt: float) -> void:
+	var pl := game.player if game.player and game.player.alive else null
+	var close := 99.0
+	var hunting := false
+	for id in _vis.keys():
+		var v: Dictionary = _vis[id]
+		v.t += dt
+		if v.t > 1.0:
+			v.n.queue_free(); _vis.erase(id)
+			continue
+		var n: MeshInstance3D = v.n
+		var old := n.position
+		n.position = old.lerp(v.p, 1.0 - exp(-dt * 11.0))
+		var mv := n.position - old
+		var up: Vector3 = v.up
+		var look: Vector3 = mv.normalized() if mv.length() > dt * 0.4 else v.fw
+		if pl and mv.length() <= dt * 0.4 and pl.global_position.distance_to(n.position) < 25.0: look = (pl.chest() - n.position).normalized()
+		v.fw = v.fw.lerp(look, 1.0 - exp(-dt * 7.0))
+		var z: Vector3 = v.fw - up * v.fw.dot(up)
+		if z.length() < 0.05: z = up.cross(Vector3(0.7, 0.1, 0.7))
+		z = z.normalized()
+		var b := Basis(up.cross(z).normalized(), up, z).orthonormalized()
+		n.basis = n.basis.orthonormalized().slerp(b, 1.0 - exp(-dt * 10.0)).scaled(Vector3.ONE * v.scale)
+		if v.tell > 0.0:      # sta per lanciare: occhi piu' accesi e zampe alzate
+			v.tell -= dt
+			n.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[v.size] * (3.0 if v.tell > 0.0 else 1.0))
+		if v.hit > 0.0:      # colpito: si ritrae, si schiaccia e le zampe tremano
+			v.hit = maxf(0.0, v.hit - dt * 2.3)
+			n.set_instance_shader_parameter("hit", v.hit)
+		v.walk += mv.length() * 4.4 / v.scale
+		n.set_instance_shader_parameter("walk", v.walk)
+		if pl:
+			var d := n.position.distance_to(pl.chest())
+			close = minf(close, d)
+			if v.st % 10 == ATTACK and d < 16.0: hunting = true
+			n.set_instance_shader_parameter("rear", 1.0 if v.tell > 0.0 else (clampf((2.0 + v.scale * 1.5 - d) / 1.6, 0.0, 1.0) if v.st == ATTACK else 0.0))
+	if pl:
+		if close < 7.0 and not _told:
+			_told = true
+			game.hud.say("[1] pistola   [2] pompa   [Clic] spara   [R] ricarica   [V] martellata")
+		if close < 13.0: pl.fear = minf(100.0, pl.fear + (13.0 - close) * 0.35 * dt)
+		_hunt_snd -= dt
+		if _hunt_snd <= 0.0 and close < 22.0:
+			_hunt_snd = randf_range(0.8, 1.6) if hunting else randf_range(4.0, 9.0)
+			var q := pl.chest()
+			var bd := 99.0
+			for id in _vis:
+				var d: float = _vis[id].n.position.distance_to(pl.chest())
+				if d < bd: bd = d; q = _vis[id].n.position
+			Sfx.at("scurry", q, 2.0 if hunting else -4.0, randf_range(1.15, 1.5))
+	_update_worms(dt, pl)
+	_update_dead(dt)
+
+func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
+	var p := game.player
+	if p == null or not p.alive or p.frozen: return
+	if kind == "spider":
+		Sfx.at("splat", p.chest(), 0.0, 0.7)
+		p.struck(dmg, from, 1.8, false, "divorato dai ragni")
+	elif kind == "zombie":
+		Sfx.at("splat", p.chest(), 0.0, 0.85)
+		p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie")
+	elif kind == "boss": p.struck(dmg, from, 6.0, false, "ucciso da un boss")
+	else:
+		p.struck(dmg, from, 0.4, false, "ucciso da un altro esploratore")
+
+func _on_effect(kind: String, d: Array) -> void:
+	if kind.begins_with("boss"):
+		bosses.effect(kind, d)
+		return
+	match kind:
+		"snd":
+			if String(d[0]).begins_with("hammer"): noise(d[1])
+		"shot": _shot(d)
+		"web": shots.web(d[0], d[1], d[2])
+		"spit": shots.spit(d[0], d[1], d[2])
+		"leap": shots.trail(d[0], d[1], d[2])
+		"spider_aim":
+			if _vis.has(d[0]):
+				_vis[d[0]].tell = Bal.SHOT_AIM + 0.15
+				Sfx.at("hatch", _vis[d[0]].n.position, -6.0, 1.7)
+		"raider_die": raiders.gone(d[0])
+		"zombie_die":
+			zombies.moan(d[0], 5.0)
+			zombies.gone(d[0])
+		"moan": zombies.moan(d[0], 6.0)
+		"spider_die": _die(d[0], d[1])
+		"spider_hit":
+			if _vis.has(d[0]):
+				var v: Dictionary = _vis[d[0]]
+				v.hit = d[2]
+				v.n.set_instance_shader_parameter("hit_dir", (v.n.basis.orthonormalized().inverse() * (d[1] as Vector3)).normalized())
+				Sfx.at("scurry", v.n.position, -7.0, randf_range(1.7, 2.0))
+		"worm_die":
+			for w in _worms:
+				if w.zone == d[0]:
+					w.t = maxf(w.t, Bal.WORM_WARN + 2.0)
+					Sfx.at("scream", w.p, 0.0, 0.6)
+					_dust(w.p, w.n, 30)
+		"tremor":
+			_dust(d[0], d[1], 26)
+			Sfx.at("rocks", d[0], 0.0, 0.7)
+			if d[2] == Net.me(): game.hud.say("Qualcosa si muove dentro la roccia.")
+		"worm":
+			var m := MeshInstance3D.new()
+			m.mesh = _worm
+			m.material_override = _mat
+			m.custom_aabb = AABB(Vector3(-2, -3, -2), Vector3(4, 7, 4))
+			var n: Vector3 = d[1]
+			m.basis = Basis(Quaternion(Vector3.UP, n)) if n.y > -0.999 else Basis(Vector3.RIGHT, PI)
+			m.position = d[0] - n * 3.4
+			add_child(m)
+			m.set_instance_shader_parameter("worm", 1.0)
+			m.set_instance_shader_parameter("eyes", Color(1.0, 0.25, 0.75))
+			_dust(d[0], n, 40)
+			Sfx.at("rocks", d[0], 5.0, 0.85)
+			if d[2] == Net.me():
+				game.hud.say("La roccia cede! Spostati!")
+				if game.player: game.player.shake = maxf(game.player.shake, 0.45)
+			_worms.append({"m": m, "p": d[0], "n": n, "zone": d[3] if d.size() > 3 else -1, "t": 0.0, "hit": false, "d": 0.0})
+
+func _update_worms(dt: float, pl: Player) -> void:
+	for i in range(_worms.size() - 1, -1, -1):
+		var w: Dictionary = _worms[i]
+		w.t += dt
+		var k: float = w.t - Bal.WORM_WARN
+		w.d -= dt
+		if k < 0.0:
+			if w.d <= 0.0: w.d = 0.45; _dust(w.p, w.n, 12); Sfx.at("rocks", w.p, -6.0, 1.3)
+			continue
+		if not w.hit:
+			w.hit = true
+			_dust(w.p, w.n, 50)
+			Sfx.at("growl", w.p, 6.0, 1.7)
+			# chiunque sia li' accanto viene colpito, non solo la preda
+			if pl and not pl.frozen and pl.chest().distance_to(w.p + w.n * 0.6) < Bal.WORM_REACH:
+				pl.struck(Bal.WORM_DAMAGE, w.p, 4.0, true, "strappato via da un verme")
+		var out := smoothstep(0.0, 0.16, k) * (1.0 - smoothstep(2.0, 3.0, k))
+		w.m.position = w.p - w.n * (3.4 - 2.9 * out)
+		if k > 3.0:
+			w.m.queue_free()
+			_worms.remove_at(i)
+
+## Sparo visto da tutti: [bocca, arrivi, arma, chi, sangue]
+func _shot(d: Array) -> void:
+	if not Bal.WEAPONS.has(d[2]): return
+	var o: Vector3 = d[0]
+	var ends: PackedVector3Array = d[1]
+	var mine: bool = d[3] == Net.me()
+	if mine: Sfx.play(d[2], -5.0, randf_range(0.96, 1.04))
+	else: Sfx.at(d[2], o, 8.0, randf_range(0.94, 1.06), 190.0)
+	noise(o, true)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.72, 0.38)
+	# al buio la vampata illumina tutta la sala per un istante
+	l.light_energy = 9.0 if d[2] == "shotgun" else 6.5
+	l.omni_range = 40.0 if d[2] == "shotgun" else 32.0
+	l.omni_attenuation = 0.8
+	l.shadow_enabled = mine and game.world.quality > 0
+	l.position = o
+	add_child(l)
+	var tw := l.create_tween()
+	tw.tween_interval(0.035)
+	tw.tween_property(l, "light_energy", 0.0, 0.13).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(l.queue_free)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for e in ends:
+		im.surface_add_vertex(o)
+		im.surface_add_vertex(e)
+	im.surface_end()
+	var m := MeshInstance3D.new()
+	m.mesh = im
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(1.0, 0.85, 0.55, 0.5)
+	m.material_override = mt
+	add_child(m)
+	var tw2 := m.create_tween()
+	tw2.tween_property(mt, "albedo_color:a", 0.0, 0.09)
+	tw2.tween_callback(m.queue_free)
+	var blood: PackedVector3Array = d[4]
+	for i in mini(3, blood.size()): _dust(blood[i], (o - blood[i]).normalized(), 9, Color(0.35, 0.05, 0.03))
+	if blood.is_empty() and not ends.is_empty():
+		_dust(ends[0], (o - ends[0]).normalized(), 7)
+	# un colpo che passa vicino si sente
+	if not mine and game.player and game.player.alive and not ends.is_empty():
+		var c := game.player.chest()
+		if Geometry3D.get_closest_point_to_segment(c, o, ends[0]).distance_to(c) < 2.5:
+			Sfx.play("throw", 2.0, 2.4)
+			game.player.fear = minf(100.0, game.player.fear + 6.0)
+
+func _dust(p: Vector3, n: Vector3, amount: int, tint := Color(0.30, 0.25, 0.19)) -> void:
+	var c := CPUParticles3D.new()
+	c.one_shot = true; c.explosiveness = 0.75; c.amount = amount; c.lifetime = 1.3
+	var m := BoxMesh.new(); m.size = Vector3(0.07, 0.05, 0.06)
+	m.material = ViewModel.mat(tint, 1.0)
+	c.mesh = m
+	c.direction = n; c.spread = 55.0; c.initial_velocity_min = 1.0; c.initial_velocity_max = 3.6
+	c.gravity = Vector3.DOWN * 9.0; c.scale_amount_min = 0.4; c.scale_amount_max = 1.8
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; c.emission_sphere_radius = 0.45
+	c.position = p + n * 0.15
+	add_child(c)
+	c.emitting = true
+	c.finished.connect(c.queue_free)
+
+# -------------------------------------------------------------------- modelli
+
+class Bake:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var u := PackedVector2Array()
+	func add(m: Mesh, t: Transform3D, col: Color, leg := -1.0, w0 := 0.0, w1 := 0.0) -> void:
+		var a := m.surface_get_arrays(0)
+		var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var pn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var nb := t.basis.inverse().transposed()
+		var h := m.get_aabb().size.y
+		for i in a[Mesh.ARRAY_INDEX]:
+			v.append(t * pv[i]); n.append((nb * pn[i]).normalized()); c.append(col)
+			u.append(Vector2(leg, lerpf(w0, w1, pv[i].y / h + 0.5)))
+	func mesh() -> ArrayMesh:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV2] = u
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		return m
+
+static func _cone(r0: float, r1: float, h: float, seg := 5) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r0; c.top_radius = r1; c.height = h; c.radial_segments = seg; c.rings = 1
+	return c
+
+static func _ball(seg := 9) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = 0.5; s.height = 1.0; s.radial_segments = seg; s.rings = 5
+	return s
+
+## Cilindro da a verso b.
+static func _bone(a: Vector3, b: Vector3) -> Transform3D:
+	return Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
+
+## Il muso guarda verso +Z.
+static func _spider_mesh() -> ArrayMesh:
+	var k := Bake.new()
+	var skin := Color(0.075, 0.055, 0.05, 0.0)
+	var pale := Color(0.26, 0.20, 0.17, 0.0)
+	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.62, 0.52, 0.80)), Vector3(0, 0.14, -0.48)), skin)
+	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.44, 0.32, 0.50)), Vector3(0, 0.06, 0.12)), Color(0.11, 0.08, 0.07, 0.0))
+	k.add(_ball(7), Transform3D(Basis.from_scale(Vector3(0.16, 0.10, 0.44)), Vector3(0, 0.37, -0.50)), pale)
+	for s: float in [-1.0, 1.0]:
+		k.add(_cone(0.045, 0.004, 0.26), _bone(Vector3(0.08 * s, 0.02, 0.36), Vector3(0.05 * s, -0.20, 0.44)), pale)
+		for e: Array in [[0.05, 0.16, 0.345, 0.055], [0.12, 0.17, 0.30, 0.04], [0.16, 0.13, 0.26, 0.03]]:
+			k.add(_ball(6), Transform3D(Basis.from_scale(Vector3.ONE * e[3]), Vector3(e[0] * s, e[1], e[2])), Color(1, 1, 1, 1))
+		for i in 4:
+			var a := lerpf(0.95, -0.95, i / 3.0)
+			var d := Vector3(cos(a) * s, 0, sin(a))
+			var p0 := Vector3(0.17 * s, 0.05, 0.12 + 0.10 * (1.5 - i))
+			var p1 := p0 + d * 0.52 + Vector3.UP * 0.42
+			var p2 := p0 + d * (1.12 if i in [0, 3] else 0.98) + Vector3.DOWN * 0.36
+			var leg := float(i * 2 + (0 if s > 0 else 1))
+			k.add(_cone(0.048, 0.034, p0.distance_to(p1)), _bone(p0, p1), skin, leg, 0.0, 0.5)
+			k.add(_cone(0.034, 0.008, p1.distance_to(p2)), _bone(p1, p2), pale, leg, 0.5, 1.0)
+	return k.mesh()
+
+## Verme lungo ~3 m, da y=0 (dentro la roccia) alla bocca.
+static func _worm_mesh() -> ArrayMesh:
+	var k := Bake.new()
+	var r := 0.46
+	for i in 11:
+		var r1 := lerpf(0.46, 0.30, (i + 1) / 11.0)
+		var y := i * 0.27
+		k.add(_cone(r, r1 * 1.12, 0.27, 9), Transform3D(Basis(), Vector3(0, y + 0.135, 0)), Color(0.36, 0.17, 0.15, 0.0) if i % 2 == 0 else Color(0.25, 0.11, 0.10, 0.0))
+		r = r1
+	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.62, 0.26, 0.62)), Vector3(0, 2.97, 0)), Color(0.10, 0.01, 0.01, 0.0))
+	for i in 9:
+		var a := TAU * i / 9.0
+		var o := Vector3(cos(a), 0, sin(a))
+		k.add(_cone(0.055, 0.004, 0.42), _bone(o * 0.27 + Vector3.UP * 2.95, o * 0.15 + Vector3.UP * 3.34), Color(0.72, 0.64, 0.48, 0.0))
+	for i in 6:
+		var a := TAU * (i + 0.5) / 6.0
+		k.add(_ball(6), Transform3D(Basis.from_scale(Vector3.ONE * 0.075), Vector3(cos(a) * 0.34, 2.78, sin(a) * 0.34)), Color(1, 1, 1, 1))
+	return k.mesh()
+
+func _decor(m: ArrayMesh, at: Vector3, dist: float) -> void:
+	var i := MeshInstance3D.new()
+	i.mesh = m
+	i.material_override = _mat
+	i.position = at
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(i)
+	game._far.append([i, dist])
+
+## Ragnatele e sacche d'uova: segnalano una tana.
+func _web(nest: Dictionary, rng: RandomNumberGenerator) -> void:
+	var k := Bake.new()
+	var c: Vector3 = nest.pos
+	var pts := []
+	for i in 13:
+		var d: Vector3 = (nest.n * 0.5 + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))).normalized()
+		var t := gen.march(c + nest.n * 0.6, d, 7.0)
+		if t > 0.5: pts.append(nest.n * 0.6 + d * t)
+	for i in pts.size():
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[(i + 1 + rng.randi() % 3) % pts.size()]
+		if a.distance_to(b) > 0.3: k.add(_cone(0.009, 0.009, a.distance_to(b), 3), _bone(a, b), Color(0.50, 0.50, 0.47, 0.03))
+	for i in rng.randi_range(3, 7):
+		var q := c + Vector3(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.2, 1.2), rng.randf_range(-1.6, 1.6))
+		for j in 3: q += gen.normal(q, 0.5) * clampf(gen.sdf(q) + 0.08, -0.8, 0.8)
+		k.add(_ball(7), Transform3D(Basis.from_scale(Vector3(0.34, 0.46, 0.34) * rng.randf_range(0.6, 1.3)), q - c), Color(0.52, 0.49, 0.40, 0.02))
+	_decor(k.mesh(), c, 60.0)
+
+## Buchi dei vermi: neri, con un bordo di terra smossa.
+func _holes(holes: Array, rng: RandomNumberGenerator) -> void:
+	var c: Vector3 = holes[0][0]
+	var k := Bake.new()
+	for h in holes:
+		var b := Basis(Quaternion(Vector3.UP, h[1])) if h[1].y > -0.99 else Basis(Vector3.RIGHT, PI)
+		var r := rng.randf_range(0.38, 0.62)
+		k.add(_ball(), Transform3D(b * Basis.from_scale(Vector3(r * 2.0, 0.5, r * 2.0)), h[0] - c + h[1] * 0.06), Color(0.004, 0.003, 0.003, 0.0))
+		for i in 8:
+			var a := TAU * i / 8.0 + rng.randf() * 0.4
+			k.add(_ball(5), Transform3D(b * Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.36, 0.55, 0.42) * rng.randf_range(0.7, 1.5)), h[0] - c + b * Vector3(cos(a) * r * 1.1, 0.12, sin(a) * r * 1.1)), Color(0.15, 0.10, 0.075, 0.0))
+	_decor(k.mesh(), c, 130.0)

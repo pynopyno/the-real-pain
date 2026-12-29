@@ -1,0 +1,7 @@
+.godot/
+build/
+__pycache__/
+*.exe
+*.zip
+# originale di Quaternius: i modelli derivati stanno in assets/corpi, il file da solo non si ridistribuisce
+strumenti/scheletro.glb

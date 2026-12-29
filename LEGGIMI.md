@@ -1,0 +1,137 @@
+# The Real Pain, prototipo 0.21
+
+## Giocare con gli amici (Radmin VPN)
+1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
+2. Tutti avviano `TheRealPain.exe`, stessa versione.
+3. Uno preme **Ospita una partita** e manda agli altri l'IP che vede (inizia con 26).
+4. Gli altri incollano l'IP e premono **Unisciti**. A volte la partita compare da sola nella lista.
+
+Al primo avvio Windows può mostrare un avviso perché il file non è firmato: Ulteriori informazioni > Esegui comunque.
+Se non vi connettete, l'host deve consentire il gioco nel firewall, sia reti private sia pubbliche (porta UDP 7777).
+Fino a 8 giocatori. Se va a scatti: Grafica "bassa" nel menu. F3 mostra FPS, scheda video, numero della caverna e posizione: se qualcosa ti blocca, manda una schermata con F3 acceso.
+
+## Il tuo esploratore
+Nel menu scegli il colore, poi col primo pulsante **Uomo** o **Donna** e col secondo quale Reietto: TEST, Verricello e Scala, oppure Maschera e Funghi. Il tuo colore tinge corda, toppe, fazzoletto o cinghie. Per ora cambia solo l'aspetto. Gli altri ti vedono cosi'; tu, in prima persona, vedi le mani e le maniche del tuo personaggio.
+
+## Si parte quasi senza niente
+In mano hai un **tubo di ferro**, che non si rompe: uno o due colpi bastano per i nemici piu' deboli. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
+
+## Comandi
+| Tasto | Azione |
+|---|---|
+| WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
+| Tasto destro | afferra o lascia la parete. Anche cadendo: strisci fino a fermarti e perdi fino a meta' della stamina |
+| Spazio in parete | slancio nella direzione in cui ti muovi |
+| 1, 2, 3 | pistola, fucile a pompa, tubo di ferro |
+| Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
+| G | accessori: melma e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
+| 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
+| Click | spara, o usa l'oggetto in mano (razione e benda: tieni premuto) |
+| R, V | ricarica, colpo da mischia (taglia anche le ragnatele) |
+| E | interagisci, agganciati a corda o picchetto, siediti |
+| E (tieni 5 secondi) | rianima un compagno morto |
+| Click con un'arma da mischia (o V) sulla spazzatura | la rompi: tre colpi, 1 materiale |
+| Z | sgancia corda o cordino |
+| X (tieni) | recupera picchetto, scala o corda. La corda solo da dove e' legata, mai dal basso |
+| Appeso: W/S, Shift+S, A/D, Spazio | sali e scendi, scivola, pendolo, spinta dalla parete |
+| F | accendi o spegni la torcia al petto |
+| T (tieni) | teletrasporto alla base |
+| H | posa a terra la borsa che hai in mano |
+| Tab, Esc | zaino, costruzione e comandi; pausa |
+
+**Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
+
+## Zaino e costruzione (Tab)
+Il gioco non si ferma mentre lo zaino e' aperto.
+- **Trascina** gli oggetti nelle caselle. **R** gira quello che hai preso, o riordina tutto se non hai preso niente. Fuori dal riquadro lo lasci a terra.
+- **Clic destro** usa o prende in mano, **X** smonta in materiali, **Maiusc+clic** sposta tra zaino e borsa.
+- A sinistra ci sono le **ricette**: in verde i materiali che hai, in rosso quelli che mancano. Clic per costruire.
+- **Materiali:** legno, gomma, parti elettriche, scarti metallici, stoffa, polvere da sparo e il raro materiale esotico. Si trovano rompendo i mucchi di rifiuti, o smontando vestiti e zaini.
+- **Scavare:** la spazzatura si rompe a colpi: tre click con un'arma da mischia, o **V** se hai altro in mano. Solo un cumulo su quattro contiene qualcosa (1 materiale base) e lo riconosci dal contorno grigio. I mucchi grandi danno sempre qualcosa in piu'.
+- **Zaino:** si parte con le sole tasche (15 caselle, in verde). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
+- **Togliersi lo zaino:** con Tab aperto premi **H**. Resta a terra con cio' che contiene, le tasche restano a te. Chi non ha uno zaino se lo mette in spalla con **E**, chi ce l'ha gia' lo prende in mano come borsa.
+- **Borsa in mano:** spazio in piu', ma arrampicarsi costa di piu'. Con H la posi.
+- Chi muore lascia a terra zaino e borsa: chiunque puo' prenderli. Cio' che ha in tasca gli resta.
+
+## Crediti, schemi e boss
+- **Crediti:** il bottino che riporti in superficie col teletrasporto diventa crediti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' punti equipaggiamento, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
+- **Schemi:** piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
+- **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
+  - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
+  - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.
+  - **Il Verme Antico:** quando la roccia trema, spostati. Si puo' colpire solo mentre e' fuori.
+  - Se vi allontanate tutti per un po' torna a dormire e recupera meta' della vita persa.
+
+## Rianimare
+- Il corpo di chi muore resta li' per tutto il livello, segnato da una croce rossa con la distanza. Raggiungilo, guardalo e **tieni premuto E** per 5 secondi.
+- Si rialza con 40 di vita e lo zaino indosso. Se qualcuno l'ha preso si rialza con le sole tasche: deve farselo ridare o costruirne un altro.
+- Anche i compagni bot vengono a rialzarti, ognuno una volta a livello, se riescono ad arrivare entro un minuto e la nube non ha gia' coperto il corpo.
+- Se tutti sono morti e nessun bot puo' aiutare, la spedizione finisce.
+
+## Attrezzi nuovi
+- **Sparaschiuma:** la schiuma si gonfia e indurisce quasi subito. Mirando lontano si accumula a circa 7 metri, mirando a terra ai tuoi piedi. Chiude un tunnel o fa da gradino. I ragni la rosicchiano, e dopo due minuti e mezzo si scioglie.
+- **Rampino:** fino a 20 metri, si aggancia alla roccia e lascia giu' una corda. Un solo uso.
+- **Piccozza:** tenendola in mano scali senza consumare stamina, e il clic ti tira su in fretta. Si spezza dopo circa 50 metri di parete. Si costruisce, ma costa molto: 4 legno, 8 scarti metallici e 2 gomma. **Mazza** e **lama** si rompono.
+- **Lampada da campo:** si posa a terra, dura 5 minuti e tiene lontani i ragni.
+- **Protezioni di gomma:** la barra grigia sopra la vita. Assorbono gran parte dei colpi finche' reggono.
+
+## Come si scende
+1. Pianta un picchetto sul bordo: click, poi tre martellate col cursore al centro.
+2. Corda in mano, mira il picchetto, click.
+3. **E** sulla corda, cammina oltre il bordo, **S** per calarti.
+4. In fondo, **X** sulla corda per tirarla giù. Il picchetto resta su, la corda è di nuovo tua.
+
+## Voragini
+Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrati sull'orlo. Non si salta: afferra la parete e passa di lato. Un picchetto a meta' ti fa riprendere fiato.
+
+## Spedizione e sandbox
+- **Spedizione:** il primo livello e' corto (circa 300 m di profondita'), e ogni botola porta a un livello piu' lungo e piu' pericoloso, fino a circa 3000 m dal settimo in poi.
+- **Sandbox:** l'host sceglie la lunghezza con − e +, da 1/5 al doppio di un livello intero (circa 1500 m). Resta uguale a ogni livello.
+- La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **difficile** (14 minuti nel livello piu' corto, 40 in quello intero, 72 nel doppio), **medio** (parte dopo piu' del doppio del tempo e impiega quasi una volta e mezza) o **facile** (parte dopo quattro volte tanto, dura il doppio). **Spenta** serve per le prove: la nube non arriva mai. Vale anche in sandbox.
+
+## Compagni bot e difficolta'
+Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
+- **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire la botola.
+- **Difficolta':** cambia quanti mostri ci sono. Facile 30% in meno, normale, difficile 30% in piu'. Vita e danni restano uguali.
+
+## Trovare la strada
+- E' quasi buio: i **funghetti blu** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
+- La **torcia** sta al petto e lascia le mani libere. Una batteria dura circa il 5% della discesa (almeno 75 secondi): usala a tratti. Le batterie si trovano nelle casse, addosso ai morti e a volte ai ragni; munizioni e batterie si raccolgono passandoci sopra.
+- La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi blu: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
+- **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
+- **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
+- Le scorciatoie si nascondono: guarda in alto sulle pareti e dietro i cumuli di rifiuti.
+- La botola e' una sola, in fondo: piu' scendi, piu' le strade si ricongiungono.
+- I fiumi ti trascinano a valle: tornare indietro si puo' solo di corsa, e per poco.
+
+## Cosa c'e' laggiu'
+- **Ragni**, in tre taglie. Al buio li riconosci dagli occhi: gialli i piccoli, verdi i medi, rossi i grossi. Il fascio della torcia abbaglia i primi due per un attimo; solo la melma, i bracieri e il bivacco li tengono lontani. Un colpo in testa vale doppio.
+- I ragni **non inseguono per sempre**: se non ti vedono per qualche secondo perdono le tracce, e dopo mezzo minuto di caccia di solito rinunciano. Ferirli li fa tornare alla carica.
+- Alcuni lanciano una **ragnatela** che ti tira verso di loro: tagliala con V o uccidi il ragno. Altri **sparano** dalla bocca un piccolo raggio luminoso, del colore dei loro occhi, al massimo da 20 metri. Prima si impennano e gli occhi brillano: spostati in quel momento.
+- I ragni **finiscono**: ripulita una zona, resta ripulita.
+- I ragni **saltano** da una parete all'altra e lasciano per un attimo una scia tenue: indica dove sono andati. Non ti saltano mai addosso: arrivano camminando.
+- **Vermi:** dove vedi buchi nella roccia, chi sta in parete li sveglia, e ancora di piu' martellate e spari. Quando la roccia si sbriciola, spostati subito.
+- **Arrivano ovunque**, anche nei tunnel e alle spalle, dalle pieghe del soffitto e del pavimento. A volte un minuto di silenzio, a volte in dieci. Piu' scendi, piu' sono. In parete e in corda ne arrivano molti meno, sulla via dei funghi blu di piu'.
+- **Zombie:** pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
+- **Altri esploratori**, con la torcia fredda, gli occhi viola, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Se muoiono lasciano lo zaino.
+- **Mira:** il mirino mostra dove finiscono davvero i colpi. Si allarga se cammini, corri, salti o spari a raffica; da fermo e accovacciato si stringe. Le armi hanno un po' di rinculo.
+- La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. Rende entro una decina di metri.
+- Munizioni: casse, cadaveri, zaini, oppure si costruiscono.
+
+## Modificare il gioco
+Apri la cartella con Godot 4.6.3 (versione standard) importando `project.godot`, poi F5.
+- `scripts/balance.gd`: tutti i numeri di bilanciamento
+- `scripts/cave_gen.gd`: forma delle caverne, tipi di ambiente, biomi, casse, ristori
+- `scripts/cave_world.gd`: mesh, spazzatura, funghi, stalattiti
+- `scripts/player.gd`: movimento, arrampicata, fisica delle corde
+- `scripts/bag.gd`, `scripts/bag_ui.gd`: zaino a griglia e sua finestra
+- `scripts/game.gd`: oggetti piazzati, nube, luci
+- `scripts/enemies.gd`, `scripts/raiders.gd`: ragni e vermi, esploratori nemici
+- `scripts/mates.gd`: compagni bot
+- `scripts/shots.gd`: ragnatele e sputi
+- `scripts/dread.gd`: paura e presenze
+- `scripts/net.gd`: rete
+Font: Grenze Gotisch e Barlow Condensed, licenza OFL. Suoni e texture sono generati dal progetto.
+
+## Crediti
+I cinque Reietti sono modellati per il gioco. Scheletro e animazioni: Quaternius, *Ultimate Modular Men* (CC0).

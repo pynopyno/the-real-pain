@@ -1,0 +1,1050 @@
+class_name Game
+extends Node3D
+## Un livello in corso: caverna, oggetti piazzati, nube, luci, spettatore.
+
+var gen: CaveGen
+var world: CaveWorld
+var player: Player
+var hud: Hud
+var main: Node
+var sens := 1.0
+var auto_clip := false
+var rope_paths := {}
+var spect := 0
+var menu_open := false
+
+var _nodes := {}
+var _avatars := {}
+var _cache_nodes: Array[Node3D] = []
+var _braz: Array[Node3D] = []
+var _balls := []
+var _lines := {}
+var _rope_mat: ShaderMaterial
+var _env: Environment
+var _tox: Array[MeshInstance3D] = []
+var _send := 0.0
+var _ghost: MeshInstance3D
+var _ghost_mat: StandardMaterial3D
+var _scam: Camera3D
+var _exit: Node3D
+var _fire: OmniLight3D
+var _drip := 3.0
+var dread: Dread
+var outline: Outline
+var enemies: Enemies
+var _loading := true
+
+func _ready() -> void:
+	gen = CaveGen.new(Net.seed_v, Net.level, Net.size)
+	_make_env()
+	world = CaveWorld.new()
+	world.quality = int(main.profile.quality)
+	add_child(world)
+	_rope_mat = ShaderMaterial.new()
+	_rope_mat.shader = load("res://shaders/rope.gdshader")
+	hud = Hud.new()
+	hud.game = self
+	add_child(hud)
+	_scam = Camera3D.new()
+	_scam.far = 260
+	_scam.fov = 75
+	add_child(_scam)
+	_build_places()
+	enemies = Enemies.new()
+	enemies.game = self
+	add_child(enemies)
+	_ghost_mat = StandardMaterial3D.new()
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost = MeshInstance3D.new()
+	_ghost.material_override = _ghost_mat
+	add_child(_ghost)
+	Net.obj_added.connect(_on_add)
+	Net.obj_removed.connect(_on_remove)
+	Net.cache_result.connect(_on_cache)
+	Net.brazier_lit.connect(_on_lit)
+	Net.pstate.connect(_on_state)
+	Net.effect.connect(_on_effect)
+	Net.granted.connect(_on_granted)
+	Net.got_bag.connect(func(a):
+		var pk := Bag.from(a)
+		if player and player.alive and pk.is_pack() and player.bag.kind == 0:
+			player.wear(pk)
+			hud.say("Ti metti lo zaino.")
+		elif player == null or not player.alive or player.sack: Net.place("bag", {"pos": gen.drop(focus_pos() + Vector3.UP * 0.8, 60.0), "bag": a, "name": "Zaino" if pk.is_pack() else "Borsa"})
+		else:
+			player.sack = pk
+			hud.say("Borsa in mano: [Tab] per guardarci dentro, [H] per posarla."))
+	Net.revived.connect(_on_revived)
+	Net.message.connect(func(t): hud.say(t))
+	for id in Net.objs:
+		_on_add(id)
+	for i in Net.opened:
+		if i < Bal.HEAP: _open_vis(i)
+	for i in Net.lit:
+		_on_lit(i)
+	if Net.my_status() == "cave":
+		player = Player.new()
+		player.game = self
+		player.gen = gen
+		add_child(player)
+		var a := TAU * (Net.players.keys().find(Net.me())) / 8.0
+		player.global_position = gen.drop(gen.start_pos + Vector3(cos(a) * 2.2, 2.0, sin(a) * 2.2)) + Vector3.UP * 0.25
+		var f := gen.path[1] - gen.path[0]
+		player.yaw = atan2(-f.x, -f.z)
+		main.load_player(player)
+		world.start(gen, player.global_position)
+		await world.ready_around
+		await get_tree().physics_frame
+		if is_instance_valid(player):
+			player.frozen = false
+	else:
+		world.start(gen, gen.start_pos)
+	_loading = false
+	hud.intro()
+	outline = Outline.new()
+	outline.game = self
+	add_child(outline)
+	dread = Dread.new()
+	dread.game = self
+	add_child(dread)
+
+func loading() -> bool:
+	return _loading
+
+func input_ok() -> bool:
+	return not menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+func _make_env() -> void:
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color.BLACK
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.30, 0.42, 0.55)
+	_env.ambient_light_energy = Bal.AMBIENT
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = 1.25
+	_env.fog_enabled = true
+	_env.fog_light_color = Color(0.01, 0.012, 0.016)
+	_env.fog_density = 0.018
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.7
+	_env.glow_bloom = 0.04
+	_env.ssao_radius = 1.6
+	_env.ssao_intensity = 2.6
+	_env.ssao_light_affect = 0.25
+	_env.volumetric_fog_density = 0.016
+	_env.volumetric_fog_albedo = Color(0.75, 0.72, 0.68)
+	_env.volumetric_fog_length = 40.0
+	_env.volumetric_fog_ambient_inject = 0.0
+	apply_quality(int(main.profile.quality))
+	var we := WorldEnvironment.new()
+	we.environment = _env
+	add_child(we)
+
+func apply_quality(q: int) -> void:
+	_env.ssao_enabled = q == 2
+	_env.volumetric_fog_enabled = q == 2
+	_env.glow_enabled = q > 0
+
+## Casse, corpi, bracieri: accesi solo se vicini, prima esistevano per tutta la profondita'.
+var _far: Array = []      # [nodo, distanza]
+var _far_t := 0.0
+
+func _cull_far(c: Vector3) -> void:
+	for f in _far:
+		var v: bool = f[0].global_position.distance_squared_to(c) < f[1] * f[1]
+		if f[0].visible != v:
+			f[0].visible = v
+
+# --------------------------------------------------------- luoghi del livello
+
+func _build_places() -> void:
+	# bivacco iniziale
+	var c := gen.start_pos
+	var side := (gen.path[1] - c).normalized().rotated(Vector3.UP, 1.9)
+	var fp := gen.drop(c + side * 2.6 + Vector3.UP * 1.5)
+	var fire := Node3D.new()
+	fire.position = fp
+	add_child(fire)
+	var w := ViewModel.mat(Color(0.10, 0.06, 0.04))
+	for i in 5:
+		ViewModel.part(fire, ViewModel.cyl(0.05, 0.06, 0.8), w, Vector3(0, 0.12, 0), Vector3(PI / 2 - 0.25, i * 1.256, 0))
+	ViewModel.flame(fire, Vector3(0, 0.55, 0), Vector2(0.9, 1.1))
+	_fire = _omni(fire, Vector3(0, 0.9, 0), Color(1, 0.55, 0.22), 2.4, 13.0, true)
+	var tp := gen.drop(c + side * 6.2 + Vector3.UP * 2.0)
+	var tent := Node3D.new()
+	tent.position = tp
+	tent.rotation.y = atan2(side.x, side.z)
+	add_child(tent)
+	var pr := PrismMesh.new(); pr.size = Vector3(2.4, 1.6, 3.0)
+	ViewModel.part(tent, pr, ViewModel.mat(Color(0.42, 0.09, 0.05), 0.9), Vector3(0, 0.75, 0))
+	pr = PrismMesh.new(); pr.size = Vector3(1.4, 1.2, 0.02)
+	ViewModel.part(tent, pr, ViewModel.mat(Color(0.01, 0.01, 0.01), 1.0), Vector3(0, 0.55, -1.505))
+	for r in gen.rests:
+		_rest(r, r == gen.rests[0])
+	# casse e cadaveri
+	for i in gen.caches.size():
+		var k: Dictionary = gen.caches[i]
+		var n := Node3D.new()
+		n.position = k.pos
+		n.rotation.y = k.yaw
+		add_child(n)
+		if k.kind == "corpse":
+			_corpse(n, Color(0.55, 0.07, 0.05).lerp(Color(0.25, 0.24, 0.2), float(i % 4) * 0.25), i % 3 == 0, i * 3 % Body.NAMES.size())
+		else:
+			var wood := ViewModel.mat(Color(0.23, 0.15, 0.09), 0.95)
+			ViewModel.part(n, ViewModel.box(Vector3(0.9, 0.5, 0.6)), wood, Vector3(0, 0.25, 0))
+			var lid := ViewModel.part(n, ViewModel.box(Vector3(0.96, 0.08, 0.66)), ViewModel.mat(Color(0.30, 0.28, 0.27), 0.5, Color.BLACK, 0.6), Vector3(0, 0.53, 0))
+			lid.name = "lid"
+			if k.has("schema"): ViewModel.part(lid, ViewModel.cyl(0.04, 0.04, 0.5), ViewModel.mat(Color(0.75, 0.82, 0.9), 0.8, Color(0.10, 0.22, 0.32)), Vector3(0, 0.08, 0), Vector3(0, 0.5, PI / 2))      # il rotolo dello schema
+		_cache_nodes.append(n)
+	# punti luce
+	for p in gen.braziers:
+		var n := Node3D.new()
+		n.position = p
+		add_child(n)
+		var stone := ViewModel.mat(Color(0.16, 0.15, 0.15), 0.9)
+		ViewModel.part(n, ViewModel.cyl(0.18, 0.4, 1.5), stone, Vector3(0, 0.7, 0))
+		ViewModel.part(n, ViewModel.cyl(0.6, 0.25, 0.4), stone, Vector3(0, 1.6, 0))
+		for j in 3:
+			ViewModel.part(n, ViewModel.box(Vector3(0.03, 0.34, 0.02)), ViewModel.mat(Color(0.35, 0.02, 0.01), 1.0, Color(0.5, 0.02, 0.0)), Vector3(sin(j * 2.1) * 0.27, 0.95, cos(j * 2.1) * 0.27), Vector3(0, j * 2.1, 0.4 * (j - 1)))
+		_braz.append(n)
+	# botola
+	_exit = Node3D.new()
+	_exit.position = gen.exit_pos
+	add_child(_exit)
+	var iron := ViewModel.mat(Color(0.18, 0.16, 0.15), 0.45, Color.BLACK, 0.8)
+	ViewModel.part(_exit, ViewModel.torus(1.1, 1.5), iron, Vector3(0, 0.12, 0))
+	ViewModel.part(_exit, ViewModel.cyl(1.15, 1.15, 0.14), ViewModel.mat(Color(0.03, 0.03, 0.03), 0.6, Color.BLACK, 0.7), Vector3(0, 0.12, 0))
+	ViewModel.part(_exit, ViewModel.torus(0.32, 0.42), iron, Vector3(0, 0.32, 0))
+	for j in 2:
+		ViewModel.part(_exit, ViewModel.box(Vector3(0.75, 0.06, 0.07)), iron, Vector3(0, 0.32, 0), Vector3(0, j * PI / 2, 0))
+	_omni(_exit, Vector3(0, 1.4, 0), Color(1.0, 0.10, 0.05), 1.6, 11.0)
+	for n in _cache_nodes: _far.append([n, 45.0])
+	for n in _braz: _far.append([n, 85.0])
+	_far.append([_exit, 90.0])
+	_far.append([fire, 70.0])
+	_far.append([tent, 70.0])
+	# laghi e cascate (i fiumi stanno nella mesh dei blocchi)
+	var lm := ShaderMaterial.new()
+	lm.shader = load("res://shaders/water.gdshader")
+	lm.set_shader_parameter("tex", load("res://assets/tex/rock.png"))
+	lm.set_shader_parameter("disc", true)
+	for l in gen.lakes:
+		var wp := PlaneMesh.new(); wp.size = Vector2.ONE * l.r * 2.0
+		var lake := MeshInstance3D.new()
+		lake.mesh = wp
+		lake.material_override = lm
+		lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lake.position = l.pos
+		add_child(lake)
+		_far.append([lake, 90.0])
+		if not l.fall.is_empty(): _waterfall(l.fall)
+	for f in gen.falls: _waterfall(f, 2.2)
+	# nube
+	var pm := PlaneMesh.new(); pm.size = Vector2(130, 130)
+	var tm := ShaderMaterial.new()
+	tm.shader = load("res://shaders/toxic.gdshader")
+	tm.set_shader_parameter("tex_h", load("res://assets/tex/rock.png"))
+	for i in 3:
+		var m := MeshInstance3D.new()
+		m.mesh = pm
+		m.material_override = tm
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_tox.append(m)
+
+## Cascata: nastro che esce dal cunicolo, si incurva e cade nel lago, con spruzzi alla base.
+func _waterfall(f: Array, wide := 1.0) -> void:
+	var pts := PackedVector3Array([f[0], f[1]])
+	for i in range(1, 7):
+		var t := i / 6.0
+		var q: Vector3 = f[1].lerp(f[2], sqrt(t) * 0.6 + t * 0.4)
+		q.y = lerpf(f[1].y, f[2].y, t)
+		pts.append(q)
+	var d := Vector3(f[2].x - f[0].x, 0, f[2].z - f[0].z).normalized()
+	var s := Vector3(-d.z, 0, d.x)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var run := 0.0
+	for i in range(1, pts.size()):
+		var a := pts[i - 1]; var b := pts[i]
+		var nx := run + a.distance_to(b)
+		var n := s.cross(b - a).normalized()
+		var wa := (0.55 + 0.06 * i) * wide; var wb := wa + 0.06 * wide
+		for c: Array in [[a - s * wa, 0.0, run], [a + s * wa, 1.0, run], [b + s * wb, 1.0, nx], [a - s * wa, 0.0, run], [b + s * wb, 1.0, nx], [b - s * wb, 0.0, nx]]:
+			st.set_normal(n); st.set_color(Color(1, 1, 1)); st.set_uv(Vector2(c[1], c[2])); st.set_uv2(Vector2(c[1], 0)); st.add_vertex(c[0] - f[2])
+		run = nx
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = world.water_mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = f[2]
+	add_child(m)
+	_far.append([m, 80.0])
+
+## Ristoro: sedie di recupero in cerchio, oppure una panca di fortuna.
+func _rest(r: Dictionary, bivouac: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(r.pos)
+	var root := Node3D.new()
+	root.position = r.pos
+	root.rotation.y = r.yaw
+	add_child(root)
+	_far.append([root, 50.0])
+	var wood := ViewModel.mat(Color(0.27, 0.19, 0.12), 0.95)
+	var rust := ViewModel.mat(Color(0.33, 0.15, 0.08), 0.8, Color.BLACK, 0.3)
+	var rub := ViewModel.mat(Color(0.03, 0.03, 0.03), 0.9)
+	var rag := ViewModel.mat(Color(0.35, 0.10, 0.07), 1.0)
+	var seat := func(lp: Vector3, yaw: float, kind: int) -> void:
+		var s := Node3D.new()
+		var w: Vector3 = root.transform * lp
+		s.position = Vector3(lp.x, gen.drop(w + Vector3.UP * 0.9, 3.0).y - root.position.y, lp.z)
+		s.rotation.y = yaw
+		root.add_child(s)
+		match kind:
+			0: # sedia di assi, una gamba piu' corta
+				ViewModel.part(s, ViewModel.box(Vector3(0.44, 0.04, 0.42)), wood, Vector3(0, 0.44, 0), Vector3(0.05, 0, 0.04))
+				ViewModel.part(s, ViewModel.box(Vector3(0.40, 0.12, 0.03)), wood, Vector3(0, 0.82, 0.20), Vector3(0.1, 0, 0.08))
+				for x in [-0.18, 0.18]:
+					ViewModel.part(s, ViewModel.box(Vector3(0.04, 0.9, 0.04)), wood, Vector3(x, 0.44, 0.19), Vector3(0.06, 0, 0))
+					ViewModel.part(s, ViewModel.box(Vector3(0.04, 0.44, 0.04)), wood, Vector3(x, 0.22, -0.17))
+			1: # pila di copertoni con uno straccio
+				for i in 3: ViewModel.part(s, ViewModel.torus(0.17, 0.33), rub, Vector3(i * 0.02, 0.08 + i * 0.155, 0))
+				ViewModel.part(s, ViewModel.box(Vector3(0.42, 0.05, 0.38)), rag, Vector3(0, 0.49, 0), Vector3(0, 0.4, 0.05))
+			_: # fusto tagliato
+				ViewModel.part(s, ViewModel.cyl(0.27, 0.27, 0.42), rust, Vector3(0, 0.21, 0))
+				ViewModel.part(s, ViewModel.box(Vector3(0.5, 0.035, 0.3)), wood, Vector3(0, 0.44, 0), Vector3(0, 0.3, 0))
+	if r.kind == 0:
+		var n := rng.randi_range(3, 4)
+		for i in n:
+			var a := TAU * i / n + rng.randf_range(-0.2, 0.2)
+			seat.call(Vector3(sin(a), 0, cos(a)) * 1.45, a, rng.randi_range(0, 2))
+	else:
+		for x in [-0.62, 0.62]:
+			ViewModel.part(root, ViewModel.torus(0.16, 0.31), rub, Vector3(x, 0.10, 0.9))
+			ViewModel.part(root, ViewModel.torus(0.16, 0.31), rub, Vector3(x, 0.25, 0.9))
+		for i in 2: ViewModel.part(root, ViewModel.box(Vector3(1.9, 0.045, 0.19)), wood, Vector3(0, 0.40 + i * 0.01, 0.80 + i * 0.21), Vector3(0, 0.03 * i, 0.02))
+		ViewModel.part(root, ViewModel.box(Vector3(1.7, 0.4, 0.03)), rust, Vector3(0, 0.72, 1.10), Vector3(0.18, 0, 0.03))
+	if not bivouac:   # una lucerna quasi spenta, chissa' accesa da chi
+		ViewModel.part(root, ViewModel.cyl(0.1, 0.12, 0.2), rust, Vector3(0, 0.08, 0))
+		ViewModel.flame(root, Vector3(0, 0.27, 0), Vector2(0.13, 0.22))
+		_omni(root, Vector3(0, 0.55, 0), Color(1, 0.58, 0.25), 0.8, 7.0).add_to_group("flick")
+
+func _corpse(n: Node3D, c: Color, lamp: bool, look: int, live := false, yaw := INF) -> void:
+	var b := Body.make(look, c)
+	b.fall(live)
+	# steso lungo il pendio, non a mezz'aria
+	var up := gen.normal(n.position, 0.8)
+	n.basis = Basis(Quaternion(Vector3.UP, up) if up.y > 0.55 else Quaternion.IDENTITY) * Basis(Vector3.UP, n.rotation.y if yaw == INF else yaw)
+	n.add_child(b)
+	if lamp:
+		var l := _omni(n, Vector3(0.2, 0.45, 0.6), Color(0.75, 0.85, 1.0), 0.7, 7.0)
+		l.set_meta("flick", true)
+		l.add_to_group("flick")
+
+func _omni(p: Node3D, pos: Vector3, c: Color, e: float, r: float, sh := false) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = c
+	l.light_energy = e
+	l.omni_range = r
+	l.shadow_enabled = sh
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 55.0
+	l.distance_fade_shadow = 22.0
+	p.add_child(l)
+	return l
+
+# ----------------------------------------------------------- oggetti piazzati
+
+func _on_add(id: int) -> void:
+	var o: Dictionary = Net.objs[id]
+	var d: Dictionary = o.data
+	var n: Node3D = null
+	match o.kind:
+		"piton":
+			n = Node3D.new()
+			ViewModel.build_piton(n)
+			n.position = d.pos + d.n * 0.05
+			n.basis = Basis(Quaternion(Vector3.UP, d.n))
+			n.scale = Vector3.ONE * (2.0 if d.has("hook") else 1.25)
+			if d.by == Net.me() and auto_clip and player and player.alive:
+				player.clip_cord(id)
+			auto_clip = false if d.by == Net.me() else auto_clip
+		"rope":
+			var p := rope_drop(Net.objs[d.piton].data)
+			rope_paths[id] = p
+			n = MeshInstance3D.new()
+			n.mesh = tube(p, 0.017)
+			n.material_override = _rope_mat
+			Sfx.at("rope", p[0], 0.0)
+		"ladder":
+			n = _ladder_node(d.a, d.b)
+			Sfx.at("ladder", d.a, 0.0)
+		"drop":
+			n = Node3D.new()
+			if d.items.has("rope"):
+				for i in 4:
+					ViewModel.part(n, ViewModel.torus(0.12, 0.155), _rope_mat, Vector3(0, 0.04 + i * 0.03, 0))
+			else:
+				ViewModel.part(n, ViewModel.box(Vector3(0.36, 0.2, 0.24)), ViewModel.mat(Color(0.27, 0.29, 0.17), 0.9), Vector3(0, 0.1, 0), Vector3(0, 0.5, 0))
+				ViewModel.part(n, ViewModel.box(Vector3(0.38, 0.03, 0.06)), ViewModel.mat(Color(0.75, 0.6, 0.25), 0.5), Vector3(0, 0.19, 0), Vector3(0, 0.5, 0))
+			n.position = d.pos
+		"foam":
+			n = _foam_node()
+			n.position = d.pos
+			gen.add_foam(id, d.pos, Bal.FOAM_R)
+			_soft.append(n)
+			Sfx.at("splat", d.pos, 0.0, 0.7)
+		"lamp":
+			n = Node3D.new()
+			n.position = d.pos
+			ViewModel.part(n, ViewModel.cyl(0.09, 0.12, 0.08), ViewModel.mat(Color(0.12, 0.12, 0.13), 0.6), Vector3(0, 0.04, 0))
+			ViewModel.part(n, ViewModel.cyl(0.06, 0.06, 0.18), ViewModel.mat(Color(1, 0.85, 0.6), 0.5, Color(1.6, 1.1, 0.6)), Vector3(0, 0.17, 0))
+			_omni(n, Vector3(0, 0.6, 0), Color(1.0, 0.80, 0.52), 1.9, 13.0)
+			lamps[id] = d.pos
+		"body":
+			n = Node3D.new()
+			n.position = d.pos
+			_corpse(n, d.color, true, d.look, not _loading, d.yaw)
+			if not _loading and d.from.y - d.pos.y > 0.6:      # morto in aria o in parete: precipita
+				n.position = d.from
+				n.create_tween().tween_property(n, "position", d.pos, sqrt(2.0 * (d.from.y - d.pos.y) / Bal.GRAVITY)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		"bag":
+			n = Node3D.new()
+			n.position = d.pos
+			n.rotation.y = id * 1.7
+			var cl := ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95)
+			ViewModel.part(n, ViewModel.box(Vector3(0.46, 0.5, 0.28)), cl, Vector3(0, 0.2, 0), Vector3(-1.2, 0, 0.1))
+			ViewModel.part(n, ViewModel.box(Vector3(0.36, 0.22, 0.12)), ViewModel.mat(Color(0.33, 0.24, 0.14), 0.9), Vector3(0, 0.36, 0.06), Vector3(-1.2, 0, 0.1))
+	if n:
+		add_child(n)
+		_nodes[id] = n
+
+func _on_remove(id: int, why: String) -> void:
+	if _nodes.has(id):
+		if why == "take":
+			Sfx.at("pickup", _nodes[id].global_position if Net.objs[id].kind != "rope" else rope_paths[id][0], -6.0)
+		_nodes[id].queue_free()
+		_nodes.erase(id)
+	rope_paths.erase(id)
+	lamps.erase(id)
+	if gen.foams.has(id):
+		Sfx.at("rocks", gen.foams[id][0], -4.0, 1.5)
+		gen.del_foam(id)
+
+var lamps := {}
+var _soft: Array = []      ## schiuma fresca: diventa solida solo quando nessuno ci sta dentro
+static var _lump: ArrayMesh
+
+func _foam_node() -> StaticBody3D:
+	if _lump == null:
+		# bolle sfaccettate, uguali per tutti
+		var g := RandomNumberGenerator.new()
+		g.seed = 5
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 11:
+			var c := Vector3.ZERO if i == 0 else Vector3(g.randf_range(-1, 1), g.randf_range(-1, 1), g.randf_range(-1, 1)).normalized() * 1.05
+			var r := Bal.FOAM_R * 0.86 if i == 0 else g.randf_range(0.6, 0.95)
+			var s := SphereMesh.new()
+			s.radius = r; s.height = r * 2.0; s.radial_segments = 8; s.rings = 4
+			var f := s.get_faces()
+			for k in range(0, f.size(), 3):
+				var nn := (f[k + 2] - f[k]).cross(f[k + 1] - f[k]).normalized()
+				for z in 3: st.set_normal(nn); st.add_vertex(f[k + z] + c)
+		_lump = st.commit()
+	var b := StaticBody3D.new()
+	b.collision_layer = 0      # vedi _soft
+	b.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = Bal.FOAM_R
+	cs.shape = sp
+	b.add_child(cs)
+	var m := ViewModel.part(b, _lump, ViewModel.mat(Color(0.95, 0.88, 0.66), 0.9, Color(0.07, 0.06, 0.035)), Vector3.ZERO)
+	m.scale = Vector3.ONE * 0.15
+	m.create_tween().tween_property(m, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return b
+
+func _harden() -> void:
+	for i in range(_soft.size() - 1, -1, -1):
+		var b = _soft[i]
+		if is_instance_valid(b) and player and player.alive and player.chest().distance_to(b.position) < Bal.FOAM_R + 1.0: continue
+		if is_instance_valid(b): b.collision_layer = 4
+		_soft.remove_at(i)
+
+func _on_granted(it: String, n: int, d: int) -> void:
+	if player and player.alive:
+		hud.say("+%d %s" % [n, Bal.info(it).name])
+		player.add_item(it, n, d)
+
+## Percorso della corda lasciata cadere: scivola lungo la roccia fino a fine lunghezza.
+func rope_drop(pt: Dictionary) -> PackedVector3Array:
+	var p: Vector3 = pt.pos + pt.n * 0.12
+	var out := PackedVector3Array([p])
+	var left := Bal.ROPE_LENGTH
+	var vel := Vector3.DOWN
+	var still := 0
+	while left > 0.0 and still < 3:
+		var q := p + vel * 0.5
+		var s := gen.sdf(q)
+		var guard := 0
+		while s > -0.16 and guard < 6:
+			q += gen.normal(q, 0.35) * (s + 0.2)
+			s = gen.sdf(q)
+			guard += 1
+		var st := q - p
+		if st.length() < 0.05 or st.y > -0.12:
+			still += 1
+		else:
+			still = 0
+		vel = (st.normalized() * 0.35 + Vector3.DOWN).normalized()
+		left -= maxf(st.length(), 0.2)
+		p = q
+		out.append(p)
+	return out
+
+static func tube(p: PackedVector3Array, r: float) -> ArrayMesh:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array()
+	var acc := 0.0
+	for i in p.size():
+		var d := (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized()
+		var a := d.cross(Vector3.RIGHT if absf(d.x) < 0.8 else Vector3.UP).normalized()
+		var b := d.cross(a)
+		if i > 0: acc += p[i].distance_to(p[i - 1])
+		for j in 6:
+			var o := a * cos(j * TAU / 5.0) + b * sin(j * TAU / 5.0)
+			v.append(p[i] + o * r); n.append(o); u.append(Vector2(j / 5.0, acc))
+			if i > 0 and j > 0:
+				var k := v.size() - 1
+				ix.append_array([k, k - 1, k - 7, k, k - 7, k - 6])
+	var m := ArrayMesh.new()
+	if ix.is_empty():
+		return m
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_INDEX] = ix
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func _ladder_basis(a: Vector3, b: Vector3) -> Basis:
+	var z := (a - b).normalized()
+	var x := Vector3.UP.cross(z)
+	x = x.normalized() if x.length() > 0.05 else Vector3.RIGHT
+	return Basis(x, z.cross(x), z)
+
+func _ladder_node(a: Vector3, b: Vector3) -> Node3D:
+	var n := StaticBody3D.new()
+	n.collision_layer = 4
+	n.collision_mask = 0
+	var l := a.distance_to(b)
+	n.transform = Transform3D(_ladder_basis(a, b), (a + b) * 0.5)
+	var st := ViewModel.mat(Color(0.62, 0.36, 0.10), 0.5, Color.BLACK, 0.5)
+	for s in [-0.27, 0.27]:
+		ViewModel.part(n, ViewModel.box(Vector3(0.05, 0.08, l)), st, Vector3(s, 0, 0))
+	for i in int(l / 0.35):
+		ViewModel.part(n, ViewModel.box(Vector3(0.54, 0.035, 0.05)), st, Vector3(0, 0, -l / 2 + 0.2 + i * 0.35))
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.62, 0.09, l)
+	cs.shape = bx
+	n.add_child(cs)
+	return n
+
+## Da dove a dove andrebbe la scala con la mira attuale.
+func ladder_ghost(p: Player) -> Dictionary:
+	if not p.is_on_floor():
+		return {"ok": false, "why": "Serve una base d'appoggio"}
+	var f := Basis(Vector3.UP, p.yaw) * Vector3.FORWARD
+	var a := p.global_position + Vector3.UP * 0.06
+	for d: float in [0.9, 0.6, 0.3]:
+		var g := p.ray(p.global_position + f * d + Vector3.UP * 0.8, p.global_position + f * d + Vector3.DOWN * 0.7)
+		if not g.is_empty():
+			a = g.position + Vector3.UP * 0.06
+			break
+	var o := p.cam.global_position
+	var h := p.ray(o, o - p.cam.global_basis.z * 12.0)
+	if h.is_empty():
+		return {"ok": false, "why": "Troppo lontano"}
+	var b: Vector3 = h.position + h.normal * 0.06
+	var l := a.distance_to(b)
+	if l < 1.8:
+		return {"ok": false, "why": "Troppo vicino"}
+	if l > Bal.LADDER_MAX:
+		return {"ok": false, "a": a, "b": b, "why": "%.1f m: la scala ne copre %d" % [l, int(Bal.LADDER_MAX)]}
+	var side := Vector3(a.x - b.x, 0, a.z - b.z).normalized() * signf(b.y - a.y) * 0.42
+	for i in range(1, 8):
+		var m := a.lerp(b, i / 9.0)
+		if gen.sdf(m + Vector3.UP * 0.1) > 0.05:
+			return {"ok": false, "a": a, "b": b, "why": "C'è roccia in mezzo"}
+		if absf(b.y - a.y) > l * 0.6 and gen.sdf(m + side + Vector3.UP * 0.8) > -0.3:
+			return {"ok": false, "a": a, "b": b, "why": "Non c'è spazio per salire"}
+	return {"ok": true, "a": a, "b": b, "why": "%.1f m" % l}
+
+## Cosa c'e' in un mucchio di rifiuti: quasi sempre materiali, di rado qualcosa di interessante.
+func heap_loot(i: int) -> Dictionary:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([Net.seed_v, Net.level, "fruga", i])
+	var out := {}
+	var tot := 0.0
+	for k in Bal.JUNK: tot += Bal.JUNK[k]
+	for j in g.randi_range(2, 3):
+		var x := g.randf() * tot
+		for k in Bal.JUNK:
+			x -= Bal.JUNK[k]
+			if x <= 0.0:
+				out[k] = out.get(k, 0) + g.randi_range(1, 2)
+				break
+	if g.randf() < 0.12: out["clothes"] = 1
+	if g.randf() < Bal.RARE:
+		var k: String = ["oldpack", "foamcan", "L1", "L3", "exotic", "serum", "pick", "hook", "pistol", "shells"][g.randi() % 10]
+		out[k] = {"exotic": 2, "shells": 8}.get(k, 1)
+	return out
+
+## Un cumulo di spazzatura scavato fino in fondo: sempre un materiale, uno solo.
+func dig_loot(i: int) -> Dictionary:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([Net.seed_v, Net.level, "scavo", i])
+	var tot := 0.0
+	for k in Bal.JUNK: tot += Bal.JUNK[k]
+	var x := g.randf() * tot
+	for k in Bal.JUNK:
+		x -= Bal.JUNK[k]
+		if x <= 0.0: return {k: 1}
+	return {"metal": 1}
+
+func _on_cache(i: int, c: Dictionary) -> void:
+	if i >= Bal.DIG:
+		world.clear_dig(i)
+		if c.by == Net.me() and player and player.alive:
+			var it := dig_loot(i)
+			hud.say("Scavi: " + Bal.list(it))
+			for k in it: player.add_item(k, it[k])
+		return
+	if i >= Bal.HEAP:
+		if c.by == Net.me() and player and player.alive:
+			var it := heap_loot(i - Bal.HEAP)
+			hud.say("Trovi: " + Bal.list(it))
+			for k in it: player.add_item(k, it[k])
+		return
+	_open_vis(i)
+	if gen.caches[i].has("schema"): hud.say(main.learn(gen.caches[i].schema))      # lo imparano tutti, non solo chi apre
+	Sfx.at("hatch" if gen.caches[i].kind == "crate" else "rope", gen.caches[i].pos, -10.0, 1.5)
+	if c.by == Net.me() and player and player.alive:
+		var it: Dictionary = gen.caches[i].items.duplicate()
+		for l in gen.caches[i].loot: it["L%d" % l] = it.get("L%d" % l, 0) + 1
+		if gen.caches[i].kind == "corpse":
+			it["clothes"] = 1
+			if randf() < 0.25: it["oldpack"] = 1
+			elif randf() < 0.2: it["sack"] = 1
+		else:
+			for k in ["metal", "parts", "powder"]:
+				if randf() < 0.45: it[k] = randi_range(1, 2)
+		hud.say("Trovi: " + Bal.list(it))
+		for k in it: player.add_item(k, it[k])
+
+func _open_vis(i: int) -> void:
+	var l := _cache_nodes[i].get_node_or_null("lid")
+	if l:
+		l.position = Vector3(0, 0.38, 0.42)
+		l.rotation.x = 1.2
+
+func _on_lit(i: int) -> void:
+	var n := _braz[i]
+	ViewModel.flame(n, Vector3(0, 2.4, 0), Vector2(1.3, 1.7), true)
+	_omni(n, Vector3(0, 2.6, 0), Color(0.45, 1.0, 0.5), 3.2, 30.0)
+	Sfx.at("splat", n.global_position, 0.0, 0.6)
+
+func _on_state(id: int, s: Array) -> void:
+	if not _avatars.has(id):
+		if not Net.players.has(id) or Net.players[id].status != "cave":
+			return
+		var a := Avatar.new()
+		add_child(a)
+		a.setup(id, Net.players[id].color, Net.players[id].name, Net.players[id].body)
+		a.position = s[0]
+		_avatars[id] = a
+	_avatars[id].apply(s)
+
+func _on_effect(kind: String, d: Array) -> void:
+	match kind:
+		"snd":
+			if d[0] in Sfx.NAMES:
+				Sfx.at(d[0], d[1], 2.0, d[2], 140.0)
+		"slime":
+			var m := ViewModel.part(self, SphereMesh.new(), ViewModel.mat(Color(0.1, 0.5, 0.1), 0.3, Color(0.3, 1.7, 0.35)), d[0], Vector3.ZERO, Vector3.ONE * 0.16)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var l := _omni(self, d[0], Color(0.45, 1.0, 0.45), 1.5, 11.0)
+			_balls.append({"m": m, "l": l, "v": d[1], "t": Bal.SLIME_LIFE, "stuck": false})
+			Sfx.at("throw", d[0], -4.0)
+		"foam_shot":
+			var m := ViewModel.part(self, ViewModel.caps(0.12, 0.3), ViewModel.mat(Color(0.80, 0.70, 0.42), 0.9), d[0])
+			var tw := m.create_tween()
+			tw.tween_property(m, "position", d[1], 0.18)
+			tw.tween_callback(m.queue_free)
+			Sfx.at("spit", d[0], -2.0, 0.8)
+		"corpse":
+			var n := Node3D.new()
+			n.position = d[0]
+			add_child(n)
+			_corpse(n, d[1], false, d[2], true, d[3])
+			if d.size() > 4: get_tree().create_timer(d[4]).timeout.connect(n.queue_free)
+
+func _update_balls(dt: float) -> void:
+	for i in range(_balls.size() - 1, -1, -1):
+		var b: Dictionary = _balls[i]
+		b.t -= dt
+		if not b.stuck:
+			b.v.y -= Bal.GRAVITY * dt
+			var a: Vector3 = b.m.position
+			var n: Vector3 = a + b.v * dt
+			var t := gen.march(a, (n - a).normalized(), a.distance_to(n) + 0.05)
+			if t >= 0.0:
+				n = a + (n - a).normalized() * t
+				var nn := gen.normal(n)
+				n += nn * 0.05
+				b.stuck = true
+				b.m.basis = Basis(Quaternion(Vector3.UP, nn)) * Basis.from_scale(Vector3(0.55, 0.12, 0.45))
+				b.l.position = n + nn * 0.5
+				Sfx.at("splat", n, 0.0)
+			b.m.position = n
+			if not b.stuck: b.l.position = n
+		b.l.light_energy = 1.5 * clampf(b.t / 12.0, 0.0, 1.0)
+		if b.t <= 0.0:
+			b.m.queue_free(); b.l.queue_free()
+			_balls.remove_at(i)
+
+## Quanto e' illuminato un punto (per la paura).
+func light_at(p: Vector3) -> float:
+	var v := 0.0
+	for b in _balls:
+		if b.m.position.distance_to(p) < 9.0: v = maxf(v, 0.7)
+	for i in Net.lit:
+		if gen.braziers[i].distance_to(p) < 24.0: v = 1.0
+	for r in gen.rests:
+		if r.pos.distance_to(p) < 5.0: v = 1.0
+	for id in lamps:
+		if lamps[id].distance_to(p) < 9.0: v = 1.0
+	if _fire.global_position.distance_to(p) < 11.0: v = 1.0
+	for id in Net.states:
+		if id != Net.me() and Net.states[id][4] and Net.states[id][0].distance_to(p) < 11.0: v = 1.0
+	return v
+
+# ---------------------------------------------------------------- mira ed uso
+
+func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
+	var best := {}
+	var bs := 1.0
+	var test := func(q: Vector3, r: float, reach: float, bias: float) -> float:
+		var t := clampf((q - o).dot(d), 0.0, reach)
+		var off := q.distance_to(o + d * t)
+		if off > r or q.distance_to(o) > reach + r:
+			return 9.0
+		return off / r + t * 0.04 + bias
+	for id in Net.objs:
+		var ob: Dictionary = Net.objs[id]
+		match ob.kind:
+			"piton":
+				var s: float = test.call(ob.data.pos + ob.data.n * 0.1, 0.32, 3.0, -0.35)
+				if s < bs:
+					var tied: bool = p.tie.get("id", 0) == id
+					var hasr := Net.rope_on(id) != 0
+					var tx := "[E] %s il cordino" % ("Sgancia" if tied else "Aggancia")
+					if not hasr:
+						tx += "    [X] Recupera"
+						if p.item() == "rope" and p.count("rope") > 0: tx = "[Click] Lega la corda    " + tx
+					else: tx += "    [X] Recupera la corda"
+					var ql: float = ob.data.q
+					bs = s; best = {"type": "piton", "id": id, "name": "Picchetto " + ("solido" if ql > 0.75 else ("discreto" if ql > 0.5 else "precario")), "text": tx, "take": true, "take_id": Net.rope_on(id) if hasr else id}
+			"rope":
+				if p.tie.get("id", 0) == id and not p.is_on_floor():
+					continue
+				var path: PackedVector3Array = rope_paths[id]
+				var top := path[0].distance_to(p.chest()) < Bal.ROPE_UNTIE
+				var acc := 0.0
+				for i in path.size():
+					if i > 0: acc += path[i].distance_to(path[i - 1])
+					if absf(path[i].y - o.y) > 4.0:
+						continue
+					var s: float = test.call(path[i], 0.42, 3.0, 0.0)
+					if s < bs:
+						var on: bool = p.tie.get("id", 0) == id
+						bs = s; best = {"type": "rope", "id": id, "s": acc, "name": "Corda  ·  %d m sotto di te" % int(maxf(0, Bal.ROPE_LENGTH - acc)), "text": ("[Z] Sgancia" if on else "[E] Agganciati") + ("    [X] Recupera" if top else ""), "take": top}
+			"ladder":
+				var a: Vector3 = ob.data.a
+				var ab: Vector3 = ob.data.b - a
+				for i in 9:
+					var s: float = test.call(a + ab * i / 8.0, 0.6, 2.6, 0.2)
+					if s < bs:
+						bs = s; best = {"type": "ladder", "id": id, "name": "Scala", "text": "[E] Sali o scendi    [X] Recupera", "take": true}
+			"drop":
+				var s: float = test.call(ob.data.pos, 0.6, 2.8, 0.0)
+				if s < bs:
+					bs = s; best = {"type": "drop", "id": id, "name": "Corda caduta" if ob.data.items.has("rope") else (Bal.list(ob.data.items) if ob.data.by != 0 else "Zaino di un esploratore"), "text": "[E] Raccogli"}
+			"body":
+				if Net.players.get(ob.data.by, {}).get("status", "") != "dead": continue
+				var s: float = test.call(ob.data.pos + Vector3.UP * 0.3, 0.9, 2.8, 0.0)
+				if s < bs:
+					bs = s; best = {"type": "body", "id": id, "name": ob.data.name, "text": "[E] Tieni premuto per rianimare"}
+			"bag":
+				var s: float = test.call(ob.data.pos + Vector3.UP * 0.2, 0.7, 2.8, 0.0)
+				if s < bs:
+					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in [1, 2, 3] else "[E] Prendi in mano"}
+	for i in gen.caches.size():
+		if Net.opened.has(i) or absf(gen.caches[i].pos.y - o.y) > 5.0:
+			continue
+		var s: float = test.call(gen.caches[i].pos + Vector3.UP * 0.3, 0.9, 2.8, 0.1)
+		if s < bs:
+			var co: bool = gen.caches[i].kind == "corpse"
+			bs = s; best = {"type": "cache", "id": i, "name": "Resti di un esploratore" if co else ("Cassa con uno schema" if gen.caches[i].has("schema") else "Cassa"), "text": "[E] Fruga" if co else "[E] Apri"}
+	var dig := "[Click] Colpisci" if Bal.MELEE.has(p.item()) and p.count(p.item()) > 0 else "[V] Colpisci"
+	for i in gen.piles.size():
+		if absf(gen.piles[i].y - o.y) > 3.0 or Net.opened.has(Bal.HEAP + i): continue
+		var s: float = test.call(gen.piles[i] + Vector3.UP * 0.2, 1.1, 2.8, 0.25)
+		if s < bs:
+			bs = s; best = {"type": "heap", "id": i, "dig": world.pile_dig(i), "name": "Mucchio di rifiuti", "text": dig if world.pile_dig(i) else "[E] Fruga"}
+	for k in world.digs:
+		if ((Vector3(k) + Vector3.ONE * 0.5) * CaveGen.CELL).distance_squared_to(o) > 300.0: continue
+		for D in world.digs[k]:
+			if Net.opened.has(D.id) or D.pile >= 0 and not Net.opened.has(Bal.HEAP + D.pile): continue
+			var s: float = test.call(D.pos + Vector3.UP * 0.15, D.r, 2.6, 0.4)
+			if s < bs:
+				bs = s; best = {"type": "dig", "id": D.id, "dig": D.id, "name": "Rifiuti", "text": dig}
+	for i in gen.braziers.size():
+		if Net.lit.has(i) or absf(gen.braziers[i].y - o.y) > 5.0:
+			continue
+		var s: float = test.call(gen.braziers[i] + Vector3.UP * 1.2, 0.9, 3.0, 0.1)
+		if s < bs:
+			bs = s; best = {"type": "brazier", "id": i, "name": "Braciere runico", "text": "[E] Versa melma (30%)"}
+	for i in gen.rests.size():
+		var rp: Vector3 = gen.rests[i].pos
+		if p.is_on_floor() and not p.sitting and absf(rp.y - p.global_position.y) < 1.6 and rp.distance_to(p.global_position) < 2.6:
+			var s: float = test.call(rp + Vector3.UP * 0.3, 1.9, 3.0, 0.35)
+			if s < bs:
+				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e riprendi fiato"}
+	var se: float = test.call(gen.exit_pos + Vector3.UP * 0.3, 1.7, 3.2, 0.2)
+	if se < bs:
+		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
+		best = {"type": "exit", "id": 0, "name": "Botola: livello %d" % (Net.level + 1), "text": "[E] Annulla" if r else "[E] Pronto a scendere"}
+	return best
+
+func toggle_exit() -> void:
+	var r: bool = Net.players[Net.me()].ready
+	Net.set_ready(not r)
+	Sfx.at("hatch", gen.exit_pos, -2.0)
+
+func teleport_home() -> void:
+	player.alive = false
+	hud.flash = 1.0
+	hud.final = "SEI TORNATO"
+	hud.final_sub = "Porti in superficie %d crediti di bottino da %d m." % [player.loot_value(), depth_now()]
+	main.bank(player.loot_value(), depth_now())
+	Net.leave_cave("out", player.loot_value(), depth_now())
+	_spectate()
+
+var _lost := false      ## sono morto con lo zaino in spalla
+
+func on_death(why: String) -> void:
+	var d := depth_now()
+	hud.final = "SEI MORTO"
+	hud.final_sub = "%s, a %d m. Un compagno può raggiungerti e rianimarti." % [(why if why != "" else "ferite").capitalize(), d]
+	Sfx.play("sting", 2.0)
+	# le tasche restano addosso al corpo, zaino e borsa cadono e chiunque puo' prenderli
+	var pk: Bag = player.bag.split() if player.bag.is_pack() else null
+	_lost = pk != null
+	for b: Bag in [pk, player.sack]:
+		if b and (b == pk or not b.st.is_empty()): Net.place("bag", {"pos": gen.drop(player.global_position + Vector3(0.9 if b == pk else -0.9, 0.5, 0), 120.0), "bag": b.data(), "worn": 0 if b == pk else 1, "name": ("Zaino di " if b == pk else "Borsa di ") + Net.my_name})
+	player.sack = null
+	Net.place("body", {"pos": gen.drop(player.global_position + Vector3.UP * 0.5, 120.0), "color": Net.my_color, "look": Net.my_body, "name": Net.my_name, "yaw": player.yaw, "from": player.global_position})
+	main.bank(0, d)
+	Net.leave_cave("dead", 0, d)
+	_spectate()
+
+func _spectate() -> void:
+	player.untie()
+	_scam.global_transform = player.cam.global_transform
+	player.visible = false
+	player.col.disabled = true
+	await get_tree().create_timer(4.5).timeout
+	if is_inside_tree() and not player.alive:
+		_scam.make_current()
+		hud.final = ""
+
+func _on_revived(pos: Vector3, bags: Dictionary, by: String) -> void:
+	if player == null or player.alive: return
+	player.rise(pos, bags)
+	hud.final = ""
+	hud.flash = 0.5
+	hud.say("%s ti ha rianimato." % by if bags.has(0) or not _lost else "%s ti ha rianimato. Il tuo zaino l'ha preso qualcuno: fattelo ridare." % by)
+
+func depth_now() -> int:
+	return int(maxf(0.0, -focus_pos().y))
+
+func focus_pos() -> Vector3:
+	if player and player.alive:
+		return player.global_position
+	if spect != 0 and _avatars.has(spect):
+		return _avatars[spect].position
+	if player:
+		return player.global_position
+	return gen.start_pos
+
+# ------------------------------------------------------------------- nube
+
+func toxic_y() -> float:
+	if Net.cloud == Bal.CLOUD_OFF: return 9999.0
+	var g := Bal.grace_seconds(Net.size, Net.cloud)
+	var t := (Net.elapsed() - g) / (Bal.level_seconds(Net.size, Net.cloud) - g)
+	if t < 0.0:
+		return 26.0 - 10.0 * clampf(Net.elapsed() / g, 0, 1)
+	return lerpf(16.0, -gen.depth - 14.0, minf(t, 1.0))
+
+func _process(dt: float) -> void:
+	var fp := focus_pos()
+	world.focus = fp
+	if not _soft.is_empty(): _harden()
+	for id in _avatars.keys():
+		if not Net.players.has(id) or Net.players[id].status != "cave":
+			_avatars[id].queue_free()
+			_avatars.erase(id)
+	if player == null or not player.alive:
+		_spect_cam(dt)
+	else:
+		_send -= dt
+		if _send <= 0.0 and not player.frozen:
+			_send = 0.05
+			Net.send_state(player.state())
+	_far_t -= dt
+	if _far_t <= 0.0:
+		_far_t = 0.25
+		_cull_far(fp)
+	_update_balls(dt)
+	_update_lines()
+	_update_ghost()
+	var t := Time.get_ticks_msec() * 0.001
+	_fire.light_energy = 2.3 + 0.35 * sin(t * 9.0 + sin(t * 5.0) * 2.0)
+	for l in get_tree().get_nodes_in_group("flick"):
+		l.visible = sin(t * 13.0 + l.global_position.x) + sin(t * 3.1 + l.global_position.y) > -0.7
+	# nube
+	var ty := toxic_y()
+	var cy := get_viewport().get_camera_3d().global_position.y if get_viewport().get_camera_3d() else fp.y
+	for i in _tox.size():
+		_tox[i].position = Vector3(fp.x, ty + i * 2.0 + sin(t * 0.4 + i) * 0.4, fp.z)
+		_tox[i].visible = absf(ty - fp.y) < 85.0
+	var inside := smoothstep(-1.0, 2.5, cy - ty)
+	hud.toxic = lerpf(hud.toxic, inside, 1.0 - exp(-dt * 3.0))
+	_env.fog_density = lerpf(0.018, 0.22, hud.toxic)
+	_env.fog_light_color = Color(0.01, 0.012, 0.016).lerp(Color(0.13, 0.15, 0.03), hud.toxic)
+	Sfx.loop("fog", clampf(1.0 - absf(ty - fp.y) / 35.0, 0.0, 1.0) * 0.5 + hud.toxic * 0.3)
+	if player and player.alive and not player.frozen and cy > ty + 0.5:
+		player.damage(Bal.FOG_DAMAGE * dt, "soffocato dalla nube")
+	# ambiente sonoro
+	Sfx.loop("amb_low", 0.42)
+	var open := clampf(-gen.sdf(fp + Vector3.UP * 3.0) / 14.0, 0.0, 1.0)
+	Sfx.loop("amb_wind", 0.06 + open * 0.35)
+	_drip -= dt
+	if _drip <= 0.0:
+		_drip = randf_range(0.4, 3.2)
+		Sfx.at("drip%d" % (randi() % 3), fp + Vector3(randf_range(-14, 14), 4, randf_range(-14, 14)), -6.0, randf_range(0.8, 1.2))
+	# acqua: appena un sottofondo, solo da vicino, con volume e tono che vagano per non far sentire il giro
+	var wt := Time.get_ticks_msec() * 0.001
+	var wn := gen.water_near(fp)
+	Sfx.loop("water", wn * wn * 0.09 * (0.8 + 0.2 * sin(wt * 0.37) * sin(wt * 0.113)), 1.0 + 0.05 * sin(wt * 0.071) + 0.03 * sin(wt * 0.19))
+	var pl := player if player and player.alive else null
+	Sfx.loop("fall_wind", clampf((pl._air_speed - 7.0) / 14.0, 0.0, 1.0) if pl and pl.mode == Player.M.WALK and not pl.is_on_floor() else 0.0)
+	Sfx.loop("slide", 0.35 if pl and pl.sliding() else 0.0)
+	Sfx.loop("breath", clampf(1.0 - pl.stamina / 35.0, 0.0, 1.0) * 0.5 if pl else 0.0, 1.05)
+	Sfx.loop("heart", clampf(maxf((pl.fear - 45.0) / 55.0, (40.0 - pl.hp) / 40.0), 0.0, 1.0) * 0.8 if pl else 0.0, 1.0 + (pl.fear * 0.004 if pl else 0.0))
+
+func _spect_cam(dt: float) -> void:
+	if spect == 0 or not _avatars.has(spect):
+		spect = _avatars.keys()[0] if not _avatars.is_empty() else 0
+	if spect != 0:
+		var s: Array = Net.states.get(spect, [])
+		if s.is_empty():
+			return
+		var h: Vector3 = _avatars[spect].position + Vector3.UP * 1.7
+		var b := Basis.from_euler(Vector3(clampf(s[2], -0.7, 0.7) * 0.6 - 0.1, s[1], 0))
+		var t := gen.march(h, b.z, 3.6)
+		_scam.global_position = _scam.global_position.lerp(h + b.z * ((t - 0.4) if t > 0.0 else 3.2), 1.0 - exp(-dt * 8.0))
+		_scam.basis = _scam.basis.orthonormalized().slerp(b, 1.0 - exp(-dt * 8.0))
+	elif player == null:
+		_scam.make_current()
+		_scam.position = gen.start_pos + Vector3.UP * 3.0
+
+## Corde in uso: tese dagli spigoli al giocatore.
+func _update_lines() -> void:
+	var used := {}
+	var seen := {}
+	for id in Net.states:
+		if not Net.players.has(id) or Net.players[id].status != "cave":
+			continue
+		var mine: bool = id == Net.me()
+		var tid: int = 0
+		var piv: PackedVector3Array
+		var c: Vector3
+		if mine:
+			if player == null or player.tie.is_empty(): continue
+			tid = player.tie.id; piv = player.tie.piv.duplicate(); c = player.chest() + Basis(Vector3.UP, player.yaw) * Vector3(0.30, -0.28, -0.34)
+		else:
+			var s: Array = Net.states[id]
+			tid = s[7]; piv = s[8].duplicate()
+			if not _avatars.has(id): continue
+			c = _avatars[id].position + Vector3.UP * 1.05
+		if tid == 0 or not Net.objs.has(tid) or piv.is_empty():
+			continue
+		seen[id] = true
+		var rope: bool = Net.objs[tid].kind == "rope"
+		var last := piv[piv.size() - 1]
+		var L := last.distance_to(c)
+		var slack := maxf(0.0, (player.tie.len - L) if mine else 0.1)
+		for i in range(1, 7):
+			var f := i / 6.0
+			var q := last.lerp(c, f) + Vector3.DOWN * sin(f * PI) * minf(slack, 2.0) * 0.45
+			piv.append(q)
+		if rope:
+			used[tid] = true
+			var tot := 0.0
+			for i in range(1, piv.size()): tot += piv[i].distance_to(piv[i - 1])
+			var rest := maxf(0.0, Bal.ROPE_LENGTH - tot)
+			var m := gen.march(c + Vector3.DOWN * 0.3, Vector3.DOWN, rest)
+			var e := rest if m < 0.0 else m
+			if e > 0.6:
+				piv.append(c + Vector3.DOWN * e * 0.5)
+				piv.append(c + Vector3.DOWN * e)
+		if not _lines.has(id):
+			var n := MeshInstance3D.new()
+			add_child(n)
+			_lines[id] = n
+		_lines[id].material_override = _rope_mat
+		_lines[id].mesh = tube(piv, 0.017 if rope else 0.010)
+		_lines[id].visible = true
+	for id in _lines:
+		if not seen.has(id): _lines[id].visible = false
+	for id in rope_paths:
+		if _nodes.has(id): _nodes[id].visible = not used.has(id)
+
+func _update_ghost() -> void:
+	_ghost.visible = false
+	hud.ghost_text = ""
+	if player == null or not player.alive or player.item() != "ladder" or player.count("ladder") <= 0 or player.mode != Player.M.WALK:
+		return
+	var g := ladder_ghost(player)
+	hud.ghost_text = g.why
+	if g.has("a"):
+		_ghost.visible = true
+		var b := BoxMesh.new()
+		b.size = Vector3(0.55, 0.05, g.a.distance_to(g.b))
+		_ghost.mesh = b
+		_ghost.global_transform = Transform3D(_ladder_basis(g.a, g.b), (g.a + g.b) * 0.5)
+		_ghost_mat.albedo_color = Color(0.4, 0.9, 0.5, 0.28) if g.ok else Color(0.95, 0.15, 0.08, 0.25)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and player and player.alive and input_ok():
+		player.look(e.relative)
+	if e is InputEventMouseButton and e.pressed and (player == null or not player.alive) and _avatars.size() > 0:
+		var k := _avatars.keys()
+		spect = k[(k.find(spect) + 1) % k.size()]

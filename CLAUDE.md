@@ -1,0 +1,230 @@
+# The Real Pain
+
+Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caverne verticali procedurali. Godot **4.6.3** standard, GDScript, Forward+, fisica Jolt. Il committente parla italiano: rispondi in italiano, UI e commenti in italiano. Il concept completo è un PDF che ha lui (chiediglielo se serve).
+
+## Avviare e provare
+- Editor: importa `project.godot`, F5. Scena unica `main.tscn`: tutto il resto è costruito da codice.
+- Test senza finestra, tempo accelerato (gli argomenti dopo `--` li legge `scripts/dev.gd`):
+  `godot --headless --path . --fixed-fps 60 -- --seed=1000 --script=res://tests/meccaniche.gd`
+- `tests/`: `meccaniche` (parete, picchetto, cordino, corda), `bordi_scale_nube`, `scalata` (quota di incastri), `foto` (schermate in `user://`, `--only=pozzo,abisso,...`), `prestazioni` (disegni e triangoli, `--q=0..2`). Le ultime due vogliono una finestra.
+- `rete_host` e `rete_client`: due processi, host prima, **senza** `--fixed-fps`.
+- `rete_hall`: controlla ogni discesa sicura e che tutte le hall portino alla botola: `godot --headless --path . -s res://tests/rete_hall.gd -- 1000 1019` (primo e ultimo seed). `acqua`: laghi, corrente, tempo per blocco.
+- `nemici` (`--parte=caccia|lotta|armi|esplo|vermi|incontri|spalle|torcia|mani|tiri|resa`): bersagli per taglia, luce, esploratori. `rete_nemici`: due processi, `--ruolo=host` e `--ruolo=ospite`. `foto_nemici`, `foto_rocce`, `foto_buio`: schermate, con finestra.
+- `foto_corpi` (pose; `--schiera=1` tutti e cinque, con `--nemici=1` in tenuta da nemici), `foto_compagni` (corpi in grotta e loro costo), `foto_menu2`: con finestra.
+- `bot` (`--parte=strada|lotta|numeri`): compagni bot e difficolta'. `foto_bot`, `foto_mani` (`--corpo=N`, `--parete=1`), `foto_roccia`: con finestra.
+- `mappa` (`--seed= --taglia=0|0.2..2`, con finestra): sezione e pianta della caverna in PNG. `passaggi`: vie a piedi chiuse da solidi, **deve dare FALLITI 0**: `godot --headless --path . -s res://tests/passaggi.gd -- 1000 1012 0.2`. `cammino` (`--da= --quante= --lato=`): il giocatore vero percorre le gallerie.
+- `tratti` (quanto si cammina in tunnel), `buchi` (buchi e nicchie aperti): `-- primo ultimo lunghezza`. `presa`: aggrapparsi cadendo. `salto`: salto tenuto, breve, anticipato. `foto_sale`: schermate, con finestra.
+- I test scrivono in `user://`, cioe' nel profilo vero del giocatore: lanciarli su una copia con un altro `config/name`.
+- `livelli`: progressione di botola in botola (`--sandbox=0.5`, `--livelli=4`, anche in due con `--ruolo=`). `rete_hall` accetta la lunghezza come terzo numero, `uscita_raggiungibile` come secondo, le prove di gioco con `--taglia=0.2`.
+- `zaino`: griglia, mouse, ricette, schiuma, rampino, piccozza, borsa, protezioni. `rete_zaino`: le stesse cose tra due processi (`--ruolo=host|ospite`). `incastro`: ragni in caccia fermi. `fuga`: dove scappano gli esploratori. `foto_menu`, `foto_attrezzi`, `foto_ragni`, `mappa`: con finestra.
+- Grotta: `a_piedi` (quanto si scende senza attrezzi), `salti` (i salti si superano con la corda), `traversate` (le voragini: mai a piedi, si' in parete), `passaggi` (nulla chiude una via). `cammino` e' superato.
+- `uscita_raggiungibile`, `passaggi_stretti`: `godot --headless --path . -s res://tests/uscita_raggiungibile.gd -- 1003`. **Rilanciali su 15+ seed a ogni modifica di `cave_gen.gd`.**
+- Falsi allarmi noti: `meccaniche` puo' fallire "sale in parete" o "picchetto piantato" o "risale" se il punto scelto e' una cengia o uno strapiombo forte (seed 1000, 1002 e 1005): provare altri seed; `passaggi_stretti` segnala i cunicoli r1.1 delle cascate, stretti apposta; `rete_hall` da' circa 3 seed su 100 con un salto di 6-7 m o un gradino di 6 m, superabili; "il cordino ferma la caduta" fallisce se il giocatore atterra su una cengia; "C in superficie" è una corsa tra i due script di rete.
+- Esportazione: preset "Windows". `strumenti/` ha un `.gdignore`, tests e dev.gd sono esclusi dall'exe.
+- `strumenti/mappa/`: sezione trasparente della caverna e percorso con meno salita (Linux, gcc, numpy, scipy, Pillow). Percorsi da adattare: puntano a `/home/claude/map`.
+
+## Struttura
+| File | Ruolo |
+|---|---|
+| `balance.gd` | tutti i numeri di bilanciamento |
+| `cave_gen.gd` | livello dal solo seed, come SDF (`d<0` aria). Primitive a capsula + solidi (cenge, colonne, ponti) |
+| `cave_world.gd` | blocchi 16 m su thread, surface nets, dettagli fusi nella mesh, visibilità tra blocchi |
+| `player.gd` | cammino, arrampicata, corda a pendolo con spigoli (`tie.piv`), picchetti, scale |
+| `bag.gd`, `bag_ui.gd` | zaino a griglia (`Bag`: dati puri) e la sua finestra (`BagUi`: trascinare, costruire, smontare) |
+| `game.gd` | oggetti piazzati, mira, nube, luci, spettatore |
+| `net.gd` (autoload) | ENet porta 7777, annuncio LAN 7778, tutti gli RPC e lo stato condiviso |
+| `enemies.gd` | ragni, vermi, tane, linea di tiro (`trace`), spari visti da tutti |
+| `outline.gd` | contorno grigio di cio' che si puo' prendere, da vicino (stencil 7, mesh saldata) |
+| `zombies.gd` | zombie: a piedi, solo da vicino |
+| `bosses.gd` | i tre boss |
+| `raiders.gd` | esploratori nemici: sparano ai mutanti, poi a voi |
+| `shots.gd` | ragnatele e sputi: li lancia l'host, ognuno decide sul proprio schermo se e' stato colpito |
+| `mates.gd` | compagni bot, simulati dall'host |
+| `director.gd` | regista degli incontri: quando, quanti e da dove arrivano i nemici |
+| `dread.gd` | paura e apparizioni, locali a ogni giocatore, non attaccano |
+| `body.gd` | corpo animato di compagni, esploratori nemici, cadaveri e figura del menu |
+| `viewmodel.gd`, `avatar.gd`, `hud.gd`, `main.gd`, `sfx.gd` | mani, corpi, interfaccia, menu/lobby/profilo, suoni |
+
+## Come e' fatta la rete (`cave_gen.gd`)
+- `halls` (nodi) su fasce di profondita' ogni ~112 m; `links` (archi) con `kind`: galleria, pozzo, abisso (salta una fascia), strettoia, camino (si risale), fiume. `_spread()` allarga la rete fino a ~1150 m a meta' discesa e la richiude sull'unica botola.
+- **Garanzia:** ogni hall ha almeno un arco `safe` verso la fascia sotto, con risalite di 13 m al massimo. Dalla 0.12 `safe` vuol dire "si passa con corda e picchetti", **non** "a piedi": `_descend()` mette salti e voragini lungo la via, e a piedi non si scende per piu' di una ventina di metri. Quindi da qualunque punto si arriva alla botola, ma con gli attrezzi. Gli archi sicuri si piazzano per primi; gli altri solo se `_hits()` non trova urti.
+- **Sale nei tunnel** (`_rooms()`, `rooms`): camere di 5-18 m infilate nelle gallerie; `Bal.TUNNEL` = metri di tunnel tra una e l'altra. Il pavimento e' lo stesso piano inclinato della galleria (`te >= 100` in `_prim`): sulla via sicura mai gradoni, si sommano alla pendenza.
+- **Buchi** (`_holes()`, `kind: "buco"`): pozzi da 18-33 m nel pavimento di hall e sale, lontani dai passaggi, verso sale nuove che possono bucarsi ancora e poi ritrovano la rete. **Nicchie** (`_niches()`): solo scalando, spesso con tesoro, senza sbocco. `marks` = funghi pallidi (orlo) e ambrati (nicchia).
+- Tutti e tre usano RNG propri. Non cercare fra tutti i `links` per ogni sala: sono migliaia, usa griglie (`_bcell`).
+- Le discese ripide usano giri completi tangenti (`_curve`). Non sommare rotazione e avanzamento: viene una cicloide, con cuspidi che sfondano il pavimento.
+- **Lunghezza** (`size`, da `Bal.SIZES`): scala profondita', larghezza, ristori e nube. La decide l'host e viaggia con `_level`. In spedizione sale di un gradino a livello, in sandbox (`Net.sandbox`) resta fissa. `gen.danger(y)` e' la difficolta' da usare ovunque, non la quota divisa per la profondita'.
+- **Voragini** (`_chasm()`, `gaps` nel dizionario dell'arco, quante in `Bal.CROSSINGS`): il pavimento manca da parete a parete, 20-28 m di vuoto, si passa solo in orizzontale sulla roccia. Funghi ambrati sull'orlo. I loro pozzi sono esclusi dal controllo d'urto con la propria galleria.
+- **Mucchi** (`_scatter()`, `piles`): rifiuti da frugare, id `Bal.HEAP + i`. Si aprono solo a colpi (richiesta del committente), come i cumuli sparsi: di questi solo uno su `DIG_ONE_IN` finisce in `CaveWorld.digs`.
+- `path` e' la via sicura piu' corta, calcolata dal grafo: la usano bivacco, foto e test.
+- `hidden`: imbocco in alto sulla parete, o dietro un cumulo di rifiuti (`heaps`).
+- Acqua: `lakes` (oltre 1,25 m si galleggia), `rivers` (`push` = corrente: controcorrente si passa solo di corsa), cascate da cunicoli impraticabili. `water_at()` serve al giocatore, i nastri dei fiumi nascono nei blocchi. Mai un fiume con corrente su un arco sicuro.
+
+## Nemici e armi
+- **Host:** simula ragni ed esploratori con `gen.sdf()` a passi piccoli e manda a ciascuno solo cio' che ha vicino (`_packet`, 8 numeri l'uno, 12 Hz). Tane, zone dei vermi e gruppi nascono dal seed, quindi non viaggiano.
+- **Chi spara decide** cosa ha colpito sul proprio schermo (`Enemies.trace`); la vita la tiene l'host (`Net.strike`). I morsi e i colpi ricevuti li decide l'host, il client applica il danno (`Net.hit_player`).
+- **Ragni:** tre taglie, vita 50/100/200. Evitano le zone illuminate (`light_on`: melma, bracieri, bivacco). La torcia non e' un rifugio: il fascio (`in_beam`) abbaglia piccoli e medi per meno di un secondo. Se si bloccano dietro una sporgenza saltano (`_leap`): senza, meta' non arrivava mai.
+- **Esploratori** (`mood`): finche' ci sono mutanti sparano a quelli; dopo 2 s di calma, se vedono qualcuno, HUNT, FIGHT o RUN. `nest.mad` fa ignorare la luce ai ragni contro di loro. Si disegnano con `Avatar.ext`.
+- **Vermi:** agitazione `ag` per zona (chi sta in parete, martellate, spari). A 0,55 avviso, a 1 attacco con `WORM_WARN` secondi per spostarsi.
+- **Regista** (`director.gd`): fasi casuali (calma, stillicidio, fitta, branco, pattuglia), dopo una fase dura c'e' respiro. Numeri in `MEET_*`. `step()` e' pura, si prova senza caverna. I ragni "wild" seguono `nest.way`, la strada dal punto di nascita, allungata mentre la preda si sposta.
+- **Quanti:** `MEET_STEEP` in verticale (0,3), `MEET_WALK` sulla via a piedi (1,6, `gen.on_trail`), `HOLE_FOES` per tane e vermi nei buchi.
+- **Ragni finiti** (0.12): le tane non si riempiono piu', ogni zona di `ZONE` m ha una scorta (`ZONE_STOCK`) e poi e' ripulita. Tane anche nelle gallerie (`TUNNEL_NESTS`).
+- **Fuga degli esploratori** (`_way_out`): verso l'imbocco di un tunnel, non a caso.
+- **Mira** (`Player.spread`, `_steady`): apertura da movimento piu' colpi recenti; il mirino disegna in scala vera il cono dei colpi. Rinculo `_rc`: sale e torna, ne resta `RECOIL_KEEP`.
+- **Ragni colpiti:** l'host manda `spider_hit`, la posa e' tutta in `creature.gdshader` (`hit`, `hit_dir`): non tocca posizione ne' sagoma da colpire. `tests/mira.gd` (`--foto=1` con finestra).
+- **Resa** (`_weary`): dopo `SPIDER_LOST` s senza vederti o `SPIDER_CHASE` s di caccia rinunciano (`quit`), tornano sui loro passi (`way_back`), si nascondono e spariscono solo se nessuno guarda.
+- **Tiri** (`_shoot`): `skill` web o spit, deciso alla nascita. Avviso di `SHOT_AIM` s, mira ferma negli ultimi `SHOT_LOCK`: e' li' che si schiva. La ragnatela non trascina mai nel vuoto (`Player.reel`).
+- **Nascite:** mai in vista (`_unseen`); di preferenza nelle pieghe dei tunnel (`gen.nooks`, `_folds()`), per il 20% alle spalle lungo le briciole del giocatore.
+- **Luce:** torcia = `Player.chest_lamp()`, durata calcolata in `_ready` (`TORCH_PATH` della via sicura a `TRAVEL_SPEED`). Funghi guida: `_mark_trail()`, solo sugli archi `safe`. Occhi: parametro `eyes` di `creature.gdshader`.
+- `_rubble()` in `cave_gen.gd`: rocce e crateri, ultimo passo e RNG separato. Tenerli lontani dai collegamenti.
+
+## Repo e launcher
+- Repo pubblica su GitHub. `strumenti/scheletro.glb` (originale Quaternius) resta fuori dal git: non si ridistribuisce da solo. Mai email o dati personali nei commit: si usa l'indirizzo noreply di GitHub.
+- `launcher/Launcher.cs` (C# 5, `compila.ps1`): legge l'ultima release, scarica `TheRealPain.zip`, controlla lo sha256 dichiarato da GitHub, installa in `%LOCALAPPDATA%\TheRealPain` e avvia. Si aggiorna da solo se la release contiene `TheRealPain-Launcher.exe`. Senza rete avvia la versione che c'e'.
+- Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
+
+## Progressione, boss e ventaglio (0.21)
+- **Profilo:** `Main.profile` tiene `credits`, `up` (livelli di `Bal.UPGRADES`), `know` (schemi) e `trophies` (uno per tipo di boss). `Main.up()/buy()/knows()/learn()`, pagina `_workshop` ("Officina"). `Bag.pockets` = colonne di tasche in piu'. Leggendo dal JSON i numeri tornano float: usare `int()`.
+- **Schemi:** `Bal.SCHEMAS` sono le ricette bloccate. `Enemies._schemas()` li mette (1 o 2 per livello) nelle nicchie da scalare; aprendo la cassa li imparano **tutti** quelli in partita, ognuno fra quelli che gli mancano. Restano anche da morti.
+- **Boss (`bosses.gd`):** uno per livello dal secondo in poi, sempre in sandbox, a rotazione. `lair_of()` sceglie la hall (mai partenza, arrivo o bivacco; meglio con un'alternativa nella stessa fascia): non e' mai obbligatorio ucciderlo. Matriarca (morso, ventaglio di sputi, covata al 70% e 40%), Colosso (pugno a terra: chi salta o e' in parete la scampa; carica: contro la roccia resta stordito e prende danni doppi; massi), Verme Antico (colpibile solo fuori). I colpi ad area li giudica ogni client. `Bosses.force` sceglie il tipo nelle prove.
+- **Q e G:** un tocco prende i picchetti / l'ultimo accessorio, tenuti premuti aprono il ventaglio (`Bal.WHEELS`, `Player._wheel`, `Hud._fan`). La melma e' un oggetto in mano ("slime") e si lancia **solo col clic**. In G vanno solo accessori che non sono armi (richiesta del committente).
+- Prove: `premi`, `boss --parte=0..2`, `tane`, `rete_boss` (due processi), `foto_boss`.
+
+## Mai dentro la roccia (0.20)
+- La mesh ferma solo da fuori: chi l'attraversa precipita. `Player._mantle_way` controlla tutto il percorso prima di issarsi, `_stay_out` riporta all'ultimo punto all'aria. Prova: `compenetra` (con `--fixed-fps 60`, `--prove=n`); `scalata` per verificare che si salga come prima.
+
+## Zaino, creazione, schiuma (0.12)
+- **Corda (0.20, richiesta del committente):** si recupera solo entro `ROPE_UNTIE` dal picchetto (mirando corda o picchetto); lo controlla anche l'host in `_take_req`.
+- **Tasche e zaino (0.19, richiesta del committente):** si parte con `Bag` tipo 0 (tasche, zona 0). `FIRST_PACK` = 3 stoffa e 1 legno. Alla morte `Bag.split()`: le tasche restano al corpo, lo zaino cade (`worn` 0) e se un altro lo prende chi si rialza resta senza. `Player.wear` / `doff` (H con Tab aperto).
+- `Bag`: lista `st` di pile {k, n, x, y, r girata, d usura}. Forme in `SHAPES`: 0-3 gli zaini, 10 la borsa in mano. Misure e pile massime in `Bal.ITEMS`. Niente RPC dentro: in rete viaggia `data()`.
+- `Bal.info(k)` vale per oggetti, bottino e materiali. Ricette in `RECIPES`, cosa rende uno smontaggio in `SCRAP`.
+- **Scavo** (0.15): `CaveWorld._trash` numera ogni cumulo (`digs`, id da `Bal.DIG`: blocco + ordine). Finito, l'id va in `Net.opened`; `clear_dig` schiaccia i vertici nella mesh fusa, anche quando il blocco si ricarica. Non cambiare l'ordine di `spots`: e' l'identita' in rete.
+- Cio' che non entra resta a terra (`Player.add_item`). Zaini e borse a terra sono oggetti `bag`; chi muore lascia i suoi.
+- La finestra (`hud.ui`) non ferma il gioco. Ogni Control creato da codice vuole `set_anchors_and_offsets_preset`: con `set_anchors_preset` resta grande zero, cioe' invisibile, e i test senza finestra non se ne accorgono.
+- **Schiuma:** grumi `gen.foams`, sommati all'SDF **solo** sul thread principale: i blocchi non li vedono. Si scioglie da sola dopo `FOAM_LIFE` (nulla resta chiuso per sempre), i ragni la rosicchiano (`GNAW`). Non mura mai chi spara: il grumo si scosta.
+- **Rampino:** vale picchetto piu' corda, si consuma, `HOOK_REACH` m: i soffitti delle sale grandi (24-25 m) restano fuori portata, apposta.
+
+## Zombie e partenza (0.16)
+- **Nube:** `Net.cloud` (0 facile, 1 medio, 2 difficile, 3 spenta per prove, `Bal.CLOUDS` = moltiplicatori di attesa e durata), scelta dall'host, viaggia con `_level` e `_full`.
+- `Zombies`: come `Raiders` (host, `gen.sdf()`, `Avatar` con `zed`), id da 30000, numeri `ZED_*`. Fermi in hall, sale e gallerie, piu' le orde del regista (fase `zombies`, contano nella scorta di zona). Pelle verde: `zombie.gdshader` riconosce le tinte da pelle nei colori dei vertici; il corpo lo usa se il colore e' `Body.ZED`.
+- **Partenza:** `START_MELEE` (tubo) sempre, piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il tubo finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
+
+## Cadaveri
+- `Game._corpse`: steso lungo il pendio; `live` mostra la caduta. `Body.fall` funziona solo dentro la scena (altrimenti aspetta `ready`): prima restavano in piedi.
+
+## Rianimare (0.14)
+- Chi muore piazza un oggetto `body` (`Game.on_death`), senza scadenza. E tenuto `REVIVE_TIME` s -> `Net.revive` -> l'host controlla e `raise_up` -> `Player.rise`. Gli zaini con `worn` (0 zaino, 1 borsa) ancora a terra tornano indosso; se li ha presi un altro si riparte a mani vuote.
+- Bot: `Mates._hope` ne manda uno per corpo, una volta a livello ciascuno (`used`). `Net.hope` tiene aperta la spedizione se sono morti tutti ma un bot sta arrivando.
+- Chi e' morto a fine livello resta morto anche nel successivo. Chi si e' teletrasportato non torna.
+
+## Compagni bot e difficolta'
+- **Bot** (`mates.gd`, numeri `MATE_*`): ripercorrono la scia dei punti dove e' passato il giocatore che seguono, quindi passano ovunque passi lui, pareti e buchi compresi. Distanza variabile (`gap`), si dividono tra i giocatori, sparano a ragni ed esploratori gia' ostili. A terra si rialzano dopo `MATE_DOWN` s; se restano indietro di `MATE_LOST` ricompaiono non visti.
+- Viaggiano nel pacchetto dei nemici con id da `Mates.BASE` e si disegnano con `Avatar.ext` + `mate`. Non sono in `Net.players`: non contano per la botola ne' per la fine. I colpi dei giocatori li attraversano.
+- **Difficolta'** (`Net.mob`, `Bal.MOBS` 0,7 / 1 / 1,3): moltiplica ragni per tana, gruppi di esploratori e arrivi del regista, non vita ne' danni. Sceglie l'host nella lobby, viaggia con `_level` e `_full`.
+
+## Roccia a facce (`cave_world.gd`, `rock.gdshader`)
+- Dopo le surface nets, `_facets()` porta i vertici su facce piane di circa `FACET` m (celle di Voronoi, piano preso dall'SDF) e quelli di confine sullo spigolo. Dipende solo dalla posizione nel mondo: nessuna fessura tra blocchi. La collisione e' la stessa mesh; scarto dall'SDF al massimo 0,35 m.
+- Ogni triangolo ha vertici propri. CUSTOM0 = centro, dove si calcola la luce (`LIGHT_VERTEX`): un tono per triangolo.
+- Gli spigoli vivi facevano incastrare chi scala: vedi `_snag` in `player.gd`. Dopo ogni modifica rilanciare `scalata` su piu' seed.
+
+## Mani (`viewmodel.gd`, `assets/corpi/mani.glb`)
+- Da `strumenti/crea_mani.py`: mesh `m<corpo>_<presa|larga|sotto|aperta>`, `m1s_*` per l'artiglio di Verricello. `HOLD` dice come si tiene ogni oggetto.
+
+## Corpi (`body.gd`, `assets/corpi/`)
+- Solo i cinque Reietti (dic 2026: tolti i modelli del pack, richiesta del committente). Scheletro e animazioni di Quaternius (CC0), presi da `strumenti/scheletro.glb`. Superficie "Corpo" con colori nei vertici, "Tinta" = colore del giocatore. Stesso scheletro e stesse animazioni per tutti. Indici in `Body.NAMES`; `MEN` = TEST, Verricello, Scala; `WOMEN` = Maschera (bombola) e Funghi (verde). Gli esploratori nemici sono gli stessi corpi con tinta `Body.FOE`, che scurisce l'abito.
+- **Reietti**: geometria scritta da codice, da un disegno del committente. `strumenti/forme.py` = attrezzi comuni (viso, mani, braccia, brache, stivali, `cape` per i panni a brandelli), `crea_test.py` = TEST, `crea_altri.py [nome]` = verricello, maschera, funghi, scala. Lanciarli dalla radice, senza `-I`.
+- Superfici in piu': "Luce" (lampade, seguono la torcia), "Fiala"; mesh "Attrezzo" (piccone, lanterna, bastone), nascosta quando servono le mani. Gobba (`STOOP`) e sporgenza del petto (`BULGE`, sposta torcia e armi) stanno in `body.gd`. Il bastone di Scala e' legato all'osso Root e la mano lo raggiunge.
+- Le armi non fanno parte dei corpi ne' dello scheletro: le costruisce `ViewModel.build_gun`, `pose()` dice dove metterle e piega le braccia fino all'impugnatura.
+- Parete, corda, armi e accovacciamento non hanno animazioni: `pose()` piega gli arti verso un punto (`_reach`, `_limb`). Prima di ogni posa serve `reset_bone_poses()`: le ossa senza traccia accumulano le rotazioni.
+- Il corpo scelto viaggia in `_hello` (`Net.my_body`) e nell'effetto "corpse".
+
+## Salto e passo (`player.gd`)
+- In aria non si accelera oltre la velocita' dello stacco (`AIR_PUSH`): prima cresceva senza limite e in discesa si volava 17-30 m. `JUMP_DOWNHILL` toglie dalla spinta la discesa del terreno: il salto e' lungo circa 4 m a ogni pendenza (`tests/salto.gd`).
+- Salto tenuto o breve (`JUMP_CUT`), tasto anticipato (`JUMP_BUFFER`). `JUMP_FALL` vale solo nel primo tratto, cosi' i danni da caduta non cambiano.
+- Contro lo slittare: `WALL_DRAG`, `SCREE_DRAG`, presa mano dopo mano (`CLIMB_PULSE`), testa che si muove (`HEAD_BOB`, 0 la ferma).
+
+## Regole da non rompere
+- **Niente deve mai bloccare il passaggio** (committente, dic 2026). `_open_ways()` toglie ogni colonna, lastra o masso da un corridoio di 3,6 m lungo tutte le vie a piedi: va chiamata dopo ogni passo che aggiunge solidi. Spazzatura, casse e stalattiti non hanno collisione e non devono averla. F3 mostra seed e posizione.
+- La caverna **non viaggia in rete**: ogni PC la rigenera dal seed. In `cave_gen.gd` solo `_rng` con seed, mai `randf()` globale. Per aggiungere contenuti usa un RNG separato, così le forme dei seed esistenti non cambiano.
+- L'host è autorità su mondo, tempo e spedizione; ogni client sul proprio movimento. Se cambi gli RPC, alza `Net.VERSION`.
+- I PackedArray passano per riferimento: non riusare un array vuoto condiviso.
+- La mesh ha risoluzione 1 m: rumore con frequenza oltre ~0.15 la fa divergere dall'SDF.
+- Le strettoie sono garantite da `_link()` e dal budello minimo in `sdf_with`: senza, metà dei livelli era bloccata.
+- In parete `motion_mode = FLOATING`, altrimenti ci si incastra sui lastroni.
+- Nemici che camminano sui muri: usa `gen.sdf()` e `gen.normal()`, non la fisica, così l'host non deve caricare i blocchi lontani.
+
+## Prestazioni
+Il committente laggava, il suo amico no; hardware non noto. Causa probabile trovata: texture della roccia senza mipmap e 15 letture per pixel. Corretto con: texture unica con mipmap, solo i piani che pesano, dettagli fusi, culling dei blocchi dietro la roccia, oggetti lontani nascosti, meno ombre, qualità bassa/media/alta, risoluzione dinamica (`main.gd`), F3 per i dati.
+Misure con rendering software a 960x540, vecchia versione contro "media": disegni nell'abisso 450 → 79, nel pozzo 309 → 53; fotogramma circa 2,5 s → 1,4 s ("bassa" 0,5 s). Su RTX 5080 a 1280x720 la rete costa come la vecchia caverna (0,7-0,9 ms per fotogramma, blocchi 13-17 ms contro 12,7). **Manca una scheda video modesta:** chiedi una lettura di F3.
+
+## Decisioni prese dal committente
+- Una sola botola; rete larga oltre 1 km; sulla via sicura solo brevi risalite (10-15 m); in ogni hall una discesa visibile, le scorciatoie nascoste.
+- Laghi, fiumi percorribili solo (o quasi) nel verso dell'acqua, aspetto umido.
+- Godot 4; teletrasporto individuale; livello intero invaso dalla nube in 40 minuti (in proporzione gli altri); atmosfera horror.
+- **Livelli incrementali** (dic 2026): in spedizione il primo e' corto, 1/5 di quello di prima, e poi crescono. La scelta della lunghezza, da 1/5 al doppio, sta solo nel **sandbox**.
+- **Il combattimento e' centrale e costante** (dic 2026; prima veniva dopo il movimento). Bisogna sparare spesso.
+- **Ciclo:** survival in cui si accumulano oggetti, se ne creano altri e si riparte per una missione sempre piu' forti. Nella spazzatura ogni tanto si trovano oggetti.
+- **Classi:** chi e' bravo con forza e fisico, chi individua buchi o risorse, chi nella mischia, chi con le armi da fuoco, ecc.
+- **Ragni in 3 taglie** con vita esponenziale: il primo muore con 2-3 colpi al busto o uno in testa, il secondo col doppio, il terzo col quadruplo.
+- **Esploratori nemici** trovati mentre sparano ad altri mutanti. Senza mostri attorno si accaniscono, attaccano o scappano. Colpiscono 1 volta su 2 da vicino, 1 su 4 da lontano, con meta' del nostro danno.
+- **Buio** (dic 2026): si sta quasi sempre al buio e ci si orienta coi funghetti blu. Torcia elettrica **al petto**, mai in mano: cono lungo e stretto, non troppo potente, tremolio leggero; una batteria (oggetto che si trova) sempre accesa dura il 5% del percorso.
+- Gli spari fanno molta luce. I nemici si vedono per gli occhi colorati; gli esploratori hanno una torcia direzionale.
+- **Ritmo:** nemici anche nei tunnel, a ondate irregolari (un minuto vuoto, poi 10 insieme, poi calma), di piu' scendendo ma senza assalto continuo. Meno nei tratti verticali. Possono arrivare da dietro, da pieghe di pavimento e soffitto, e raramente nascere dove si e' appena passati, mai in vista.
+- Si deve sempre poter impugnare un'arma, anche in parete, in corda o su una scala.
+- **Labirinto** (dic 2026): stanze di molte misure, tunnel brevi e buchi a strapiombo, anche nelle stanze, che portano ad altre stanze. Picchetti e corda devono servire davvero e far andare piu' veloci. Punti da risalire con risorse buone, che non portano per forza piu' in basso. Tutto procedurale.
+- La via a piedi e' l'alternativa piu' lenta e con piu' nemici; pochi ragni nelle scalate verticali.
+- I ragni non inseguono per sempre. Alcuni tirano con la ragnatela (suono suo), altri sputano qualcosa di luminoso del colore degli occhi.
+- **Personaggi** (dic 2026): low-poly, uomo o donna. Stile voluto: quello del disegno, sottili e deformati almeno nell'abbigliamento (stracci, spigoli, schiena curva). Approvato TEST, fatti anche gli altri quattro.
+- **Bot** (dic 2026): stanno a distanza variabile e danno una mano. **Difficolta'** sul numero dei mostri: normale come prima, difficile +30%, facile in meno (-30%, scelta nostra).
+- **Roccia** (dic 2026): low-poly, facce nette, scura, texture poco densa. Luce minimale: poca sfumatura sulle facce. Provate linee chiare sugli spigoli (0.10): scartate dal committente, non servono.
+- **Presa in caduta** (dic 2026): riesce sempre, si striscia rallentando in modo costante (`GRAB_BRAKE`) e costa fino a meta' della stamina. Niente danno.
+- Tasti: 1 e 2 le armi, **Q i picchetti**; lo sgancio e' passato a Z.
+- Presa in parete tollerante (`GRAB_REACH`, `GRIP_REACH`, `GRIP_GRACE`).
+- (dic 2026) Non si parte armati: solo un'arma da mischia, 1-2 colpi ai nemici piu' deboli. Le armi si trovano strada facendo.
+- Per ora due armi da fuoco: pistola (distanza) e fucile a pompa (rosa).
+- Rumore dell'acqua bassissimo e senza loop riconoscibile. Piu' rocce sporgenti, crateri e buchi, anche per nascondere i ragni.
+- Tanta spazzatura; ristori piccoli e molto rari (sedie di fortuna in cerchio o panca).
+
+- **Scalare piu' che camminare** (dic 2026): non si deve poter scendere di continuo senza picchetti. Zone quasi obbligate da passare in orizzontale sulla parete; la mappa puo' essere piu' larga e profonda se serve.
+- **Inventario a tetris** (dic 2026, la cosa piu' importante per lui): come nel concept. Seconda borsa nella mano libera; zaini e vestiti trovati si usano o si smontano.
+- **Materiali** dalla spazzatura: legno, gomma, parti elettriche, scarti metallici, stoffa, polvere da sparo, esotico. Con la **piccozza** in mano si scala senza stamina, per circa 50 m di parete, e costa molti materiali. La mischia si rompe, il rampino vale un uso e arriva a 20 m.
+- **Schiuma** (dic 2026): mirando lontano si accumula a circa 7 m, mirando a terra ai piedi; si gonfia quasi all'istante; i ragni la rosicchiano un po' per passare.
+- **Balzi dei ragni** (dic 2026): scia appena visibile (`LEAP_GLOW`) del colore degli occhi, che compare solo **dopo** l'atterraggio e mostra la direzione. Fino a 28 m da una parete all'altra se sono lontani; mai per aggredire, addosso si arriva camminando (`_may_leap`, `LEAP_*`). Da lontano attacca solo chi spara raggi dalla bocca, al massimo da 20 m (e chi tira la ragnatela, 15 m).
+- **Armi** (dic 2026): mirino che si allarga muovendosi, un po' di rinculo, leggera reazione dei ragni colpiti.
+- Un po' piu' ragni, ma **finiti**: una zona ripulita resta ripulita. Bottino interessante raro, cercando nelle hall.
+
+## Da fare, in ordine
+### 1. Caverne a rete: FATTO (0.3), da provare giocando
+Vedi "Come e' fatta la rete". Da chiedere al committente dopo una partita vera: 40 minuti bastano? Ci si orienta con una sola botola? I fiumi sono troppo forti?
+
+### 2. Nemici: FATTO (0.4), da provare giocando
+Ragni, vermi, esploratori nemici. Da chiedere: le munizioni bastano? I vermi sono giusti?
+
+### 2b. Buio, torcia, incontri a ondate: FATTO (0.5), da provare giocando
+Da chiedere: il ritmo e' giusto? Le batterie sono troppo rare? Si vede abbastanza coi soli funghi?
+
+### 2c. Labirinto di sale e buchi, ragnatele, sputi, resa: FATTO (0.7), da provare giocando
+Da chiedere: i tunnel sono ancora lunghi? Picchetti e corde bastano per i buchi? La ragnatela e' fastidiosa o divertente? Salto e movimento della testa vanno bene? (Mandati due audio, su salto e gravita', non trascritti.)
+
+### 2d. Corpi animati e i cinque Reietti: FATTO (0.9), da provare giocando
+Mani in prima persona fatte (0.10). Da chiedere: Legare i cinque alle classi?
+
+### 2e. Mani, bot, difficolta', roccia a facce: FATTO (0.10), da provare giocando
+Da chiedere: i bot aiutano troppo o poco? La presa va bene?
+
+### 2f. Scalata, voragini, zaino, creazione, schiuma: FATTO (0.12), da provare giocando
+Da chiedere: le voragini sono troppe o troppo dure? 30 caselle bastano? I materiali escono al ritmo giusto?
+
+### 3. Oggetti e armi
+- FATTO: pistola, fucile a pompa, martellata (V), munizioni in casse, cadaveri e zaini degli esploratori uccisi.
+- FATTO (0.12): frugare nei mucchi, creazione di oggetti, mazza e lama che si rompono.
+- Mischia a **una mano o due mani** da trovare. (La torcia sta al petto, quindi non occupa mani.)
+- Potenziamenti che restano tra una missione e l'altra, poi le classi.
+
+### 4. Più avanti
+Professioni, abilità, razze, cucina, magia runica, quest, campo base, uso dei crediti.
+
+## Domande ancora senza risposta
+1. Chi è morto deve poter tornare al livello successivo?
+2. L'arrampicata è un'abilità a sé o dipende da Forza e Destrezza?
+3. Restare senza picchetti deve essere un rischio reale?
+4. Nube a velocità costante o che accelera?
