@@ -386,7 +386,9 @@ func _on_add(id: int) -> void:
 			Sfx.at("ladder", d.a, 0.0)
 		"drop":
 			n = Node3D.new()
-			if d.items.has("rope"):
+			if d.items.size() == 1 and d.items.has("stone"):
+				for i in mini(int(d.items.stone), 4): _pebble(n).position = Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (0.09 if i else 0.0) + Vector3.UP * 0.05
+			elif d.items.has("rope"):
 				for i in 4:
 					ViewModel.part(n, ViewModel.torus(0.12, 0.155), _rope_mat, Vector3(0, 0.04 + i * 0.03, 0))
 			else:
@@ -606,23 +608,58 @@ func heap_loot(i: int) -> Dictionary:
 	return out
 
 ## Un cumulo di spazzatura scavato fino in fondo: sempre un materiale, uno solo.
-func dig_loot(i: int) -> Dictionary:
-	var g := RandomNumberGenerator.new()
-	g.seed = hash([Net.seed_v, Net.level, "scavo", i])
-	var tot := 0.0
-	for k in Bal.JUNK: tot += Bal.JUNK[k]
-	var x := g.randf() * tot
-	for k in Bal.JUNK:
-		x -= Bal.JUNK[k]
-		if x <= 0.0: return {k: 1}
-	return {"metal": 1}
+func dig_loot(D: Dictionary) -> Dictionary:
+	return Junk.loot(D) if D.get("loot", false) else {}
+
+const BREAK := {"wood": "break_wood", "stone": "break_stone", "metal": "break_metal", "plastic": "break_plastic", "glass": "break_glass", "soft": "break_soft", "leaf": "break_leaf"}
+
+## Schegge del colore dell'oggetto e il suo rumore.
+func _shatter(D: Dictionary, amount: int) -> void:
+	var p: Vector3 = D.pos + Vector3.UP * 0.12
+	if player == null or p.distance_to(focus_pos()) > 40.0: return
+	enemies._dust(p, Vector3.UP, amount, Color(D.tint.r, D.tint.g, D.tint.b))
+	Sfx.at(BREAK[D.snd], p, -1.0, randf_range(0.88, 1.12))
+
+## Cio' che esce salta fuori e vola nello zaino di chi ha colpito.
+func _pop(at: Vector3, it: Dictionary) -> void:
+	var j := 0
+	for k in it:
+		var c: Color = Bal.info(k).get("col", Color(0.8, 0.75, 0.6))
+		var m := ViewModel.part(self, ViewModel.box(Vector3.ONE * 0.09), ViewModel.mat(c, 0.6, c * 0.5), at + Vector3.UP * 0.2)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var up := at + Vector3(randf_range(-0.35, 0.35), 0.85, randf_range(-0.35, 0.35))
+		var tw := m.create_tween()
+		tw.tween_interval(j * 0.08)
+		tw.tween_property(m, "position", up, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(m, "rotation", Vector3(3, 5, 1), 0.5)
+		tw.tween_method(func(x: float):
+			if player: m.position = up.lerp(player.chest() + Vector3.DOWN * 0.3, x), 0.0, 1.0, 0.24).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_callback(func():
+			Sfx.play("pickup", -9.0, 1.15 + 0.12 * j)
+			m.queue_free())
+		j += 1
+
+var _drawn := {}      ## pozza -> quando ci ho attinto io
+func draw_pool(i: int) -> bool:
+	if not pool_ready(i): return false
+	_drawn[i] = Time.get_ticks_msec()
+	return true
+
+func pool_ready(i: int) -> bool:
+	return not _drawn.has(i) or Time.get_ticks_msec() - _drawn[i] > Bal.POOL_WAIT * 1000.0
 
 func _on_cache(i: int, c: Dictionary) -> void:
 	if i >= Bal.DIG:
+		var D: Dictionary = world.dig(i)
+		if D.is_empty(): return      # lontano: il blocco nascera' gia' senza
 		world.clear_dig(i)
+		if D.kind == "stone": Sfx.at("break_stone", D.pos, -12.0, 1.8)
+		else: _shatter(D, {"heap": 26, "grass": 10}.get(D.kind, 16))
 		if c.by == Net.me() and player and player.alive:
-			var it := dig_loot(i)
-			hud.say("Scavi: " + Bal.list(it))
+			var it := dig_loot(D)
+			if it.is_empty(): return
+			_pop(D.pos, it)
+			hud.say("%s: %s" % [D.name, Bal.list(it)] if D.kind != "stone" else "Pietre: %d" % (player.count("stone") + 1))
 			for k in it: player.add_item(k, it[k])
 		return
 	if i >= Bal.HEAP:
@@ -681,6 +718,19 @@ func _on_effect(kind: String, d: Array) -> void:
 			var l := _omni(self, d[0], Color(0.45, 1.0, 0.45), 1.5, 11.0)
 			_balls.append({"m": m, "l": l, "v": d[1], "t": Bal.SLIME_LIFE, "stuck": false})
 			Sfx.at("throw", d[0], -4.0)
+		"stone":
+			var m := _pebble(self)
+			m.position = d[0]
+			_rocks.append({"m": m, "v": d[1], "by": d[2], "t": 6.0, "hops": 0})
+			Sfx.at("throw", d[0], -4.0, 1.15)
+		"swing":
+			Sfx.at("swing", d[1], -3.0, d[2])
+			if _avatars.has(d[0]): _avatars[d[0]].swing()
+		"chip":
+			var D: Dictionary = world.dig(d[0])
+			if not D.is_empty():
+				world.clear_dig(d[0], d[1])
+				_shatter(D, 8)
 		"foam_shot":
 			var m := ViewModel.part(self, ViewModel.caps(0.12, 0.3), ViewModel.mat(Color(0.80, 0.70, 0.42), 0.9), d[0])
 			var tw := m.create_tween()
@@ -694,7 +744,51 @@ func _on_effect(kind: String, d: Array) -> void:
 			_corpse(n, d[1], false, d[2], true, d[3])
 			if d.size() > 4: get_tree().create_timer(d[4]).timeout.connect(n.queue_free)
 
+var _rocks: Array = []      ## pietre in volo: {m, v, by, t, hops}
+
+static func _pebble(p: Node3D) -> MeshInstance3D:
+	var s := SphereMesh.new(); s.radius = 0.075; s.height = 0.12; s.radial_segments = 6; s.rings = 3
+	return ViewModel.part(p, s, ViewModel.mat(Color(0.42, 0.40, 0.36), 0.95), Vector3.ZERO)
+
+## Volano come la melma. Decide chi le ha lanciate se hanno colpito un mostro; poi restano a terra, da riprendere.
+func _update_rocks(dt: float) -> void:
+	for i in range(_rocks.size() - 1, -1, -1):
+		var b: Dictionary = _rocks[i]
+		b.t -= dt
+		b.v.y -= Bal.GRAVITY * dt
+		var a: Vector3 = b.m.position
+		var n: Vector3 = a + b.v * dt
+		var dir := (n - a).normalized()
+		var end := false
+		var len := a.distance_to(n) + 0.05
+		var mine: bool = b.by == Net.me()
+		if mine:
+			var f: Dictionary = enemies.trace(a, dir, len)
+			if not f.is_empty():
+				Net.send_effect("blow", [f.kind, f.id, f.pos, dir, 0.8])
+				Net.strike(f.kind, f.id, Bal.STONE_DAMAGE * (1.5 if f.head else 1.0), a)
+				if player: player.hit_t = 0.18; player.hit_head = f.head
+				n = f.pos
+				end = true
+		var t := gen.march(a, dir, len) if not end else -1.0
+		if t >= 0.0:
+			n = a + dir * maxf(t - 0.06, 0.0)
+			var nn := gen.normal(n)
+			b.hops += 1
+			Sfx.at("break_stone", n, -9.0 - b.hops * 4.0, 1.7)
+			enemies._dust(n, nn, 4)
+			if b.hops == 1 and Net.is_host(): enemies.zombies.hear(n)      # gli zombie vanno a vedere: si possono distrarre
+			b.v = b.v.bounce(nn) * 0.38
+			end = b.hops >= 3 or b.v.length() < 1.6
+		b.m.position = n
+		b.m.rotation += Vector3(9, 5, 3) * dt
+		if not end and b.t > 0.0: continue
+		b.m.queue_free()
+		_rocks.remove_at(i)
+		if mine: Net.place("drop", {"pos": gen.drop(n + Vector3.UP * 0.1, 80.0) + Vector3.UP * 0.03, "items": {"stone": 1}, "dur": {}})
+
 func _update_balls(dt: float) -> void:
+	_update_rocks(dt)
 	for i in range(_balls.size() - 1, -1, -1):
 		var b: Dictionary = _balls[i]
 		b.t -= dt
@@ -807,13 +901,20 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		var s: float = test.call(gen.piles[i] + Vector3.UP * 0.2, 1.1, 2.8, 0.25)
 		if s < bs:
 			bs = s; best = {"type": "heap", "id": i, "dig": world.pile_dig(i), "name": "Mucchio di rifiuti", "text": dig if world.pile_dig(i) else "[E] Fruga"}
+	for i in gen.pools.size():
+		if absf(gen.pools[i].y - o.y) > 4.0: continue
+		var s: float = test.call(gen.pools[i] + Vector3.UP * 0.1, 0.9, 2.8, 0.1)
+		if s < bs:
+			bs = s; best = {"type": "pool", "id": i, "name": "Pozza di melma", "text": "[E] Riempi la borsa" if pool_ready(i) else "Si sta riformando"}
 	for k in world.digs:
 		if ((Vector3(k) + Vector3.ONE * 0.5) * CaveGen.CELL).distance_squared_to(o) > 300.0: continue
 		for D in world.digs[k]:
-			if Net.opened.has(D.id) or D.pile >= 0 and not Net.opened.has(Bal.HEAP + D.pile): continue
+			if D.pos.distance_squared_to(o) > 14.0 or Net.opened.has(D.id) or D.pile >= 0 and not Net.opened.has(Bal.HEAP + D.pile): continue
 			var s: float = test.call(D.pos + Vector3.UP * 0.15, D.r, 2.6, 0.4)
 			if s < bs:
-				bs = s; best = {"type": "dig", "id": D.id, "dig": D.id, "name": "Rifiuti", "text": dig}
+				bs = s
+				if D.kind == "stone": best = {"type": "stone", "id": D.id, "name": "Pietra", "text": "[E] Raccogli"}
+				else: best = {"type": "dig", "id": D.id, "dig": D.id, "name": D.name, "text": dig, "mute": not D.loot}
 	for i in gen.braziers.size():
 		if Net.lit.has(i) or absf(gen.braziers[i].y - o.y) > 5.0:
 			continue

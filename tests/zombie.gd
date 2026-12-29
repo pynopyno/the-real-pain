@@ -9,7 +9,7 @@ func _ready():
 	var top = G.caches.duplicate(); top.sort_custom(func(a, b): return a.pos.y > b.pos.y); var n = {}
 	for c in G.caches: for k in Bal.FIND: n[k] = n.get(k, 0) + int(c.items.has(k))
 	ok("pistola nelle prime due casse", top[0].items.has("pistol") and top[1].items.has("pistol"), n); print("  prime casse a ", top[0].pos.y, " e ", top[1].pos.y)
-	ok("si parte col tubo in mano", p.item() == "pipe" and p.count("pistol") == 0 and p.gun() == "")
+	ok("si parte col machete in mano", p.item() == "machete" and p.count("pistol") == 0 and p.gun() == "")
 	E.nests.clear(); E.sims.clear(); E.zones.clear(); Z.men.clear()
 	# un posto piano e largo
 	var at = null
@@ -26,11 +26,11 @@ func _ready():
 		await get_tree().physics_frame; t += 1.0/60; lunged = lunged or z.wind > 0
 		if Z.vis.has(z.id) and z.mood == 1: var b = Z.vis[z.id]._man; hands = maxf(hands, b.chest.z - (b._to.affine_inverse() * b._at("Wrist_L")).z)
 	ok("ti nota, arriva e colpisce", p.hp < 100 and lunged, "%.1f s, vita %.0f" % [t, p.hp]); ok("braccia tese in avanti", hands > 0.3, hands); ok("niente armi e niente torcia", Z.vis[z.id]._guns.is_empty() and not Z.vis[z.id]._light.visible)
-	# col tubo: due colpi
+	# col machete: due colpi
 	p.hp = 100; var blows = 0
 	while Z.men.has(z.id) and blows < 6:
 		await aim(z.pos + Vector3.UP * 1.2); await tap("melee"); blows += 1; await w(0.6); p.hp = 100; p.stamina = 100
-	ok("zombie medio: due colpi di tubo", blows == 2, blows); await w(0.5); ok("sparisce e lascia il corpo", not Z.vis.has(z.id)); ok("il tubo non si rompe", p.count("pipe") == 1)
+	ok("zombie medio: due colpi di machete", blows == 2, blows); await w(0.5); ok("sparisce e lascia il corpo", not Z.vis.has(z.id)); ok("il machete non si rompe", p.count("machete") == 1)
 	var weak = Z._rise(E.raiders.ground(at + Vector3(1.6, 0.4, 0)), 0.0); weak.hp = 35.0; weak.stun = 5.0; await w(0.4); await aim(weak.pos + Vector3.UP * 1.2); await tap("melee"); await w(0.3); ok("zombie debole: un colpo", not Z.men.has(weak.id))
 	# chi si sposta durante il gesto non viene preso
 	var d = Z._rise(E.raiders.ground(at + Vector3(1.2, 0.4, 0)), 0.0); d.run = 0.0; p.hp = 100; t = 0.0

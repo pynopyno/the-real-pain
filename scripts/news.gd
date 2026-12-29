@@ -6,6 +6,14 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.24", "notes": [
+		["+", "Si parte col machete. I colpi si sentono, e ogni mostro reagisce a lama e pallottole."],
+		["+", "Oltre trenta oggetti diversi in terra: tutto si rompe, in uno o due colpi."],
+		["+", "Al campo l'host sceglie quanti oggetti danno materiali."],
+		["+", "Cespugli, erba, fiori luminosi e pozze dove riempire la borsa di melma."],
+		["+", "Pietre da raccogliere e lanciare: tasto G."],
+		["-", "Meno funghi, ai lati della via. Tolte lamiere e assi lunghe."],
+	]},
 	{"v": "0.23", "notes": [
 		["+", "Questo riquadro: le novità di ogni versione, le prime 3 volte che apri il gioco."],
 	]},

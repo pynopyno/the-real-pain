@@ -270,7 +270,7 @@ func _bang(m: Dictionary, eye: Vector3, q: Vector3, hit: bool) -> void:
 	Net.send_effect("shot", [eye + d * 0.8 + Vector3.DOWN * 0.15, ends, m.wpn, 0, PackedVector3Array([q]) if hit else PackedVector3Array()])
 
 ## Solo host. by: 0 = mostro, 1 = giocatore
-func hurt(id: int, dmg: float, by: int) -> void:
+func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	if not men.has(id): return
 	var m: Dictionary = men[id]
 	m.hp -= dmg
@@ -278,7 +278,13 @@ func hurt(id: int, dmg: float, by: int) -> void:
 	if by == 1 and g.mood in [CALM, RUN] and m.hp > 35.0:
 		g.mood = FIGHT if randf() < 0.6 else HUNT      # chi gli spara addosso se li ritrova contro
 		g.lost = 0.0
-	if m.hp > 0.0: return
+	if m.hp > 0.0:
+		m.gun = maxf(m.gun, Bal.RAIDER_STAGGER)      # perde la mira
+		m.aim = 0.0
+		var away: Vector3 = m.pos - from if from != Vector3.INF else Vector3.ZERO
+		away.y = 0.0
+		if away.length() > 0.05: _walk(m, away.normalized(), clampf(dmg * 0.012, 0.15, 0.6), 1.0)
+		return
 	men.erase(id)
 	g.men.erase(m)
 	Net.send_effect("raider_die", [id])

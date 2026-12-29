@@ -33,7 +33,7 @@ func _ready():
 	E.set_physics_process(false); E._broadcast(); await w(0.6); await aim(s.pos)
 	for i in 30: E._broadcast(); await get_tree().physics_frame
 	if foto: await dev.shot("m_ragno0")
-	ok("il ragno si vede", E._vis.has(s.id)); Net.strike("spider", s.id, 25.0, p.cam.global_position); await get_tree().process_frame; await get_tree().process_frame
+	ok("il ragno si vede", E._vis.has(s.id)); E.felt(["spider", s.id, s.pos, (s.pos - p.cam.global_position).normalized(), 0.8]); Net.strike("spider", s.id, 25.0, p.cam.global_position); await get_tree().process_frame; await get_tree().process_frame
 	var v = E._vis.get(s.id, {}); ok("colpito reagisce", v.get("hit", 0.0) > 0.3, v.get("hit", 0.0)); E._broadcast(); await w(0.05); if foto: await dev.shot("m_ragno1")
 	for i in 40: E._broadcast(); await get_tree().physics_frame
 	ok("poi si riprende", v.get("hit", 1.0) == 0.0)

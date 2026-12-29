@@ -254,13 +254,14 @@ func _fight(b: Dictionary, dt: float) -> void:
 	if not armed:
 		if b.gun > 0.0 or d > Bal.HAMMER_REACH + 0.3: return
 		b.gun = randf_range(0.8, 1.2)
-		Net.send_effect("snd", ["splat", q, 1.2])
-		enemies._on_struck(_kind(b.foe), b.foe.id, Bal.MELEE.pipe.dmg, eye)
+		Net.send_effect("blow", [_kind(b.foe), b.foe.id, q, v.normalized(), 0.8])
+		enemies._on_struck(_kind(b.foe), b.foe.id, Bal.MELEE.machete.dmg, eye)
 		return
 	if b.gun > 0.0 or (b.wpn == "shotgun" and d > 14.0) or not enemies.raiders.sees(eye, q): return
 	b.gun = randf_range(0.8, 1.5) if b.wpn == "pistol" else randf_range(1.5, 2.3)
 	var hit := randf() < (Bal.MATE_HIT.x if d < Bal.RAIDER_NEAR else Bal.MATE_HIT.y)
 	enemies.raiders._bang(b, eye, q, hit)
+	if hit: Net.send_effect("felt", [_kind(b.foe), b.foe.id, q, v.normalized(), 0.6])
 	if hit: enemies._on_struck(_kind(b.foe), b.foe.id, Raiders._power(W, d) * Bal.MATE_DAMAGE, eye)
 
 static func _kind(foe: Dictionary) -> String:
@@ -315,7 +316,7 @@ func see(a: PackedFloat32Array) -> void:
 	var id := int(a[0])
 	var f := int(a[7])
 	var m := (f / 4) % 8
-	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], Player.M.CLIMB if m == CLIMB else (10 if m == AIR else 0), f & 2 != 0 and m != DOWN, "pipe" if f & 1024 else ("shotgun" if f & 1 else "pistol"), (f / 32 % 32) * 10.0, 0, PackedVector3Array(), a[6], Vector3(sin(a[4]), 0, cos(a[4]))]
+	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], Player.M.CLIMB if m == CLIMB else (10 if m == AIR else 0), f & 2 != 0 and m != DOWN, "machete" if f & 1024 else ("shotgun" if f & 1 else "pistol"), (f / 32 % 32) * 10.0, 0, PackedVector3Array(), a[6], Vector3(sin(a[4]), 0, cos(a[4]))]
 	var who: Array = CAST[clampi(id - BASE, 0, CAST.size() - 1)]
 	if not vis.has(id):
 		var v := Avatar.new()

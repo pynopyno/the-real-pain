@@ -39,6 +39,7 @@ var _tool: Node3D                  ## attrezzo in mano: sparisce quando le mani 
 var _crouch := 0.0
 var _hit := 0.0
 var _now := ""
+var swing := 0.0                   ## fendente del macete, da 1 a 0
 var lunge := 0.0                   ## zombie: braccia da tese (0) ad alzate (1), pronte a calare
 static var _scenes := {}
 static var _cloth: StandardMaterial3D
@@ -198,7 +199,8 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 	var want := "Idle_Gun" if not gun in ["", "zed"] or mode == "hang" else "Idle"
 	var rate := 1.0
 	_hit -= dt
-	if mode == "walk" and sp > 0.35:
+	if mode == "walk" and _hit > 0.15: want = "HitRecieve"      # il colpo ferma anche chi corre
+	elif mode == "walk" and sp > 0.35:
 		# avanti piano al passo, per il resto corsa nella direzione giusta
 		if absf(vel.x) > absf(vel.z) * 1.2: want = "Run_Right" if vel.x > 0.0 else "Run_Left"
 		elif vel.z > 0.0: want = "Run_Back"
@@ -236,6 +238,11 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 	_read()
 	var L := Vector3(0, sin(pitch), -cos(pitch))
 	var grip := Transform3D(Basis(Vector3.RIGHT, pitch), chest + L * (0.44 + bulge * 0.3) + Vector3(0.03, 0.10, 0))
+	if swing > 0.0 and gun == "machete":
+		var e := sin(PI * swing)
+		var cut := smoothstep(0.75, 0.35, swing)
+		grip.origin += Vector3(lerpf(0.30, -0.42, cut), lerpf(0.28, -0.12, cut), -0.10) * e
+		grip.basis = Basis(Vector3.UP, lerpf(-0.9, 1.1, cut) * e) * Basis(Vector3.RIGHT, -1.0 * e) * grip.basis
 	var t := {"a_L": Vector3.INF, "a_R": Vector3.INF, "l_L": Vector3.INF, "l_R": Vector3.INF}
 	match mode:
 		"climb":
@@ -252,7 +259,8 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 			t["a_R"] = Vector3(0.03, 1.72, -0.27)
 			t["l_L"] = Vector3(-0.09, 0.22 + o, -0.24)
 			t["l_R"] = Vector3(0.09, 0.12 - o, -0.14)
-	if gun == "zed":
+	if gun == "zed" and _hit > 0.1: pass      # colpito: le braccia gli cadono
+	elif gun == "zed":
 		# braccia tese in avanti che cercano la preda; prima del colpo si alzano, poi calano
 		var o := sin(Time.get_ticks_msec() * 0.004 + float(get_instance_id() % 13)) * 0.05
 		var up := lunge * 0.42

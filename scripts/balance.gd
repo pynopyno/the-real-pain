@@ -195,7 +195,7 @@ const RAIDER_RUN := 4.4
 const RAIDER_MOODS := Vector3(0.30, 0.40, 0.30)  ## finiti i mostri: si accanisce, attacca, scappa
 
 # --- Zombie: lenti a notare, testardi, solo a piedi ---
-const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di tubo
+const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di machete
 const ZED_HALLS := Vector2(0.45, 0.65)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
 const ZED_ROOMS := Vector2(0.18, 0.30)
 const ZED_TUNNELS := Vector2(0.10, 0.20)
@@ -219,6 +219,9 @@ const ROCKS := 2.0                 ## tentativi per metro di raggio della hall
 # --- Colpo di martello ---
 const HAMMER_DAMAGE := 20.0
 const HAMMER_REACH := 2.5
+const BLOW_LAND := 0.11            ## secondi tra il clic e l'arrivo della lama
+const BLOW_STOP := 0.075           ## quanto resta piantata nel bersaglio: e' cio' che fa sentire il colpo
+const RAIDER_STAGGER := 0.55       ## chi prende un colpo non spara per questo tempo
 const HAMMER_COOL := 0.55
 const HAMMER_STAMINA := 7.0
 
@@ -229,7 +232,7 @@ const TRAVEL_SPEED := 2.0          ## metri al secondo reali, contando corde, pa
 const TORCH_ENERGY := 5.0
 const TORCH_RANGE := 32.0
 const TORCH_ANGLE := 17.0          ## mezza apertura del cono, in gradi
-const TRAIL_STEP := 4.0            ## metri tra i ciuffi di funghi blu lungo le discese sicure
+const TRAIL_STEP := 7.0            ## metri tra i ciuffi di funghi blu lungo le discese sicure
 const AMBIENT := 0.014             ## luce minima: quasi buio
 
 # --- Incontri: a fasi casuali, anche nei tunnel. Coppie = (vicino alla superficie, sul fondo) ---
@@ -317,7 +320,7 @@ const PET_VENOM := [14.0, 20.0]    ## vita persa piano: scorpione, serpente
 const PET_STING := 3.0             ## vita persa subito
 const VENOM_RATE := 1.0            ## al secondo
 const VENOM_MAX := 40.0
-const START_MELEE := "pipe"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
+const START_MELEE := "machete"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
 	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 30, "stack": 6, "text": "Tre martellate nella roccia, poi corda o cordino."},
@@ -329,13 +332,14 @@ const ITEMS := {
 }
 ## Cio' che si trova o si costruisce.
 const THINGS := {
-	"pipe": {"name": "Tubo di ferro", "kg": 1.4, "size": Vector2i(1, 2), "text": "L'arma di chi scende senza niente. Non si rompe."},
+	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "text": "Per i mostri e per tutto ciò che trovi in terra. Non si rompe."},
 	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
 	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
 	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64},
 	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30},
 	"foam": {"name": "Sparaschiuma", "kg": 2.6, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
 	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 2, "text": "Otto grumi per lo sparaschiuma."},
+	"stone": {"name": "Pietra", "kg": 0.35, "stack": 5, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
 	"slime": {"name": "Borsa di melma", "kg": 0.0, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
 	"wood": {"name": "Legno", "kg": 0.5, "stack": 6, "col": Color(0.72, 0.48, 0.25)},
 	"rubber": {"name": "Gomma", "kg": 0.4, "stack": 6, "col": Color(0.55, 0.55, 0.60)},
@@ -383,7 +387,7 @@ const SCRAP := {
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
-const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "pipe": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 const ARMOR := 60.0                ## punti di protezione di un set nuovo
 const ARMOR_SOAK := 0.75           ## quota dei colpi che va sulle protezioni
 const SACK_CLIMB := 1.35           ## arrampicarsi con una borsa in mano costa di piu'
@@ -393,16 +397,23 @@ const PICK_PULL := 0.5             ## secondi di trazione a 4.2 m/s
 const PILES := Vector3(3.0, 0.6, 0.4)      ## mucchi di rifiuti da frugare: per hall, probabilita' per sala, per galleria
 const RARE := 0.12                 ## quota di mucchi con qualcosa di interessante
 const DIG := 1 << 40               ## indici della spazzatura scavata in Net.opened, vedi CaveWorld.digs
-const DIG_BLOWS := 3               ## colpi per aprire un cumulo di spazzatura: rende 1 materiale
-const DIG_ONE_IN := 4              ## solo un cumulo ogni tanti contiene qualcosa, gli altri sono scena. I mucchi da frugare sempre
+## Tutto si rompe (vedi Junk: al massimo due colpi), ma solo questa quota contiene qualcosa. I mucchi da frugare sempre. La sceglie l'host nella sandbox.
+const LOOTS := [0.12, 0.25, 0.5, 1.0]
+const STONES := 0.55               ## probabilita' di una pietra da lancio per blocco di pavimento
+const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
+const POOLS := Vector2(0.5, 0.12)  ## pozze di melma: per hall, per sala
+const POOL_WAIT := 90.0            ## secondi prima di poter riattingere alla stessa pozza
+const STONE_SPEED := 19.0
+const STONE_DAMAGE := 26.0
+const STONE_COOL := 0.45
 const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre quelli delle casse
 ## Pesi di cio' che si trova frugando.
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## L'ordine decide i tasti 1..9, 0; il resto si raggiunge con la rotella.
-const HAND_ITEMS := ["pistol", "shotgun", "pipe", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime"]
+const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
-const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "foam"]}
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam"]}
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...

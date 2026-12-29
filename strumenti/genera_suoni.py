@@ -74,3 +74,39 @@ save('web_hit', add(gain(env(lp(noise(.2), 700), .001, .05), 1.3), gain(thump(.2
 # sputo: gorgoglio che scatta
 gl = [math.tanh(2 * v * (1 + .8 * math.sin(2 * math.pi * 38 * i / SR))) for i, v in enumerate(env(lp(noise(.28), 900), .006, .07))]
 save('spit', cave(add(gain(norm(gl), .9), gain(env(sweep(.28, 700, 160, .07), .004, .08), .6)), .25, .8), .7)
+
+# colpi in mischia: il fischio della lama, la carne, il guscio, la roccia
+fs = lp(hp(noise(.26), 700), 3800)
+save('swing', [v * math.sin(math.pi * min(1, i / len(fs))) ** 3 for i, v in enumerate(fs)], .45)
+save('hit_flesh', [math.tanh(1.8 * v) for v in add(gain(env(lp(noise(.05), 5200), .0004, .008), .8), gain(thump(.3, 190, 55, .07), 1.1), at(gain(env(lp(noise(.25), 800), .004, .05), .9), .012))], .9)
+crk = [0.0] * int(.22 * SR)
+for t0 in (.0, .014, .035, .05, .085):
+    for i, v in enumerate(env(lp(hp(noise(.03), 1100), 5500), .0003, .005)):
+        k = int(t0 * SR) + i
+        if k < len(crk): crk[k] += v * (1 - t0 * 5)
+save('hit_shell', [math.tanh(1.8 * v) for v in add(crk, gain(thump(.25, 230, 75, .05), .9), at(gain(env(lp(noise(.2), 1000), .003, .035), .6), .02))], .85)
+ring = lambda s, fr, d: [sum(math.sin(2 * math.pi * f * i / SR) * math.exp(-i / SR / (d * (1 - .12 * j))) for j, f in enumerate(fr)) for i in range(int(s * SR))]
+save('clank', add(gain(ring(.35, (1730, 2890, 4310, 5170), .05), .22), gain(env(hp(noise(.05), 1500), .0003, .008), .8), gain(thump(.12, 260, 110, .03), .6)), .55)
+# cose che si rompono
+def bits(s, n, lo, hi, d):
+    o = [0.0] * int(s * SR)
+    for _ in range(n):
+        t0 = s * .7 * R.random() ** 2; g = R.uniform(.3, 1) * (1 - t0 / s)
+        for i, v in enumerate(env(lp(hp(noise(d * 5), lo), hi), .0004, d)):
+            k = int(t0 * SR) + i
+            if k < len(o): o[k] += v * g
+    return o
+save('break_wood', add(gain(thump(.2, 240, 95, .04), .9), bits(.45, 14, 500, 3200, .008)), .8)
+save('break_stone', add(gain(thump(.2, 170, 60, .05), 1.1), bits(.6, 20, 250, 1900, .012)), .85)
+save('break_plastic', add(gain(ring(.12, (410, 690, 1120), .022), .5), bits(.3, 8, 900, 4200, .006)), .7)
+save('break_metal', add(gain(ring(.6, (520, 1130, 1870, 2660), .11), .3), bits(.5, 9, 900, 5200, .008)), .7)
+gls = bits(.5, 8, 3000, 9000, .004)
+for _ in range(12):
+    t0 = .3 * R.random(); x = gain(ring(.12, (R.uniform(2600, 6200), R.uniform(3000, 7000)), .025), R.uniform(.1, .4))
+    for i, v in enumerate(x):
+        k = int(t0 * SR) + i
+        if k < len(gls): gls[k] += v
+save('break_glass', gls, .6)
+sf = bits(.35, 26, 900, 4200, .012)
+save('break_soft', add(sf, gain(env(lp(noise(.2), 600), .004, .04), .7)), .6)
+save('break_leaf', bits(.32, 40, 2200, 7500, .010), .5)

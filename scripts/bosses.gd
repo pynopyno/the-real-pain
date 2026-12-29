@@ -405,6 +405,13 @@ func _make(kind: int, p: Vector3, u: Vector3) -> void:
 		n.add_child(l)
 	vis = {"kind": kind, "n": n, "to": p, "up": u, "fw": Vector3.FORWARD, "hp": 1.0, "st": SLEEP, "t": 0.0, "hit": 0.0, "walk": 0.0, "out": 0.0, "rear": 0.0}
 
+## Colpito: sono grossi, ma si vede.
+func felt(dir: Vector3, force: float) -> void:
+	if vis.is_empty() or vis.has("dead"): return
+	vis.hit = 1.0
+	if vis.kind == GIANT: (vis.n as Avatar).flinch(dir, force * 0.45)
+	else: vis.n.set_instance_shader_parameter("hit_dir", (vis.n.basis.orthonormalized().inverse() * dir).normalized())
+
 ## Cosa scrivere in alto: {name, hp, stun} o vuoto.
 func shown() -> Dictionary:
 	if vis.is_empty() or vis.has("dead") or vis.st == SLEEP: return {}

@@ -1143,6 +1143,9 @@ func _actions(dt: float) -> void:
 	if tapped("interact") and mode != M.LADDER:
 		_interact()
 	_blow_t -= dt
+	if not _swing.is_empty():
+		_swing.t -= dt
+		if _swing.t <= 0.0: _impact()
 	var use := tapped("use") and not wheel_open()
 	hit_t = maxf(0.0, hit_t - dt)
 	_gun(dt, use)
@@ -1154,7 +1157,7 @@ func _actions(dt: float) -> void:
 		_blow()
 	elif gun() != "":
 		pass
-	elif use and item() != "slime" and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
+	elif use and not item() in ["slime", "stone"] and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
 		_blow()
 	elif use and Bal.MELEE.has(item()) and count(item()) > 0: _blow()
 	elif not hammer.is_empty():
@@ -1311,6 +1314,14 @@ func _interact() -> void:
 			sitting = true
 			_rest_id = target.id
 			Sfx.play("rope", -14.0, 0.7)
+		"stone":
+			Net.open_cache(target.id)
+		"pool":
+			if game.draw_pool(target.id):
+				slime = 100.0
+				_vm.strike()
+				Sfx.at("splat", chest(), -4.0, 0.7)
+				game.hud.say("Borsa di melma piena.")
 		"exit": game.toggle_exit()
 
 func _use() -> void:
@@ -1347,6 +1358,7 @@ func _use() -> void:
 				Net.place("ladder", {"a": g.a, "b": g.b})
 				Sfx.at("ladder", g.a, 0.0)
 		"slime": _throw_slime()
+		"stone": _throw_stone()
 		"lamp":
 			if count("lamp") <= 0: return
 			var o := cam.global_position
@@ -1524,6 +1536,7 @@ func _fire(W: Dictionary, g: String) -> void:
 	var ends := PackedVector3Array()
 	var blood := PackedVector3Array()
 	var hits := {}
+	var felt := []
 	var sp := spread(W)
 	for i in W.pellets:
 		var a := randf() * TAU
@@ -1538,14 +1551,15 @@ func _fire(W: Dictionary, g: String) -> void:
 		ends.append(f.pos)
 		blood.append(f.pos)
 		var k := "%s%d" % [f.kind, f.id]
-		if not hits.has(k): hits[k] = {"kind": f.kind, "id": f.id, "dmg": 0.0, "head": false}
+		if not hits.has(k): hits[k] = {"kind": f.kind, "id": f.id, "dmg": 0.0, "head": false, "pos": f.pos}
 		hits[k].dmg += W.dmg * falloff(W, f.dist) * (W.head if f.head else 1.0)
 		if f.head: hits[k].head = true
 	for k in hits:
 		Net.strike(hits[k].kind, hits[k].id, hits[k].dmg, o)
 		hit_t = 0.18
 		hit_head = hits[k].head
-	Net.send_effect("shot", [o + (-b.z * 0.7 + b.x * 0.16 - b.y * 0.14), ends, g, Net.me(), blood])
+		felt.append([hits[k].kind, hits[k].id, hits[k].pos, -b.z, clampf(hits[k].dmg / 45.0, 0.4, 1.4)])
+	Net.send_effect("shot", [o + (-b.z * 0.7 + b.x * 0.16 - b.y * 0.14), ends, g, Net.me(), blood, felt])
 	_vm.recoil(1.0 if g == "pistol" else 1.6)
 	var up: float = W.kick * randf_range(0.85, 1.15)
 	pitch = clampf(pitch + up * Bal.RECOIL_KEEP, -1.5, 1.5)
@@ -1574,19 +1588,43 @@ func _blow() -> void:
 	spend(Bal.HAMMER_STAMINA)
 	_vm.strike()
 	game.enemies.shots.cut()
+	_swing = {"t": Bal.BLOW_LAND, "mk": mk, "dmg": M_.dmg}
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 1.0)])
+
+var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
+
+## La lama arriva: si decide adesso cosa ha preso.
+func _impact() -> void:
+	var mk: String = _swing.mk
+	var dmg: float = _swing.dmg
+	_swing = {}
 	var o := cam.global_position
-	var f: Dictionary = game.enemies.aimed(o, -cam.global_basis.z, Bal.HAMMER_REACH)
+	var d := -cam.global_basis.z
+	var f: Dictionary = game.enemies.aimed(o, d, Bal.HAMMER_REACH)
 	if f.is_empty() and target.get("dig", 0) != 0:
+		_vm.land(0.05)
 		_dig(target.dig)
 		return
 	if f.is_empty():
-		var fo := gen.foam_near(o - cam.global_basis.z * 1.6, 0.4)
-		if fo != 0: Net.hit_foam(fo, 130.0)
-		Net.send_effect("snd", ["splat" if fo != 0 else "throw", o, 0.8])
+		var fo := gen.foam_near(o + d * 1.6, 0.4)
+		if fo != 0:
+			Net.hit_foam(fo, 130.0)
+			Net.send_effect("snd", ["splat", o, 0.8])
+			return
+		var t := gen.march(o, d, 1.7)
+		if t >= 0.0:      # la roccia respinge la lama
+			_vm.land(0.03)
+			shake = maxf(shake, 0.22)
+			Net.send_effect("clank", [o + d * t, gen.normal(o + d * t)])
 		return
-	shake = maxf(shake, 0.3)
-	Net.send_effect("snd", ["splat", f.pos, 1.2])
-	Net.strike(f.kind, f.id, M_.dmg, o)
+	# il colpo si sente: la lama si ferma un istante nella carne, la vista segue il fendente
+	_vm.land(Bal.BLOW_STOP)
+	shake = maxf(shake, 0.42)
+	_rc_to += Vector2(-0.018, _vm.side * 0.03)
+	hit_t = 0.18
+	hit_head = false
+	Net.send_effect("blow", [f.kind, f.id, f.pos, d, clampf(dmg / 45.0, 0.5, 1.3)])
+	Net.strike(f.kind, f.id, dmg, o)
 	if Bal.info(mk).has("uses") and bag.wear(mk):
 		game.hud.say(Bal.THINGS[mk].name + " in pezzi.")
 		Sfx.play("snap", -2.0)
@@ -1595,14 +1633,26 @@ var _dug := {}      ## cumulo -> colpi gia' dati
 
 func _dig(id: int) -> void:
 	if Net.opened.has(id): return
+	var D: Dictionary = game.world.dig(id)
+	if D.is_empty(): return
 	_dug[id] = _dug.get(id, 0) + 1
-	shake = maxf(shake, 0.2)
-	Net.send_effect("snd", ["rocks", chest(), 1.5])
-	if _dug[id] < Bal.DIG_BLOWS:
-		game.world.clear_dig(id, float(_dug[id]) / Bal.DIG_BLOWS)      # il cumulo cala a ogni colpo
+	shake = maxf(shake, 0.26)
+	_rc_to += Vector2(-0.010, _vm.side * 0.016)
+	if _dug[id] < D.hp:
+		Net.send_effect("chip", [id, float(_dug[id]) / D.hp])      # il cumulo cala a ogni colpo, per tutti
 		return
 	if target.type == "heap": Net.open_cache(Bal.HEAP + target.id)       # non si perde cio' che c'era da frugare
 	Net.open_cache(id)
+	for x in game.world.grass_near(D.pos, 0.9): Net.open_cache(x)      # il fendente falcia anche l'erba accanto
+
+func _throw_stone() -> void:
+	if count("stone") <= 0 or _blow_t > 0.0: return
+	bag.remove("stone")
+	_blow_t = Bal.STONE_COOL
+	var d := -cam.global_basis.z
+	Net.send_effect("stone", [cam.global_position + d * 0.4, d * Bal.STONE_SPEED + Vector3.UP * 1.6 + velocity * 0.6, Net.me()])
+	_vm.strike()
+	if count("stone") <= 0: _back = Bal.HAND_ITEMS.find(melee())      # finite: torna la lama
 
 func _hammer(dt: float, use: bool) -> void:
 	hammer.t += dt

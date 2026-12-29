@@ -21,7 +21,7 @@ var _gen_id := 0
 var rock_mat: ShaderMaterial
 var prop_mat: ShaderMaterial
 var water_mat: ShaderMaterial
-var digs := {}             ## blocco -> cumuli di spazzatura da scavare: {id, pos, r, pile, v: tratti di vertici, mesh}
+var digs := {}             ## blocco -> cio' che si rompe: {id, kind, name, snd, hp, pos, r, pile, loot, tint, v: tratti di vertici, mesh}
 var masks := {}            # facce del blocco attraversate da aria
 var _vis_t := 0.0
 var _announced := false
@@ -41,16 +41,72 @@ func _ready() -> void:
 		_bake("spike", _lathe([0.5, 0.34, 0.3, 0.17, 0.02], 1.0, 6))
 		_bake("cap", _lathe([0.05, 0.05, 0.4, 0.30, 0.02], 1.0, 7))
 		_bake("bone", _lathe([0.07, 0.035, 0.035, 0.08, 0.02], 1.0, 5))
-		_bake("can", _lathe([0.035, 0.035, 0.002], 0.12, 7))
-		_bake("bottle", _lathe([0.04, 0.045, 0.04, 0.015, 0.014], 0.28, 6))
-		_bake("bag", _lathe([0.2, 0.37, 0.30, 0.16, 0.05, 0.10], 0.62, 7))
-		_bake("sheet", _corrugated())
-		var t := ViewModel.torus(0.2, 0.36)
-		t.rings = 11; t.ring_segments = 5
-		_bake("tire", t)
-		_bake("plank", ViewModel.box(Vector3(0.13, 0.03, 1.2)))
-		_bake("carton", ViewModel.box(Vector3(0.42, 0.3, 0.34)))
-		_bake("drum", _lathe([0.28, 0.29, 0.27, 0.29, 0.28, 0.02], 0.85, 9))
+		_bake("twig", _lathe([0.022, 0.014, 0.008], 0.42, 4))
+		_bake("stem", _lathe([0.012, 0.008], 0.31, 4))
+		_bake("bloom", _lathe([0.012, 0.075, 0.095, 0.02], 0.10, 5))
+		_bake("rag", ViewModel.box(Vector3(0.17, 0.14, 0.012)))
+		_bake("leaves", _lump(0.24, 0.20, 6, 11))
+		_bake("moss", _lump(0.28, 0.07, 6, 5))
+		for i in 3: _bake("pebble%d" % i, _lump(0.10, 0.075, 5, 21 + i))
+		_bake("tuft", _tuft())
+		Junk.bake()
+	if _bugs == null: _bugs = _swarm()
+
+static var _bugs: ArrayMesh
+static func _swarm() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(q); st.set_uv2(Vector2(i + 1, 0)); st.add_vertex(Vector3.ZERO)
+	return st.commit()
+
+## Sasso, cuscino di muschio o chioma: mezza palla storta che poggia sull'origine.
+func _lump(r: float, h: float, seg: int, sd: int) -> ArrayMesh:
+	var g := RandomNumberGenerator.new()
+	g.seed = sd
+	var rings := []
+	for i in 3:
+		var a := []
+		for j in seg:
+			var x := (j + 0.5 * (i % 2)) * TAU / seg
+			var q: float = r * [0.86, 1.0, 0.62][i] * g.randf_range(0.82, 1.12)
+			a.append(Vector3(cos(x) * q, h * [-0.15, 0.38, 0.84][i] * g.randf_range(0.9, 1.1), sin(x) * q))
+		rings.append(a)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in 2:
+		for j in seg:
+			var a: Vector3 = rings[i][j]; var b: Vector3 = rings[i][(j + 1) % seg]
+			var c: Vector3 = rings[i + 1][(j + (1 if i % 2 else 0)) % seg]; var d: Vector3 = rings[i + 1][(j + 1 + (1 if i % 2 else 0)) % seg]
+			if i % 2 == 0:
+				for q: Vector3 in [a, b, c, b, d, c]: st.add_vertex(q)
+			else:
+				var c0: Vector3 = rings[i + 1][j]; var d0: Vector3 = rings[i + 1][(j + 1) % seg]
+				for q: Vector3 in [a, b, d0, a, d0, c0]: st.add_vertex(q)
+	for j in seg:
+		for q: Vector3 in [rings[2][j], rings[2][(j + 1) % seg], Vector3(0, h, 0)]: st.add_vertex(q)
+	st.generate_normals()
+	return st.commit()
+
+## Ciuffo d'erba alta: lame sottili che si piegano in fuori, visibili da tutti i lati.
+func _tuft() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in 8:
+		var a := i * 2.4
+		var o := Vector3(cos(a), 0, sin(a))
+		var s := Vector3(-o.z, 0, o.x) * 0.016
+		var h := 0.34 + 0.26 * fposmod(i * 0.618, 1.0)
+		var r := o * 0.05
+		var m := o * (0.07 + 0.04 * (i % 3)) + Vector3.UP * h * 0.6
+		var t := o * (0.15 + 0.09 * (i % 3)) + Vector3.UP * h
+		for q: Vector3 in [r - s, m - s * 0.8, m + s * 0.8, r - s, m + s * 0.8, r + s, m - s * 0.8, t, m + s * 0.8]: st.add_vertex(q)
+		for q: Vector3 in [r - s, m + s * 0.8, m - s * 0.8, r - s, r + s, m + s * 0.8, m - s * 0.8, m + s * 0.8, t]: st.add_vertex(q)
+	st.generate_normals()
+	return st.commit()
 
 ## Geometria di base gia' srotolata, letta dai thread che fondono i dettagli nel blocco.
 static var PD := {}
@@ -318,7 +374,12 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 					vid[i] = verts.size()
 					verts.append(p)
 					norms.append(-Vector3(b + e + h + o - a - c - f - m, c + e + m + o - a - b - f - h, f + h + m + o - a - b - c - e).normalized())
-					cols.append(g.tint(org + p))
+					var tn := g.tint(org + p)
+					var up: float = -(c + e + m + o - a - b - f - h)
+					if up > -0.8:      # muschio: verde a chiazze su pavimenti e bordi
+						var mo := green(g, org + p) * smoothstep(-0.8, 1.6, up) * 0.8
+						if mo > 0.0: tn = Color(lerpf(tn.r, MOSS.r, mo), lerpf(tn.g, MOSS.g, mo), lerpf(tn.b, MOSS.b, mo), tn.a)
+					cols.append(tn)
 				i += 1
 	_facets(g, org, verts, norms)
 	var idx := PackedInt32Array()
@@ -355,7 +416,7 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	# dettagli fusi in due sole mesh: roccia (con stalattiti) e oggetti
-	var pr := _props(g, k, org, verts, norms, cols)
+	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
 	for j in pr.spike.size():
 		_merge("spike", pr.spike[j], pr.col[j], faces, fn, fc)
 	for j in range(tot, faces.size(), 3):
@@ -371,20 +432,30 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	for t in pr.lure: _merge("cap", t, Color(0.75, 0.30, 0.02, 0.95), pv, pn, pc)
 	for t in pr.red: _merge("cap", t, Color(0.62, 0.03, 0.015, 0.85), pv, pn, pc)
 	for t in pr.bone: _merge("bone", t, Color(0.72, 0.66, 0.52, 0.0), pv, pn, pc)
-	for kd in TRASH_COL:
-		if pr.has(kd):
-			for j in pr[kd].size():
-				var c: Color = pr[kd + "_c"][j]
-				var from := pv.size()
-				_merge(kd, pr[kd][j], Color(c.r, c.g, c.b, 0.0), pv, pn, pc)
-				var D: Dictionary = pr.digs[pr[kd + "_s"][j]]
-				D.v.append(Vector2i(from, pv.size()))
-				D.pos += pr[kd][j].origin
+	for x in pr.junk:
+		var jd: Array = Junk.PD[x[0]]
+		var from := pv.size()
+		var t: Transform3D = x[2]
+		pv.append_array(t * jd[0])
+		pn.append_array(Transform3D(t.basis.orthonormalized(), Vector3.ZERO) * jd[1])
+		pc.append_array(jd[2][x[1]])
+		pr.digs[x[3]].v.append(Vector2i(from, pv.size()))
+		pr.digs[x[3]].tint = jd[2][x[1]][0]
+	for x in pr.plant:
+		var from := pv.size()
+		var pcol: Color = x[1]
+		_merge(x[0], x[2], Color(pcol, 0.0) if pcol.a == 1.0 else pcol, pv, pn, pc)      # alfa piena = colore scritto senza luce propria
+		if x[3] >= 0: pr.digs[x[3]].v.append(Vector2i(from, pv.size()))
+	for x in pr.pool:
+		for i0 in 9:
+			for q: Vector3 in [x[0], x[1][i0], x[1][(i0 + 1) % 9]]:
+				pv.append(q); pn.append(Vector3.UP); pc.append(Color(0.08, 0.50, 0.10, 0.9))
 	var digs := []
 	for D in pr.digs:
-		if D.v.size() < 3 or D.rest or D.pile < 0 and hash([g.seed_v, D.id]) % Bal.DIG_ONE_IN != 0: continue
-		D.pos = D.pos / D.v.size() + org
-		D.tri = D.v.map(func(t: Vector2i): return pv.slice(t.x, t.y))      # per il contorno
+		if D.v.is_empty() or D.kind == "heap" and D.v.size() < 3: continue
+		D.pos += org
+		D.loot = not D.rest and (D.pile >= 0 or Junk.lucky(g, D.id, D.kind))
+		if D.loot: D.tri = D.v.map(func(t: Vector2i): return pv.slice(t.x, t.y))      # per il contorno
 		digs.append(D)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -398,7 +469,7 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		parr[Mesh.ARRAY_VERTEX] = pv
 		parr[Mesh.ARRAY_NORMAL] = pn
 		parr[Mesh.ARRAY_COLOR] = pc
-	return {"empty": false, "mask": mask, "arr": arr, "parr": parr, "warr": _water(g, k, org), "shape": shape, "lights": pr.lights, "digs": digs}
+	return {"empty": false, "mask": mask, "arr": arr, "parr": parr, "warr": _water(g, k, org), "shape": shape, "lights": pr.lights, "digs": digs, "bugs": pr.bugs}
 
 ## Nastro d'acqua dei fiumi che passano nel blocco, appoggiato sul pavimento vero.
 static func _water(g: CaveGen, k: Vector3i, org: Vector3) -> Array:
@@ -434,10 +505,10 @@ static func _quad(idx: PackedInt32Array, a: int, b: int, c: int, e: int, fwd: bo
 	else:
 		idx.append(a); idx.append(c); idx.append(b); idx.append(a); idx.append(e); idx.append(c)
 
-static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray) -> Dictionary:
+static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, gr: Ground) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([g.seed_v, g.level, k.x, k.y, k.z])
-	var out := {"spike": [], "cap": [], "rim": [], "lure": [], "red": [], "bone": [], "col": [], "lights": [], "digs": []}
+	var out := {"spike": [], "cap": [], "rim": [], "lure": [], "red": [], "bone": [], "col": [], "lights": [], "digs": [], "junk": [], "plant": [], "pool": [], "bugs": []}
 	var bio := g.biome_at(org.y)
 	var fung := g._n3.get_noise_3dv(org * 1.7 + Vector3(500, 0, 0)) > 0.12
 	for t in mini(70, v.size() / 8):
@@ -455,44 +526,54 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 				var h := rng.randf_range(0.3, 1.1)
 				out.spike.append(Transform3D(yaw * Basis.from_scale(Vector3(0.6, h, 0.6)), p + Vector3.DOWN * 0.15))
 				out.col.append(c[i])
-			elif r < 0.16 and fung and bio != 3:
-				for j in rng.randi_range(2, 6):
-					var o := Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7))
-					var sc := rng.randf_range(0.12, 0.36)
-					var q := p + o
-					q.y += clampf(-g.sdf(org + q) * -1.0, -0.4, 0.4) - 0.04
-					out.cap.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * sc), q))
+			elif r < 0.125 and fung and bio != 3:
+				for j in rng.randi_range(1, 4):
+					var sc := rng.randf_range(0.10, 0.26)
+					var q := gr.at(p + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
+					if not q.is_empty(): out.cap.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * sc), q[0] + Vector3.DOWN * 0.02))
 				if out.lights.is_empty():
 					out.lights.append([p + nn * 0.6, Color(0.12, 0.32, 1.0)])
-			elif r < 0.5 and bio == 3:
+			elif r < 0.26 and bio == 3:
 				# stessa forma e misura di quelli blu, solo rossi
-				for j in rng.randi_range(2, 6):
-					var o := Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7))
-					var q := p + o
-					q.y += clampf(g.sdf(org + q), -0.4, 0.4) - 0.04
-					out.red.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * rng.randf_range(0.12, 0.36)), q))
+				for j in rng.randi_range(1, 4):
+					var sc := rng.randf_range(0.10, 0.26)
+					var q := gr.at(p + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
+					if not q.is_empty(): out.red.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * sc), q[0] + Vector3.DOWN * 0.02))
 				if out.lights.is_empty():
 					out.lights.append([p + nn * 0.6, Color(0.9, 0.08, 0.04)])
 			elif r > 0.93:
 				for j in rng.randi_range(2, 5):
 					var o := Vector3(rng.randf_range(-0.5, 0.5), 0.04, rng.randf_range(-0.5, 0.5))
 					out.bone.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.25, 0.6)), p + o))
-	_trash(g, k, org, v, n, rng, out)
-	# la traccia: ciuffi di funghi blu sul pavimento delle discese sicure (RNG a parte)
+	var floors := PackedInt32Array()
+	for i in v.size():
+		if n[i].y > 0.76: floors.append(i)
+	if floors.size() >= 6:
+		_trash(g, k, org, gr, floors, v, rng, out)
+		_plants(g, k, org, gr, floors, v, c, out)
+	# la traccia: pochi funghi blu ai lati delle discese sicure, contro la parete e mai in mezzo alla strada (RNG a parte)
 	var tr := RandomNumberGenerator.new()
 	tr.seed = hash([g.seed_v, k, "traccia"])
 	var every := 0
 	for up in 2:
 		for q in g.trail_of(k + Vector3i(0, up, 0)):
-			var a := tr.randf() * TAU
-			var f := g.drop(q + Vector3(cos(a), 0, sin(a)) * tr.randf_range(0.2, 1.3), 12.0)
-			if CaveGen.cell(f) != k: continue
-			for j in tr.randi_range(3, 6):
-				var o := f + Vector3(tr.randf_range(-0.45, 0.45), 0.3, tr.randf_range(-0.45, 0.45))
-				for z in 4: o.y += clampf(g.sdf(o) * 0.85, -0.5, 0.5)
-				if absf(g.sdf(o)) > 0.15: continue
-				out.cap.append(Transform3D(Basis(Vector3.UP, tr.randf() * TAU) * Basis.from_scale(Vector3.ONE * tr.randf_range(0.12, 0.34)), o - org + Vector3.DOWN * 0.04))
-			if every % 2 == 0: out.lights.append([f - org + Vector3.UP * 0.7, Color(0.12, 0.32, 1.0)])
+			var mid := g.drop(q, 12.0)
+			var f := Vector3.INF
+			var near := -9.0
+			for j in 8:      # fra otto punti attorno, quello piu' vicino a una parete
+				var a := (j + tr.randf()) * TAU / 8.0
+				var w := gr.at(mid - org + Vector3(cos(a), 0, sin(a)) * tr.randf_range(1.5, 3.4), 1.6)
+				if w.is_empty(): continue
+				var sd := g.sdf(org + w[0] + Vector3.UP * 0.9)
+				if sd <= near or sd >= -0.25: continue
+				var road := false      # dove due discese si incrociano, nemmeno sulla linea dell'altra
+				for o in g.trail_of(k) + g.trail_of(k + Vector3i.UP): road = road or Vector2(o.x - org.x - w[0].x, o.z - org.z - w[0].z).length() < 1.4
+				if not road: near = sd; f = w[0]
+			if f == Vector3.INF: continue
+			for j in tr.randi_range(1, 3):
+				var w := gr.at(f + Vector3(tr.randf_range(-0.3, 0.3), 0, tr.randf_range(-0.3, 0.3)))
+				if not w.is_empty(): out.cap.append(Transform3D(Basis(Vector3.UP, tr.randf() * TAU) * Basis.from_scale(Vector3.ONE * tr.randf_range(0.10, 0.22)), w[0] + Vector3.DOWN * 0.02))
+			if every % 2 == 0: out.lights.append([f + Vector3.UP * 0.5, Color(0.12, 0.32, 1.0), 0.32, 4.5])
 			every += 1
 	# orli dei buchi (funghi pallidi) e nicchie da scalare (funghi ambrati)
 	var shown := {}
@@ -510,65 +591,218 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 				out.lights.append([f - org + Vector3.UP * 0.7, Color(0.7, 0.72, 0.85) if m[1] == 1 else Color(1.0, 0.45, 0.08)])
 	return out
 
-const TRASH_KINDS := ["can", "can", "bottle", "bottle", "carton", "plank", "plank", "bag", "bag", "sheet", "tire", "drum"]
-const TRASH_COL := {
-	"can": [Color(0.45, 0.12, 0.08), Color(0.45, 0.44, 0.42), Color(0.12, 0.25, 0.32), Color(0.35, 0.18, 0.08)],
-	"bottle": [Color(0.08, 0.18, 0.09), Color(0.22, 0.13, 0.05), Color(0.35, 0.40, 0.38)],
-	"carton": [Color(0.32, 0.23, 0.14), Color(0.24, 0.18, 0.12)],
-	"plank": [Color(0.24, 0.17, 0.11), Color(0.32, 0.26, 0.20)],
-	"bag": [Color(0.03, 0.03, 0.035), Color(0.045, 0.045, 0.05), Color(0.30, 0.29, 0.26)],
-	"sheet": [Color(0.32, 0.15, 0.08), Color(0.30, 0.31, 0.32), Color(0.16, 0.26, 0.29)],
-	"tire": [Color(0.03, 0.03, 0.03)],
-	"drum": [Color(0.34, 0.13, 0.06), Color(0.12, 0.19, 0.24), Color(0.36, 0.28, 0.07)]}
-const TRASH_LIFT := {"can": 0.03, "bottle": 0.04, "carton": 0.12, "plank": 0.03, "bag": -0.06, "sheet": 0.05, "tire": 0.06, "drum": -0.03}
+## Pavimento vero del blocco, triangolo per triangolo: quello che si vede, non la distanza calcolata (le facce piane se ne scostano).
+class Ground:
+	var f: PackedVector3Array
+	var n: PackedVector3Array
+	var grid := {}
+	func _init(faces: PackedVector3Array, fn: PackedVector3Array) -> void:
+		f = faces; n = fn
+		for j in range(0, f.size(), 3):
+			if n[j].y < 0.62: continue
+			var a := f[j].min(f[j + 1]).min(f[j + 2]).floor()
+			var b := f[j].max(f[j + 1]).max(f[j + 2]).floor()
+			for x in range(int(a.x), int(b.x) + 1):
+				for z in range(int(a.z), int(b.z) + 1):
+					var k := Vector2i(x, z)
+					if not grid.has(k): grid[k] = PackedInt32Array()
+					grid[k].append(j)
+	## [punto, normale] del pavimento piu' vicino in altezza, o vuoto.
+	func at(p: Vector3, tall := 1.3) -> Array:
+		var best := []
+		var bd := tall
+		for j in grid.get(Vector2i(floori(p.x), floori(p.z)), PackedInt32Array()):
+			var a := f[j]
+			var nn := n[j]
+			var y := a.y - (nn.x * (p.x - a.x) + nn.z * (p.z - a.z)) / nn.y
+			if absf(y - p.y) >= bd: continue
+			var q := Vector2(p.x, p.z)
+			var b := f[j + 1]
+			var c := f[j + 2]
+			var s0 := (b.x - a.x) * (q.y - a.z) - (b.z - a.z) * (q.x - a.x)
+			var s1 := (c.x - b.x) * (q.y - b.z) - (c.z - b.z) * (q.x - b.x)
+			var s2 := (a.x - c.x) * (q.y - c.z) - (a.z - c.z) * (q.x - c.x)
+			if (s0 < -1e-4 or s1 < -1e-4 or s2 < -1e-4) and (s0 > 1e-4 or s1 > 1e-4 or s2 > 1e-4): continue
+			bd = absf(y - p.y)
+			best = [Vector3(p.x, y, p.z), nn]
+		return best
+	## Come at(), ma solo se tutto il cerchio appoggia: niente oggetti a meta' nella roccia.
+	func flat(p: Vector3, r: float) -> Array:
+		var c := at(p)
+		if c.is_empty(): return c
+		var nn: Vector3 = c[1]
+		for i in 5:
+			var o := Vector3(cos(i * TAU / 5), 0, sin(i * TAU / 5)) * r
+			var q := at(c[0] + o, 0.6)
+			if q.is_empty() or absf((q[0] - c[0]).dot(nn)) > 0.05: return []
+		return c
 
-## Rifiuti: qualcosa ovunque, e cumuli dove il rumore e' alto o attorno ai ristori.
-static func _trash(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, rng: RandomNumberGenerator, out: Dictionary) -> void:
-	var floors := PackedInt32Array()
-	for i in v.size():
-		if n[i].y > 0.76: floors.append(i)
-	if floors.size() < 6: return
+const DIG_BITS := 7
+
+static func _dig(out: Dictionary, k: Vector3i, kind: String, pos: Vector3, r: float, pile := -1, rest := false) -> int:
+	# il numero dipende solo da blocco e ordine: uguale su ogni PC
+	var z: int = out.digs.size()
+	var i := Junk.info(kind)
+	out.digs.append({"id": Bal.DIG + (((k.x + 512) << 10 | (k.y + 512)) << 10 | (k.z + 512)) * (1 << DIG_BITS) + z, "kind": kind, "name": i[0], "snd": i[1], "hp": i[2], "pos": pos, "r": r, "pile": pile, "rest": rest, "tint": Color(0.3, 0.27, 0.22), "v": []})
+	return z
+
+static func _upright(nn: Vector3, yaw: float) -> Basis:
+	return Basis(Quaternion(Vector3.UP, nn)) * Basis(Vector3.UP, yaw)
+
+## Cumuli misti, uno diverso dall'altro, e oggetti da soli. Pezzi: [tipo, variante, posa, numero del cumulo].
+static func _trash(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: PackedInt32Array, v: PackedVector3Array, rng: RandomNumberGenerator, out: Dictionary) -> void:
 	var dens := smoothstep(-0.25, 0.45, g._n3.get_noise_3dv(org * 1.3 + Vector3(-900, 0, 300)))
+	var wide := minf(1.0, floors.size() / 60.0)
 	var spots := []
 	for r in g.rests:
-		if CaveGen.cell(r.pos) == k: spots.append([r.pos - org, 1.3, 3.4, 34])
+		if CaveGen.cell(r.pos) == k: spots.append([r.pos - org, 1.3, 3.4, 26])
 	for h in g.heaps:
-		if CaveGen.cell(h) == k: spots.append([h - org, 0.0, 2.6, 70])
+		if CaveGen.cell(h) == k: spots.append([h - org, 0.0, 2.6, 60])
 	for i in g.piles.size():
-		if CaveGen.cell(g.piles[i]) == k: spots.append([g.piles[i] - org, 0.0, 1.5, 40, i])
-	for j in int(round((1.0 + dens * 5.0) * Bal.TRASH * minf(1.0, floors.size() / 60.0) + rng.randf() * 0.6)):
-		spots.append([v[floors[rng.randi() % floors.size()]], 0.0, rng.randf_range(0.7, 2.2), rng.randi_range(5, 10 + int(dens * 14))])
-	for z in spots.size():
-		var s: Array = spots[z]
-		# il numero dipende solo da blocco e ordine: uguale su ogni PC
-		out.digs.append({"id": Bal.DIG + ((((k.x + 512) << 10 | (k.y + 512)) << 10 | (k.z + 512)) << 6 | z), "pos": Vector3.ZERO, "r": clampf(s[2] * 0.7, 0.6, 1.2), "pile": s[4] if s.size() > 4 else -1, "rest": s[1] > 0.0, "v": []})
+		if CaveGen.cell(g.piles[i]) == k: spots.append([g.piles[i] - org, 0.0, 1.4, 34, i])
+	for j in int(round((0.3 + dens * 2.0) * Bal.TRASH * wide + rng.randf() * 0.6)):
+		spots.append([v[floors[rng.randi() % floors.size()]], 0.0, rng.randf_range(0.6, 1.5), rng.randi_range(6, 12 + int(dens * 8))])
+	for s: Array in spots:
+		var z := _dig(out, k, "heap", s[0], clampf(s[2] * 0.7, 0.6, 1.2), s[4] if s.size() > 4 else -1, s[1] > 0.0)
+		var theme: Array = Junk.THEMES[rng.randi() % Junk.THEMES.size()]
+		var tall: float = {60: 1.0, 34: 0.55}.get(s[3], 0.16)
 		for j in s[3]:
 			var a := rng.randf() * TAU
 			var d := lerpf(s[1], s[2], pow(rng.randf(), 0.8 if s[1] > 0.0 else 1.5))
-			var p: Vector3 = s[0] + Vector3(cos(a) * d, 0.5, sin(a) * d)
-			# appoggia sul pavimento
-			var ok := false
-			for q in 7:
-				var sd := g.sdf(org + p)
-				if absf(sd) < 0.05: ok = true; break
-				p.y += clampf(sd * 0.85, -0.6, 0.6)
-			if not ok: continue
-			var kind: String = TRASH_KINDS[rng.randi() % TRASH_KINDS.size()]
-			if (kind == "drum" or kind == "tire") and rng.randf() < 0.55: kind = "can"
-			var nn := g.normal(org + p)
-			if nn.y < 0.6: continue
-			var b := Basis(Quaternion(Vector3.UP, nn)) * Basis(Vector3.UP, rng.randf() * TAU)
-			if kind in ["can", "bottle"] and rng.randf() < 0.85: b = b * Basis(Vector3.RIGHT, PI / 2)
-			elif kind == "drum" and rng.randf() < 0.5: b = b * Basis(Vector3.RIGHT, PI / 2); p += nn * 0.26
-			else: b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.16, 0.16))
-			var pile: float = (1.0 - d / s[2]) * (1.5 if s[3] == 70 else (0.7 if s[3] == 40 else 0.22)) if s[1] == 0.0 else 0.0
-			var sc := rng.randf_range(0.8, 1.25)
-			var cl: Array = TRASH_COL[kind]
-			var c: Color = cl[rng.randi() % cl.size()]
-			if not out.has(kind): out[kind] = []; out[kind + "_c"] = []; out[kind + "_s"] = []
-			out[kind].append(Transform3D(b * Basis.from_scale(Vector3(sc, sc, sc)), p + nn * (TRASH_LIFT[kind] + pile * rng.randf())))
-			out[kind + "_s"].append(z)
-			out[kind + "_c"].append(c.darkened(rng.randf() * 0.4))
+			var kind: String = theme[rng.randi() % theme.size()]
+			var yaw := rng.randf() * TAU
+			var tilt := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+			var up := rng.randf()
+			var sc := rng.randf_range(0.85, 1.15)
+			var c := rng.randi() % (Junk.PD[kind][2].size() as int)
+			var q := gr.flat(s[0] + Vector3(cos(a) * d, 0, sin(a) * d), minf(0.16, Junk.KINDS[kind][3]))
+			if q.is_empty(): continue
+			var pile: float = (1.0 - d / s[2]) * tall * up if s[1] == 0.0 else 0.0
+			var b := _upright(q[1], yaw)
+			if pile > 0.08: b = b * Basis(Vector3.RIGHT, tilt.x * 0.5) * Basis(Vector3.BACK, tilt.y * 0.5)      # solo chi sta sopra agli altri pende
+			out.junk.append([kind, c, Transform3D(b * Basis.from_scale(Vector3.ONE * sc), q[0] + q[1] * pile), z])
+	var sum := 0.0
+	for x in Junk.ALONE: sum += Junk.ALONE[x]
+	for j in int(round((0.9 + dens * 2.6) * Bal.TRASH * wide + rng.randf() * 0.7)):
+		var x := rng.randf() * sum
+		var kind := "bucket"
+		for t in Junk.ALONE:
+			x -= Junk.ALONE[t]
+			if x <= 0.0:
+				kind = t
+				break
+		var yaw := rng.randf() * TAU
+		var c := rng.randi() % (Junk.PD[kind][2].size() as int)
+		var r: float = Junk.KINDS[kind][3]
+		var q := []
+		for t in 5:
+			q = gr.flat(v[floors[rng.randi() % floors.size()]], r)
+			if not q.is_empty(): break
+		var z := _dig(out, k, kind, Vector3.ZERO, maxf(r, 0.28))
+		if q.is_empty(): continue
+		out.digs[z].pos = q[0]
+		out.junk.append([kind, c, Transform3D(_upright(q[1], yaw) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.95, 1.15)), q[0]), z])
+
+const MOSS := Color(0.13, 0.21, 0.06)
+const GRASS := [Color(0.20, 0.30, 0.09), Color(0.26, 0.32, 0.12), Color(0.14, 0.25, 0.11)]
+const LEAF := [Color(0.13, 0.22, 0.07), Color(0.20, 0.24, 0.08), Color(0.10, 0.19, 0.10)]
+const BLOOM := [Color(0.80, 0.06, 0.32), Color(0.38, 0.10, 0.85), Color(0.90, 0.30, 0.03)]
+
+## Quanto e' verde un punto, da 0 a 1: a zone, uguale per muschio, erba e cespugli.
+static func green(g: CaveGen, p: Vector3) -> float:
+	return smoothstep(0.08, 0.42, g._n3.get_noise_3dv(p * 1.5 + Vector3(0, -700, 900)))
+
+## Muschio, erba alta, cespugli, sassi, pietre da raccogliere, fiori luminosi con gli insetti, pozze di melma.
+static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: PackedInt32Array, v: PackedVector3Array, c: PackedColorArray, out: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([g.seed_v, g.level, k, "verde"])
+	var wide := minf(1.0, floors.size() / 60.0)
+	var pick := func() -> int: return floors[rng.randi() % floors.size()]
+	var bushes := 0
+	for j in int(9 * wide) + 1:
+		var p := v[pick.call()]
+		var m := green(g, org + p)
+		var x := rng.randf()
+		if m < 0.25: continue
+		if x < 0.22 and bushes < 2:
+			var q := gr.flat(p, 0.22)
+			var z := _dig(out, k, "bush", p, 0.5)
+			bushes += 1
+			if q.is_empty(): continue
+			out.digs[z].pos = q[0]
+			out.digs[z].tint = LEAF[0]
+			var leaf: Color = LEAF[rng.randi() % 3]
+			for t in rng.randi_range(4, 6):
+				var a := rng.randf() * TAU
+				var o := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.04, 0.26)
+				var sc := rng.randf_range(0.7, 1.15)
+				out.plant.append(["twig", Color(0.17, 0.11, 0.06), Transform3D(_upright(q[1], a) * Basis(Vector3.BACK, -0.5) * Basis.from_scale(Vector3(1, sc, 1)), q[0]), z])
+				out.plant.append(["leaves", leaf.darkened(rng.randf() * 0.3), Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * rng.randf_range(0.7, 1.0), sc)), q[0] + o + Vector3.UP * rng.randf_range(0.12, 0.42)), z])
+			if Junk.lucky(g, out.digs[z].id, "bush"):      # un brandello impigliato: chi guarda bene lo vede
+				out.plant.append(["rag", Color(0.50, 0.40, 0.32), Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.5), q[0] + Vector3(0.1, 0.52, 0.1)), z])
+		elif x < 0.75:
+			var z := _dig(out, k, "grass", p, 0.7)
+			out.digs[z].tint = GRASS[0]
+			var col: Color = GRASS[rng.randi() % 3]
+			for t in rng.randi_range(3, 7):
+				var a := rng.randf() * TAU
+				var q := gr.at(p + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.8))
+				var sc := rng.randf_range(0.6, 1.35)
+				var dk := rng.randf() * 0.35
+				if q.is_empty(): continue
+				out.plant.append(["tuft", col.darkened(dk), Transform3D(Basis(Vector3.UP, a * 3.0) * Basis.from_scale(Vector3(1, sc, 1)), q[0] + Vector3.DOWN * 0.02), z])
+		else:
+			for t in rng.randi_range(2, 4):
+				var q := gr.at(p + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)))
+				var sc := Vector3(rng.randf_range(0.5, 1.3), rng.randf_range(0.5, 1.0), rng.randf_range(0.5, 1.3))
+				if not q.is_empty(): out.plant.append(["moss", MOSS.darkened(rng.randf() * 0.3), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(sc), q[0]), -1])
+	# sassolini del colore della roccia, a manciate
+	for j in int(5 * wide) + 1:
+		var i: int = pick.call()
+		for t in rng.randi_range(2, 5):
+			var q := gr.at(v[i] + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
+			var sc := rng.randf_range(0.25, 0.75)
+			var col := c[i].darkened(rng.randf_range(0.1, 0.45))
+			if not q.is_empty(): out.plant.append(["pebble%d" % (rng.randi() % 3), Color(col.r, col.g, col.b), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * sc), q[0]), -1])
+	# pietre da lancio: piu' grosse e chiare
+	if rng.randf() < Bal.STONES * wide:
+		var q := gr.flat(v[pick.call()], 0.1)
+		var z := _dig(out, k, "stone", Vector3.ZERO, 0.3)
+		if not q.is_empty():
+			out.digs[z].pos = q[0]
+			out.plant.append(["pebble%d" % (rng.randi() % 3), Color(0.46, 0.44, 0.40), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * 1.5), q[0]), z])
+	# aiuole luminose, rare e piccole
+	if floors.size() > 20 and rng.randf() < Bal.GLADES:
+		var q := gr.at(v[pick.call()])
+		if not q.is_empty() and (g.start_pos - org).distance_to(q[0]) > 10.0:
+			var col: Color = BLOOM[rng.randi() % 3]
+			var many := 0
+			for t in rng.randi_range(7, 13):
+				var a := rng.randf() * TAU
+				var w := gr.at(q[0] + Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * 1.5)
+				var sc := rng.randf_range(0.6, 1.3)
+				if w.is_empty(): continue
+				many += 1
+				var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.18) * Basis.from_scale(Vector3(1, sc, 1))
+				out.plant.append(["stem", Color(0.10, 0.20, 0.10), Transform3D(b, w[0]), -1])
+				out.plant.append(["bloom", Color(col.r, col.g, col.b, 0.22), Transform3D(Basis(Vector3.UP, a * 2.0) * Basis(Vector3.RIGHT, 0.3) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.25)), w[0] + b * Vector3(0, 0.30, 0)), -1])
+			if many > 3:
+				out.lights.append([q[0] + Vector3.UP * 0.7, col])
+				out.bugs.append([q[0], col])
+	for p: Vector3 in g.pools:
+		if CaveGen.cell(p) != k: continue
+		var o := gr.at(p - org, 2.0)
+		if o.is_empty(): continue
+		out.lights.append([o[0] + Vector3.UP * 0.6, Color(0.35, 1.0, 0.35)])
+		var ring := []
+		for i in 9:
+			var w := gr.at(o[0] + Vector3(cos(i * TAU / 9), 0, sin(i * TAU / 9)) * rng.randf_range(0.55, 0.95), 0.7)
+			ring.append((w[0] if not w.is_empty() else o[0]) + Vector3.UP * 0.02)
+		out.pool.append([o[0] + Vector3.UP * 0.07, ring])
+		for i in 6:
+			var a := rng.randf() * TAU
+			var w := gr.at(o[0] + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.2, 0.9), 0.7)
+			if not w.is_empty(): out.plant.append(["moss", Color(0.10, 0.62, 0.12, 0.8), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.5, 1.8, 0.5) * rng.randf_range(0.5, 1.1)), w[0]), -1])
 
 func _attach(r: Dictionary) -> void:
 	var k: Vector3i = r.key
@@ -616,26 +850,49 @@ func _attach(r: Dictionary) -> void:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.light_color = l[1]
-		o.light_energy = 0.55
-		o.omni_range = 6.5
+		o.light_energy = l[2] if l.size() > 2 else 0.55
+		o.omni_range = l[3] if l.size() > 3 else 6.5
 		o.distance_fade_enabled = true
 		o.distance_fade_begin = 30.0
 		root.add_child(o)
+	for b in r.bugs:
+		var i := MeshInstance3D.new()
+		i.mesh = _bugs
+		var bm := ShaderMaterial.new()
+		bm.shader = load("res://shaders/bugs.gdshader")
+		i.material_override = bm
+		i.custom_aabb = AABB(Vector3(-1.6, -0.2, -1.6), Vector3(3.2, 1.9, 3.2))
+		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		i.visibility_range_end = 40.0
+		i.position = b[0]
+		bm.set_shader_parameter("tint", b[1])
+		root.add_child(i)
 	root.visible = not _announced
 	add_child(root)
 	chunks[k] = root
 
 ## Toglie dalla vista una parte del cumulo, o tutto: i suoi vertici finiscono in un punto solo, senza rifare la mesh.
 func clear_dig(id: int, part := 1.0) -> void:
-	var c := (id - Bal.DIG) >> 6
+	var D := dig(id)
+	if D.is_empty(): return
+	if part < 1.0 and D.v.size() < 4: return      # un oggetto solo: si rompe tutto o niente
+	D.gone = part
+	for j in ceili(D.v.size() * part):
+		var t: Vector2i = D.v[j]
+		var z := PackedByteArray()
+		z.resize((t.y - t.x) * 12)
+		D.mesh.surface_update_vertex_region(0, t.x * 12, z)
+
+## L'oggetto con quel numero, vuoto se il suo blocco non e' caricato.
+func dig(id: int) -> Dictionary:
+	var c := (id - Bal.DIG) >> DIG_BITS
 	for D in digs.get(Vector3i((c >> 20) - 512, (c >> 10 & 1023) - 512, (c & 1023) - 512), []):
-		if D.id != id: continue
-		D.gone = part
-		for j in ceili(D.v.size() * part):
-			var t: Vector2i = D.v[j]
-			var z := PackedByteArray()
-			z.resize((t.y - t.x) * 12)
-			D.mesh.surface_update_vertex_region(0, t.x * 12, z)
+		if D.id == id: return D
+	return {}
+
+## Ciuffi d'erba ancora in piedi attorno a un punto.
+func grass_near(p: Vector3, r: float) -> Array:
+	return digs.get(CaveGen.cell(p), []).filter(func(D): return D.kind == "grass" and not Net.opened.has(D.id) and D.pos.distance_to(p) < r).map(func(D): return D.id)
 
 ## Il cumulo che corrisponde a un mucchio da frugare, 0 se non c'e'.
 func pile_dig(i: int) -> int:

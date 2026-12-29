@@ -55,7 +55,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Le discese ripide usano giri completi tangenti (`_curve`). Non sommare rotazione e avanzamento: viene una cicloide, con cuspidi che sfondano il pavimento.
 - **Lunghezza** (`size`, da `Bal.SIZES`): scala profondita', larghezza, ristori e nube. La decide l'host e viaggia con `_level`. In spedizione sale di un gradino a livello, in sandbox (`Net.sandbox`) resta fissa. `gen.danger(y)` e' la difficolta' da usare ovunque, non la quota divisa per la profondita'.
 - **Voragini** (`_chasm()`, `gaps` nel dizionario dell'arco, quante in `Bal.CROSSINGS`): il pavimento manca da parete a parete, 20-28 m di vuoto, si passa solo in orizzontale sulla roccia. Funghi ambrati sull'orlo. I loro pozzi sono esclusi dal controllo d'urto con la propria galleria.
-- **Mucchi** (`_scatter()`, `piles`): rifiuti da frugare, id `Bal.HEAP + i`. Si aprono solo a colpi (richiesta del committente), come i cumuli sparsi: di questi solo uno su `DIG_ONE_IN` finisce in `CaveWorld.digs`.
+- **Mucchi** (`_scatter()`, `piles`): rifiuti da frugare, id `Bal.HEAP + i`. Si aprono solo a colpi (richiesta del committente). `pools`: pozze di melma, stesso posto.
 - `path` e' la via sicura piu' corta, calcolata dal grafo: la usano bivacco, foto e test.
 - `hidden`: imbocco in alto sulla parete, o dietro un cumulo di rifiuti (`heaps`).
 - Acqua: `lakes` (oltre 1,25 m si galleggia), `rivers` (`push` = corrente: controcorrente si passa solo di corsa), cascate da cunicoli impraticabili. `water_at()` serve al giocatore, i nastri dei fiumi nascono nei blocchi. Mai un fiume con corrente su un arco sicuro.
@@ -87,7 +87,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collega con la 0.22.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24 no.
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -110,7 +110,11 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Tasche e zaino (0.19, richiesta del committente):** si parte con `Bag` tipo 0 (tasche, zona 0). `FIRST_PACK` = 3 stoffa e 1 legno. Alla morte `Bag.split()`: le tasche restano al corpo, lo zaino cade (`worn` 0) e se un altro lo prende chi si rialza resta senza. `Player.wear` / `doff` (H con Tab aperto).
 - `Bag`: lista `st` di pile {k, n, x, y, r girata, d usura}. Forme in `SHAPES`: 0-3 gli zaini, 10 la borsa in mano. Misure e pile massime in `Bal.ITEMS`. Niente RPC dentro: in rete viaggia `data()`.
 - `Bal.info(k)` vale per oggetti, bottino e materiali. Ricette in `RECIPES`, cosa rende uno smontaggio in `SCRAP`.
-- **Scavo** (0.15): `CaveWorld._trash` numera ogni cumulo (`digs`, id da `Bal.DIG`: blocco + ordine). Finito, l'id va in `Net.opened`; `clear_dig` schiaccia i vertici nella mesh fusa, anche quando il blocco si ricarica. Non cambiare l'ordine di `spots`: e' l'identita' in rete.
+- **Cio' che si rompe** (0.24): modelli, contenuto e rumore in `scripts/junk.gd` (`KINDS`, `THEMES` per i cumuli, `ALONE` per gli oggetti singoli). `CaveWorld._trash` e `_plants` li numerano (`digs`, id da `Bal.DIG`: blocco + ordine, 7 bit). Finito, l'id va in `Net.opened`; `clear_dig` schiaccia i vertici nella mesh fusa. Non cambiare l'ordine di `_dig()`: e' l'identita' in rete. Tutto si rompe in **al massimo 2 colpi**; solo la quota `Bal.LOOTS[Net.loot]`, scelta dall'host, contiene qualcosa (`Junk.lucky`), e solo quella ha il contorno e la scritta. **Niente lamiere o assi lunghe**, nessun pezzo oltre 60 cm: entravano nella roccia. Gli oggetti poggiano sui triangoli veri (`CaveWorld.Ground`), non sulla sdf.
+- **Verde:** muschio, erba, cespugli dove `CaveWorld.green()` e' alto. I colori delle piante con alfa 1 vengono scritti con alfa 0: nello shader l'alfa e' luce propria.
+- **Funghi della traccia:** ai lati, contro la parete, mai in mezzo alla strada, pochi e poco luminosi (richiesta del committente).
+- **Colpi** (0.24): il danno arriva `BLOW_LAND` dopo il clic (`Player._impact`). Chi colpisce manda l'effetto "blow" ("felt" senza suono di lama, e la lista in "shot" per le armi da fuoco): `Enemies.felt` fa reagire **ogni** tipo di mostro, subito e su tutti gli schermi. Un mostro nuovo va aggiunto li'.
+- **Pietre:** `Game._update_rocks`, il colpo lo decide chi lancia. Un ospite posa oggetti con `Net.place`, mai con `Net.drop_items` (solo host).
 - Cio' che non entra resta a terra (`Player.add_item`). Zaini e borse a terra sono oggetti `bag`; chi muore lascia i suoi.
 - La finestra (`hud.ui`) non ferma il gioco. Ogni Control creato da codice vuole `set_anchors_and_offsets_preset`: con `set_anchors_preset` resta grande zero, cioe' invisibile, e i test senza finestra non se ne accorgono.
 - **Schiuma:** grumi `gen.foams`, sommati all'SDF **solo** sul thread principale: i blocchi non li vedono. Si scioglie da sola dopo `FOAM_LIFE` (nulla resta chiuso per sempre), i ragni la rosicchiano (`GNAW`). Non mura mai chi spara: il grumo si scosta.
@@ -119,7 +123,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Zombie e partenza (0.16)
 - **Nube:** `Net.cloud` (0 facile, 1 medio, 2 difficile, 3 spenta per prove, `Bal.CLOUDS` = moltiplicatori di attesa e durata), scelta dall'host, viaggia con `_level` e `_full`.
 - `Zombies`: come `Raiders` (host, `gen.sdf()`, `Avatar` con `zed`), id da 30000, numeri `ZED_*`. Fermi in hall, sale e gallerie, piu' le orde del regista (fase `zombies`, contano nella scorta di zona). Pelle verde: `zombie.gdshader` riconosce le tinte da pelle nei colori dei vertici; il corpo lo usa se il colore e' `Body.ZED`.
-- **Partenza:** `START_MELEE` (tubo) sempre, piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il tubo finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
+- **Partenza:** `START_MELEE` (machete) sempre, piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il machete finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
 
 ## Cadaveri
 - `Game._corpse`: steso lungo il pendio; `live` mostra la caduta. `Body.fall` funziona solo dentro la scena (altrimenti aspetta `ready`): prima restavano in piedi.

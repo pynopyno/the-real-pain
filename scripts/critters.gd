@@ -208,6 +208,16 @@ func see(a: PackedFloat32Array) -> void:
 func ball(id: int) -> Array:
 	return [vis[id].n.position + vis[id].up * 0.15, [0.34, 0.42, 0.36, 0.36][id % 4]]
 
+## Colpita: sobbalza e si schiaccia.
+func felt(id: int, dir: Vector3, force: float) -> void:
+	if not vis.has(id): return
+	var v: Dictionary = vis[id]
+	v.n.position += Vector3(dir.x, 0.0, dir.z) * 0.3 * force + v.up * 0.12
+	var m: Node3D = v.n.get_child(0)
+	var s := Vector3.ONE * float(Bal.PET_SCALE[id % 4])
+	m.scale = s * Vector3(1.25, 0.6, 1.25)
+	m.create_tween().tween_property(m, "scale", s, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func effect(kind: String, id: int) -> void:
 	if not vis.has(id):
 		if kind == "critter_die": _gone[id] = true

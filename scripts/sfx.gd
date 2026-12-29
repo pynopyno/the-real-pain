@@ -3,7 +3,8 @@ extends Node
 
 const NAMES := ["amb_low", "amb_wind", "fog", "slide", "fall_wind", "water", "torch", "heart", "breath", "whisper", "step0", "step1", "step2",
 	"hammer0", "hammer1", "hammer2", "piton_ok", "piton_bad", "snap", "rope", "clip", "grab", "rocks", "hurt", "splat", "throw",
-	"ladder", "teleport", "pickup", "drip0", "drip1", "drip2", "scream", "growl", "scurry", "sting", "hatch", "pistol", "shotgun", "pump", "reload", "empty", "web", "web_hit", "spit", "rattle"]
+	"ladder", "teleport", "pickup", "drip0", "drip1", "drip2", "scream", "growl", "scurry", "sting", "hatch", "pistol", "shotgun", "pump", "reload", "empty", "web", "web_hit", "spit", "rattle",
+	"swing", "hit_flesh", "hit_shell", "clank", "break_wood", "break_stone", "break_plastic", "break_metal", "break_glass", "break_soft", "break_leaf"]
 const LOOPS := ["amb_low", "amb_wind", "fog", "slide", "fall_wind", "water", "torch", "heart", "breath"]
 var _s := {}
 var _loops := {}

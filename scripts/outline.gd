@@ -56,6 +56,7 @@ static func _aimed(t: Dictionary) -> String:
 		"cache": return "c%d" % t.id
 		"drop", "bag": return "o%d" % t.id
 		"heap", "dig": return "d%d" % t.dig
+		"stone": return "d%d" % t.id
 	return ""
 
 ## Distanza dal corpo, non dagli occhi: cio' che sta ai tuoi piedi e' vicino.
@@ -77,7 +78,7 @@ func near(o: Vector3) -> Dictionary:
 	for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2):
 		var k := c + Vector3i(x, y, z)
 		for D in game.world.digs.get(k, []):
-			if not Net.opened.has(D.id) and _dist(o, D.pos) < FAR:
+			if D.loot and not Net.opened.has(D.id) and _dist(o, D.pos) < FAR:
 				out["d%d" % D.id] = {"node": game.world.chunks.get(k), "pos": D.pos, "part": D.get("gone", 0.0), "dig": D}
 	return out
 

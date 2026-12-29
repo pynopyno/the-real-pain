@@ -711,11 +711,10 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 			Net.send_effect("spider_die", [id, s.pos, s.up])
 			director.spoils(s)
 		else:
-			Net.send_effect("spider_hit", [id, (s.pos - from).normalized(), clampf(0.6 + dmg / Bal.SPIDER_SIZES[s.size].hp, 0.0, 1.0) / (1.0 + s.size * 0.2)])
 			# piu' e' grosso, meno lo fermi
 			s.cool = maxf(s.cool, Bal.SPIDER_STAGGER / (1.0 + s.size))
 			if not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
-	elif kind == "raider": raiders.hurt(id, dmg, 1)
+	elif kind == "raider": raiders.hurt(id, dmg, 1, from)
 	elif kind == "zombie": zombies.hurt(id, dmg, from)
 	elif kind == "boss": bosses.hurt(dmg)
 	elif kind == "critter": critters.hurt(id, dmg)
@@ -888,6 +887,42 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 	else:
 		p.struck(dmg, from, 0.4, false, "ucciso da un altro esploratore")
 
+## Sangue scuro per chi e' stato uomo, umori giallastri per ragni e vermi.
+static func blood_of(kind: String, id: int) -> Color:
+	if kind in ["spider", "worm"] or kind == "boss" and id != Bosses.BASE + Bosses.GIANT: return Color(0.42, 0.40, 0.07)
+	return Color(0.22, 0.03, 0.04) if kind in ["zombie", "boss"] else Color(0.42, 0.04, 0.03)
+
+## Un mostro accusa il colpo, sullo schermo di tutti. h: [tipo, id, punto, verso, forza]. Nessun mostro resta fermo.
+func felt(h: Array) -> void:
+	var id: int = h[1]
+	var dir: Vector3 = h[3]
+	var force: float = h[4]
+	_dust(h[2], (dir * 0.5 + Vector3.UP).normalized(), 8 + int(force * 12.0), blood_of(h[0], id), true)
+	match h[0]:
+		"spider":
+			if not _vis.has(id): return
+			var v: Dictionary = _vis[id]
+			v.hit = clampf(0.55 + force * 0.5, 0.0, 1.0) / (1.0 + v.size * 0.15)
+			v.n.position += dir * 0.22 * force / (1.0 + v.size)      # sbalzato, poi torna da solo dov'e' davvero
+			v.n.set_instance_shader_parameter("hit_dir", (v.n.basis.orthonormalized().inverse() * dir).normalized())
+			Sfx.at("scurry", v.n.position, -7.0, randf_range(1.7, 2.0))
+		"zombie":
+			if zombies.vis.has(id):
+				zombies.vis[id].flinch(dir, force)
+				if randf() < 0.5: Sfx.at("growl", h[2], -8.0, randf_range(1.6, 2.0))
+		"raider":
+			if raiders.vis.has(id):
+				raiders.vis[id].flinch(dir, force)
+				if randf() < 0.6: Sfx.at("hurt", h[2], -4.0, randf_range(0.85, 1.1))
+		"boss": bosses.felt(dir, force)
+		"critter": critters.felt(id, dir, force)
+		"worm":
+			for w in _worms:
+				if w.zone != id: continue
+				var tw := (w.m as MeshInstance3D).create_tween()
+				w.m.set_instance_shader_parameter("hit_dir", (w.m.basis.inverse() * dir).normalized())
+				tw.tween_method(func(x: float): w.m.set_instance_shader_parameter("hit", x), 1.0, 0.0, 0.4)
+
 func _on_effect(kind: String, d: Array) -> void:
 	if kind.begins_with("boss"):
 		bosses.effect(kind, d)
@@ -912,12 +947,14 @@ func _on_effect(kind: String, d: Array) -> void:
 			zombies.gone(d[0])
 		"moan": zombies.moan(d[0], 6.0)
 		"spider_die": _die(d[0], d[1])
-		"spider_hit":
-			if _vis.has(d[0]):
-				var v: Dictionary = _vis[d[0]]
-				v.hit = d[2]
-				v.n.set_instance_shader_parameter("hit_dir", (v.n.basis.orthonormalized().inverse() * (d[1] as Vector3)).normalized())
-				Sfx.at("scurry", v.n.position, -7.0, randf_range(1.7, 2.0))
+		"blow":
+			felt(d)
+			_dust(d[2], (d[3] as Vector3).cross(Vector3.UP) * (0.8 if randf() < 0.5 else -0.8) + Vector3.UP * 0.5, 14, blood_of(d[0], d[1]), true)      # schizza di lato, col fendente
+			Sfx.at("hit_shell" if d[0] in ["spider", "worm"] or d[0] == "boss" and d[1] != Bosses.BASE + Bosses.GIANT else "hit_flesh", d[2], 5.0, randf_range(0.9, 1.1) * (0.7 if d[0] == "boss" else 1.0))
+		"felt": felt(d)
+		"clank":
+			_dust(d[0], d[1], 5)
+			Sfx.at("clank", d[0], -3.0, randf_range(0.9, 1.15))
 		"worm_die":
 			for w in _worms:
 				if w.zone == d[0]:
@@ -1008,7 +1045,12 @@ func _shot(d: Array) -> void:
 	tw2.tween_property(mt, "albedo_color:a", 0.0, 0.09)
 	tw2.tween_callback(m.queue_free)
 	var blood: PackedVector3Array = d[4]
-	for i in mini(3, blood.size()): _dust(blood[i], (o - blood[i]).normalized(), 9, Color(0.35, 0.05, 0.03))
+	if d.size() > 5:
+		for h in d[5]:
+			felt(h)
+			Sfx.at("hit_flesh", h[2], -2.0, 1.25)
+	else:
+		for i in mini(3, blood.size()): _dust(blood[i], (o - blood[i]).normalized(), 9, Color(0.35, 0.05, 0.03))
 	if blood.is_empty() and not ends.is_empty():
 		_dust(ends[0], (o - ends[0]).normalized(), 7)
 	# un colpo che passa vicino si sente
@@ -1018,11 +1060,12 @@ func _shot(d: Array) -> void:
 			Sfx.play("throw", 2.0, 2.4)
 			game.player.fear = minf(100.0, game.player.fear + 6.0)
 
-func _dust(p: Vector3, n: Vector3, amount: int, tint := Color(0.30, 0.25, 0.19)) -> void:
+func _dust(p: Vector3, n: Vector3, amount: int, tint := Color(0.30, 0.25, 0.19), blood := false) -> void:
 	var c := CPUParticles3D.new()
 	c.one_shot = true; c.explosiveness = 0.75; c.amount = amount; c.lifetime = 1.3
 	var m := BoxMesh.new(); m.size = Vector3(0.07, 0.05, 0.06)
-	m.material = ViewModel.mat(tint, 1.0)
+	if blood: m.size *= 0.5      # gocce, non zolle, e un filo di luce propria: al buio erano nere
+	m.material = ViewModel.mat(tint, 1.0, tint * 0.35 if blood else Color.BLACK)
 	c.mesh = m
 	c.direction = n; c.spread = 55.0; c.initial_velocity_min = 1.0; c.initial_velocity_max = 3.6
 	c.gravity = Vector3.DOWN * 9.0; c.scale_amount_min = 0.4; c.scale_amount_max = 1.8

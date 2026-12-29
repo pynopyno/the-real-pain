@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.23
+# The Real Pain, prototipo 0.24
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -14,7 +14,7 @@ Fino a 8 giocatori. Se va a scatti: Grafica "bassa" nel menu. F3 mostra FPS, sch
 Nel menu scegli il colore, poi col primo pulsante **Uomo** o **Donna** e col secondo quale Reietto: TEST, Verricello e Scala, oppure Maschera e Funghi. Il tuo colore tinge corda, toppe, fazzoletto o cinghie. Per ora cambia solo l'aspetto. Gli altri ti vedono cosi'; tu, in prima persona, vedi le mani e le maniche del tuo personaggio.
 
 ## Si parte quasi senza niente
-In mano hai un **tubo di ferro**, che non si rompe: uno o due colpi bastano per i nemici piu' deboli. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
+In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemici piu' deboli. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
 
 ## Comandi
 | Tasto | Azione |
@@ -22,15 +22,15 @@ In mano hai un **tubo di ferro**, che non si rompe: uno o due colpi bastano per 
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
 | Tasto destro | afferra o lascia la parete. Anche cadendo: strisci fino a fermarti e perdi fino a meta' della stamina |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
-| 1, 2, 3 | pistola, fucile a pompa, tubo di ferro |
+| 1, 2, 3 | pistola, fucile a pompa, machete |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
-| G | accessori: melma e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
+| G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
 | Click | spara, o usa l'oggetto in mano (razione e benda: tieni premuto) |
 | R, V | ricarica, colpo da mischia (taglia anche le ragnatele) |
 | E | interagisci, agganciati a corda o picchetto, siediti |
 | E (tieni 5 secondi) | rianima un compagno morto |
-| Click con un'arma da mischia (o V) sulla spazzatura | la rompi: tre colpi, 1 materiale |
+| Click con un'arma da mischia (o V) su cio' che sta in terra | lo rompi in uno o due colpi |
 | Z | sgancia corda o cordino |
 | X (tieni) | recupera picchetto, scala o corda. La corda solo da dove e' legata, mai dal basso |
 | Appeso: W/S, Shift+S, A/D, Spazio | sali e scendi, scivola, pendolo, spinta dalla parete |
@@ -47,7 +47,9 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - **Clic destro** usa o prende in mano, **X** smonta in materiali, **Maiusc+clic** sposta tra zaino e borsa.
 - A sinistra ci sono le **ricette**: in verde i materiali che hai, in rosso quelli che mancano. Clic per costruire.
 - **Materiali:** legno, gomma, parti elettriche, scarti metallici, stoffa, polvere da sparo e il raro materiale esotico. Si trovano rompendo i mucchi di rifiuti, o smontando vestiti e zaini.
-- **Scavare:** la spazzatura si rompe a colpi: tre click con un'arma da mischia, o **V** se hai altro in mano. Solo un cumulo su quattro contiene qualcosa (1 materiale base) e lo riconosci dal contorno grigio. I mucchi grandi danno sempre qualcosa in piu'.
+- **Rompere:** in terra c'e' di tutto (secchi, attrezzi, radio, valigie, mattoni, giocattoli, cespugli) e tutto si rompe in uno o due colpi: click con un'arma da mischia, o **V** se hai altro in mano. Solo una parte contiene qualcosa e la riconosci dal contorno grigio: al campo l'host sceglie quanta (12, 25, 50 o 100%). Quello che esce dipende dall'oggetto: parti elettriche da radio e televisori, stoffa da valigie, orsetti e cespugli, legno dalle cassette, bende dalla cassetta medica. I mucchi grandi danno sempre qualcosa.
+- **Pietre:** si raccolgono con E, si scelgono con G e si lanciano col click. Fanno male, di solito si riprendono da terra, e il rumore attira gli zombie dove cadono.
+- **Pozze di melma:** con E riempi la borsa. Ognuna torna pronta dopo un minuto e mezzo.
 - **Zaino:** si parte con le sole tasche (15 caselle, in verde). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
 - **Togliersi lo zaino:** con Tab aperto premi **H**. Resta a terra con cio' che contiene, le tasche restano a te. Chi non ha uno zaino se lo mette in spalla con **E**, chi ce l'ha gia' lo prende in mano come borsa.
 - **Borsa in mano:** spazio in piu', ma arrampicarsi costa di piu'. Con H la posi.
@@ -103,7 +105,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 ## Trovare la strada
 - E' quasi buio: i **funghetti blu** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
 - La **torcia** sta al petto e lascia le mani libere. Una batteria dura circa il 5% della discesa (almeno 75 secondi): usala a tratti. Le batterie si trovano nelle casse, addosso ai morti e a volte ai ragni; munizioni e batterie si raccolgono passandoci sopra.
-- La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi blu: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
+- La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi blu, pochi e ai lati del cammino: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
 - **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
 - **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
 - Le scorciatoie si nascondono: guarda in alto sulle pareti e dietro i cumuli di rifiuti.

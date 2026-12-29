@@ -23,7 +23,7 @@ const UNDER_L := Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0))
 const HOLD := {
 	"": ["presa", Vector3(-0.02, 0.03, -0.06)], "pistol": ["presa", Vector3(-0.02, 0.055, -0.08)], "shotgun": ["presa", Vector3(-0.02, 0.055, -0.08)],
 	"piton": ["presa", Vector3(0, 0.02, -0.04)], "rope": ["presa", Vector3(0, 0.02, -0.06)], "ladder": ["sotto", Vector3(0, 0.02, -0.06)],
-	"ration": ["larga", Vector3(-0.01, 0.05, -0.07)], "bandage": ["larga", Vector3(-0.01, 0.05, -0.07)],
+	"stone": ["larga", Vector3(-0.01, 0.05, -0.07)], "ration": ["larga", Vector3(-0.01, 0.05, -0.07)], "bandage": ["larga", Vector3(-0.01, 0.05, -0.07)],
 }
 var _grip: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _gn: Array[Vector3] = [Vector3.UP, Vector3.UP]
@@ -89,14 +89,38 @@ static func flame(p: Node3D, pos: Vector3, size: Vector2, green := false) -> Mes
 	i.extra_cull_margin = 2.0
 	return i
 
+## Lama lungo +Y, filo verso -Z: si allarga in punta. Il manico sta sull'origine.
+static func machete(p: Node3D, steel: Material, grip: Material) -> void:
+	part(p, box(Vector3(0.026, 0.13, 0.034)), grip, Vector3(0, 0.0, 0))
+	part(p, box(Vector3(0.030, 0.022, 0.046)), grip, Vector3(0, -0.068, -0.006))
+	part(p, box(Vector3(0.034, 0.012, 0.06)), steel, Vector3(0, 0.07, -0.004))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prof := [[0.07, 0.016, -0.020], [0.24, 0.018, -0.034], [0.37, 0.020, -0.052], [0.44, 0.004, -0.036], [0.47, -0.016, -0.020]]      # y, dorso, filo
+	for i in prof.size() - 1:
+		var a: Array = prof[i]
+		var b: Array = prof[i + 1]
+		for s: float in [1.0, -1.0]:
+			var q := [Vector3(0.004 * s, a[0], a[1]), Vector3(0, a[0], a[2]), Vector3(0, b[0], b[2]), Vector3(0.004 * s, b[0], b[1])]
+			for j: int in ([0, 1, 2, 0, 2, 3] if s > 0.0 else [0, 2, 1, 0, 3, 2]): st.add_vertex(q[j])
+		for j: int in [0, 1, 2, 2, 1, 3]:
+			st.add_vertex([Vector3(-0.004, a[0], a[1]), Vector3(0.004, a[0], a[1]), Vector3(-0.004, b[0], b[1]), Vector3(0.004, b[0], b[1])][j])
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m = steel.duplicate()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	part(p, st.commit(), m, Vector3.ZERO)
+
 ## Canna verso -Z.
 static func build_gun(p: Node3D, kind: String) -> void:
 	var st := mat(Color(0.16, 0.16, 0.18), 0.38, Color.BLACK, 0.85)
 	var rust := mat(Color(0.30, 0.19, 0.12), 0.7, Color.BLACK, 0.5)
 	var wood := mat(Color(0.30, 0.17, 0.08), 0.7)
-	if kind == "pipe":      # tenuto dritto davanti a se'
-		part(p, cyl(0.017, 0.017, 0.62), rust, Vector3(0, 0.20, -0.02), Vector3(-0.35, 0, 0))
-		part(p, cyl(0.026, 0.026, 0.07), st, Vector3(0, 0.47, -0.12), Vector3(-0.35, 0, 0))
+	if kind == "machete":      # tenuto dritto davanti a se'
+		var b := Node3D.new()
+		b.rotation.x = -0.35
+		p.add_child(b)
+		machete(b, mat(Color(0.46, 0.47, 0.49), 0.35, Color.BLACK, 0.7), wood)
 	elif kind == "pistol":
 		part(p, box(Vector3(0.034, 0.042, 0.23)), st, Vector3(0, 0.05, -0.10))
 		part(p, cyl(0.013, 0.013, 0.06), rust, Vector3(0, 0.052, -0.235), Vector3(PI / 2, 0, 0))
@@ -156,6 +180,9 @@ func _ready() -> void:
 	for i in 5:
 		part(n, torus(0.085, 0.11), rm, Vector3(-0.0975, 0.02, -0.096 + i * 0.018), Vector3(PI / 2, i * 0.15, 0))
 	_items["rope"] = n
+	n = Node3D.new()
+	Game._pebble(n).position = Vector3(-0.01, 0.06, -0.08)
+	_items["stone"] = n
 	n = Node3D.new()
 	for s in [-0.09, 0.09]:
 		part(n, box(Vector3(0.022, 0.03, 0.8)), steel, Vector3(s - 0.09, 0.02, -0.25))
@@ -225,11 +252,12 @@ func _extras(wood: Material, steel: Material) -> void:
 	for i in 5: part(n, cyl(0.003, 0.005, 0.12), steel, Vector3(0, 0.24 + i * 0.02, -0.165 - i * 0.011), Vector3(0, 0, PI / 2 + i))
 	_items["club"] = n
 	n = Node3D.new()
-	var iron := mat(Color(0.34, 0.24, 0.18), 0.6, Color.BLACK, 0.6)
-	part(n, cyl(0.015, 0.015, 0.52), iron, Vector3(0, 0.15, -0.115), Vector3(-0.5, 0, 0))
-	part(n, cyl(0.024, 0.024, 0.07), steel, Vector3(0, 0.35, -0.225), Vector3(-0.5, 0, 0))
-	part(n, cyl(0.019, 0.019, 0.13), rag, Vector3(0, 0.03, -0.05), Vector3(-0.5, 0, 0))
-	_items["pipe"] = n
+	var b := Node3D.new()
+	b.position = Vector3(0, 0.02, -0.045)
+	b.rotation.x = -0.5
+	n.add_child(b)
+	machete(b, mat(Color(0.50, 0.51, 0.53), 0.32, Color.BLACK, 0.7), wood)
+	_items["machete"] = n
 	n = Node3D.new()
 	part(n, cyl(0.016, 0.016, 0.12), rag, Vector3(0, 0.03, -0.05), Vector3(-0.5, 0, 0))
 	part(n, box(Vector3(0.008, 0.34, 0.045)), steel, Vector3(0, 0.23, -0.16), Vector3(-0.5, 0, 0))
@@ -262,6 +290,14 @@ func swap() -> void:
 
 func strike() -> void:
 	_swing = 1.0
+	_stick = 0.0
+	side = -side
+
+var side := 1.0            ## da che parte va il fendente: si alterna
+var _stick := 0.0
+## La lama ha preso qualcosa: resta ferma un istante.
+func land(stop: float) -> void:
+	_stick = stop
 
 func recoil(force := 1.0) -> void:
 	_kick = 1.0
@@ -269,7 +305,14 @@ func recoil(force := 1.0) -> void:
 	_flash = 1.0
 
 func _process(dt: float) -> void:
-	_swing = maxf(0.0, _swing - dt * 4.5)
+	var slash := _shown in ["machete", "blade"]
+	if _stick > 0.0: _stick -= dt
+	else: _swing = maxf(0.0, _swing - dt * (3.0 if slash else 4.5))
+	# fendente: carica da una parte, taglia di traverso, torna
+	var s := 1.0 - _swing if slash else 0.0
+	var env := smoothstep(0.0, 0.2, s) * (1.0 - smoothstep(0.6, 1.0, s))
+	var arc := (1.0 - 2.0 * smoothstep(0.2, 0.5, s)) * env * side
+	var jab := sin(_swing * PI) if not slash else 0.0
 	_swap = maxf(0.0, _swap - dt * 4.0)
 	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or player.hang()
 	_lamp.light_energy = ((player._torch.light_energy / Bal.TORCH_ENERGY * 0.11 if player.torch_on else 0.0) + 0.012 + _flash * 0.5) * (4.0 if player.mode == Player.M.CLIMB else 1.0)
@@ -289,14 +332,15 @@ func _process(dt: float) -> void:
 	var pump := player.gun() == "shotgun" and not climbing
 	var ly := -0.33 if pump else (-0.36 if player.sack and not climbing else -0.85)
 	_sack.visible = player.sack != null
-	right.position = right.position.lerp(Vector3(0.30, ry - _swap * 0.25 + sin(t * 8.0) * mv, -0.55 - sin(_swing * PI) * 0.14), 1.0 - exp(-dt * 14.0))
+	right.position = right.position.lerp(Vector3(0.30 + arc * 0.14 + env * 0.02, ry - _swap * 0.25 + sin(t * 8.0) * mv - env * 0.11, -0.55 - jab * 0.14 + env * 0.05), 1.0 - exp(-dt * (40.0 if env > 0.0 else 14.0)))
 	_kick = maxf(0.0, _kick - dt * 6.0)
 	var rl := 0.0
 	var g := player.gun()
 	if g != "" and player.reloading > 0.0: rl = sin(PI * clampf(player.reloading / Bal.WEAPONS[g].reload, 0.0, 1.0))
 	right.position.z += _kick * _kick * 0.075 * _force
-	right.rotation.x = -sin(_swing * PI) * 0.8 + _kick * _kick * 0.38 * _force - rl * 0.5
-	right.rotation.z = rl * 0.35
+	right.rotation.y = -arc * 0.6
+	right.rotation.x = -jab * 0.8 - env * 0.5 + _kick * _kick * 0.38 * _force - rl * 0.5
+	right.rotation.z = rl * 0.35 - side * env * 0.35
 	if g == "shotgun": _items.shotgun.get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
 	var lp := Vector3(-0.36, ly + cos(t * 8.0) * mv, -0.55)
 	if pump: lp = right.transform * (_items.shotgun.transform * (_items.shotgun.get_node("pump").position as Vector3))      # segue il carrello

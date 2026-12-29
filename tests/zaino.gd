@@ -22,7 +22,7 @@ func _ready():
 	p = g.player; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.raiders.set_physics_process(false); g.enemies.director.set_physics_process(false); await w(1)
 	var G = g.gen; p.bot = {"x": 1}
 	main.profile.know = Bal.SCHEMAS.duplicate()
-	ok("dotazione caricata", p.count("piton") == Bal.ITEMS.piton.kit and p.count("pipe") == 1 and p.item() == "pipe" and p.bag.kind == 0 and p.count("pistol") + p.count("shotgun") + p.count("foam") + p.count("bullets") == 0 and not overlaps(p.bag), total(p.bag))
+	ok("dotazione caricata", p.count("piton") == Bal.ITEMS.piton.kit and p.count("machete") == 1 and p.item() == "machete" and p.bag.kind == 0 and p.count("pistol") + p.count("shotgun") + p.count("foam") + p.count("bullets") == 0 and not overlaps(p.bag), total(p.bag))
 	# costruzione: ogni ricetta
 	p.bag = Bag.new(3); p.sack = Bag.new(10)
 	for i in Bal.RECIPES.size():
@@ -42,9 +42,9 @@ func _ready():
 	p.bag.grow(1); Net.take(things("drop")[0]); await w(0.3); ok("si riprende", p.count("rope") == 4 and things("drop").is_empty())
 	p.bag = Bag.new(1); p.bag.add("club", 1, 3); p.toss("club", 1, 3); p.bag.remove("club"); await w(0.3); Net.take(things("drop")[0]); await w(0.3); ok("l'usura resta", p.bag.uses("club") == 3)
 	# senza zaino: si costruisce, si toglie, si rimette
-	p.bag = Bag.new(0); p.bag.add("pipe", 1); p.bag.add("cloth", 3); p.bag.add("wood", 1); var ri = Bal.RECIPES.find_custom(func(r): return r.out == "pack"); ok("zaino facile", p.can_craft(ri)); p.craft(ri)
-	ok("zaino costruito", p.bag.kind == 1 and total(p.bag) == {"pipe": 1}, p.bag.data()); p.bag.add("club", 1); p.bag.add("wood", 90); var full = total(p.bag); p.doff(); await w(0.3)
-	ok("zaino a terra, tasche mie", p.bag.kind == 0 and p.count("pipe") == 1 and p.count("wood") < full.wood and things("bag").size() == 1 and not overlaps(p.bag), total(p.bag))
+	p.bag = Bag.new(0); p.bag.add("machete", 1); p.bag.add("cloth", 3); p.bag.add("wood", 1); var ri = Bal.RECIPES.find_custom(func(r): return r.out == "pack"); ok("zaino facile", p.can_craft(ri)); p.craft(ri)
+	ok("zaino costruito", p.bag.kind == 1 and total(p.bag) == {"machete": 1}, p.bag.data()); p.bag.add("club", 1); p.bag.add("wood", 90); var full = total(p.bag); p.doff(); await w(0.3)
+	ok("zaino a terra, tasche mie", p.bag.kind == 0 and p.count("machete") == 1 and p.count("wood") < full.wood and things("bag").size() == 1 and not overlaps(p.bag), total(p.bag))
 	await aim(Net.objs[things("bag")[0]].data.pos + Vector3.UP * 0.2); await w(0.2); ok("si puo' mettere", p.target.get("text", "").contains("spalla"), p.target); await tap("interact"); await w(0.3); ok("di nuovo in spalla, tutto dentro", p.bag.kind == 1 and total(p.bag) == full and p.sack == null and things("bag").is_empty() and not overlaps(p.bag))
 	var cl0 = Net.cloud; Net.cloud = Bal.CLOUD_OFF; Net._elapsed = 1e6; ok("nube spenta", g.toxic_y() > 1000); Net._elapsed = 60.0; Net.cloud = cl0
 	p.bag = Bag.new(1)

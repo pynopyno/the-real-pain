@@ -3,7 +3,7 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "up": {}, "know": [], "trophies": [0, 0, 0]}
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0]}
 var ui: Control
 var layer := CanvasLayer.new()
 var _err := ""
@@ -439,14 +439,17 @@ func _lobby() -> void:
 		_btn(br, "+", func(): _rule("bots", bt + 1), 48).disabled = bt >= room
 		var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
 		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Bal.MOBS[mb] * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size()))
-		_btn(a, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()))
+		var two := _row(a, 10)
+		_btn(two, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), 235)
+		var lt := clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
+		_btn(two, "Materiali: %d%%" % roundi(Bal.LOOTS[lt] * 100.0), func(): _rule("loot", (lt + 1) % Bal.LOOTS.size()), 235).tooltip_text = "Quanti oggetti, rompendoli, danno qualcosa"
 	else:
 		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
 	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
 	var b := _col(h, 640)
 	_lab(b, "Equipaggiamento", 30, Hud.BONE, true)
 	b.add_theme_constant_override("separation", 1)
-	_lab(b, "Parti con un tubo di ferro e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
+	_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
 	var kg := 4.0 + float(Bal.info(Bal.START_MELEE).kg)
 	for k in Bal.ITEMS:
 		var it: Dictionary = Bal.ITEMS[k]
@@ -500,6 +503,7 @@ func _go(sz: float) -> void:
 	Net.bots = int(profile.bots)
 	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
 	Net.cloud = clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
+	Net.loot = clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
 	Net.start_expedition(0, sz)
 
 func _rule(k: String, n: int) -> void:

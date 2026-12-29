@@ -56,7 +56,7 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_beam.rotation.x = PI / 2
 	_beam.position.z = -4.0
 	_light.add_child(_beam)
-	for k in ([] if zed else ["pistol", "shotgun", "pipe"]):
+	for k in ([] if zed else ["pistol", "shotgun", "machete"]):
 		var g := Node3D.new()
 		ViewModel.build_gun(g, k)
 		g.visible = false
@@ -72,6 +72,16 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_tag.position.y = 2.0
 	_tag.visibility_range_end = 25.0
 	add_child(_tag)
+
+var _fl := 0.0                 ## contraccolpo, da ~1 a 0
+var _fl_dir := Vector3.FORWARD
+## Colpito: il corpo si piega dalla parte in cui va il colpo.
+func flinch(dir: Vector3, force: float) -> void:
+	_fl_dir = Vector3(dir.x, 0.0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
+	_fl = clampf(force, 0.3, 1.2)
+	_man.hurt()
+
+func swing() -> void: _man.swing = 1.0
 
 func apply(s: Array) -> void:
 	if position.distance_to(s[0]) > 12.0:
@@ -91,7 +101,11 @@ func _process(dt: float) -> void:
 	if m == Player.M.CLIMB:
 		yaw = atan2(wn.x, wn.z)
 	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-dt * 12.0))
-	_body.rotation.y = _yaw
+	_fl = maxf(0.0, _fl - dt * 2.8)
+	_man.swing = maxf(0.0, _man.swing - dt * 2.8)
+	var k := _fl * _fl * (3.0 - 2.0 * minf(_fl, 1.0))
+	_body.basis = Basis(Vector3.UP.cross(_fl_dir).normalized(), 0.5 * k) * Basis(Vector3.UP, _yaw)
+	_body.position = _fl_dir * 0.20 * k
 	# la velocita' si ricava dallo spostamento: serve sapere anche la direzione, per scegliere il passo
 	if _was != Vector3.INF and dt > 0.0: _vel = _vel.lerp((position - _was) / dt, 1.0 - exp(-dt * 10.0))
 	_was = position

@@ -107,6 +107,7 @@ func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
 
 ## Mucchi di rifiuti da frugare, all'asciutto e in piano. Solo aspetto: non chiudono niente.
 var piles := PackedVector3Array()
+var pools := PackedVector3Array()      ## pozze di melma
 func _scatter() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "mucchi"])
@@ -125,6 +126,22 @@ func _scatter() -> void:
 		for o in piles: ok = ok and o.distance_to(q) > 5.0
 		for c in caches: ok = ok and c.pos.distance_to(q) > 3.0
 		if ok: piles.append(q)
+	# pozze di melma, dove si riempie la borsa
+	g.seed = hash([seed_v, level, "melma"])
+	at.clear()
+	for h in halls:
+		if g.randf() < Bal.POOLS.x: at.append(h.pos + _dir(g.randf() * TAU) * h.r * g.randf_range(0.35, 0.85))
+	for r in rooms:
+		if g.randf() < Bal.POOLS.y: at.append(r.pos + _dir(g.randf() * TAU) * r.r * g.randf_range(0.2, 0.7))
+	for p in at:
+		if sdf(p) > -0.6: continue
+		var q := drop(p, 34.0)
+		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.85 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
+		var ok := q.distance_to(start_pos) > 15.0 and q.distance_to(exit_pos) > 5.0
+		for o in pools: ok = ok and o.distance_to(q) > 25.0
+		for o in piles: ok = ok and o.distance_to(q) > 2.5
+		for c in caches: ok = ok and c.pos.distance_to(q) > 2.5
+		if ok: pools.append(q)
 
 # ---------------------------------------------------------------- struttura
 # Il livello e' una rete: grandi hall su fasce di profondita', unite da collegamenti.

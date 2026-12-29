@@ -24,7 +24,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 21
+const VERSION := 22
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -40,6 +40,7 @@ var bots := 0            ## compagni bot, conta solo per l'host
 var hope: Callable       ## solo host: vero se un bot sta andando a rialzare qualcuno (vedi Mates)
 var mob := 1.0           ## quanti mostri rispetto al normale (Bal.MOBS), la decide l'host
 var cloud := 1           ## ritmo della nube (Bal.CLOUDS), lo decide l'host
+var loot := 1            ## quota di oggetti che contengono qualcosa (Bal.LOOTS), la decide l'host
 var seed_v := 0
 var objs := {}           ## id -> {kind, data}
 var opened := {}
@@ -129,7 +130,7 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 	if running:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, mob, cloud)
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, mob, cloud, loot)
 	_push()
 	_say.rpc(n.left(18) + " si è unito.")
 
@@ -139,7 +140,8 @@ func _refuse(r: String) -> void:
 	failed.emit(r)
 
 @rpc("authority", "reliable")
-func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int) -> void:
+func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int) -> void:
+	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	players = pl; seed_v = s; level = l; _elapsed = e; objs = o; opened = op; lit = li
 	running = true
@@ -186,10 +188,11 @@ func _begin(s: int, l: int) -> void:
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
 	_push()
-	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, mob, cloud)
+	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, mob, cloud, loot)
 
 @rpc("authority", "call_local", "reliable")
-func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int) -> void:
+func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int) -> void:
+	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	seed_v = s; level = l; _elapsed = 0.0
 	objs.clear(); opened.clear(); lit.clear(); states.clear()

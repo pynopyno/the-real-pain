@@ -20,7 +20,7 @@ func _ready():
 	for i in 7: main.learn(i * 7)
 	ok("li sa tutti", main.profile.know.size() == Bal.SCHEMAS.size() and p.can_craft(ri.call("hook"))); var cr = main.profile.credits; main.learn(3); ok("doppione in crediti", main.profile.credits == cr + Bal.SCHEMA_PAID)
 	# ventaglio
-	p.bag = Bag.new(3); p.bag.add("pipe", 1); p.bag.add("piton", 6); p.bag.add("rope", 1); p.bag.add("ladder", 1); p._select(Bal.HAND_ITEMS.find("pipe")); p.slime = 100.0
+	p.bag = Bag.new(3); p.bag.add("machete", 1); p.bag.add("piton", 6); p.bag.add("rope", 1); p.bag.add("ladder", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.slime = 100.0
 	await tap("piton"); await w(0.1); ok("Q: picchetti", p.item() == "piton"); await tap("slime"); await w(0.1); ok("G: melma in mano, non lanciata", p.item() == "slime" and p.slime > 99, p.item())
 	await tap("use"); await w(0.1); ok("clic: melma lanciata", p.slime < 90, p.slime); p.bag.add("foam", 1); await tap("slime"); await w(0.1); ok("G ancora: schiuma", p.item() == "foam", p.item())
 	await hold("piton", 0.4); ok("ventaglio aperto", p.wheel_open()); var y0 = p.yaw; var o = Bal.WHEELS.piton; p.look(Vector2.from_angle(Player.wheel_angle(1, 5)) * 60); ok("punta la corda", p.wheel.pick == "rope" and p.yaw == y0, p.wheel); p.bot = {"x": 1}; await w(0.1); ok("rilascio: corda", p.item() == "rope" and not p.wheel_open())

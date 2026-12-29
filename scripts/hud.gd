@@ -284,8 +284,10 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 			A.call(Vector2(0, 12), 11, 3)
 			L.call(Vector2(0, 2), Vector2(0, -20), 4)
 			for s in [-1, 1]: L.call(Vector2(0, -20), Vector2(s * 13, -10), 4)
-		"pipe":
-			L.call(Vector2(-6, 22), Vector2(4, -16), 5); L.call(Vector2(3, -12), Vector2(6, -22), 9)
+		"machete":
+			L.call(Vector2(-5, 22), Vector2(-2, 9), 7); L.call(Vector2(-2, 9), Vector2(3, -14), 8); L.call(Vector2(4, -10), Vector2(6, -21), 11)
+		"stone":
+			A.call(Vector2(-2, 3), 11, 5); L.call(Vector2(-6, -2), Vector2(6, -4), 5)
 		"club":
 			L.call(Vector2(-3, 22), Vector2(0, -4), 5); L.call(Vector2(0, -4), Vector2(2, -22), 11)
 			for i in 3: L.call(Vector2(-9, -8 - i * 5), Vector2(11, -9 - i * 5), 2)
@@ -368,7 +370,7 @@ func _center(S: Vector2, p: Player) -> void:
 	elif p.hammer.is_empty():
 		if ghost_text != "":
 			_t(c + Vector2(0, 44), ghost_text, 22, BONE, f_b, C)
-		elif not p.target.is_empty():
+		elif not p.target.is_empty() and not p.target.get("mute", false):      # cio' che si rompe a vuoto non lo dice
 			_t(c + Vector2(0, 48), p.target.name, 25, BONE, f_h, C)
 			_t(c + Vector2(0, 74), p.target.text, 21, DIM, f_b, C)
 	var y := S.y - 118.0
