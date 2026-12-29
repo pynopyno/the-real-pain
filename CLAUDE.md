@@ -81,6 +81,8 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Repo e launcher
 - Repo pubblica su GitHub. `strumenti/scheletro.glb` (originale Quaternius) resta fuori dal git: non si ridistribuisce da solo. Mai email o dati personali nei commit: si usa l'indirizzo noreply di GitHub.
 - `launcher/Launcher.cs` (C# 5, `compila.ps1`): legge l'ultima release, scarica `TheRealPain.zip`, controlla lo sha256 dichiarato da GitHub, installa in `%LOCALAPPDATA%\TheRealPain` e avvia. Si aggiorna da solo se la release contiene `TheRealPain-Launcher.exe`. Senza rete avvia la versione che c'e'.
+- Dopo una pubblicazione GitHub risponde con la versione vecchia per circa un minuto: non e' un guasto.
+- Repo `pynopyno/the-real-pain`, account personale. Non usare altre organizzazioni o repo.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
 ## Novita' (0.23)
