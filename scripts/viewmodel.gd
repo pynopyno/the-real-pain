@@ -22,6 +22,7 @@ static var _meshes := {}
 const UNDER_R := Basis(Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3(1, 0, 0))
 const UNDER_L := Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0))
 ## Oggetto -> posa della destra e dove passa il manico.
+const AIMED := Vector3(0.02, -0.215, -0.50)      ## mano destra con l'arma in linea con lo sguardo
 const HOLD := {
 	"": ["presa", Vector3(-0.02, 0.03, -0.06)], "pistol": ["presa", Vector3(-0.02, 0.055, -0.08)], "shotgun": ["presa", Vector3(-0.02, 0.055, -0.08)], "crossbow": ["presa", Vector3(-0.02, 0.055, -0.08)],
 	"piton": ["presa", Vector3(0, 0.02, -0.04)], "rope": ["presa", Vector3(0, 0.02, -0.06)], "ladder": ["sotto", Vector3(0, 0.02, -0.06)],
@@ -210,18 +211,59 @@ static func build_gun(p: Node3D, kind: String) -> void:
 		a.scale = Vector3.ONE * 0.62
 		arrow(a)
 		p.add_child(a)
-	elif kind == "pistol":
+	elif kind == "pistol":      # logora: canna sottile e rugginosa, calcio fasciato
+		var rag := mat(Color(0.42, 0.38, 0.31), 0.95)
+		part(p, box(Vector3(0.030, 0.034, 0.17)), rust, Vector3(0, 0.05, -0.07))
+		part(p, cyl(0.010, 0.012, 0.11), rust, Vector3(0, 0.054, -0.20), Vector3(PI / 2, 0, 0))
+		part(p, box(Vector3(0.028, 0.12, 0.046)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
+		for y: float in [-0.045, -0.015]: part(p, box(Vector3(0.034, 0.014, 0.052)), rag, Vector3(0, y, 0.004 - y * 0.25), Vector3(0.45, 0, 0.12))
+		part(p, box(Vector3(0.010, 0.022, 0.016)), st, Vector3(0, 0.076, 0.012), Vector3(-0.5, 0, 0))
+		part(p, box(Vector3(0.005, 0.010, 0.008)), st, Vector3(0, 0.069, -0.245))
+	elif kind == "pistol2":      # d'ordinanza: carrello squadrato
 		part(p, box(Vector3(0.034, 0.042, 0.23)), st, Vector3(0, 0.05, -0.10))
 		part(p, cyl(0.013, 0.013, 0.06), rust, Vector3(0, 0.052, -0.235), Vector3(PI / 2, 0, 0))
 		part(p, box(Vector3(0.03, 0.12, 0.05)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
 		part(p, box(Vector3(0.006, 0.012, 0.01)), st, Vector3(0, 0.077, -0.2))
+		part(p, box(Vector3(0.022, 0.010, 0.012)), st, Vector3(0, 0.076, 0.004))
+	elif kind == "pistol3":      # pesante: canna lunga con freno, caricatore sporgente, fregi verdi
+		var brass := mat(Color(0.50, 0.33, 0.16), 0.4, Color.BLACK, 0.7)
+		var glow := mat(Color(0.19, 0.69, 0.38), 0.4, Color(0.05, 0.22, 0.11))
+		part(p, box(Vector3(0.040, 0.050, 0.27)), st, Vector3(0, 0.052, -0.115))
+		part(p, box(Vector3(0.046, 0.044, 0.055)), brass, Vector3(0, 0.052, -0.275))
+		part(p, box(Vector3(0.026, 0.022, 0.15)), st, Vector3(0, 0.018, -0.13))
+		part(p, box(Vector3(0.034, 0.12, 0.052)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
+		part(p, box(Vector3(0.030, 0.045, 0.044)), st, Vector3(0, -0.095, 0.020), Vector3(0.25, 0, 0))
+		for x: float in [-1.0, 1.0]: part(p, box(Vector3(0.002, 0.008, 0.14)), glow, Vector3(x * 0.021, 0.056, -0.12))
+		part(p, box(Vector3(0.006, 0.014, 0.012)), brass, Vector3(0, 0.083, -0.27))
+		part(p, box(Vector3(0.026, 0.012, 0.012)), st, Vector3(0, 0.082, 0.008))
+	elif kind == "shotgun":      # logora: corta, rappezzata col nastro
+		var rag := mat(Color(0.42, 0.38, 0.31), 0.95)
+		part(p, cyl(0.018, 0.019, 0.46), rust, Vector3(0, 0.068, -0.33), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.013, 0.013, 0.32), rust, Vector3(0, 0.035, -0.27), Vector3(PI / 2, 0, 0))
+		part(p, box(Vector3(0.040, 0.070, 0.18)), rust, Vector3(0, 0.045, -0.02))
+		part(p, box(Vector3(0.048, 0.046, 0.14)), wood, Vector3(0, 0.033, -0.38)).name = "pump"
+		part(p, box(Vector3(0.030, 0.10, 0.044)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
+		part(p, box(Vector3(0.030, 0.055, 0.12)), wood, Vector3(0, 0.012, 0.11), Vector3(-0.3, 0, 0))
+		for z: float in [-0.16, 0.11]: part(p, box(Vector3(0.050, 0.076, 0.026)), rag, Vector3(0, 0.045 if z < 0.0 else 0.012, z), Vector3(-0.3 if z > 0.0 else 0.1, 0, 0))
 	else:
+		var war := kind == "shotgun3"
 		part(p, cyl(0.017, 0.017, 0.62), st, Vector3(0, 0.07, -0.42), Vector3(PI / 2, 0, 0))
 		part(p, cyl(0.014, 0.014, 0.50), rust, Vector3(0, 0.035, -0.37), Vector3(PI / 2, 0, 0))
 		part(p, box(Vector3(0.042, 0.075, 0.22)), st, Vector3(0, 0.045, -0.03))
 		part(p, box(Vector3(0.05, 0.05, 0.17)), wood, Vector3(0, 0.033, -0.38)).name = "pump"
 		part(p, box(Vector3(0.03, 0.11, 0.046)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
 		part(p, box(Vector3(0.032, 0.06, 0.13)), wood, Vector3(0, 0.015, 0.12), Vector3(-0.3, 0, 0))
+		if war:      # da guerra: camicia forata, cartucce sul fianco, calcio pieno
+			var brass := mat(Color(0.50, 0.33, 0.16), 0.4, Color.BLACK, 0.7)
+			var red := mat(Color(0.33, 0.15, 0.13), 0.6)
+			var glow := mat(Color(0.19, 0.69, 0.38), 0.4, Color(0.05, 0.22, 0.11))
+			for i in 4: part(p, box(Vector3(0.050, 0.014, 0.034)), st, Vector3(0, 0.094, -0.26 - i * 0.075))
+			part(p, box(Vector3(0.050, 0.050, 0.07)), brass, Vector3(0, 0.068, -0.71))
+			part(p, box(Vector3(0.040, 0.085, 0.20)), wood, Vector3(0, -0.006, 0.23), Vector3(-0.22, 0, 0))
+			for i in 4:
+				part(p, cyl(0.010, 0.010, 0.050), red, Vector3(0.030, 0.050, -0.105 + i * 0.030))
+				part(p, cyl(0.011, 0.011, 0.012), brass, Vector3(0.030, 0.022, -0.105 + i * 0.030))
+			part(p, box(Vector3(0.002, 0.008, 0.16)), glow, Vector3(-0.023, 0.060, -0.03))
 
 ## Una freccia: punta verso -Z, il centro all'origine.
 static func arrow(p: Node3D) -> void:
@@ -369,7 +411,7 @@ func _ready() -> void:
 		n = Node3D.new()
 		Magic.lute(n)
 		_items[k] = n
-	for k in ["pistol", "shotgun", "bow", "crossbow", "axe", "maul", "spear", "pickaxe"]:
+	for k in ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "pickaxe"]:
 		n = Node3D.new()
 		build_gun(n, k)
 		n.position = Vector3(0, 0.02, -0.05) if Bal.MELEE.has(k) else Vector3(-0.02, 0.08, -0.08)
@@ -506,11 +548,11 @@ func _own_layer(n: Node) -> void:
 	for c in n.get_children(): _own_layer(c)
 
 func _hold(k: String) -> void:
-	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic", "potful", "panful"] or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
+	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic", "potful", "panful"] or Bal.RUNES.has(k) else HOLD.get(Bal.kin(k), HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
 	var h: Node3D = _fist[d[0]]
 	h.position = d[1]
-	h.basis = UNDER_R if d[0] == "sotto" else Basis(Vector3.RIGHT, 0.25 if k in ["pistol", "shotgun", "crossbow"] else (-0.5 if k == "piton" else 0.0))
+	h.basis = UNDER_R if d[0] == "sotto" else Basis(Vector3.RIGHT, 0.25 if Bal.kin(k) in ["pistol", "shotgun", "crossbow"] else (-0.5 if k == "piton" else 0.0))
 
 func swap() -> void:
 	_swap = 1.0
@@ -624,14 +666,15 @@ func _process(dt: float) -> void:
 	var ry := -0.30 if show_r else -0.75
 	_flash = maxf(0.0, _flash - dt * 7.0)
 	# la sinistra serve solo a reggere la pompa
-	var pump := player.gun() == "shotgun" and not climbing
+	var pump := Bal.kin(player.gun()) == "shotgun" and not climbing
 	var ly := -0.33 if pump else (-0.36 if player.sack and not climbing else -0.85)
 	_sack.visible = player.sack != null
 	var bare := _shown == "fist" and not climbing
 	var pr := jab if bare and _combo == 0 else 0.0
 	var pl := jab if bare and _combo == 1 else 0.0
 	if bare: jab = 0.0
-	right.position = right.position.lerp(Vector3(0.30 - pr * 0.20, ry - _swap * 0.25 + sin(t * 8.0) * mv + pr * 0.14, -0.55 - jab * 0.14 - pr * 0.42), 1.0 - exp(-dt * 14.0))
+	var ads := smoothstep(0.0, 1.0, player.zoom) if player.gun() != "" else 0.0      # si mira: l'arma va davanti all'occhio
+	right.position = right.position.lerp(Vector3(0.30 - pr * 0.20, ry - _swap * 0.25 + sin(t * 8.0) * mv + pr * 0.14, -0.55 - jab * 0.14 - pr * 0.42).lerp(AIMED + Vector3(0, sin(t * 1.7) * 0.004 * (1.0 - player.focus) + sin(t * 8.0) * mv * 0.5, 0), ads), 1.0 - exp(-dt * 14.0))
 	_kick = maxf(0.0, _kick - dt * 6.0)
 	var rl := 0.0
 	var g := player.gun()
@@ -642,7 +685,7 @@ func _process(dt: float) -> void:
 		_items.spear.position.z = -0.05 - jab * 0.30
 		_items.spear.rotation = Vector3(0.10, 0.16, 0)
 	right.position.z += _kick * _kick * 0.075 * _force
-	right.rotation.y = REST[2] if _shown in SLASHERS else 0.0
+	right.rotation.y = REST[2] if _shown in SLASHERS else -0.07 * ads
 	right.rotation.x = -jab * (0.0 if _shown == "spear" else 0.8) + _kick * _kick * 0.38 * _force - rl * 0.5
 	right.rotation.z = rl * 0.35
 	if _items.has(_shown) and _shown in SLASHERS:
@@ -650,13 +693,13 @@ func _process(dt: float) -> void:
 		if _cut_t >= 0.0: right.transform = _hand_tr(_now)
 		_items[_shown].transform = _wrist(_now[5])
 	_sweep()
-	if g == "shotgun": _items.shotgun.get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
+	if Bal.kin(g) == "shotgun": _items[g].get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
 	var lp := Vector3(-0.36, ly + cos(t * 8.0) * mv, -0.55)
-	if _shown in Bal.TWO and _shown != "shotgun" and not climbing and not player.sack: lp = _two_hands(dt)
+	if _shown in Bal.TWO and Bal.kin(_shown) != "shotgun" and not climbing and not player.sack: lp = _two_hands(dt)
 	if bare and not player.sack: lp = Vector3(-0.30 + pl * 0.20, -0.32 - _swap * 0.25 + cos(t * 8.0) * mv + pl * 0.16, -0.55 - pl * 0.42)
 	_shut_l.visible = bare and not player.sack and player.shield() == ""
 	_open_l.visible = not _shut_l.visible
-	if pump: lp = right.transform * (_items.shotgun.transform * (_items.shotgun.get_node("pump").position as Vector3))      # segue il carrello
+	if pump: lp = right.transform * (_items[g].transform * (_items[g].get_node("pump").position as Vector3))      # segue il carrello
 	var sh := player.shield() if not climbing else ""
 	for k in _shields: _shields[k].visible = k == sh
 	_gd = move_toward(_gd, float(player.guarding), dt * 9.0)

@@ -12,7 +12,7 @@ const SACK := Vector2(1240, 144)
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  mira o para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
@@ -25,6 +25,7 @@ const SPOT := {"head": "Caschi, cappucci, maschere.", "body": "Giacche e protezi
 	"feet": "Scarponi e ramponi.", "acc": "Ninnoli e reperti: ognuno dà un piccolo vantaggio, i doppioni non valgono.", "gun": "Lenti, canne, molle: valgono per ogni arma a distanza.", "blade": "Fili, contrappesi, fasciature: valgono per ogni arma da mischia."}
 const NEEDS := [["Sazietà", "Sotto un terzo la stamina cala. Mangia: il cibo cotto dà anche un vantaggio per qualche minuto."], ["Idratazione", "Sotto un terzo riprendi fiato più piano. Bevi dalla borraccia, si riempie dove c'è acqua."], ["Pasto", "Il vantaggio dell'ultima cosa mangiata, e quanto dura ancora."]]
 const PACK := Rect2(577, 392, 72, 66)
+const TIDY := Rect2(LEFT + 160, 30, 156, 34)      ## pulsante Riordina
 const FIRE := Rect2(28, 268, 430, 54)          ## scheda Cucina: apre il menu del fuoco
 
 var hud: Hud
@@ -125,7 +126,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not e is InputEventKey or not e.pressed or e.echo: return
 	var u := _under()
 	if e.physical_keycode == KEY_R:
-		if _drag.is_empty(): p().bag.sort()
+		if _drag.is_empty(): _tidy()
 		else: _turn()
 	elif not _drag.is_empty(): return
 	elif e.physical_keycode == KEY_H:
@@ -148,7 +149,17 @@ func _held_by_charm(u: Array) -> bool:
 func _turn() -> void:
 	_drag.s.r = not _drag.s.r
 
+## Unisce le pile uguali e mette tutto vicino, nello zaino e nella borsa in mano.
+func _tidy() -> void:
+	var done := true
+	for b in _bags(): done = b[0].sort() and done
+	Sfx.play("pickup" if done else "empty", -14.0, 0.9)
+	if not done: hud.say("Più ordinato di così non entra", "pack", true)
+
 func _press(quick: bool) -> void:
+	if TIDY.has_point(_m):
+		_tidy()
+		return
 	for i in 3:
 		if Rect2(HEAD[i], 24, HEAD[i + 1] - HEAD[i] - 12, 40).has_point(_m): help = i == 2; deeds = i == 1; return
 	for i in 3:
@@ -316,7 +327,14 @@ func _draw() -> void:
 			_txt(FIRE.position + Vector2(64, 35), "Cucina al fuoco" if pl.can_cook() else "Serve un fuoco vicino", 24, Hud.BONE if pl.can_cook() else Hud.DIM, hud.f_h)
 	_worn(pl)
 	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
-	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
+	var over := TIDY.has_point(_m)
+	draw_rect(TIDY, Hud.BLOOD if over else Hud.ROW)
+	draw_rect(TIDY, Color(Hud.OCHRE, 1.0 if over else 0.6), false, 2.0)
+	for q: Rect2 in [Rect2(0, 0, 11, 5), Rect2(0, 7, 5, 11), Rect2(7, 7, 11, 5), Rect2(13, 0, 5, 5), Rect2(7, 14, 11, 4)]:      # cose accostate
+		draw_rect(Rect2(TIDY.position + Vector2(11, 8) + q.position, q.size), Hud.YEL)
+	_txt(TIDY.position + Vector2(40, 24), "Riordina", 21, Hud.BONE, hud.f_h)
+	_end(TIDY.end.x - 10, TIDY.position.y + 23, "[R]", 17, Hud.DIM, hud.f_b)
+	_txt(Vector2(TIDY.end.x + 18, 54), "[H] posa la borsa" if pl.sack else ("[H] togli lo zaino" if pl.bag.kind else ""), 18, Hud.DIM)
 	if pl.bag.kind == 0: _txt(Vector2(LEFT, 84), "Non hai uno zaino: %s e te lo fai." % Bal.list(Bal.FIRST_PACK.need), 19, Hud.YEL)
 	_locked(pl.bag)
 	_grid(pl.bag, GRID)

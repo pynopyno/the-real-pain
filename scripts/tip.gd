@@ -159,6 +159,10 @@ func _body() -> float:
 	if fx != "": y = _para(y, fx.left(1).to_upper() + fx.substr(1) + ".", 18, Hud.SLIME)
 	y = _para(y, I.get("text", ""), 18, Color(Hud.BONE, 0.85))
 	var own: Callable = shown.get("own", Callable())
+	var lv: int = Bal.WEAPONS[k].get("lv", 0) if Bal.WEAPONS.has(k) else 0
+	if lv > 0:
+		var ready: bool = _level() >= lv
+		y = _para(y, "Armi a distanza %d%s" % [lv, "" if ready else ": non sai ancora usarla"], 18, Hud.SLIME if ready else Hud.RED)
 	if Bal.WEAPONS.has(k):
 		var am: String = Bal.WEAPONS[k].ammo
 		y = _icons(y, "Spara", [[am, Bal.info(am).name + ("  %d" % own.call(am) if own.is_valid() else ""), Hud.BONE]])
@@ -190,6 +194,11 @@ static func _makes(k: String) -> Array:
 	if more > 0: out.append(["", "e altre %d cose" % more if more > 1 else "e un'altra cosa", Hud.DIM])
 	if dark > 0: out.append(["", "%d schemi da trovare" % dark if dark > 1 else "uno schema da trovare", Hud.DIM])
 	return out
+
+## Livello di Armi a distanza di chi guarda.
+static func _level() -> int:
+	if Camp._here == null or not is_instance_valid(Camp._here.main) or not Camp._here.main.hero.exists(): return Bal.NOBODY
+	return Camp._here.main.hero.level("fuoco")
 
 ## I numeri di armi, rune e scudi: [[nome, valore]]
 static func numbers(k: String) -> Array:

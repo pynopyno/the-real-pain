@@ -40,7 +40,7 @@ func _ready():
 	p.bag.remove("arrow", 99); await shoot(0.4); ok("senza frecce niente", p.pull == 0.0)
 	# balestra
 	p.bag.remove("bow"); p.add_item("crossbow", 1); p.add_item("arrow", 10); await hold_rune("crossbow"); await tap("use"); await w(5.0); ok("si carica", p.mags.crossbow == 1 and p.count("arrow") == 9, [p.mags, p.count("arrow")]); if foto: await pic("ar_balestra")
-	Z = await dummies([o + f * 6]); await aim(Z[0].pos + Vector3.UP * 1.0); await tap("use"); await w(0.5); ok("dardo a segno, piu' forte", Z[0].hp < 900.0 - 100, Z[0].hp); if foto: await pic("ar_ricarica")
+	Z = await dummies([o + f * 6]); await aim(Z[0].pos + Vector3.UP * 1.0); p.bot = {"x": 1, "grab": true}; await w(2.4); await aim(Z[0].pos + Vector3.UP * 1.0); await tap("use"); p.bot = {"x": 1}; await w(0.5); ok("dardo a segno, piu' forte", Z[0].hp < 900.0 - 100, Z[0].hp); if foto: await pic("ar_ricarica")
 	await w(2.6); ok("si ricarica da sola", p.mags.crossbow == 1, p.mags)
 	p.sack = Bag.new(10); await tap("use"); await w(0.2); ok("con la borsa in mano no", p.mags.crossbow == 1); p.sack = null
 	# due mani: ascia
@@ -64,7 +64,7 @@ func _ready():
 	var a0 = p.hero.v("melee_dmg"); p.add_item("m_weight", 1); p.add_item("m_scope", 1); await w(0.1)
 	for k in ["m_weight", "m_scope"]: ok("va al suo posto " + k, p.gear.worn(k) or p.gear.place(k) in ["blade1", "gun1"], p.gear.on.keys())
 	for k in ["m_weight", "m_scope"]: if not p.gear.worn(k): for x in p.bag.st.duplicate(): if x.k == k: p.equip(p.gear.place(k), k, -1.0); p.bag.remove(k)
-	await w(0.1); ok("il contrappeso fa piu' male", is_equal_approx(p.hero.v("melee_dmg"), a0 + 0.25), [a0, p.hero.v("melee_dmg"), p.gear.on.keys()]); ok("la lente stringe la mira", p.hero.v("aim") >= 0.25)
+	await w(0.1); ok("il contrappeso fa piu' male", is_equal_approx(p.hero.v("melee_dmg"), a0 + 0.16), [a0, p.hero.v("melee_dmg"), p.gear.on.keys()]); ok("la lente stringe la mira", p.hero.v("aim") >= 0.15)
 	if foto: g.hud.ui.toggle(); g.hud.ui.tab = 4; for k in ["m_glyph", "m_barrel", "arrow", "bow"]: p.add_item(k, 1)
 	if foto: await w(0.4); await pic("ar_zaino"); g.hud.ui.close()
 	# magia nemica

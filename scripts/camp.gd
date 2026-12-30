@@ -11,7 +11,7 @@ const PRICE := {
 	"metal": 8, "cloth": 7, "wood": 7, "rubber": 9, "parts": 11, "powder": 9, "exotic": 90, "fiber": 3, "bullets": 1, "shells": 3, "foamcan": 60,
 	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "moss": 6, "pot": 60, "pan": 45, "bowl": 5, "vial": 6, "l_piss": 14, "l_blood": 16, "l_oil": 18, "l_sap": 22,
 	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "machete": 60, "pickaxe": 55, "club": 40, "blade": 45,
-	"pistol": 160, "shotgun": 260, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
+	"pistol": 90, "pistol2": 230, "pistol3": 520, "shotgun": 140, "shotgun2": 330, "shotgun3": 700, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
 	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160, "key": 30,
 	"staff": 150, "r_fire": 160, "r_slide": 200, "r_light": 150, "r_heal": 220, "r_feather": 180, "r_bark": 200,
@@ -21,7 +21,7 @@ const PRICE := {
 }
 const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["arrow", 8], ["flask", 1], ["vial", 2], ["bowl", 2], ["pan", 1], ["pot", 1]]
 const OFFERS := 5
-const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "machete", "pickaxe", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
+const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "shotgun2", "pistol2", "foam", "foamcan", "serum", "hook", "pick", "machete", "pickaxe", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
 	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "lute", "odd_relic", "bow", "crossbow", "axe", "maul", "spear", "veil", "m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
 const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "moss", "l_piss", "l_blood", "l_oil", "l_sap", "clothes"]
@@ -155,14 +155,38 @@ func pack(i: int) -> String:
 	main.save()
 	return ""
 
-## Indossa dal deposito. Cio' che c'era torna nel deposito.
-func dress(i: int) -> String:
+## Cio' che si puo' indossare, in un posto o in tutti (""): [da dove, indice della pila, oggetto, quanti, usi], come junk().
+func wardrobe(slot := "") -> Array:
+	var out := []
+	for i in P().stash.size():
+		var s: Array = P().stash[i]
+		if _fits_on(slot, s[0]): out.append(["", i, s[0], int(s[1]), float(s[2])])
+	for w: String in ["bag", "sack"]:
+		var b := bag(w)
+		if b == null: continue
+		for i in b.st.size():
+			if _fits_on(slot, b.st[i].k): out.append([w, i, b.st[i].k, b.st[i].n, b.st[i].d])
+	return out
+
+func _fits_on(slot: String, k: String) -> bool:
+	return Bal.info(k).has("wear") and (slot == "" or Gear.takes(slot, k))
+
+## Indossa dal deposito, o dallo zaino (w). Cio' che c'era torna nel deposito. slot: il posto scelto, se no il primo adatto.
+func dress(i: int, w := "", slot := "") -> String:
 	if not main.hero.exists(): return "Prima crea un esploratore."
-	var s: Array = P().stash[i]
+	var b: Bag = bag(w) if w != "" else null
+	var s: Array = [b.st[i].k, b.st[i].n, b.st[i].d] if b else P().stash[i]
 	var g: Gear = main.hero.gear()
 	var to := g.place(s[0])
 	if to == "": return "Ne porta già uno uguale."
-	P().stash.remove_at(i)
+	if slot != "" and Gear.takes(slot, s[0]): to = slot
+	if b:
+		if s[0] == "charm" and b.charm_stuck(): return "Prima svuota le caselle dei ninnoli."
+		b.st[i].n -= 1
+		if b.st[i].n <= 0: b.st.remove_at(i)
+		main.hero.d[w] = b.data()
+	elif int(s[1]) > 1: s[1] = int(s[1]) - 1
+	else: P().stash.remove_at(i)
 	if g.on.has(to): put(g.on[to].k, 1, g.on[to].d, true)
 	g.on[to] = {"k": s[0], "d": float(s[2])}
 	_worn(g)
@@ -446,3 +470,38 @@ func next_day() -> void:
 	P().sold = []
 	P().taken = []
 	main.save()
+
+## Cio' che si puo' smontare: [da dove ("" = deposito, "bag", "sack"), indice della pila, oggetto, quanti, usi].
+func junk() -> Array:
+	var out := []
+	for i in P().stash.size():
+		var s: Array = P().stash[i]
+		if Bal.SCRAP.has(s[0]): out.append(["", i, s[0], int(s[1]), float(s[2])])
+	for w: String in ["bag", "sack"]:
+		var b := bag(w)
+		if b == null: continue
+		for i in b.st.size():
+			if Bal.SCRAP.has(b.st[i].k): out.append([w, i, b.st[i].k, b.st[i].n, b.st[i].d])
+	return out
+
+## Smonta n pezzi di una pila, come il tasto X nello zaino. I materiali vanno nel deposito, anche se e' pieno. Restituisce cosa ha dato.
+func scrap(w: String, i: int, n: int) -> String:
+	var b: Bag = bag(w) if w != "" else null
+	var k: String = b.st[i].k if b else P().stash[i][0]
+	n = mini(n, b.st[i].n if b else int(P().stash[i][1]))
+	if n <= 0 or not Bal.SCRAP.has(k): return ""
+	if b:
+		if k == "charm" and b.charm_stuck(): return "Prima svuota le caselle dei ninnoli."
+		b.st[i].n -= n
+		if b.st[i].n <= 0: b.st.remove_at(i)
+		main.hero.d[w] = b.data()
+	else:
+		P().stash[i][1] = int(P().stash[i][1]) - n
+		if P().stash[i][1] <= 0: P().stash.remove_at(i)
+	var got := {}
+	for q in Bal.SCRAP[k]:
+		got[q] = Bal.SCRAP[k][q] * n
+		put(q, got[q], -1.0, true)
+	if main.hero.exists(): main.hero.gain("crafting", 1.5 * n)
+	main.save()
+	return "Ricavi: %s." % Bal.list(got)

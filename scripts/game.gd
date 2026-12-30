@@ -668,6 +668,7 @@ func heap_loot(i: int) -> Dictionary:
 	if g.randf() < 0.15: out["bowl"] = 1
 	if g.randf() < Bal.RARE:
 		var k: String = ["oldpack", "foamcan", "L1", "L3", "exotic", "serum", "pick", "hook", "pistol", "shells", "r_light", "r_feather"][g.randi() % 12]
+		if k == "pistol": k = Bal.better(k, g.randf(), gen.level, 0.5)
 		out[k] = {"exotic": 2, "shells": 8}.get(k, 1)
 	return out
 

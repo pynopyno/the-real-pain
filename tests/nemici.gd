@@ -114,7 +114,7 @@ func _ready():
 					E._spawn(N); var s = N.sp[-1]; s.size = size; s.hov = 0.32*Bal.SPIDER_SIZES[size].scale; s.hp = Bal.SPIDER_SIZES[size].hp; s.pos = N.pos; for k in 8: E.crawl(s, Vector3(0.1,1,0), 0.05)
 					for o in N.sp.duplicate(): if o != s: E.sims.erase(o.id); N.sp.erase(o)
 					for id in E._vis.keys(): E._vis[id].n.queue_free(); E._vis.erase(id)
-					p._select(Bal.HAND_ITEMS.find(gn)); p.mags = {"pistol": 8, "shotgun": 5}; p.bag.put("bullets", 99); p.bag.put("shells", 99); var shots = 0; var t = 0.0
+					p._select(Bal.HAND_ITEMS.find(gn)); p.focus = 1.0; p.mags = {"pistol": 7, "shotgun": 3}; p.bag.put("bullets", 99); p.bag.put("shells", 99); var shots = 0; var t = 0.0
 					while E.sims.has(s.id) and t < 15:
 						E._broadcast(); await get_tree().process_frame; t += 1.0/60
 						if not E._vis.has(s.id): continue
@@ -122,8 +122,9 @@ func _ready():
 						var v = (at - p.cam.global_position).normalized(); p.yaw = atan2(-v.x,-v.z); p.pitch = asin(clampf(v.y,-1,1))
 						if t > 0.6 and p._gun_t <= 0 and p.mags[gn] > 0 and p.reloading <= 0:
 							var m0 = p.mags[gn]; await tap("use"); if p.mags[gn] < m0: shots += 1
+					if E.sims.has(s.id) and s.hp >= Bal.SPIDER_SIZES[size].hp: print("      mai colpito: muro a ", G.march(p.cam.global_position, (s.pos - p.cam.global_position).normalized(), 40.0), " ragno a ", s.pos.distance_to(p.cam.global_position))
 					print("    ragno %d %s %s: %d colpi%s" % [size, "testa" if head else "corpo", gn, shots, "" if not E.sims.has(s.id) else "  VIVO %.0f" % s.hp])
-		p.mags.pistol = 0; p.bag.put("bullets", 5); p._select(0); await tap("reload"); await w(1.6); p.set_physics_process(true); ok("ricarica", p.mags.pistol == 5 and p.count("bullets") == 0, p.mags)
+		p.mags.pistol = 0; p.bag.put("bullets", 5); p._select(0); await tap("reload"); await w(6.5); p.set_physics_process(true); ok("ricarica", p.mags.pistol == 5 and p.count("bullets") == 0, p.mags)
 	if part == "esplo":
 		var R = E.raiders; print("  gruppi %d, esploratori %d" % [R.groups.size(), R.men.size()]); var done = 0; var stats = {"spari": 0, "a_segno": 0, "danno": 0.0}; var moods = {}
 		Net.foe_hit.connect(func(k, d, f): if k == "bullet": stats.a_segno += 1; stats.danno += d)
@@ -245,7 +246,7 @@ func _ready():
 		# arma pronta in parete, su scala e appesi alla corda
 		await put(G.start_pos + Vector3.UP*0.3); p.set_physics_process(false); p.bag.put("pistol", 1); p.bag.put("shotgun", 1)
 		for m in [Player.M.CLIMB, Player.M.LADDER]:
-			p.mode = m; p._select(Bal.HAND_ITEMS.find("shotgun")); p._gun_t = 0.0; p.reloading = 0.0; p.mags.pistol = 5; p._gun(0.01, true); ok("spara con una mano, modo %d" % m, p.gun() == "pistol" and p.mags.pistol == 4, p.gun())
+			p.mode = m; p._select(Bal.HAND_ITEMS.find("shotgun")); p._gun_t = 0.0; p.reloading = 0.0; p.mags.pistol = 5; p._gun(0.01, false); p._gun_t = 0.0; p._gun(0.01, true); ok("spara con una mano, modo %d" % m, p.gun() == "pistol" and p.mags.pistol == 4, p.gun())
 		p.mode = Player.M.WALK; p.set_physics_process(true)
 	if part in ["", "torcia"]:
 		await put(G.start_pos + Vector3.UP*0.3); print("    percorso %.0f m, batteria %.0f s" % [G.length_of(G.path), p.torch_max]); p.torch_fuel = p.torch_max; await tap("light"); ok("si accende", p.torch_on and p._torch.visible)

@@ -16,7 +16,7 @@ func _ready():
 		if t > far: far = t; p.yaw = k * TAU / 16
 	p.bot = {"fwd": true}; await w(0.6); var passo = p.spread(W); if foto: await dev.shot("m_passo")
 	p.bot = {"fwd": true, "sprint": true}; await w(0.6); var corsa = p.spread(W); p.bot = {"x": 1}; await w(1.2); var dopo = p.spread(W)
-	ok("il mirino si apre muovendosi", fermo < 0.008 and passo > fermo * 2.5 and corsa > passo * 1.2, "fermo %.4f passo %.4f corsa %.4f" % [fermo, passo, corsa]); ok("fermandosi si richiude", dopo < fermo * 1.3, dopo)
+	ok("il mirino si apre muovendosi", fermo > 0.1 and passo > fermo * 1.08 and corsa > passo * 1.05, "fermo %.4f passo %.4f corsa %.4f" % [fermo, passo, corsa]); ok("fermandosi si richiude", dopo < fermo * 1.3, dopo)
 	# rinculo: la vista sale e torna quasi dov'era
 	for a in ["pistol", "shotgun"]:
 		p._select(Bal.HAND_ITEMS.find(a)); p.mags[a] = 5; await w(1.2); p.pitch = 0.0; await w(0.1); var r0 = p.cam.rotation.x; var pk = [0.0]; var cb = func(): pk[0] = maxf(pk[0], p.cam.rotation.x - r0)

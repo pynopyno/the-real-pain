@@ -800,7 +800,7 @@ func _center(S: Vector2, p: Player) -> void:
 			var rr := 5.0 + tan(p.spread(Bal.WEAPONS[g])) / tan(deg_to_rad(p.cam.fov * 0.5)) * S.y * 0.5
 			for i in 4:
 				var d := Vector2.RIGHT.rotated(i * PI / 2)
-				_c.draw_line(c + d * rr, c + d * (rr + 7), Color(BONE, 0.75), 2)
+				_c.draw_line(c + d * rr, c + d * (rr + 7), Color(BONE if p.can_shoot(g) else RED, 0.45 + 0.4 * p.focus), 2.0 + p.focus)
 			if p.pull > 0.0:      # arco: il cerchio si chiude quando e' teso del tutto
 				_c.draw_arc(c, 20.0, -PI / 2, -PI / 2 + TAU * p.pull, 32, YEL if p.pull >= 1.0 else Color(BONE, 0.7), 3.0)
 			if p.reloading > 0.0:

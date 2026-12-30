@@ -16,7 +16,7 @@ const STEPS := [
 const MAX_PACK := 5
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
-const HANGS := ["pistol", "shotgun", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
+const HANGS := ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
 static var pockets := 0            ## tasche in piu', dalle migliorie di chi gioca su questo PC: tre caselle ciascuna, sopra le altre
 
 var kind := 1
@@ -227,19 +227,29 @@ func value() -> int:
 func sort() -> bool:
 	return fill(st)
 
+## Prova tre ordini: i piu' grandi, i piu' lunghi, i piu' alti per primi. Le cose uguali restano vicine.
 func fill(list: Array) -> bool:
 	var old := st
-	var l := list.duplicate()
-	l.sort_custom(func(a, b):
-		var x := size_of(a.k, false); var y := size_of(b.k, false)
-		var u := x.x * x.y * 100 + maxi(x.x, x.y) + (9999 if a.k == "charm" else 0); var v := y.x * y.y * 100 + maxi(y.x, y.y) + (9999 if b.k == "charm" else 0)
-		return u > v if u != v else a.k < b.k)
-	st = []
-	for s in l:
-		if add(s.k, s.n, s.get("d", -1)) > 0:
-			st = old
-			return false
-	return true
+	for way in 3:
+		var l := list.duplicate()
+		l.sort_custom(func(a, b):
+			var u := _bulk(a.k, way)
+			var v := _bulk(b.k, way)
+			return u > v if u != v else a.k < b.k)
+		st = []
+		var ok := true
+		for s in l:
+			if add(s.k, s.n, s.get("d", -1)) > 0:
+				ok = false
+				break
+		if ok: return true
+	st = old
+	return false
+
+static func _bulk(k: String, way: int) -> int:
+	if k == "charm": return 99999
+	var z := size_of(k, false)
+	return [z.x * z.y * 100 + maxi(z.x, z.y), maxi(z.x, z.y) * 100 + z.x * z.y, z.y * 100 + z.x][way]
 
 func data() -> Array:
 	var out := [kind]

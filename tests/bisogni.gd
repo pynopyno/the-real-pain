@@ -15,8 +15,8 @@ func _ready():
 	p = g.player; p.bot = {"x": 1}; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
 	await w(0.5); ok("si parte sazi, con la borraccia piena", p.hunger > 99 and p.thirst > 99 and p.sips() == 4 and absf(p.temp) < 1, p.sips()); ok("niente a terra", Net.objs.is_empty())
 	# fame e sete: tempi e conseguenze
-	p.set_physics_process(false); p.water = Vector4.ZERO; p.mode = 0; pass_time(600)
-	ok("dieci minuti: fame 76, sete 64", absf(p.hunger - 76) < 1.5 and absf(p.thirst - 64) < 1.5, [p.hunger, p.thirst]); ok("al bivacco non fa freddo", p.temp >= -1.0, p.temp)
+	p.set_physics_process(false); p.water = Vector4.ZERO; p.mode = 0; pass_time(150)
+	ok("due minuti e mezzo: fame 76, sete 64", absf(p.hunger - 76) < 1.5 and absf(p.thirst - 64) < 1.5, [p.hunger, p.thirst]); ok("al bivacco non fa freddo", p.temp >= -1.0, p.temp)
 	var s0 = p.max_stamina(); p.hunger = 0; ok("a digiuno meno stamina", absf(s0 - p.max_stamina() - 25) < 0.1); p.hp = 60; pass_time(600); ok("da sola la fame non uccide", p.hp == Bal.NEED_FLOOR and p.alive, p.hp); p.hp = 100; p.hunger = 90; p.thirst = 90
 	# clima
 	var seen = []; for i in 3: seen.append(g.climate(Vector3(0, -g.gen.depth * (i + 0.3) / 3.0, 0)))

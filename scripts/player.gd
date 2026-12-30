@@ -103,7 +103,7 @@ var sitting := false
 var _rest_id := 0
 var _rested := {}
 
-var mags := {"pistol": 8, "shotgun": 5, "foam": 8, "crossbow": 0}   # colpi in canna
+var mags := {"pistol": 7, "pistol2": 12, "pistol3": 15, "shotgun": 3, "shotgun2": 5, "shotgun3": 7, "foam": 8, "crossbow": 0}   # colpi in canna
 var _gun_t := 0.0
 var pull := 0.0                ## arco teso, da 0 a 1
 var _pull_off := false         ## rinunciato: si ricomincia ripremendo
@@ -121,6 +121,9 @@ var target := {}
 var shake := 0.0
 var _safe := 0.0              ## secondi senza danni, appena rianimato
 var aim_open := 0.0            ## quanto e' largo il mirino: movimento
+var aiming := false            ## destro tenuto con un'arma da fuoco o la balestra: si mira
+var focus := 0.0               ## quanto si e' stretta la mira, da 0 a 1. Ogni colpo la azzera
+var zoom := 0.0
 var _bloom := 0.0              ## e colpi appena sparati
 var _rc := Vector2.ZERO        ## rinculo: alzata e scarto della vista, torna a zero da solo
 var _rc_to := Vector2.ZERO
@@ -143,7 +146,7 @@ func _ready() -> void:
 	col.position.y = 0.875
 	add_child(col)
 	cam = Camera3D.new()
-	cam.fov = 78
+	cam.fov = FOV
 	cam.near = 0.05
 	cam.far = 260
 	cam.position.y = _eye
@@ -614,6 +617,7 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard
 
 # ----------------------------------------------------------------- parata
 
+const FOV := 78.0
 var guarding := false
 var guard_fx := 0.0        ## lampo della parata perfetta, da 1 a 0
 var riposte := 0.0         ## secondi in cui il prossimo colpo fa piu' male
@@ -632,6 +636,7 @@ func shield() -> String:
 ## Con cosa si para: scudo, arma da mischia, o niente.
 func guard_with() -> String:
 	var k := shield()
+	if k == "" and gun() != "" and Bal.WEAPONS[gun()].has("hip"): return ""      # con un'arma da tiro in pugno il destro mira; con lo scudo fa tutt'e due
 	return k if k != "" else ("weapon" if Bal.MELEE.has(item()) and count(item()) > 0 else "")
 
 func _can_guard() -> bool:
@@ -683,7 +688,7 @@ func _draw(iv: Vector2, dt: float) -> void:
 	if on and held and not drawn:
 		if not _armed() or two():      # in parete serve un'arma da una mano
 			_draw_from = hand
-			_select(Bal.HAND_ITEMS.find("pistol" if count("pistol") > 0 else melee()))
+			_select(Bal.HAND_ITEMS.find(sidearm()))
 		if _armed():
 			drawn = true
 			Sfx.at("rope", chest(), -16.0, 1.5)
@@ -785,8 +790,9 @@ func look(rel: Vector2) -> void:
 	if wheel_open():
 		_point(rel)
 		return
-	yaw = wrapf(yaw - rel.x * 0.0022 * game.sens, -PI, PI)
-	pitch = clampf(pitch - rel.y * 0.0022 * game.sens, -1.5, 1.5)
+	var k: float = 0.0022 * game.sens * cam.fov / FOV      # mirando, la mano e' piu' fine quanto lo zoom
+	yaw = wrapf(yaw - rel.x * k, -PI, PI)
+	pitch = clampf(pitch - rel.y * k, -1.5, 1.5)
 
 # ----------------------------------------------------------------- principale
 
@@ -875,6 +881,8 @@ func _process(dt: float) -> void:
 	cam.position += _lag
 	if mode == M.CLIMB:
 		cam.position += wall_n * (0.12 + 0.16 * lean()) + Vector3.DOWN * 0.05 * lean()
+	zoom = move_toward(zoom, float(aiming), dt * 6.0)
+	cam.fov = FOV - Bal.AIM_ZOOM * smoothstep(0.0, 1.0, zoom)
 	_rc = _rc.lerp(_rc_to, 1.0 - exp(-dt * 38.0))
 	_rc_to = _rc_to.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	cam.rotation = Vector3(clampf(pitch + _rc.x, -1.55, 1.55), yaw + _rc.y, (sin(_climb_step * PI) * 0.022 + 0.05 * lean() * sin(float(_lip.get("t", 0.0)) * 7.0) if mode == M.CLIMB else -sin(_step * PI) * 0.005 * _gait) * Bal.HEAD_BOB)
@@ -1094,6 +1102,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		if crouched:
 			sp = Bal.CROUCH
 		elif guarding: sp *= Bal.GUARD_SPEED
+		elif aiming: sp *= Bal.AIM_SPEED
 		elif pull > 0.0: sp *= Bal.PULL_SPEED
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
@@ -1140,8 +1149,8 @@ func _walk(iv: Vector2, dt: float) -> void:
 			if _jumped:
 				if velocity.y > 0.0: k = Bal.JUMP_CUT if (bot.is_empty() or bot.has("jump")) and not key("jump") else 1.0
 				elif velocity.y > -5.0: k = Bal.JUMP_FALL
-			velocity.y -= Bal.GRAVITY * k * dt
-			velocity.y = maxf(velocity.y, -45.0 if feather <= 0.0 else minf(-Bal.FEATHER_FALL, velocity.y + 30.0 * dt))      # frena, non inchioda
+			if feather > 0.0 and velocity.y < 0.0: k *= Bal.FEATHER_FALL
+			velocity.y = maxf(velocity.y - Bal.GRAVITY * k * dt, -45.0)
 	if ground and velocity.y <= 0.1: _jumped = false
 	var press := tapped("jump")
 	_jump_buf = Bal.JUMP_BUFFER if press else _jump_buf - dt
@@ -2340,12 +2349,22 @@ func gun() -> String:
 	var it := item()
 	return it if Bal.WEAPONS.has(it) and count(it) > 0 else ""
 
+## Ho il livello di Armi a distanza che quest'arma chiede.
+func can_shoot(g: String) -> bool:
+	return (hero.level("fuoco") if hero.exists() else Bal.NOBODY) >= int(Bal.WEAPONS[g].get("lv", 0))
+
+## La miglior arma da usare con una mano sola: una pistola che so usare, se no la lama.
+func sidearm() -> String:
+	for k: String in ["pistol3", "pistol2", "pistol"]:
+		if count(k) > 0 and can_shoot(k): return k
+	return melee()
+
 func _gun(dt: float, use: bool) -> void:
 	_gun_t -= dt
 	_steady(dt)
 	# con una mano occupata a reggersi, la pompa lascia il posto alla pistola
-	if item() == "shotgun" and (mode in [M.CLIMB, M.LADDER] or sack) and count("pistol") > 0:
-		_select(Bal.HAND_ITEMS.find("pistol"))
+	if Bal.kin(item()) == "shotgun" and (mode in [M.CLIMB, M.LADDER] or sack) and Bal.WEAPONS.has(sidearm()):
+		_select(Bal.HAND_ITEMS.find(sidearm()))
 	var g := gun()
 	if g == "": return
 	var W: Dictionary = Bal.WEAPONS[g]
@@ -2355,14 +2374,20 @@ func _gun(dt: float, use: bool) -> void:
 			if sack: game.hud.say("Due mani: [H] posa la borsa", g, true)
 			else:
 				if _draw_from < 0: _draw_from = hand
-				_select(Bal.HAND_ITEMS.find("pistol" if count("pistol") > 0 else melee()))
+				_select(Bal.HAND_ITEMS.find(sidearm()))
 				_draw_t = 0.8
 				if gun() == "": _blow()
 		return
 	if W.has("pull"):
 		_bow(dt, W, use)
 		return
-	var one := g == "shotgun"        # la pompa si ricarica una cartuccia alla volta
+	if not can_shoot(g):      # in mano si', ma non si spara e non si carica
+		reloading = 0.0
+		if use or tapped("reload"):
+			game.hud.say("Serve Armi a distanza %d" % W.lv, g, true)
+			Sfx.play("empty", -8.0)
+		return
+	var one := Bal.kin(g) == "shotgun"        # la pompa si ricarica una cartuccia alla volta
 	if reloading > 0.0:
 		reloading -= dt
 		if reloading <= 0.0:
@@ -2381,8 +2406,8 @@ func _gun(dt: float, use: bool) -> void:
 			_reload(g)
 		return
 	if reloading > 0.0 and not one: return
-	if g == "shotgun" and sack:
-		game.hud.say("Due mani: [H] posa la borsa", "shotgun", true)
+	if Bal.kin(g) == "shotgun" and sack:
+		game.hud.say("Due mani: [H] posa la borsa", g, true)
 		return
 	if g == "foam" and not _foam(): return
 	reloading = 0.0
@@ -2436,6 +2461,7 @@ func _shoot_arrow(W: Dictionary, g: String, k: float) -> void:
 	_vm.recoil(0.7 if g == "crossbow" else 0.35, false)
 	_rc_to += Vector2(W.kick * kick(), randf_range(-0.3, 0.3) * W.kick)
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
+	focus = 0.0
 	_draw_t = 0.8
 
 ## Un grumo di schiuma: vola ad arco e si indurisce dove tocca.
@@ -2493,13 +2519,31 @@ static func falloff(W: Dictionary, d: float) -> float:
 ## Mezza apertura del cono dei colpi adesso, in radianti. Il mirino disegna proprio questa.
 func spread(W: Dictionary) -> float:
 	if W.spread <= 0.0: return 0.0
-	var wild := Bal.AIM_GREEN * pow(1.0 - hero.grade("fuoco"), 2.0) if hero.exists() else 0.0      # la mano inesperta trema anche da fermi
-	return ((W.spread + W.loose * minf(aim_open + _bloom, Bal.AIM_MAX)) * hero.skill("spread") + wild) * (1.0 - hero.v("aim"))
+	var g := hero.grade("fuoco") if hero.exists() else 0.5
+	var open := minf(aim_open + _bloom, Bal.AIM_MAX)
+	var green := pow(1.0 - g, 2.0) if hero.exists() else 0.0      # la mano inesperta trema anche da fermi
+	var tight: float = (W.spread + W.loose * open) * hero.skill("spread")
+	if not W.has("hip"): return (tight + Bal.AIM_GREEN * green) * (1.0 - hero.v("aim"))
+	# senza mirare si spara nel mucchio; il destro tenuto stringe fino alla rosa vera dell'arma
+	var wide: float = W.hip * lerpf(Bal.AIM_HAND.x, Bal.AIM_HAND.y, g) + W.loose * open
+	tight += Bal.AIM_REST * green
+	return lerpf(maxf(wide, tight), tight, smoothstep(0.0, 1.0, focus)) * (1.0 - hero.v("aim"))
+
+## Secondi per stringere del tutto la mira.
+func aim_time() -> float:
+	return lerpf(Bal.AIM_TIME.x, Bal.AIM_TIME.y, hero.grade("fuoco") if hero.exists() else 0.5)
+
+func _can_aim() -> bool:
+	var g := gun()
+	return held and g != "" and Bal.WEAPONS[g].has("hip") and can_shoot(g) and reloading <= 0.0 and hammer.is_empty() and hold.what == "" and not wheel_open() and mode != M.MANTLE and (mode != M.CLIMB or drawn) and not (two() and _one_free())
 
 func kick() -> float:
 	return (1.0 - hero.v("recoil")) * hero.skill("kick")
 
 func _steady(dt: float) -> void:
+	aiming = _can_aim()
+	focus = minf(1.0, focus + dt / aim_time()) if aiming else maxf(0.0, focus - dt * 5.0)
+	if aiming: sitting = false
 	var to := 0.0
 	if mode == M.WALK and is_on_floor() and not hang():
 		to = clampf(Vector2(velocity.x, velocity.z).length() / Bal.WALK, 0.0, 2.0) * (Bal.AIM_CROUCH if crouched else 1.0)
@@ -2534,18 +2578,19 @@ func _fire(W: Dictionary, g: String) -> void:
 		if f.head: hits[k].head = true
 	for k in hits:
 		hits[k].dmg *= power("gun_dmg")
-		learn("fuoco", minf(hits[k].dmg, 90.0) * Bal.XP_HIT)
+		learn("fuoco", minf(hits[k].dmg * W.xp, 90.0) * Bal.XP_HIT)
 		Net.strike(hits[k].kind, hits[k].id, hits[k].dmg, o)
 		hit_t = 0.18
 		hit_head = hits[k].head
 		felt.append([hits[k].kind, hits[k].id, hits[k].pos, -b.z, clampf(hits[k].dmg / 45.0, 0.4, 1.4)])
 	Net.send_effect("shot", [o + (-b.z * 0.7 + b.x * 0.16 - b.y * 0.14), ends, g, Net.me(), blood, felt])
-	_vm.recoil(1.0 if g == "pistol" else 1.6)
+	_vm.recoil(1.2 if Bal.kin(g) == "pistol" else 1.9)
 	var up: float = W.kick * randf_range(0.85, 1.15) * kick()
 	pitch = clampf(pitch + up * Bal.RECOIL_KEEP, -1.5, 1.5)
 	_rc_to += Vector2(up * (1.0 - Bal.RECOIL_KEEP), randf_range(-0.35, 0.35) * W.kick * maxf(1.0, hero.skill("kick")))
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
-	shake = maxf(shake, 0.3 if g == "pistol" else 0.55)
+	focus = 0.0
+	shake = maxf(shake, 0.35 if Bal.kin(g) == "pistol" else 0.65)
 
 ## La migliore arma da mischia che ho, o le mani.
 func melee() -> String:

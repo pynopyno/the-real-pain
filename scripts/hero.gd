@@ -17,7 +17,7 @@ const ATTR := {
 	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.06, "carry": 0.06, "block": 0.5}],
 	"agilita": ["Agilità", "Passo, scalata, danno a distanza", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.04}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
-	"destrezza": ["Destrezza", "Velocità d'attacco, critici, estrazione, ricarica e tiro con l'arco, cadute, lanci", {"draw": 0.06, "atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
+	"destrezza": ["Destrezza", "Velocità d'attacco, critici, estrazione, ricarica e tiro con l'arco, cadute, lanci", {"draw": 0.06, "atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.01, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Mana, forza delle rune. Canti più forti. Studi meglio i reperti, impari più in fretta, sprechi meno", {"song": 0.03, "mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
 	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo, resistenza alla magia, canti più forti", {"song": 0.03, "mres": 0.04, "mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
 	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, effetti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
@@ -85,18 +85,18 @@ const PERKS := {
 	"vitale": ["melee", 1, "Punti vitali", "+10% probabilità di critico in mischia e a distanza", {"crit": 0.10}],
 	"slancio": ["melee", 1, "Slancio", "Ogni colpo a segno ridà 4 di stamina", {"hit_sta": 4.0}],
 	"sete": ["melee", 2, "Sete di sangue", "Ogni colpo a segno in mischia ridà 2 di vita", {"hit_hp": 2.0}],
-	"carnefice": ["melee", 2, "Carnefice", "+30% danno in mischia", {"melee_dmg": 0.30}],
+	"carnefice": ["melee", 2, "Carnefice", "+20% danno in mischia", {"melee_dmg": 0.20}],
 	"canna": ["fuoco", 0, "Canna pulita", "+10% danno a distanza", {"gun_dmg": 0.10}],
 	"mano": ["fuoco", 0, "Mano lesta", "+25% velocità di ricarica", {"reload": 0.25}],
-	"freddo": ["fuoco", 0, "Sangue freddo", "Mira più stretta del 25%", {"aim": 0.25}],
+	"freddo": ["fuoco", 0, "Sangue freddo", "Mira più stretta del 15%", {"aim": 0.15}],
 	"testa": ["fuoco", 1, "Alla testa", "+35% danno alla testa", {"head": 0.35}],
-	"spalla": ["fuoco", 1, "Spalla ferma", "Rinculo ridotto del 40%", {"recoil": 0.40}],
-	"falco": ["fuoco", 2, "Occhio di falco", "+25% danno a distanza e +10% critici", {"gun_dmg": 0.25, "crit": 0.10}],
-	"vena": ["rune", 0, "Vena profonda", "+25 al mana massimo", {"mana": 25.0}],
-	"respiro": ["rune", 0, "Respiro lento", "Il mana ritorna il 35% più in fretta", {"mana_regen": 0.35}],
-	"segno": ["rune", 0, "Segno sicuro", "+12% forza delle rune", {"spell_dmg": 0.12}],
-	"eco": ["rune", 1, "Eco", "Una runa su sei non consuma mana", {"free": 0.17}],
-	"radici": ["rune", 1, "Radici", "Lumi, piume e scorze durano il 40% in più", {"last": 0.40}],
+	"spalla": ["fuoco", 1, "Spalla ferma", "Rinculo ridotto del 25%", {"recoil": 0.25}],
+	"falco": ["fuoco", 2, "Occhio di falco", "+16% danno a distanza e +6% critici", {"gun_dmg": 0.16, "crit": 0.06}],
+	"vena": ["rune", 0, "Vena profonda", "+15 al mana massimo", {"mana": 15.0}],
+	"respiro": ["rune", 0, "Respiro lento", "Il mana ritorna il 20% più in fretta", {"mana_regen": 0.20}],
+	"segno": ["rune", 0, "Segno sicuro", "+8% forza delle rune", {"spell_dmg": 0.08}],
+	"eco": ["rune", 1, "Eco", "Una runa su dieci non consuma mana", {"free": 0.10}],
+	"radici": ["rune", 1, "Radici", "Lumi, piume e scorze durano il 25% in più", {"last": 0.25}],
 	"fonte": ["rune", 2, "Fonte", "Il mana ritorna sempre, anche mentre lanci", {"flow": 1.0}],
 	"bende": ["medicina", 0, "Bende strette", "+20% alle cure ricevute", {"heal": 0.20}],
 	"mani": ["medicina", 0, "Mani ferme", "Curi te stesso il 40% più in fretta", {"heal_speed": 0.40}],
@@ -107,7 +107,7 @@ const PERKS := {
 	"occhio": ["foraging", 0, "Occhio attento", "+10% di trovare materiale in più", {"luck": 0.10}],
 	"bivacco": ["foraging", 0, "Bivaccatore", "Riposi al doppio della velocità e recuperi vita", {"rest": 1.0, "rest_hp": 1.2}],
 	"passo": ["foraging", 0, "Passo leggero", "+4% velocità a piedi", {"speed": 0.04}],
-	"gatto": ["foraging", 1, "Come un gatto", "-30% danni da caduta", {"fall": 0.30}],
+	"gatto": ["foraging", 1, "Come un gatto", "-10% danni da caduta", {"fall": 0.10}],
 	"ragno": ["foraging", 1, "Dita di ragno", "+10% velocità di scalata", {"climb_speed": 0.10}],
 	"fiuto": ["foraging", 2, "Fiuto", "+30% di trovare materiale in più", {"luck": 0.30}],
 	"braccia": ["mining", 0, "Braccia forti", "+15% peso trasportabile", {"carry": 0.15}],
@@ -120,7 +120,7 @@ const PERKS := {
 	"piatto": ["cucina", 0, "Piatto caldo", "Mangiare ridà altri 15 di vita", {"food_hp": 15.0}],
 	"dispensa": ["cucina", 0, "Dispensa", "Il pasto fa effetto per un minuto in più", {"food_time": 60.0}],
 	"spezie": ["cucina", 1, "Spezie", "A stomaco pieno: +8% velocità a piedi e in parete", {"food_speed": 0.08}],
-	"banchetto": ["cucina", 2, "Banchetto", "A stomaco pieno: +25% danni", {"food_dmg": 0.25}],
+	"banchetto": ["cucina", 2, "Banchetto", "A stomaco pieno: +15% danni", {"food_dmg": 0.15}],
 	"densa": ["alchimia", 0, "Melma densa", "Lanciare melma ne consuma il 30% in meno", {"slime": 0.30}],
 	"coltura": ["alchimia", 0, "Coltura viva", "La borsa di melma si riempie al doppio della velocità", {"slime_regen": 1.0}],
 	"calma": ["alchimia", 0, "Calmante", "La paura cresce il 30% più piano", {"fear": 0.30}],
@@ -135,7 +135,7 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "clot": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "mres": 0.75, "guard": 0.8, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
+const CAPS := {"climb_cost": 0.45, "tough": 0.4, "fall": 0.2, "aim": 0.4, "recoil": 0.6, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "clot": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.4, "mres": 0.6, "guard": 0.65, "climb_speed": 0.4, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
 
 var d := {}
 var _v := {}

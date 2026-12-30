@@ -38,7 +38,7 @@ func _physics_process(dt: float) -> void:
 	_acc += dt
 	if _acc < 0.05: return
 	var tg := enemies._targets()
-	for t in tg: armed = armed or Net.states[t[0]][5] in ["pistol", "shotgun"]
+	for t in tg: armed = armed or Bal.FOE_GUNS.has(Bal.kin(Net.states[t[0]][5]))
 	_hope()
 	_track(tg)
 	for b in list: _step(b, _acc, tg)
@@ -250,7 +250,7 @@ func _fight(b: Dictionary, dt: float) -> void:
 	var d := v.length()
 	if b.mode != CLIMB: b.yaw = lerp_angle(b.yaw, atan2(-v.x, -v.z), minf(1.0, dt * 10.0))
 	b.pitch = lerpf(b.pitch, atan2(v.y, Vector2(v.x, v.z).length()), minf(1.0, dt * 10.0))
-	var W: Dictionary = Bal.WEAPONS[b.wpn]
+	var W: Dictionary = Bal.FOE_GUNS[b.wpn]
 	if not armed:
 		if b.gun > 0.0 or d > Bal.HAMMER_REACH + 0.3: return
 		b.gun = randf_range(0.8, 1.2)

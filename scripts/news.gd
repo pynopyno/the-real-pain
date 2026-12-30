@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.43", "notes": [
+		["+", "Tre pistole e tre pompe a livelli. Tieni il destro per mirare."],
+		["-", "Armi, rune e bonus più deboli: cadere fa male anche con la piuma."],
+		["-", "Fame e sete quattro volte più veloci. Zaino: tasto Riordina."],
+		["+", "Al campo ti vesti e smonti. Ragni meno letali, nube più lenta."],
+	]},
 	{"v": "0.42", "notes": [
 		["+", "Al fuoco cucini ciò che vuoi, in pentola o padella."],
 		["-", "Le pozioni vogliono un liquido: riempi le ampolle alle pozze."],

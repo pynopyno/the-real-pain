@@ -35,7 +35,7 @@ func _ready():
 	p._interact(); await w(0.3); ok("senza ampolla niente", L.left(i) == Q.full and p.count(Q.k) == 0)
 	p.add_item("vial", 4); await w(0.2); p._interact(); await w(0.6); ok("un quarto nell'ampolla", L.left(i) == Q.full - 1 and p.count(Q.k) == 1 and p.count("vial") == 3, [L.left(i), p.count(Q.k), p.count("vial")])
 	if foto: await w(3.0); look(Q.pos); await w(0.4); await dev.shot("cu_pozza")
-	for j in 4: p._interact(); await w(0.3)
+	for j in 12: if L.left(i) > 0: p._interact(); await w(0.3)
 	ok("finita", L.left(i) == 0 and p.count(Q.k) == Q.full and p.count("vial") == 4 - Q.full, [L.left(i), p.count(Q.k)]); await w(0.7); ok("e sparisce", not L.nodes.has(i) and p.target.get("type", "") != "liquid", p.target)
 	if foto:
 		var shown = {}

@@ -92,7 +92,7 @@ func flinch(dir: Vector3, force: float, point:=Vector3.INF) -> void:
 	_man.hurt()
 
 ## Armi che si vedono in mano agli altri, e come si reggono.
-const LIKE := {"pistol": "pistol", "shotgun": "shotgun", "crossbow": "shotgun", "bow": "bow", "spear": "spear",
+const LIKE := {"pistol": "pistol", "pistol2": "pistol", "pistol3": "pistol", "shotgun": "shotgun", "shotgun2": "shotgun", "shotgun3": "shotgun", "crossbow": "shotgun", "bow": "bow", "spear": "spear",
 	"machete": "machete", "club": "machete", "blade": "machete", "staff": "machete", "axe": "machete", "maul": "machete", "pickaxe": "machete"}
 ## Si costruiscono quando servono.
 func _arm(k: String) -> void:

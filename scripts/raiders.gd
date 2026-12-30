@@ -317,7 +317,7 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	if m.load > 0.0:
 		m.load -= dt
 		if m.load <= 0.0: m.mag = Bal.RAIDER_MAG[m.wpn]
-	var W: Dictionary = Bal.WEAPONS.get(m.wpn, Bal.WEAPONS.pistol)
+	var W: Dictionary = Bal.FOE_GUNS.get(m.wpn, Bal.FOE_GUNS.pistol)
 	var eye: Vector3 = m.pos + Vector3.UP * 1.5
 	var dir := Vector3.ZERO
 	var sp := 0.0
@@ -557,7 +557,7 @@ func _walk(m: Dictionary, dir: Vector3, sp: float, dt: float) -> void:
 	if fo != 0: Net.hit_foam(fo, 40.0 * dt)
 
 func _bang(m: Dictionary, eye: Vector3, q: Vector3, hit: bool) -> void:
-	var W: Dictionary = Bal.WEAPONS[m.wpn]
+	var W: Dictionary = Bal.FOE_GUNS[m.wpn]
 	var ends := PackedVector3Array()
 	var d := (q - eye).normalized()
 	for i in W.pellets:
@@ -601,7 +601,7 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 		if randf() < 0.3: it[["r_fire", "r_slide", "r_heal"][randi() % 3]] = 1
 		if randf() < 0.35: it["p_mana"] = 1
 		if randf() < 0.12: it["veil"] = 1
-	if randf() < (0.3 if m.wpn == "staff" else 0.5): it[m.wpn] = 1
+	if randf() < (0.3 if m.wpn == "staff" else 0.5): it[Bal.better(m.wpn, randf(), gen.level, clampf(m.pos.y / gen.halls[-1].pos.y, 0.0, 1.0)) if Bal.FOE_GUNS.has(m.wpn) else m.wpn] = 1
 	if randf() < 0.15: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
 	if randf() < 0.12 and not m.wpn in Bal.RAIDER_ARROW: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
 	if randf() < 0.5: it["battery"] = 1

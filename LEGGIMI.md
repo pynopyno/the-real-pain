@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.42
+# The Real Pain, prototipo 0.43
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -40,7 +40,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 |---|---|
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
 | Clic destro veloce | afferra o lascia la parete. In caduta afferra appena premi: strisci fino a fermarti e perdi fino a meta' della stamina |
-| Tasto destro tenuto | a terra o appeso a un picchetto alza la guardia; in parete estrae l'arma e ti regge una mano sola |
+| Tasto destro tenuto | con pistola, pompa o balestra **mira**; con un'arma da mischia o lo scudo alza la guardia; in parete estrae l'arma e ti regge una mano sola |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
@@ -153,7 +153,8 @@ Nelle sale ci sono pozze di **urina**, **sangue**, **olio** e **linfa** luminosa
 ## Campo base
 Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esploratore muore.
 - **Deposito:** 48 pile. Clic su un oggetto per spostarlo fra zaino e deposito, clic destro per indossarlo. I tesori riportati col teletrasporto ci arrivano da soli.
-- **Banco** (nel Deposito): costruisci e cucini con i materiali depositati, senza portarteli dietro. Fuoco e acqua al campo ci sono sempre.
+- **Vestiti:** l'esploratore con tutti i posti del corpo attorno. Clic su un posto vuoto per vedere cosa ci sta fra deposito, zaino e borsa, **Indossa** per metterlo, clic su un capo per toglierlo. A destra le statistiche cambiano subito.
+- **Banco** (nel Deposito): costruisci e cucini con i materiali depositati, senza portarteli dietro. Fuoco e acqua al campo ci sono sempre. La scheda **Smonta** disfa gli oggetti del deposito, dello zaino e della borsa: accanto a ognuno vedi cosa se ne ricava, e i materiali vanno nel deposito.
 - **Mercante:** compra i tesori a prezzo pieno e la roba a un quarto. Ha sempre materiali e munizioni, piu' cinque arrivi che cambiano a ogni spedizione. Il Carisma migliora i prezzi. La dotazione che il campo ti da' gratis non la compra.
 - **Contratti:** fino a tre insieme, dalla bacheca: consegne, uccisioni, bracieri, casse, profondita'. Le uccisioni contano per tutto il gruppo. In caverna li vedi con Tab, "Contratti". Si riscuotono al campo. Una **moneta** segna ogni oggetto che un contratto o la storia ti chiede; se ce l'hai gia', la sua casella e' evidenziata.
 - **La storia:** nove compiti in fila, uno alla volta, sul debito che ti manda sottoterra.
@@ -161,7 +162,7 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 
 ## Magia
 - Ogni **runa** e' una pietra che si tiene in mano e si lancia col click. Non si consuma: consuma **mana**.
-- **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) toglie i danni da caduta per un po'. **Scorza** (36) assorbe i colpi.
+- **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) fa cadere piu' piano per un po': un volo da 9 metri fa un terzo di danno in meno, da molto in alto si muore lo stesso. **Scorza** (36) assorbe i colpi.
 - Soffio e Scorza valgono per intero **una volta al minuto per persona**, chiunque li lanci: subito dopo fanno quasi niente. Per le ferite servono anche bende, pozioni e riposo.
 - Il mana torna dopo qualche secondo senza lanciare (piu' in fretta se sei pratico di Rune), e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare prima.
 - Il **bastone runico** rinforza le rune del 20% finche' lo porti. Si costruisce con legno e materiale esotico.
@@ -169,7 +170,7 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - Lo **Sciamano** parte col bastone e la runa della brace.
 
 ## Fame, sete, freddo e cucina
-- **Fame e sete** calano piano: sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
+- **Fame e sete** calano in fretta: da pieno a vuoto in circa dieci minuti la fame, sette la sete. Porta cibo e riempi la borraccia a ogni pozza. Sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
 - **Freddo e caldo:** il ghiaccio gela, le viscere bruciano, e piu' scendi peggio e'. L'acqua bagna: raffredda per quasi un minuto. Vestiti pesanti riparano dal freddo, bandana e pantaloni da lavoro dal caldo. La costituzione aiuta con tutto.
 - **Borraccia:** ne hai una, quattro sorsi. In mano, tieni premuto per bere; con **E** guardando l'acqua bevi e la riempi. Al bivacco si riempie da sola. Senza borraccia bevi dalle mani, e a volte ti avveleni.
 - **Fuoco:** bivacco, bracieri accesi e **falo' da campo** (3 legno e 1 stoffa, dura 4 minuti). Scalda, si siede con E e la vita torna piano.
@@ -196,7 +197,7 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 
 ## Zaino e costruzione (Tab)
 Il gioco non si ferma mentre lo zaino e' aperto.
-- **Trascina** gli oggetti nelle caselle. **R** gira quello che hai preso, o riordina tutto se non hai preso niente. Fuori dal riquadro lo lasci a terra.
+- **Trascina** gli oggetti nelle caselle. **R** gira quello che hai preso. Il pulsante **Riordina** (o R a mani vuote) unisce le pile uguali e mette tutto vicino, anche nella borsa in mano. Fuori dal riquadro lo lasci a terra.
 - **Clic destro** usa o prende in mano, **X** smonta in materiali, **Maiusc+clic** sposta tra zaino e borsa.
 - A sinistra ci sono le **ricette**: in verde i materiali che hai, in rosso quelli che mancano. Clic per costruire.
 - **Materiali:** legno, gomma, parti elettriche, scarti metallici, stoffa, polvere da sparo e il raro materiale esotico. Si trovano rompendo i mucchi di rifiuti, o smontando vestiti e zaini.
@@ -249,7 +250,7 @@ Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrat
 ## Spedizione e sandbox
 - **Spedizione:** il primo livello e' corto (circa 300 m di profondita'), e ogni botola porta a un livello piu' lungo e piu' pericoloso, fino a circa 3000 m dal settimo in poi.
 - **Sandbox:** l'host sceglie la lunghezza con − e +, da 1/5 al doppio di un livello intero (circa 1500 m). Resta uguale a ogni livello.
-- La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **difficile** (14 minuti nel livello piu' corto, 40 in quello intero, 72 nel doppio), **medio** (parte dopo piu' del doppio del tempo e impiega quasi una volta e mezza) o **facile** (parte dopo quattro volte tanto, dura il doppio). **Spenta** serve per le prove: la nube non arriva mai. Vale anche in sandbox.
+- La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **facile** parte dopo **40 minuti** di gioco, qualunque sia la lunghezza; **difficile** dopo 10 minuti nel livello piu' corto, 20 in quello intero, 32 nel doppio; **medio** sta a meta' fra le due (25, 30, 36). Partita, impiega sempre lo stesso tempo a coprire tutto: 18 minuti nel piu' corto, un'ora in quello intero. **Spenta** serve per le prove: la nube non arriva mai. Vale anche in sandbox.
 
 ## Compagni bot e difficolta'
 Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
@@ -279,8 +280,19 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Zombie:** ti aspettano nelle sale, nelle case e nelle gallerie. Le orde escono dalle case o da gallerie che non hai ancora percorso, mai da dove sei appena passato. Pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
 - **Altri esploratori**, con la torcia fredda, gli occhi color petrolio, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Usano pistola, pompa, **arco**, **balestra** o bastone runico: chi ha l'arco si ferma mezzo secondo a mirare, e la freccia si puo' schivare o parare con lo scudo. Hanno colpi contati: per ricaricare e per **fasciarsi** si mettono al riparo, e un colpo in quel momento li interrompe. Se uno ti vede avvisa gli altri. Se muoiono lasciano lo zaino, con le bende che non hanno usato.
 - Zombie ed esploratori nemici trovano la strada attorno agli ostacoli e saltano giu' da sporgenze fino a 6 metri; si issano su gradoni fino a 1,7.
-- **Mira:** il mirino mostra dove finiscono davvero i colpi. Si allarga se cammini, corri, salti o spari a raffica; da fermo e accovacciato si stringe. Le armi hanno un po' di rinculo.
-- La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. A bruciapelo e' l'arma piu' forte: danno pieno entro 4 metri, oltre 15 quasi niente.
+- **Mira:** il mirino mostra dove finiscono davvero i colpi. **Senza mirare si spara quasi a caso.** Tieni premuto il tasto destro: lo schermo si avvicina un poco e il mirino si stringe, in due secondi e mezzo se non hai mai sparato, in mezzo secondo se sei un maestro. Ogni colpo lo riapre, quindi a raffica spara bene solo chi e' pratico. Il rinculo e' forte e cala con la maestria.
+- **Tre pistole e tre pompe.** Senza il livello di **Armi a distanza** richiesto l'arma si tiene in mano ma non spara. Le migliori si trovano piu' in basso, si comprano, o si costruiscono partendo da quella prima (Tab, Armi).
+
+| Arma | Livello | Colpi | Danno | Ricarica |
+|---|---|---|---|---|
+| Pistola logora | 0 | 7 | 12,5 | 5,2 s |
+| Pistola d'ordinanza | 10 | 12 | 18 | 2,8 s |
+| Pistola pesante | 22 | 15 | 27 | 1,5 s |
+| Pompa logora | 5 | 3 | 9 × 7,5 | 2 s a cartuccia |
+| Fucile a pompa | 14 | 5 | 9 × 11 | 1,1 s a cartuccia |
+| Pompa da guerra | 26 | 7 | 9 × 16 | 0,55 s a cartuccia |
+
+- La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. Danno pieno entro 4 metri, oltre 15 quasi niente.
 - Munizioni: casse, cadaveri, zaini, oppure si costruiscono.
 
 ## Modificare il gioco

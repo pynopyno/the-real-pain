@@ -6,9 +6,9 @@ func hold_rune(k): p._select(Bal.HAND_ITEMS.find(k)); p._blow_t = 0.0; await w(0
 func _ready():
 	await get_tree().process_frame; var foto = dev.a.has("foto")
 	# regole
-	var s = Hero.new(Hero.create("Prova", "sciamano")); ok("sciamano: 140 di mana", Bal.MANA + s.v("mana") == 140, s.v("mana")); ok("rune piu' forti, mana piu' svelto", s.v("spell_dmg") > 0.19 and s.v("mana_regen") > 0.2)
+	var s = Hero.new(Hero.create("Prova", "sciamano")); ok("sciamano: 130 di mana", Bal.MANA + s.v("mana") == 130, s.v("mana")); ok("rune piu' forti, mana piu' svelto", s.v("spell_dmg") > 0.19 and s.v("mana_regen") > 0.2)
 	var old = Hero.create("Prova", "medico"); old.m.erase("rune"); var o = Hero.new(old); o.gain("rune", 12.0); ok("esploratore vecchio impara le rune", o.level("rune") == 1)
-	ok("righe della scheda", s.sheet().any(func(r): return r[0] == "Mana massimo" and r[1] == "140"))
+	ok("righe della scheda", s.sheet().any(func(r): return r[0] == "Mana massimo" and r[1] == "130"))
 	for k in Bal.RUNES: ok("runa " + k, Bal.THINGS.has(k) and k in Bal.HAND_ITEMS and Magic.GLYPH.has(k) and Camp.PRICE.has(k) and Bal.THINGS[k].text.begins_with("%d mana" % int(Bal.RUNES[k].mana)))
 	if foto: main._new.job = "sciamano"; main._create(func(): pass); await w(0.5); await pic("crea")
 	main.hero = Hero.new(Hero.create("Prova", "sciamano")); main._do_host(); await w(0.2); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game
@@ -16,7 +16,7 @@ func _ready():
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6;      # gli zombie bersaglio picchiano: qui si provano le rune
 	g.hud._intro = 0.0; var E = g.enemies; var G = g.gen; var M = g.magic
 	E.director.set_physics_process(false); E.nests.clear(); E.sims.clear(); E.zones.clear(); E.zombies.men.clear(); E.raiders.groups.clear(); E.critters.all.clear(); await w(1)
-	ok("parte con bastone, runa e mana", p.count("staff") == 1 and p.count("r_fire") == 1 and p.mana == 140 and Net.objs.is_empty(), [p.mana, p.quicks, Net.objs.size()])
+	ok("parte con bastone, runa e mana", p.count("staff") == 1 and p.count("r_fire") == 1 and p.mana == 130 and Net.objs.is_empty(), [p.mana, p.quicks, Net.objs.size()])
 	p.bag.grow(4); for k in Bal.RUNES: if p.count(k) == 0: p.add_item(k, 1)
 	ok("ci stanno tutte", Bal.RUNES.keys().all(func(k): return p.count(k) == 1))
 	# brace su due zombie vicini
@@ -24,7 +24,7 @@ func _ready():
 	for x in [at, at + f.cross(Vector3.UP) * 1.1]: E.zombies._rise(G.drop(x + Vector3.UP), 0.0)
 	for z in E.zombies.men.values(): z.stun = 1e6; z.hp = 500.0
 	await w(1); var Z = E.zombies.men.values(); await hold_rune("r_fire"); await aim(Z[0].pos + Vector3.UP * 1.1); if foto: await pic("brace")
-	await tap("use"); ok("lancia e consuma 10", p.mana <= 130.0 and p.mana > 129 and M.bolts.size() == 1, p.mana); ok("la runa resta", p.count("r_fire") == 1); await w(0.12); if foto: await pic("volo")
+	await tap("use"); ok("lancia e consuma 10", p.mana <= 120.0 and p.mana > 119 and M.bolts.size() == 1, p.mana); ok("la runa resta", p.count("r_fire") == 1); await w(0.12); if foto: await pic("volo")
 	await w(0.8); ok("brucia il primo e scotta il secondo", Z[0].hp < 470 and Z[1].hp < 485 and Z[0].hp < Z[1].hp and M.bolts.is_empty(), [Z[0].hp, Z[1].hp])
 	var m0 = p.mana; await w(2); ok("il mana aspetta", p.mana == m0); await w(5); ok("poi risale", p.mana > m0 + 3, p.mana - m0)
 	# da vicinissimo la runa parte lo stesso
@@ -44,16 +44,18 @@ func _ready():
 	for b in M.orbs: b.t = 0.05
 	await w(0.3); ok("poi si spengono", M.orbs.is_empty())
 	# soffio, scorza, piuma
-	await hold_rune("r_heal"); p.mana = 125; p.hp = 40; await tap("use"); await w(0.2); ok("cura", p.hp > 66 and p.mana < 82, p.hp); if foto: await pic("soffio")
-	await hold_rune("r_bark"); p.mana = 125; await tap("use"); await w(0.2); var wd = p.ward; ok("scorza", wd > 30, wd); p._safe = 0; p.hp = 90; p.struck(20, p.chest() + f, 0, false, "prova"); ok("assorbe", p.hp == 90 and p.ward < wd and p.ward > 0, [p.hp, p.ward]); if foto: await pic("scorza")
+	await hold_rune("r_heal"); p.mana = 125; p.hp = 40; await tap("use"); await w(0.2); ok("cura", p.hp > 57 and p.mana < 82, p.hp); if foto: await pic("soffio")
+	await hold_rune("r_bark"); p.mana = 125; await tap("use"); await w(0.2); var wd = p.ward; ok("scorza", wd > 18, wd); p._safe = 0; p.hp = 90; p.struck(20, p.chest() + f, 0, false, "prova"); ok("assorbe", p.hp == 90 and p.ward < wd and p.ward > 0, [p.hp, p.ward]); if foto: await pic("scorza")
 	p.ward_t = 0.0; await w(0.1); ok("e scade", p.ward == 0.0)
 	await hold_rune("r_feather"); var hall = G.halls[1]; var up = hall.pos
+	var fell = []
 	for t in 2:
-		p.set_physics_process(true); p.hp = 100; p.feather = 0; p.mana = 125; p.untie(); p.mode = 0; p.global_position = p.global_position
-		var a = G.drop(G.start_pos + Vector3.UP); var roof = G.march(a + Vector3.UP, Vector3.UP, 30.0); p.global_position = a + Vector3.UP * (minf(roof if roof > 0 else 30.0, 30.0) - 1.5); p.velocity = Vector3.DOWN * 9; p._air_speed = 9
+		p.set_physics_process(true); p.hp = p.max_hp(); p.feather = 0; p.mana = 125; p.untie(); p.mode = 0; p.global_position = p.global_position
+		var a = G.drop(G.start_pos + Vector3.UP); var roof = G.march(a + Vector3.UP, Vector3.UP, 30.0); p.global_position = a + Vector3.UP * (minf(roof if roof > 0 else 11.0, 11.0) - 1.5); p.velocity = Vector3.ZERO; p._air_speed = 0
 		if t == 1: p._blow_t = 0; p.feather = 14.0
 		await w(3.5); print("  caduta da ", snappedf(p.global_position.y - a.y, 0.1), " vita ", p.hp)
-		ok("senza piuma ci si fa male" if t == 0 else "con la piuma no", p.hp < 95 if t == 0 else p.hp >= 99, p.hp); p.alive = true
+		fell.append(p.max_hp() - p.hp); p.alive = true
+	ok("con la piuma ci si fa meno male, ma ci si fa male", fell[0] > 15 and fell[1] > 3 and fell[1] < fell[0] * 0.8, fell)
 	p.feather = 0; p._blow_t = 0; p.mana = 125; await tap("use"); await w(0.1); ok("la piuma si lancia", p.feather > 13, p.feather)
 	# ventaglio di B
 	p._select(0); p._rune = "r_heal"; p.bot["rune"] = true; await tap("rune"); p.bot.erase("rune"); await w(0.2); ok("tocco: l'ultima runa", p.item() == "r_heal", p.item())

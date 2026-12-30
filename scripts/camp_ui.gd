@@ -5,11 +5,12 @@ extends RefCounted
 var m: Node
 var c: Camp
 var msg := ""
-var tab := 0            ## banco: 0 attrezzi, 1 vestiti, 2 cucina
+var tab := 0            ## banco: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia, 4 armi, 5 smonta
+var pick := ""         ## posto del corpo scelto nella schermata Vestiti, "" = tutti
 var _info: Label
 var _at := {}           ## dove era arrivato lo scorrimento di ogni elenco
 
-const PAGES := [["Deposito", "stash"], ["Mercante", "shop"], ["Contratti", "jobs"], ["Officina", "work"]]
+const PAGES := [["Deposito", "stash"], ["Vestiti", "wear"], ["Mercante", "shop"], ["Contratti", "jobs"], ["Officina", "work"]]
 const DIMMED := Color(Hud.BONE, 0.6)
 
 ## Casella con disegno e quantita'.
@@ -25,6 +26,23 @@ class Tile extends Button:
 			if Camp.asked(k): Hud.quest(self, Rect2(Vector2.ZERO, size))
 			if n > 1: draw_string(get_theme_font("font"), Vector2(0, size.y - 7), str(n), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 19, Hud.BONE))
 
+## Posto del corpo: cio' che si porta, o il suo nome se e' vuoto.
+class Spot extends Button:
+	var k := ""
+	var slot := ""
+	var left := 0.0
+	var on := false
+	func _init() -> void:
+		custom_minimum_size = Vector2(74, 74)
+		draw.connect(func() -> void:
+			if on: draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), Hud.YEL, false, 2.0)
+			if k != "":
+				Hud.draw_icon(self, k, size * 0.5 - Vector2(0, 3), Bal.info(k).get("col", Hud.BONE), 1.0)
+				if left > 0.0: draw_rect(Rect2(8, size.y - 9, (size.x - 16) * clampf(left, 0.0, 1.0), 3), Hud.YEL)
+				return
+			var nm: String = {"handl": "mano sx", "handr": "mano dx", "belt1": "cintura", "belt2": "marsupio", "gun": "arma", "blade": "lama"}.get(slot, {"gun": "canna", "blade": "lama", "acc": "ninnolo"}.get(Gear.SLOTS[slot][0], Gear.SLOTS[slot][1].to_lower()))
+			draw_string(get_theme_font("font", "Label"), Vector2(0, size.y * 0.5 + 5), nm, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(Hud.BONE, 0.45)))
+
 func _init(main: Node) -> void:
 	m = main
 	c = m.camp
@@ -36,6 +54,7 @@ func open(k: String) -> void:
 func _go(k: String) -> void:
 	match k:
 		"stash": stash()
+		"wear": wear()
 		"shop": shop()
 		"jobs": jobs()
 		"work": m._workshop()
@@ -45,7 +64,7 @@ func _go(k: String) -> void:
 func nav(p: Node, here := "") -> void:
 	for x in PAGES:
 		var n := c.ready_n() if x[1] == "jobs" else 0
-		var b: Button = m._btn(p, x[0] + (" (%d)" % n if n > 0 else ""), open.bind(x[1]), 170)
+		var b: Button = m._btn(p, x[0] + (" (%d)" % n if n > 0 else ""), open.bind(x[1]), 146)
 		b.disabled = x[1] == here
 		if n > 0: b.add_theme_color_override("font_color", Hud.SLIME)
 
@@ -147,9 +166,10 @@ func stash() -> void:
 	m._lab(b2, "Resta qui anche se l'esploratore muore.", 18, DIMMED)
 	var d: VBoxContainer = m._col(h, 430)
 	m._lab(d, "Banco", 30, Hud.BONE, true)
-	var tr: HBoxContainer = m._row(d, 6)
-	for i in 4: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia"][i], func(): tab = i; _do(func(): return "", "stash"), 103).disabled = tab == i
-	var r := _list(d, "banco%d" % tab, 430, 484)
+	var tr := _grid(d, 3)
+	for i in 6: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia", "Armi", "Smonta"][i], func(): tab = i; _do(func(): return "", "stash"), 139).disabled = tab == i
+	var r := _list(d, "banco%d" % tab, 430, 430)
+	if tab == 5: _junk(r)
 	if tab == 2: m._btn(r, "Accendi il fuoco e cucina", fire, 424)
 	for i in Bal.RECIPES.size():
 		var R := c.recipe(i)
@@ -163,8 +183,107 @@ func stash() -> void:
 		bt.disabled = not c.can_make(i)
 		_wrap(m._lab(r, need, 17, DIMMED if c.can_make(i) else Hud.DIM), 420)
 		Tip.on(bt, func(): return {"k": R.out, "n": R.get("n", 1), "need": R.need, "own": c.count})
-	m._lab(d, "Usa solo ciò che sta nel deposito.", 18, DIMMED)
+	m._lab(d, "Usa solo ciò che sta nel deposito." if tab < 5 else "I materiali vanno nel deposito.", 18, DIMMED)
 	_foot(v)
+
+## Smontare: ogni pila del deposito, dello zaino e della borsa, con cio' che se ne ricava.
+func _junk(p: Node) -> void:
+	var l := c.junk()
+	if l.is_empty(): _wrap(m._lab(p, "Niente da smontare, né nel deposito né nello zaino.", 20, DIMMED), 420)
+	for j: Array in l:
+		var r: HBoxContainer = m._row(p, 6)
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		_tile(r, j[2], j[3], j[4], ["[Clic] smontane uno"], func(): _do(c.scrap.bind(j[0], j[1], 1), "stash"))
+		var x: VBoxContainer = m._col(r, 166)
+		x.add_theme_constant_override("separation", 2)
+		var nm: Label = m._lab(x, Bal.info(j[2]).name, 18)
+		nm.custom_minimum_size.x = 166
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var y := Control.new()      # i materiali, con la loro icona
+		y.custom_minimum_size = Vector2(166, 34)
+		y.draw.connect(func():
+			var at := 14.0
+			for q: String in Bal.SCRAP[j[2]]:
+				Hud.draw_icon(y, q, Vector2(at, 17), Bal.info(q).get("col", Hud.BONE), 0.5)
+				y.draw_string(y.get_theme_font("font", "Label"), Vector2(at + 15, 24), "×%d" % Bal.SCRAP[j[2]][q], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Hud.SLIME)
+				at += 54.0)
+		x.add_child(y)
+		if j[0] != "": m._lab(x, "nello zaino" if j[0] == "bag" else "nella borsa", 15, DIMMED)
+		m._btn(r, "Smonta", func(): _do(c.scrap.bind(j[0], j[1], 1), "stash"), 92)
+		if j[3] > 1: m._btn(r, "Tutti", func(): _do(c.scrap.bind(j[0], j[1], j[3]), "stash"), 68)
+
+# ------------------------------------------------------------------- vestiti
+
+## Colonne di posti attorno alla figura.
+const SEATS := [["acc1", "acc2", "acc3", "gun1", "gun2"], ["head", "handl", "belt1", "legs"], ["body", "handr", "belt2", "feet"], ["acc4", "acc5", "acc6", "blade1", "blade2"]]
+
+func wear() -> void:
+	var v: VBoxContainer = m._page("Vestiti")
+	_head(v, "Vestiti", "wear")
+	if not m.hero.exists():
+		_wrap(m._lab(v, "Prima serve un esploratore da vestire.", 22, DIMMED), 700)
+		m._btn(v, "Crea un esploratore", func(): m._create(func(): m._new_ready(); wear()), 400)
+		_foot(v)
+		return
+	var h: HBoxContainer = m._row(v, 30)
+	var a: VBoxContainer = m._col(h, 560)
+	m._lab(a, m.hero.d.name, 30, Hud.BONE, true)
+	var f: HBoxContainer = m._row(a, 6)
+	for i in SEATS.size():
+		if i == 2: m._figure(f, Hero.RACES.keys().find(m.hero.d.race))
+		var q: VBoxContainer = m._col(f, 74)
+		q.add_theme_constant_override("separation", 8)
+		q.alignment = BoxContainer.ALIGNMENT_CENTER
+		for s: String in SEATS[i]: _spot(q, s)
+	_wrap(m._lab(a, "Clic su un posto vuoto: vedi solo ciò che ci sta. Clic su un capo: lo togli, e va nel deposito.", 18, DIMMED), 550)
+	var b: VBoxContainer = m._col(h, 420)
+	m._lab(b, "Da indossare" if pick == "" else Gear.SLOTS[pick][1], 30, Hud.BONE, true)
+	var l := _list(b, "armadio", 420, 480)
+	var w := c.wardrobe(pick)
+	if w.is_empty(): _wrap(m._lab(l, "Niente per questo posto, né nel deposito né nello zaino.", 20, DIMMED), 410)
+	for j: Array in w:
+		var r: HBoxContainer = m._row(l, 8)
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		var put_on := func(): _do(c.dress.bind(j[1], j[0], pick), "wear")
+		_tile(r, j[2], j[3], j[4], ["[Clic] indossa"], put_on)
+		var x: VBoxContainer = m._col(r, 226)
+		x.add_theme_constant_override("separation", 0)
+		m._lab(x, Bal.info(j[2]).name + ("" if j[0] == "" else "  (zaino)" if j[0] == "bag" else "  (borsa)"), 19)
+		_wrap(m._lab(x, Gear.tell(j[2]), 16, Hud.SLIME), 226)
+		m._btn(r, "Indossa", put_on, 96)
+	if pick != "": m._btn(b, "Mostra tutto", func(): pick = ""; _do(func(): return "", "wear"), 420)
+	var d: VBoxContainer = m._col(h, 330)
+	m._lab(d, "Statistiche", 30, Hud.BONE, true)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 20)
+	g.add_theme_constant_override("v_separation", 2)
+	d.add_child(g)
+	var rows: Array = m.hero.sheet()
+	for i: int in [0, 1, 18, 2, 3, 4, 19, 5, 6, 7, 8, 9, 11, 12, 14, 15, 17, 21]:
+		m._lab(g, rows[i][0], 18, Color(Hud.BONE, 0.75)).custom_minimum_size.x = 220
+		var t: Label = m._lab(g, rows[i][1], 18)
+		t.custom_minimum_size.x = 80
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_foot(v)
+
+func _spot(p: Node, s: String) -> void:
+	var on: Dictionary = m.hero.gear().on
+	var t := Spot.new()
+	t.slot = s
+	t.on = pick == s
+	if on.has(s):
+		t.k = on[s].k
+		t.left = float(on[s].d) / float(Bal.info(t.k).uses) if Bal.info(t.k).has("uses") else 0.0
+		Tip.on(t, func(): return {"k": t.k, "d": on[s].d, "own": _own, "acts": ["[Clic] toglilo", "[Clic destro] cosa ci sta"]})
+	else: Tip.on(t, func(): return {"title": Gear.SLOTS[s][1], "text": BagUi.SPOT[Gear.SLOTS[s][0]], "acts": ["[Clic] cosa ci sta"]})
+	var only := func(): pick = "" if pick == s else s; _do(func(): return "", "wear")
+	t.pressed.connect(func() -> void:
+		if on.has(s): _do(c.undress.bind(s), "wear")
+		else: only.call())
+	t.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: only.call())
+	p.add_child(t)
 
 # ------------------------------------------------------------------ mercante
 

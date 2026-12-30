@@ -29,6 +29,23 @@ func _ready():
 	# banco
 	P.stash = []; ok("senza materiali non si fa", not c.can_make(rec("boots"))); c.put("cloth", 8); c.put("rubber", 5); c.put("root", 2); c.make(rec("boots")); ok("stivali", c.count("boots") == 1 and c.count("cloth") == 6 and c.count("rubber") == 2)
 	c.put("vial", 1); c.put("meat", 1); c.make(rec("p_vigor")); ok("pozione: l'acqua al campo c'e'", c.count("p_vigor") >= 1 and c.count("root") == 0 and c.count("vial") == 0); c.make(rec("pack")); ok("zaino", c.count("oldpack") == 1 and c.count("cloth") == 0); ok("gli schemi servono anche qui", not c.can_make(rec("hook")))
+	# smontare dal banco: deposito, zaino, borsa
+	for k in Bal.SCRAP: if Camp.PRICE.has(k): var mt = 0; for q in Bal.SCRAP[k]: mt += c.worth(q, Bal.SCRAP[k][q]); if mt > c.cost(k): ok("compra, smonta e rivendi " + k, false, [mt, c.cost(k)])
+	P.stash = []; var bg = main.hero.d.get("bag"); c.put("shotgun2", 1); c.put("coat", 3); var bb = Bag.new(2); bb.add("club", 1); bb.add("metal", 1); main.hero.d.bag = bb.data(); main.hero.d.sack = [10, ["oldpack", 1, 0, 0, false, -1]]
+	ok("si vede tutto cio' che si smonta", c.junk().map(func(j): return [j[0], j[2]]).all(func(j): return j in [["", "shotgun2"], ["", "coat"], ["bag", "club"], ["sack", "oldpack"]]) and c.junk().size() >= 4, c.junk())
+	c.scrap("", P.stash.find_custom(func(s): return s[0] == "shotgun2"), 1); ok("dal deposito", c.count("shotgun2") == 0 and c.count("metal") == 5 and c.count("parts") == 1 and c.count("wood") == 1)
+	var ic = P.stash.find_custom(func(s): return s[0] == "coat"); var nc = c.count("coat"); c.scrap("", ic, int(P.stash[ic][1])); ok("tutta la pila", c.count("coat") < nc and c.count("cloth") == 4 * (nc - c.count("coat")))
+	c.scrap("bag", c.bag().st.find_custom(func(s): return s.k == "club"), 1); c.scrap("sack", 0, 1); ok("da zaino e borsa", c.bag().count("club") == 0 and c.bag().count("metal") == 1 and c.count("wood") == 2 and c.bag("sack").st.is_empty())
+	ok("il metallo non si smonta", c.scrap("", P.stash.find_custom(func(s): return s[0] == "metal"), 1) == "" and c.count("metal") == 5); main.hero.d.erase("sack"); if bg != null: main.hero.d.bag = bg
+	else: main.hero.d.erase("bag")
+	P.stash = []
+	# vestirsi
+	var g0 = main.hero.d.gear.duplicate(true); var bg2 = main.hero.d.get("bag"); c.put("glove", 1); c.put("glove", 1); c.put("coat", 1); var b3 = Bag.new(1); b3.add("helmet", 1); main.hero.d.bag = b3.data()
+	ok("l'armadio pesca da deposito e zaino", c.wardrobe("head").map(func(j): return [j[0], j[2]]) == [["bag", "helmet"]] and c.wardrobe("handr").all(func(j): return j[2] == "glove") and c.wardrobe().size() >= 3, c.wardrobe())
+	ok("dallo zaino in testa", c.dress(c.wardrobe("head")[0][1], "bag", "head") == "" and main.hero.d.gear.head.k == "helmet" and c.bag().count("helmet") == 0); c.dress(c.wardrobe("handr")[0][1], "", "handr"); ok("nel posto scelto", main.hero.d.gear.has("handr") and not main.hero.d.gear.has("handl") and c.count("glove") == 1)
+	c.undress("head"); ok("tolto, va nel deposito", c.count("helmet") == 1 and not main.hero.d.gear.has("head")); main.hero.d.gear = g0; if bg2 != null: main.hero.d.bag = bg2
+	else: main.hero.d.erase("bag")
+	main.hero.at_camp(); P.stash = []
 	# mercante
 	ok("senza crediti no", c.buy("metal", 3) != "" and c.count("metal") == 0); P.credits = 2000; var c0 = P.credits; c.buy("metal", 3); ok("comprato", c.count("metal") == 3 and P.credits == c0 - c.cost("metal", 3))
 	var o = c.offers(); ok("cinque arrivi diversi, stabili", o.size() == 5 and o == c.offers(), o); var oi = o.find_custom(func(k): return k != "schema"); c.buy_offer(oi); c0 = P.credits; c.buy_offer(oi); ok("uno solo di ciascuno", P.credits == c0 and c._sold() == [oi])
@@ -48,9 +65,10 @@ func _ready():
 	if dev.a.has("foto"):
 		for x in [["metal", 14], ["cloth", 9], ["coat", 1], ["tooth", 1], ["L1", 1], ["L4", 1], ["L0", 3], ["meat", 5], ["fungus", 4], ["pistol", 1], ["serum", 2], ["boots", 1], ["soup", 2], ["hook", 1]]: c.put(x[0], x[1], -1, true)
 		P.credits = 640; main._do_host(); await w(0.4); await dev.shot("ca_campo"); var U = main.camp_ui
-		U.open("stash"); await w(0.4); await dev.shot("ca_deposito"); U.tab = 2; U.open("stash"); await w(0.3); await dev.shot("ca_cucina"); U.open("shop"); await w(0.4); await dev.shot("ca_mercante"); U.open("jobs"); await w(0.4); await dev.shot("ca_contratti"); U.open("work"); await w(0.4); await dev.shot("ca_officina")
+		U.open("stash"); await w(0.4); await dev.shot("ca_deposito"); U.tab = 2; U.open("stash"); await w(0.3); await dev.shot("ca_cucina"); U.tab = 5; U.open("stash"); await w(0.3); await dev.shot("ca_smonta"); U.tab = 4; U.open("stash"); await w(0.3); await dev.shot("ca_armi"); for k in ["boots", "helmet", "glove", "ring", "m_scope", "trousers"]: c.put(k, 1, -1, true)
+		c.dress(P.stash.find_custom(func(s): return s[0] == "helmet")); U.open("wear"); await w(0.6); await dev.shot("ca_vestiti"); U.pick = "acc1"; U.open("wear"); await w(0.5); await dev.shot("ca_vestiti1"); U.pick = ""; U.open("shop"); await w(0.4); await dev.shot("ca_mercante"); U.open("jobs"); await w(0.4); await dev.shot("ca_contratti"); U.open("work"); await w(0.4); await dev.shot("ca_officina")
 	else: main._do_host(); await w(0.2)
-	for k in ["stash", "shop", "jobs", "work"]:
+	for k in ["stash", "wear", "shop", "jobs", "work"]:
 		main.camp_ui.open(k); await get_tree().process_frame; await get_tree().process_frame; var hi = main.ui.get_child(1).get_child(0).get_combined_minimum_size(); ok("sta nello schermo: " + k, hi.x <= 1420 and hi.y <= 800 and main.ui.name != "Lobby", hi)
 	# in spedizione
 	P.jobs = []; for q in [["kill", "spider", 2], ["lit", "", 1], ["cache", "", 1], ["bring", "L1", 1]]: P.jobs.append({"id": q[0], "who": "Banco dei Debiti", "text": "", "kind": q[0], "what": q[1], "n": q[2], "have": 0, "cr": 100, "gift": {}})

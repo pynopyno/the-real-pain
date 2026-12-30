@@ -174,6 +174,10 @@ func _arm() -> void:
 		if i < 2: it["pistol"] = 1
 		if it.has("pistol"): it["bullets"] = it.get("bullets", 0) + 16
 		if it.has("shotgun"): it["shells"] = it.get("shells", 0) + 8
+		for k: String in ["pistol", "shotgun"]:      # piu' giu', armi migliori
+			if not it.has(k): continue
+			it.erase(k)
+			it[Bal.better(k, g.randf(), gen.level, clampf(all[i].pos.y / gen.halls[-1].pos.y, 0.0, 1.0))] = 1
 		if it.has("bow") or it.has("crossbow"): it["arrow"] = it.get("arrow", 0) + 12
 		elif g.randf() < 0.18: it["arrow"] = g.randi_range(4, 9)
 		if g.randf() < Bal.FIND_PART: it[Bal.PARTS[g.randi() % Bal.PARTS.size()]] = 1
@@ -671,8 +675,7 @@ func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
 		# la testa conta anche se sporge appena dal corpo
 		var is_head := head >= 0.0 and (body < 0.0 or head < body + 0.3)
 		var t := head if is_head else body
-		if t >= 0.0 and t < bd:
-			bd = t
+		if t >= 0.0 and t < best.get("dist", far):      # da best, non da bd: una funzione tiene la copia di bd di quando e' nata, e vinceva l'ultimo della fila
 			best.merge({"kind": kind, "id": id, "head": is_head, "pos": o + d * t, "dist": t}, true)
 	for id in _vis:
 		var n: MeshInstance3D = _vis[id].n
@@ -1084,17 +1087,19 @@ func _update_worms(dt: float, pl: Player) -> void:
 ## Sparo visto da tutti: [bocca, arrivi, arma, chi, sangue]
 func _shot(d: Array) -> void:
 	if not Bal.WEAPONS.has(d[2]): return
+	var kin := Bal.kin(d[2])
+	var tone := 1.0 if d[2] == kin else (0.94 if d[2].ends_with("2") else 0.86)      # le migliori suonano piu' piene
 	var o: Vector3 = d[0]
 	var ends: PackedVector3Array = d[1]
 	var mine: bool = d[3] == Net.me()
-	if mine: Sfx.play(d[2], -5.0, randf_range(0.96, 1.04))
-	else: Sfx.at(d[2], o, 8.0, randf_range(0.94, 1.06), 190.0)
+	if mine: Sfx.play(kin, -5.0, randf_range(0.96, 1.04) * tone)
+	else: Sfx.at(kin, o, 8.0, randf_range(0.94, 1.06) * tone, 190.0)
 	noise(o, true)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.72, 0.38)
 	# al buio la vampata illumina tutta la sala per un istante
-	l.light_energy = 9.0 if d[2] == "shotgun" else 6.5
-	l.omni_range = 40.0 if d[2] == "shotgun" else 32.0
+	l.light_energy = 9.0 if kin == "shotgun" else 6.5
+	l.omni_range = 40.0 if kin == "shotgun" else 32.0
 	l.omni_attenuation = 0.8
 	l.shadow_enabled = mine and game.world.quality > 0
 	l.position = o

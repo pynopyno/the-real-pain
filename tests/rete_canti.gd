@@ -8,7 +8,7 @@ func _ready():
 		Net.cloud = 3; Net.start_expedition(1001, 0.2); g = main.game
 		while g.loading(): await get_tree().process_frame
 		p = g.player; quiet(); p.global_position = g.gen.start_pos + Vector3(0, 0.3, 1.5); var d0 = p.hero.v("gun_dmg")
-		ok("H sente il canto", await until(func(): return p.songs.has("s_war"), 50), p.songs); ok("H spara piu' forte", p.hero.v("gun_dmg") > d0 + 0.16, p.hero.v("gun_dmg") - d0)
+		ok("H sente il canto", await until(func(): return p.songs.has("s_war"), 50), p.songs); ok("H spara piu' forte", p.hero.v("gun_dmg") > d0 + 0.08, p.hero.v("gun_dmg") - d0)
 		p.global_position = g.gen.start_pos + Vector3(0, 60, 0); p.set_physics_process(false); p.songs = g.magic.heard(p); ok("H lontano non lo sente", p.songs.is_empty(), p.songs)
 		print("H FALLITI ", fails); await w(3); get_tree().quit(); return
 	await get_tree().create_timer(1.0).timeout; main.hero = Hero.new(Hero.create("Due", "bardo")); main._do_join("127.0.0.1")

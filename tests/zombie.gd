@@ -8,7 +8,7 @@ func _ready():
 	ok("coi piedi a terra e lontani dalla partenza", Z.men.values().all(func(z): return absf(G.sdf(z.pos)) < 0.25 and z.pos.distance_to(G.start_pos) >= Bal.ZED_SAFE), Z.men.values().filter(func(z): return absf(G.sdf(z.pos)) >= 0.25 or z.pos.distance_to(G.start_pos) < Bal.ZED_SAFE).map(func(z): return [G.sdf(z.pos), z.pos.distance_to(G.start_pos), z.has("lair"), z.has("chief")]))
 	var top = G.caches.duplicate(); top.sort_custom(func(a, b): return a.pos.y > b.pos.y); var n = {}
 	for c in G.caches: for k in Bal.FIND: n[k] = n.get(k, 0) + int(c.items.has(k))
-	ok("pistola nelle prime due casse", top[0].items.has("pistol") and top[1].items.has("pistol"), n); print("  prime casse a ", top[0].pos.y, " e ", top[1].pos.y)
+	ok("pistola nelle prime due casse", top.slice(0, 2).all(func(c): return c.items.keys().any(func(k): return Bal.kin(k) == "pistol")), n); print("  prime casse a ", top[0].pos.y, " e ", top[1].pos.y)
 	ok("si parte a mani nude", p.item() == "fist" and p.count("pistol") == 0 and p.gun() == ""); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.fill_quick()
 	E.nests.clear(); E.sims.clear(); E.zones.clear(); Z.men.clear()
 	# un posto piano e largo
