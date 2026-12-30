@@ -85,6 +85,16 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Repo `pynopyno/the-real-pain`, account personale. Non usare altre organizzazioni o repo.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
+## Bisogni e cucina (0.28, dal concept)
+- Tutto locale a ogni giocatore (`Player._needs`): `hunger`, `thirst` 100→0, `temp` -100..100, `wet`. Regole e numeri in `balance.gd` (da `FOOD` a `ROOTS`). Da soli non uccidono: la vita si ferma a `NEED_FLOOR`.
+- `Game.climate(p)` da' il freddo o il caldo del posto: bioma per `Bal.CLIMATE`, piu' forte in fondo e nei livelli dopo. L'ordine dei biomi cambia col seme: si puo' partire dal ghiaccio.
+- `Game.fire_far(p)` = distanza dal fuoco acceso piu' vicino (bivacco, `Net.lit`, `fires`). `FIRE_R` scalda, `COOK_R` cucina.
+- Falo' da campo: oggetto di rete "fire", come la lampada (sta anche in `lamps`: luce e ragni lontani), dura `FIRE_LIFE`.
+- Piatti: ricette normali con `out` in `Bal.FOOD`; `_sheet()` li mette nella scheda Cucina e `can_craft` chiede il fuoco. "water" in una ricetta sono sorsi (`sips()`, uso `d` della borraccia).
+- Pasto in corso: `digest(fx, nome, secondi)` → `Hero.eat(fx)`. Uno solo per volta. Un piatto nuovo va aggiunto a `THINGS`, `RECIPES`, `FOOD`, `HAND_ITEMS`, icona in `hud._icon`, modello in `viewmodel._foods`.
+- Funghi e radici: `digs` di tipo "shroom" e "root" (`Junk.PICK`: si raccolgono con E, non si rompono), con un RNG a parte.
+- Prove: `tests/bisogni.gd` (`--foto=1` con finestra: bi_*), `tests/rete_bisogni.gd` (due processi).
+
 ## Inventario ed equipaggiamento (0.27, disegni del concept)
 - **Regola del committente:** "riadatta tutto al concept e come torna meglio, siamo flessibili": dove concept e regole vecchie si scontrano vince il concept. Quindi i tasti 1-8 sono gli slot della cintura e non piu' armi fisse; chi torna tiene vestiti, zaino e oggetti.
 - `Bag`: colonne -2..7, righe 0..9 (-1 = miglioria tasche). `STEPS` dice cosa aggiunge ogni grandezza (1-5), `belt` e' una maschera (1 sinistra, 2 destra), `HANGS` cio' che va alla cintura. Gli angoli CHARM si aprono con un ninnolo in una casella PLUS.
@@ -107,7 +117,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26 e la 0.27 no.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no.
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.

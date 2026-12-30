@@ -224,6 +224,7 @@ func _ready() -> void:
 	part(n, cyl(0.045, 0.045, 0.1), mat(Color(0.75, 0.70, 0.62)), Vector3(-0.01, 0.055, -0.07))
 	_items["bandage"] = n
 	_extras(wood, steel)
+	_foods(wood, steel)
 	for k in ["pistol", "shotgun"]:
 		n = Node3D.new()
 		build_gun(n, k)
@@ -299,6 +300,29 @@ func _extras(wood: Material, steel: Material) -> void:
 	part(_sack, box(Vector3(0.21, 0.05, 0.12)), rag, Vector3(0, -0.10, -0.02))
 	left.add_child(_sack)
 
+## Cibi, borraccia e fascina: ciotole, spiedi e pezzi crudi nel palmo.
+func _foods(wood: Material, steel: Material) -> void:
+	var at := Vector3(-0.01, 0.05, -0.07)
+	for k: String in ["soup", "stew", "tea", "roast", "grill", "skewer", "meat", "leg", "fungus", "root", "flask", "fire"]:
+		var n := Node3D.new()
+		var m := mat(Bal.THINGS[k].get("col", Color(0.24, 0.30, 0.26)), 0.8)
+		match k:
+			"soup", "stew", "tea":
+				part(n, cyl(0.062, 0.036, 0.05), wood, at)
+				part(n, cyl(0.054, 0.054, 0.006), m, at + Vector3(0, 0.024, 0))
+			"roast", "grill", "skewer":
+				part(n, cyl(0.005, 0.005, 0.30), wood, at + Vector3(0, 0.05, -0.02), Vector3(-0.5, 0, 0))
+				for i in 3: part(n, box(Vector3(0.05, 0.045, 0.04) if k != "grill" else Vector3(0.022, 0.05, 0.022)), m, at + Vector3(0, 0.09 + i * 0.045, -0.04 - i * 0.025), Vector3(-0.5, i * 0.8, 0))
+			"flask":
+				part(n, box(Vector3(0.085, 0.12, 0.05)), m, at + Vector3(0, 0.03, 0)); part(n, cyl(0.014, 0.014, 0.03), steel, at + Vector3(0, 0.10, 0))
+			"fire":
+				for i in 4: part(n, cyl(0.016, 0.018, 0.26), wood, at + Vector3(-0.03 + i * 0.02, 0.01 + (i % 2) * 0.03, 0), Vector3(PI / 2, 0.1 * i, 0))
+			"fungus":
+				part(n, cyl(0.012, 0.016, 0.05), m, at); part(n, cyl(0.008, 0.045, 0.035), m, at + Vector3(0, 0.04, 0))
+			"leg": part(n, cyl(0.008, 0.018, 0.22), m, at, Vector3(1.2, 0.3, 0))
+			_: part(n, box(Vector3(0.075, 0.045, 0.06)), m, at, Vector3(0.1, 0.4, 0))
+		_items[k] = n
+
 ## Le mani stanno su un livello di luce proprio, cosi' la torcia non le brucia.
 func _own_layer(n: Node) -> void:
 	if n is VisualInstance3D and not n is Light3D:
@@ -307,7 +331,7 @@ func _own_layer(n: Node) -> void:
 	for c in n.get_children(): _own_layer(c)
 
 func _hold(k: String) -> void:
-	var d: Array = HOLD.get(k, HOLD[""])
+	var d: Array = HOLD.ration if Bal.FOOD.has(k) or k == "fire" else HOLD.get(k, HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
 	var h: Node3D = _fist[d[0]]
 	h.position = d[1]

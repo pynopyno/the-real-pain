@@ -56,7 +56,7 @@ static func _aimed(t: Dictionary) -> String:
 		"cache": return "c%d" % t.id
 		"drop", "bag": return "o%d" % t.id
 		"heap", "dig": return "d%d" % t.dig
-		"stone": return "d%d" % t.id
+		"stone", "herb": return "d%d" % t.id
 	return ""
 
 ## Distanza dal corpo, non dagli occhi: cio' che sta ai tuoi piedi e' vicino.

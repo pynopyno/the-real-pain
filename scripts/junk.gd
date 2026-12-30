@@ -140,12 +140,16 @@ const ALONE := {"bricks": 3, "block": 3, "cement": 3, "paint": 4, "toolbox": 2, 
 
 static var PD := {}        ## tipo -> [vertici, normali, [colori per variante]], gia' srotolati per i thread
 
+const PICK := ["stone", "shroom", "root"]      ## si raccolgono con E, non si rompono
+
 static func info(k: String) -> Array:
 	match k:
 		"heap": return ["Rifiuti", "plastic", 2, 0.9, Bal.JUNK]
 		"grass": return ["Erba alta", "leaf", 1, 0.7, {}]
 		"bush": return ["Cespuglio", "leaf", 1, 0.5, {"cloth": 5, "wood": 1}]
 		"stone": return ["Pietra", "stone", 1, 0.3, {"stone": 1}]
+		"shroom": return ["Funghi di grotta", "leaf", 1, 0.35, {"fungus": 1}]
+		"root": return ["Radici amare", "leaf", 1, 0.35, {"root": 1}]
 	return KINDS[k]
 
 static func bake() -> void:
@@ -206,10 +210,10 @@ static func loot(D: Dictionary) -> Dictionary:
 	var x := g.randf() * tot
 	for k in tab:
 		x -= tab[k]
-		if x <= 0.0: return {k: {"bullets": g.randi_range(6, 14), "shells": g.randi_range(3, 6)}.get(k, 1)}
+		if x <= 0.0: return {k: {"bullets": g.randi_range(6, 14), "shells": g.randi_range(3, 6), "fungus": g.randi_range(1, 3), "root": g.randi_range(1, 2)}.get(k, 1)}
 	return {}
 
 static func lucky(g: CaveGen, id: int, kind: String) -> bool:
-	if kind == "stone": return true
+	if kind in PICK: return true
 	if info(kind)[4].is_empty(): return false
 	return (hash([g.seed_v, g.level, id]) & 0xffff) / 65536.0 < Bal.LOOTS[Net.loot]

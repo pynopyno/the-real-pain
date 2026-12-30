@@ -902,6 +902,24 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 			var tone := sr.randf_range(0.50, 1.0)
 			var b: Basis = _upright(q[1], sr.randf() * TAU) * Basis.from_scale(Vector3(sr.randf_range(0.8, 1.3), sr.randf_range(0.55, 0.95), sr.randf_range(0.8, 1.3)) * r)
 			out.plant.append(["cob%d" % (sr.randi() % 3 + (0 if t == 0 else 3)), Color(c[i].r * tone, c[i].g * tone, c[i].b * tone), Transform3D(b, q[0]), -1])
+	# da mangiare: funghi spenti color terra e radici, pochi (RNG a parte)
+	var er := RandomNumberGenerator.new()
+	er.seed = hash([g.seed_v, g.level, k, "cibo"])
+	for kind: String in ["shroom", "root"]:
+		if er.randf() > (Bal.SHROOMS if kind == "shroom" else Bal.ROOTS) * wide: continue
+		var q := gr.flat(v[floors[er.randi() % floors.size()]], 0.15)
+		if q.is_empty() or g.statue_near(org + q[0], 0.4): continue
+		var z := _dig(out, k, kind, q[0], 0.35)
+		out.digs[z].tint = Color(0.40, 0.28, 0.18) if kind == "shroom" else LEAF[2]
+		for t in er.randi_range(3, 5):
+			var a := er.randf() * TAU
+			var w := gr.at(q[0] + Vector3(cos(a), 0, sin(a)) * er.randf_range(0.03, 0.17))
+			if w.is_empty(): continue
+			var sc := er.randf_range(0.10, 0.19)
+			if kind == "shroom": out.plant.append(["cap", Color(0.52, 0.36, 0.22).darkened(er.randf() * 0.3), Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, er.randf_range(-0.2, 0.2)) * Basis.from_scale(Vector3(sc * 0.8, sc, sc * 0.8)), w[0]), z])
+			else:
+				out.plant.append(["spike", Color(0.40, 0.33, 0.22), Transform3D(_upright(w[1], a) * Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3(sc * 0.35, sc * 0.9, sc * 0.35)), w[0]), z])
+				out.plant.append(["leaves", LEAF[2].darkened(er.randf() * 0.2), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.45, 0.22, 0.45)), w[0] + Vector3.UP * sc * 0.8), z])
 	# aiuole luminose, rare e piccole
 	if floors.size() > 20 and rng.randf() < Bal.GLADES:
 		var q := gr.at(v[pick.call()])

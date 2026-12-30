@@ -29,10 +29,12 @@ func _ready():
 		var r = Bal.RECIPES[i]; p.bag = Bag.new(1); p.sack = Bag.new(10)
 		var no = p.can_craft(i)
 		var half = true
-		for k in r.need: (p.bag if half else p.sack).add(k, r.need[k]); half = not half
+		var cup = r.need.has("water")
+		if cup: p.bag.add("flask", 1)      # i sorsi stanno nella borraccia
+		for k in r.need: if k != "water": (p.bag if half else p.sack).add(k, r.need[k]); half = not half
 		p.craft(i)
 		var good = p.bag.kind == 2 if r.out == "pack" else p.count(r.out) == r.get("n", 1)
-		ok("costruisce " + r.out, not no and good and (r.out == "pack" or p.bag.st.size() + p.sack.st.size() == 1), total(p.bag))
+		ok("costruisce " + r.out, not no and good and (r.out == "pack" or p.bag.st.size() + p.sack.st.size() == 1 + int(cup)), total(p.bag))
 	# smontare
 	for k in Bal.SCRAP:
 		p.bag = Bag.new(1); p.bag.add(k, 1); p.scrap(p.bag, p.bag.st[0]); ok("smonta " + k, total(p.bag) == Bal.SCRAP[k], total(p.bag))

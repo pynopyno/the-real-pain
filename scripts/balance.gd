@@ -323,10 +323,10 @@ const VENOM_MAX := 40.0
 const START_MELEE := "machete"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
-	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 30, "stack": 6, "text": "Tre martellate nella roccia, poi corda o cordino."},
+	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 30, "stack": 9, "text": "Tre martellate nella roccia, poi corda o cordino."},
 	"rope": {"name": "Corda 40 m", "kg": 4.0, "cost": 9, "kit": 1, "max": 5, "size": Vector2i(2, 2)},
 	"ladder": {"name": "Scala", "kg": 7.0, "cost": 12, "kit": 0, "max": 3, "size": Vector2i(1, 3)},
-	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 2, "max": 10, "stack": 3, "text": "Toglie la fatica."},
+	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 2, "max": 10, "stack": 3, "text": ""},
 	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
 	"battery": {"name": "Batteria", "kg": 0.15, "cost": 8, "kit": 0, "max": 2, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
@@ -355,19 +355,33 @@ const THINGS := {
 	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "wear": "body", "uses": 60, "text": "Assorbono gran parte dei colpi finché reggono."},
 	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
 	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.66, 0.36, 0.34), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
-	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.66, 0.30, 0.25), "text": "Tre pezzi fanno una razione."},
+	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.66, 0.30, 0.25), "text": ""},
+	# bisogni e cucina (0.28): cosa fanno da mangiati sta in FOOD
+	"flask": {"name": "Borraccia", "kg": 0.6, "uses": 4, "text": "Quattro sorsi. In mano, tieni premuto per bere; si riempie con E dove c'è acqua."},
+	"water": {"name": "Sorso d'acqua", "kg": 0.0, "col": Color(0.20, 0.50, 0.52)},
+	"fire": {"name": "Falò da campo", "kg": 1.4, "stack": 2, "text": "Posalo: scalda, cuoce, fa luce per quattro minuti."},
+	"fungus": {"name": "Fungo di grotta", "kg": 0.1, "stack": 6, "col": Color(0.70, 0.52, 0.34)},
+	"root": {"name": "Radice amara", "kg": 0.1, "stack": 6, "col": Color(0.42, 0.60, 0.44)},
+	"leg": {"name": "Zampa di ragno", "kg": 0.2, "stack": 6, "col": Color(0.52, 0.30, 0.25)},
+	"roast": {"name": "Carne arrosto", "kg": 0.4, "stack": 3, "col": Color(0.66, 0.36, 0.24)},
+	"soup": {"name": "Zuppa di funghi", "kg": 0.5, "stack": 2, "col": Color(0.70, 0.52, 0.34)},
+	"stew": {"name": "Stufato", "kg": 0.6, "stack": 2, "col": Color(0.60, 0.32, 0.20)},
+	"grill": {"name": "Zampe alla brace", "kg": 0.4, "stack": 3, "col": Color(0.60, 0.34, 0.26)},
+	"skewer": {"name": "Spiedino misto", "kg": 0.4, "stack": 3, "col": Color(0.68, 0.44, 0.26)},
+	"tea": {"name": "Infuso di radici", "kg": 0.4, "stack": 2, "col": Color(0.36, 0.62, 0.46)},
 	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.72, 0.62, 0.52), "text": "Da smontare."},
 	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
 	# da indossare: wear = posto (Gear.SLOTS), fx = effetti con i nomi di Hero, quick = slot rapidi in piu'
-	"coat": {"name": "Giacca imbottita", "kg": 2.2, "size": Vector2i(2, 2), "wear": "body", "fx": {"tough": 0.08, "hp": 10.0}},
+	"coat": {"name": "Giacca imbottita", "kg": 2.2, "size": Vector2i(2, 2), "wear": "body", "fx": {"tough": 0.08, "hp": 10.0, "cold": 0.35}},
 	"helmet": {"name": "Casco da minatore", "kg": 1.2, "size": Vector2i(2, 2), "wear": "head", "fx": {"tough": 0.06, "fall": 0.10}},
-	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10}},
+	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10, "cold": 0.15}},
+	"bandana": {"name": "Bandana bagnata", "kg": 0.1, "wear": "head", "fx": {"heat": 0.40}},
 	"gasmask": {"name": "Maschera antigas", "kg": 0.9, "size": Vector2i(2, 1), "wear": "head", "fx": {"toxic": 0.50}},
-	"glove": {"name": "Guanto da scalata", "kg": 0.2, "wear": "hand", "fx": {"climb_cost": 0.05, "climb_speed": 0.03}},
+	"glove": {"name": "Guanto da scalata", "kg": 0.2, "wear": "hand", "fx": {"climb_cost": 0.05, "climb_speed": 0.03, "cold": 0.05}},
 	"knuckle": {"name": "Guanto chiodato", "kg": 0.5, "wear": "hand", "fx": {"melee_dmg": 0.07}},
-	"trousers": {"name": "Pantaloni rinforzati", "kg": 1.2, "size": Vector2i(1, 2), "wear": "legs", "fx": {"tough": 0.05, "fall": 0.10}},
-	"cargo": {"name": "Pantaloni da lavoro", "kg": 0.8, "size": Vector2i(1, 2), "wear": "legs", "fx": {"carry": 0.15, "interact": 0.10}},
-	"boots": {"name": "Scarponi", "kg": 1.4, "size": Vector2i(2, 1), "wear": "feet", "fx": {"speed": 0.04, "fall": 0.10}},
+	"trousers": {"name": "Pantaloni rinforzati", "kg": 1.2, "size": Vector2i(1, 2), "wear": "legs", "fx": {"tough": 0.05, "fall": 0.10, "cold": 0.10}},
+	"cargo": {"name": "Pantaloni da lavoro", "kg": 0.8, "size": Vector2i(1, 2), "wear": "legs", "fx": {"carry": 0.15, "interact": 0.10, "heat": 0.10}},
+	"boots": {"name": "Scarponi", "kg": 1.4, "size": Vector2i(2, 1), "wear": "feet", "fx": {"speed": 0.04, "fall": 0.10, "cold": 0.10}},
 	"crampons": {"name": "Ramponi", "kg": 1.6, "size": Vector2i(2, 1), "wear": "feet", "fx": {"climb_cost": 0.12, "speed": -0.03}},
 	"belt0": {"name": "Cintura logora", "kg": 0.3, "wear": "belt", "quick": 1},
 	"belt": {"name": "Cintura da attrezzi", "kg": 0.7, "size": Vector2i(2, 1), "wear": "belt", "quick": 3},
@@ -386,7 +400,7 @@ const THINGS := {
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
 const RECIPES := [
 	{"out": "bandage", "need": {"cloth": 2}},
-	{"out": "ration", "need": {"meat": 3}},
+	{"out": "fire", "need": {"wood": 3, "cloth": 1}},
 	{"out": "bullets", "n": 12, "need": {"metal": 1, "powder": 1}},
 	{"out": "shells", "n": 5, "need": {"metal": 1, "powder": 1, "cloth": 1}},
 	{"out": "piton", "n": 2, "need": {"metal": 2}},
@@ -408,6 +422,7 @@ const RECIPES := [
 	{"out": "glove", "need": {"cloth": 2, "rubber": 1}},
 	{"out": "knuckle", "need": {"cloth": 1, "metal": 2}},
 	{"out": "hood", "need": {"cloth": 3}},
+	{"out": "bandana", "need": {"cloth": 2}},
 	{"out": "helmet", "need": {"metal": 4, "rubber": 1}},
 	{"out": "coat", "need": {"cloth": 7}},
 	{"out": "trousers", "need": {"cloth": 4, "rubber": 1}},
@@ -415,26 +430,67 @@ const RECIPES := [
 	{"out": "boots", "need": {"cloth": 2, "rubber": 3}},
 	{"out": "crampons", "need": {"metal": 4, "rubber": 2}},
 	{"out": "charm", "need": {"exotic": 1, "metal": 1}},
+	# cucina: serve un fuoco vicino. "water" sono sorsi della borraccia
+	{"out": "ration", "need": {"meat": 3}},
+	{"out": "roast", "need": {"meat": 2}},
+	{"out": "grill", "need": {"leg": 2}},
+	{"out": "skewer", "need": {"meat": 1, "leg": 1, "fungus": 1}},
+	{"out": "soup", "need": {"fungus": 3, "water": 1}},
+	{"out": "stew", "need": {"meat": 2, "fungus": 1, "root": 1, "water": 1}},
+	{"out": "tea", "need": {"root": 2, "water": 1}},
 ]
+## Cio' che si mangia o si beve. food, drink, warm: punti ridati; hp vita, rest fatica tolta, venom veleno preso.
+## time e fx: pasto cucinato, che per quei secondi da' gli effetti (nomi di Hero). Uno solo per volta: l'ultimo sostituisce.
+const FOOD := {
+	"ration": {"food": 45.0, "rest": 28.0, "hp": 6.0, "time": 120.0, "fx": {"stamina": 10.0}},
+	"roast": {"food": 40.0, "warm": 25.0, "rest": 15.0, "hp": 5.0, "time": 300.0, "fx": {"melee_dmg": 0.15}},
+	"grill": {"food": 30.0, "warm": 25.0, "rest": 10.0, "hp": 5.0, "time": 300.0, "fx": {"crit": 0.08, "venom": 0.30}},
+	"skewer": {"food": 40.0, "warm": 25.0, "rest": 15.0, "hp": 5.0, "time": 300.0, "fx": {"speed": 0.06, "atk_speed": 0.10}},
+	"soup": {"food": 25.0, "drink": 25.0, "warm": 50.0, "rest": 15.0, "hp": 8.0, "time": 300.0, "fx": {"climb_speed": 0.15}},
+	"stew": {"food": 65.0, "drink": 20.0, "warm": 50.0, "rest": 30.0, "hp": 20.0, "time": 300.0, "fx": {"hp": 20.0, "stamina": 15.0}},
+	"tea": {"drink": 45.0, "warm": 50.0, "rest": 10.0, "time": 300.0, "fx": {"heal": 0.30, "fear": 0.20}},
+	"flask": {"drink": 30.0},
+	"meat": {"food": 12.0, "venom": 10.0},
+	"leg": {"food": 8.0, "venom": 10.0},
+	"fungus": {"food": 8.0},
+	"root": {"food": 5.0, "drink": 6.0},
+}
+## Bisogni: fame e sete vanno da 100 (a posto) a 0, il calore da -100 (gelo) a 100 (arsura).
+const HUNGER := 2.4                ## punti al minuto
+const THIRST := 3.6
+const NEED_LOW := 35.0             ## sotto qui si comincia a sentirne il peso
+const NEED_HURT := 0.2             ## vita al secondo a zero, o gelati, o arsi...
+const NEED_FLOOR := 25.0           ## ...ma da soli non uccidono: sotto questa vita si fermano
+const CLIMATE := [0.0, -12.0, -60.0, 60.0]      ## per bioma: gallerie, roccia viva, ghiaccio, viscere
+const WET_COLD := 45.0             ## fradici si ha piu' freddo, e meno caldo
+const DRY_TIME := 45.0
+const TEMP_RATE := 0.5             ## punti al secondo verso il clima del posto
+const FIRE_WARM := 5.0             ## idem accanto a un fuoco
+const TEMP_LOW := 30.0             ## da qui il freddo e il caldo pesano
+const FIRE_R := 6.0                ## scalda fin qui
+const COOK_R := 4.5
+const FIRE_LIFE := 240.0
+const DIRTY := 0.35                ## bere a mani nude: probabilita' di avvelenarsi
+const LEG_DROP := 0.35             ## ragni che lasciano una zampa buona
+const SHROOMS := 0.14              ## funghi da mangiare e radici, probabilita' per blocco di pavimento
+const ROOTS := 0.12
 ## Vestiti e accessori: quota di cadaveri e di casse che ne hanno (in superficie, sul fondo), e quante volte e' un accessorio.
 const WEAR_FIND := {"corpse": Vector2(0.45, 0.65), "crate": Vector2(0.12, 0.22)}
 const WEAR_ACC := 0.3
-const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch"]
+const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "bandana", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch"]
 const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "charm"]
 ## Smontare: cosa si ricava.
 const SCRAP := {
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
-	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
+	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
 const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 const CRIT := 0.05                 ## probabilita' di critico di un esploratore, prima di attributi e perk
 const CRIT_MULT := 1.75
 const XP_HIT := 0.1                ## esperienza per punto di danno
-const FED_TIME := 120.0            ## una razione: secondi a stomaco pieno
-const FED_STAMINA := 10.0
 const ARMOR := 60.0                ## punti di protezione di un set nuovo
 const ARMOR_SOAK := 0.75           ## quota dei colpi che va sulle protezioni
 const SACK_CLIMB := 1.35           ## arrampicarsi con una borsa in mano costa di piu'
@@ -460,12 +516,13 @@ const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre que
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
-const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone"]
+const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
+	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
-const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam"]}
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "pistol", "shotgun", "bandage", "ration", "serum", "lamp"]
+const QUICK := ["machete", "club", "blade", "pistol", "shotgun", "bandage", "ration", "flask", "serum", "lamp"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...

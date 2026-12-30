@@ -17,11 +17,11 @@ const BOOST_MAX := 2.0         ## ...fino a +200%
 const ATTR := {
 	"forza": ["Forza", "Danno in mischia, peso trasportabile", {"melee_dmg": 0.05, "carry": 0.06}],
 	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
-	"costituzione": ["Costituzione", "Vita, stamina, resistenza ai colpi e al veleno", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06}],
+	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Impari più in fretta, sprechi meno costruendo", {"xp": 0.04, "save": 0.02}],
 	"spirito": ["Spirito", "Cure ricevute, riposo, sangue freddo", {"heal": 0.05, "rest": 0.08, "fear": 0.06}],
-	"carisma": ["Carisma", "Fortuna: carte rare e bottino", {"rare": 0.04, "luck": 0.02}],
+	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, recuperi, soccorso", {"interact": 0.06}],
 }
 ## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
@@ -39,7 +39,7 @@ const MAST := {
 const JOBS := {
 	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
 	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
-	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Parte con una lama svelta.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 3}, "perk": "bivacco", "kit": {"blade": 1}},
+	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Parte con una lama svelta.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 3}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1}},
 	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende e un siero.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1}},
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
 }
@@ -78,7 +78,7 @@ const PERKS := {
 	"colpo": ["mining", 1, "Un colpo solo", "Rompi qualunque oggetto con un colpo", {"dig": 1.0}],
 	"polmoni": ["mining", 1, "Polmoni di miniera", "+15 alla stamina massima", {"stamina": 15.0}],
 	"minatore": ["mining", 2, "Nato in miniera", "Scalare costa il 20% in meno, +10 alla vita", {"climb_cost": 0.20, "hp": 10.0}],
-	"porzioni": ["cucina", 0, "Porzioni abbondanti", "Mangiare toglie il 40% di fatica in più", {"food": 0.40}],
+	"porzioni": ["cucina", 0, "Porzioni abbondanti", "I pasti danno il 40% in più", {"food": 0.40}],
 	"piatto": ["cucina", 0, "Piatto caldo", "Mangiare ridà altri 15 di vita", {"food_hp": 15.0}],
 	"dispensa": ["cucina", 0, "Dispensa", "Il pasto fa effetto per un minuto in più", {"food_time": 60.0}],
 	"spezie": ["cucina", 1, "Spezie", "A stomaco pieno: +8% velocità a piedi e in parete", {"food_speed": 0.08}],
@@ -95,10 +95,11 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8}
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85}
 
 var d := {}
 var _v := {}
+var _b := {}                   ## effetti del pasto in corso, vedi eat()
 var _g := {}                   ## effetti di cio' che si indossa, vedi wear()
 
 func _init(data := {}) -> void:
@@ -130,17 +131,22 @@ func _sum(what: Dictionary, n: float) -> void:
 
 ## Quanto vale un effetto, 0 se non c'e'.
 func v(k: String) -> float:
-	return minf(_v.get(k, 0.0) + _g.get(k, 0.0), CAPS.get(k, INF))
+	return minf(_v.get(k, 0.0) + _g.get(k, 0.0) + _b.get(k, 0.0), CAPS.get(k, INF))
 
 ## Effetti dell'equipaggiamento addosso (Gear.fx).
 func wear(fx: Dictionary) -> void:
 	_g = fx
+
+## Effetti del pasto, {} quando finisce.
+func eat(fx: Dictionary) -> void:
+	_b = fx
 
 ## Al campo indossa cio' che ha riportato dall'ultima spedizione.
 func gear() -> Gear:
 	return Gear.new(d.get("gear", Gear.START))
 
 func at_camp() -> void:
+	_b = {}
 	wear(gear().fx())
 
 func at(k: String) -> int:

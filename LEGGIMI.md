@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.27
+# The Real Pain, prototipo 0.28
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -26,7 +26,7 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
 | G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
-| Click | spara, o usa l'oggetto in mano (razione e benda: tieni premuto) |
+| Click | spara, o usa l'oggetto in mano (cibo, borraccia e benda: tieni premuto) |
 | R, V | ricarica, colpo da mischia (taglia anche le ragnatele) |
 | E | interagisci, agganciati a corda o picchetto, siediti |
 | E (tieni 5 secondi) | rianima un compagno morto |
@@ -47,7 +47,6 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 - Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, usare la melma, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
-- Mangiare una razione da' due minuti "a stomaco pieno": piu' stamina.
 
 ## Equipaggiamento e slot rapidi (Tab)
 - **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
@@ -56,6 +55,25 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 - **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. Il bottino diventa crediti.
+
+## Fame, sete, freddo e cucina
+- **Fame e sete** calano piano: sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
+- **Freddo e caldo:** il ghiaccio gela, le viscere bruciano, e piu' scendi peggio e'. L'acqua bagna: raffredda per quasi un minuto. Vestiti pesanti riparano dal freddo, bandana e pantaloni da lavoro dal caldo. La costituzione aiuta con tutto.
+- **Borraccia:** ne hai una, quattro sorsi. In mano, tieni premuto per bere; con **E** guardando l'acqua bevi e la riempi. Al bivacco si riempie da sola. Senza borraccia bevi dalle mani, e a volte ti avveleni.
+- **Fuoco:** bivacco, bracieri accesi e **falo' da campo** (3 legno e 1 stoffa, dura 4 minuti). Scalda, si siede con E e la vita torna piano.
+- **Cucina:** vicino a un fuoco, Tab e scheda "Cucina". Un pasto per volta: l'ultimo sostituisce quello di prima.
+
+| Piatto | Servono | Vantaggio |
+|---|---|---|
+| Razione | 3 carne | +10 stamina, 2 minuti |
+| Carne arrosto | 2 carne | +15% danno in mischia, 5 minuti |
+| Zampe alla brace | 2 zampe di ragno | +8% critici, -30% veleno |
+| Spiedino misto | carne, zampa, fungo | +6% velocita', +10% velocita' d'attacco |
+| Zuppa di funghi | 3 funghi, 1 sorso | +15% velocita' di scalata |
+| Stufato | 2 carne, fungo, radice, 1 sorso | +20 vita, +15 stamina |
+| Infuso di radici | 2 radici, 1 sorso | +30% cure ricevute, -20% paura |
+
+- **Ingredienti:** funghi color terra e radici si raccolgono con E, la carne viene dalle bestie, le zampe a volte dai ragni.
 
 ## Zaino e costruzione (Tab)
 Il gioco non si ferma mentre lo zaino e' aperto.
@@ -83,7 +101,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 ## Bestiole e veleno
 - Nella caverna girano armadilli e salamandre (innocui, scappano), scorpioni e serpenti a sonagli.
 - **Scorpione e serpente avvertono** prima di colpire: se senti il sonaglio, allontanati. Se restano vicini mordono e ti **avvelenano**: la vita cala piano, la parte verde della barra è quella che perderai. Benda e siero fermano il veleno.
-- Uccidendole lasciano **carne**: tre pezzi fanno una razione.
+- Uccidendole lasciano **carne**, da cuocere al fuoco. Cruda avvelena.
 - L'asino accanto al fuoco è vostro, lasciatelo in pace.
 
 ## Rianimare

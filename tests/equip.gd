@@ -22,7 +22,7 @@ func _ready():
 	main._set_hero(Hero.create("Prova", "veterano")); main._do_host(); await w(0.2); Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
-	await w(1.0); ok("parte con la cintura e 4 slot", p.gear.worn("belt0") and p.gear.quick() == 4 and p.bag.cells.size() == 16 and p.quicks.slice(0, 4) == ["machete", "pistol", "bandage", "ration"], p.quicks); ok("niente a terra", Net.objs.is_empty())
+	await w(1.0); ok("parte con la cintura e 4 slot", p.gear.worn("belt0") and p.gear.quick() == 4 and p.bag.cells.size() == 16 and p.quicks.slice(0, 4) == ["machete", "pistol", "bandage", "ration"], p.quicks); ok("niente a terra", Net.objs.is_empty(), Net.objs.values().map(func(o): return o.data.get("items")))
 	p.bot = {"x": 1, "tap_slot2": true}; await w(0.2); ok("tasto 2: pistola", p.item() == "pistol"); p.bot = {"x": 1, "tap_slot7": true}; await w(0.2); ok("slot chiuso", p.item() == "pistol")
 	var U = g.hud.ui
 	var use = func(k): p.use_from(p.bag, only(p.bag.st, k)[0], U)

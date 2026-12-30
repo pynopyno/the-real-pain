@@ -138,16 +138,22 @@ var hero: Hero:
 	get: return game.main.hero
 
 ## A stomaco pieno, secondi rimasti.
-var fed := 0.0
+var fed := 0.0                 ## secondi che restano del pasto cucinato
+var meal := ""                 ## quale, e con che effetti
+var meal_fx := {}
+var hunger := 100.0            ## 100 sazio, 0 a digiuno
+var thirst := 100.0            ## 100 dissetato, 0 a secco
+var temp := 0.0                ## sotto zero freddo, sopra caldo
+var wet := 0.0
 
 func max_hp() -> float:
 	return 100.0 + hero.v("hp")
 
 func top_stamina() -> float:
-	return 100.0 + hero.v("stamina") + (Bal.FED_STAMINA if fed > 0.0 else 0.0)
+	return 100.0 + hero.v("stamina")
 
 func max_stamina() -> float:
-	return clampf(top_stamina() - fatigue - maxf(0.0, 60.0 - hp) * 0.35, 20.0, top_stamina())
+	return clampf(top_stamina() - fatigue - 25.0 * short(hunger) - maxf(0.0, 60.0 - hp) * 0.35, 20.0, top_stamina())
 
 func carry_limit() -> float:
 	return Bal.CARRY_LIMIT * (1.0 + hero.v("carry"))
@@ -191,6 +197,7 @@ func count(k: String) -> int:
 
 ## Quanti ne ho in tutto, borsa compresa.
 func have(k: String) -> int:
+	if k == "water": return sips()
 	return bag.count(k) + (sack.count(k) if sack else 0)
 
 ## Nello zaino, poi nella borsa; cio' che non entra finisce a terra.
@@ -215,6 +222,7 @@ func can_craft(i: int) -> bool:
 	var r := recipe(i)
 	if not game.main.knows(r.out): return false
 	if r.out == "pack" and bag.kind >= Bag.MAX_PACK: return false
+	if Bal.FOOD.has(r.out) and not can_cook(): return false
 	for k in r.need:
 		if have(k) < r.need[k]: return false
 	return true
@@ -223,11 +231,15 @@ func craft(i: int) -> void:
 	var r := recipe(i)
 	if not can_craft(i):
 		Sfx.play("empty", -10.0)
+		if Bal.FOOD.has(r.out) and not can_cook(): game.hud.say("Per cucinare serve un fuoco vicino: bivacco, falò o braciere acceso.")
 		return
 	var xp := 0.0
 	for k in r.need:
 		var n: int = r.need[k]
 		xp += n * 2.0
+		if k == "water":
+			sip(n)
+			continue
 		if n > 1 and randf() < hero.v("save"):      # un pezzo avanza
 			n -= 1
 			game.hud.say("Hai risparmiato un pezzo: %s." % Bal.info(k).name)
@@ -236,7 +248,7 @@ func craft(i: int) -> void:
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
 	if r.out == "pack": bag.grow(bag.kind + 1)
 	else: add_item(r.out, r.get("n", 1))
-	learn("cucina" if r.out == "ration" else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp * (2.5 if r.out in ["ration", "serum"] else 1.0))
+	learn("cucina" if Bal.FOOD.has(r.out) else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp * (2.5 if r.out == "serum" or Bal.FOOD.has(r.out) else 1.0))
 
 ## Smonta un pezzo della pila.
 ## Dopo ogni cambio di vestiti: effetti, caselle della cintura, e cio' che non ci sta piu' trova un altro posto.
@@ -387,6 +399,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	_eye = 0.4
 	_rc = Vector2.ZERO; _rc_to = Vector2.ZERO
 	hp = Bal.REVIVE_HP
+	hunger = maxf(hunger, 40.0); thirst = maxf(thirst, 40.0); temp *= 0.4
 	venom = 0.0
 	stamina = max_stamina() * 0.5
 	_safe = Bal.REVIVE_SAFE
@@ -552,7 +565,7 @@ func _vitals(dt: float) -> void:
 	var hanging := hang()
 	if _regen_delay <= 0.0 and mode == M.WALK:
 		if is_on_floor():
-			stamina += Bal.STAMINA_REGEN * dt * (1.25 if moving < 0.2 else 0.8)
+			stamina += Bal.STAMINA_REGEN * dt * (1.25 if moving < 0.2 else 0.8) * (1.0 - 0.4 * short(thirst)) * (1.0 - 0.35 * cold()) * (1.0 - 0.2 * hot())
 		elif hanging:
 			stamina += Bal.STAMINA_REGEN_HANG * dt
 	if sitting:
@@ -561,7 +574,11 @@ func _vitals(dt: float) -> void:
 		fatigue -= r
 		_rested[_rest_id] = _rested.get(_rest_id, 0.0) + r
 		fear = maxf(0.0, fear - 4.0 * dt)
-	fed = maxf(0.0, fed - dt)
+		if game.fire_far(chest()) < Bal.FIRE_R and rest_left() > 0.0: hp = maxf(hp, minf(max_hp(), hp + 0.5 * (1.0 + hero.v("rest")) * dt))
+	if fed > 0.0:
+		fed -= dt
+		if fed <= 0.0: digest({}, "", 0.0)
+	_needs(dt)
 	if hero.v("regen") > 0.0 and venom <= 0.0 and hp < max_hp() * 0.5: hp += hero.v("regen") * dt
 	stamina = clampf(stamina, 0.0, max_stamina())
 	if venom > 0.0:
@@ -571,6 +588,92 @@ func _vitals(dt: float) -> void:
 		else: damage(v + 1.0, "ucciso dal veleno")
 	if global_position.y < -gen.depth - 60.0:
 		damage(999, "caduto nel nulla")
+
+## Quanto manca un bisogno: 0 a posto, 1 a secco.
+static func short(v: float) -> float: return clampf((Bal.NEED_LOW - v) / Bal.NEED_LOW, 0.0, 1.0)
+func cold() -> float: return clampf((-temp - Bal.TEMP_LOW) / 40.0, 0.0, 1.0)
+func hot() -> float: return clampf((temp - Bal.TEMP_LOW) / 40.0, 0.0, 1.0)
+
+## Fame, sete, freddo e caldo (concept, 0.28). La costituzione rallenta tutto, i vestiti riparano, i fuochi scaldano.
+var _warned := {}
+func _needs(dt: float) -> void:
+	var slow := (1.0 - hero.v("need")) * dt / 60.0
+	hunger = maxf(0.0, hunger - Bal.HUNGER * slow)
+	thirst = maxf(0.0, thirst - Bal.THIRST * slow * (1.35 if mode == M.CLIMB else 1.0) * (1.0 + 1.2 * hot()))
+	var far := game.fire_far(chest())
+	if water.x > 0.3: wet = 1.0
+	else: wet = maxf(0.0, wet - dt / Bal.DRY_TIME * (6.0 if far < Bal.FIRE_R else 1.0))
+	var to := game.climate(chest()) - Bal.WET_COLD * wet
+	to *= 1.0 - hero.v("cold" if to < 0.0 else "heat")
+	var by_fire := far < Bal.FIRE_R
+	if by_fire: to = maxf(to, 0.0)      # accanto al fuoco non si ha freddo; il caldo delle viscere resta quello
+	temp = move_toward(temp, to, (Bal.FIRE_WARM if by_fire and to > temp and temp < 0.0 else Bal.TEMP_RATE) * dt)
+	if (hunger <= 0.0 or thirst <= 0.0 or absf(temp) >= 85.0) and hp > Bal.NEED_FLOOR: hp = maxf(Bal.NEED_FLOOR, hp - Bal.NEED_HURT * dt)
+	for w: Array in [["fame", hunger < Bal.NEED_LOW, "Hai fame: la stamina cala. Mangia qualcosa."], ["sete", thirst < Bal.NEED_LOW, "Hai sete: riprendi fiato più piano. Bevi."],
+			["freddo", temp < -Bal.TEMP_LOW, "Tremi di freddo: ti serve un fuoco, un pasto caldo o vestiti pesanti."], ["caldo", temp > Bal.TEMP_LOW, "Il caldo ti prosciuga: bevi, o bagnati in un fiume."]]:
+		if w[1] and not _warned.get(w[0], false): game.hud.say(w[2])
+		_warned[w[0]] = w[1]
+
+## Il pasto in corso: effetti, quale, per quanto.
+func digest(fx: Dictionary, k: String, t: float) -> void:
+	meal_fx = fx; meal = k; fed = t
+	hero.eat(fx)
+	hp = minf(hp, max_hp())
+	stamina = minf(stamina, max_stamina())
+
+## Sorsi in tutte le borracce.
+func sips() -> int:
+	var n := 0
+	for b in [bag, sack]:
+		if b:
+			for s in b.st:
+				if s.k == "flask": n += maxi(0, int(s.d))
+	return n
+
+func sip(n: int) -> void:
+	for b in [bag, sack]:
+		if b:
+			for s in b.st:
+				while n > 0 and s.k == "flask" and s.d >= 1:
+					s.d -= 1; n -= 1
+
+func fill_flask() -> void:
+	for b in [bag, sack]:
+		if b:
+			for s in b.st:
+				if s.k == "flask": s.d = float(Bal.THINGS.flask.uses)
+
+## Mangia o beve una cosa gia' in mano.
+func consume(k: String) -> void:
+	var F: Dictionary = Bal.FOOD[k]
+	if k == "flask":
+		if sips() <= 0: return
+		sip(1)
+	else: bag.remove(k)
+	var more := 1.0 + hero.v("food")
+	hunger = minf(100.0, hunger + F.get("food", 0.0) * more)
+	thirst = minf(100.0, thirst + F.get("drink", 0.0))
+	if temp < 0.0: temp = minf(0.0, temp + F.get("warm", 0.0))
+	fatigue = maxf(0.0, fatigue - F.get("rest", 0.0) * more)
+	if F.has("venom"): poison(F.venom)
+	if F.has("time"):
+		var fx := {}
+		for e in F.fx: fx[e] = F.fx[e] * more
+		digest(fx, k, (F.time + hero.v("food_time")) * (1.0 + hero.v("buff")))
+		heal(F.get("hp", 0.0) + hero.v("food_hp"))
+		learn("cucina", 5.0)
+	if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())      # finito: torna la lama
+	Sfx.play("pickup" if k != "flask" and k != "tea" else "splat", -8.0 if k != "flask" and k != "tea" else -14.0, 0.7 if k != "flask" and k != "tea" else 1.6)
+
+func drink_here() -> void:
+	if have("flask") > 0: fill_flask()
+	elif randf() < Bal.DIRTY: poison(10.0)
+	thirst = 100.0
+	Sfx.play("splat", -12.0, 1.5)
+	game.hud.say("Hai bevuto. Borraccia piena." if have("flask") > 0 else "Hai bevuto.")
+
+func can_cook() -> bool:
+	return game.fire_far(chest()) < Bal.COOK_R
 
 ## Vero quando il peso e' tutto sul legame.
 func rest_left() -> float:
@@ -629,7 +732,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
 			spend(Bal.SPRINT_COST * (1.0 + load_f()) * dt)
-		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
+		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 - 0.08 * cold()) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
 		if load_f() > 1.0:
 			sp *= 0.4
 		if flow == Vector3.ZERO:
@@ -840,7 +943,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		stamina += Bal.STAMINA_REGEN_HANG * 0.6 * dt
 	elif _brake <= 0.0 and not pick:      # la frenata ha gia' il suo costo, con la piccozza non si fatica
 		spend(lerpf(Bal.CLIMB_COST_HANG, Bal.CLIMB_COST_MOVE * (Bal.CLIMB_COST_DOWN if iv.y < 0 else 1.0), moving) * k * dt)
-	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * lerpf(1.0, 0.65, clampf(load_f(), 0, 1)) * (1.0 + hero.v("climb_speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
+	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * lerpf(1.0, 0.65, clampf(load_f(), 0, 1)) * (1.0 - 0.12 * cold()) * (1.0 + hero.v("climb_speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
 	# mano dopo mano: tirata, presa, tirata. In media la velocita' e' la stessa
 	sp *= 1.0 - Bal.CLIMB_PULSE + Bal.CLIMB_PULSE * absf(sin(_climb_step * PI)) * PI * 0.5
 	if _pick_t > 0.0: sp = 4.2
@@ -1252,9 +1355,9 @@ func _actions(dt: float) -> void:
 		game.hud.say("La corda si toglie solo da dove è legata.")
 	elif key("recover") and target.get("take", false):
 		want = "recover"; need = 1.4
-	elif key("use") and hammer.is_empty() and item() in ["ration", "bandage", "serum"] and count(item()) > 0 and (is_on_floor() or hang()):
-		want = item(); need = 2.5 / (1.0 + hero.v("heal_speed") * float(item() != "ration"))
-	if want in ["revive", "recover", "ration", "bandage", "serum"]: need /= 1.0 + hero.v("interact")
+	elif key("use") and hammer.is_empty() and (item() in ["bandage", "serum"] or Bal.FOOD.has(item())) and count(item()) > 0 and (is_on_floor() or hang()) and (item() != "flask" or sips() > 0):
+		want = item(); need = 1.2 if want == "flask" else (2.5 / (1.0 + hero.v("heal_speed") * float(want in ["bandage", "serum"])))
+	if want in ["revive", "recover", "bandage", "serum"] or Bal.FOOD.has(want): need /= 1.0 + hero.v("interact")
 	if want != hold.what:
 		hold = {"what": want, "t": 0.0, "need": need, "id": target.get("id", 0)}
 		if want == "teleport":
@@ -1377,13 +1480,6 @@ func _hold_done(w: String) -> void:
 			if tie.get("id", 0) == what:
 				untie()
 			Net.take(what)
-		"ration":
-			bag.remove("ration")
-			fatigue = maxf(0.0, fatigue - 28.0 * (1.0 + hero.v("food")))
-			heal(6.0 + hero.v("food_hp"))
-			fed = Bal.FED_TIME + hero.v("food_time")
-			learn("cucina", 5.0)
-			Sfx.play("pickup", -8.0, 0.7)
 		"bandage":
 			bag.remove("bandage")
 			if hp < max_hp() - 5.0 or venom > 0.0: learn("medicina", 9.0)
@@ -1399,6 +1495,8 @@ func _hold_done(w: String) -> void:
 			fatigue = 0.0
 			fear = 0.0
 			Sfx.play("web_hit", -8.0, 1.4)
+		_:
+			if Bal.FOOD.has(w) and count(w) > 0: consume(w)
 
 func _interact() -> void:
 	if target.is_empty():
@@ -1429,8 +1527,9 @@ func _interact() -> void:
 			sitting = true
 			_rest_id = target.id
 			Sfx.play("rope", -14.0, 0.7)
-		"stone":
+		"stone", "herb":
 			Net.open_cache(target.id)
+		"water": drink_here()
 		"pool":
 			if game.draw_pool(target.id):
 				slime = 100.0
@@ -1475,13 +1574,20 @@ func _use() -> void:
 				Sfx.at("ladder", g.a, 0.0)
 		"slime": _throw_slime()
 		"stone": _throw_stone()
-		"lamp":
-			if count("lamp") <= 0: return
+		"flask":
+			if count("flask") > 0 and sips() <= 0 and tapped("use"): game.hud.say("Borraccia vuota: riempila dove c'è acqua.")
+		"lamp", "fire":
+			if count(item()) <= 0: return
 			var o := cam.global_position
 			var h := ray(o, o - cam.global_basis.z * 3.0)
 			var q: Vector3 = h.position + h.normal * 0.2 if not h.is_empty() else o - cam.global_basis.z * 1.2
-			bag.remove("lamp")
-			Net.place("lamp", {"pos": gen.drop(q, 60.0)})
+			q = gen.drop(q, 60.0)
+			if item() == "fire" and gen.water_at(q + Vector3.UP * 0.02).x > 0.0:
+				if tapped("use"): game.hud.say("Qui è bagnato: il fuoco non prende.")
+				return
+			var what := item()
+			bag.remove(what)
+			Net.place(what, {"pos": q})
 		"hook":
 			if count("hook") <= 0: return
 			var o := cam.global_position

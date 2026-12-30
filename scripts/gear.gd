@@ -18,6 +18,7 @@ const FX := {
 	"tough": "-%d%% danni subiti", "fall": "-%d%% danni da caduta", "fear": "-%d%% paura", "venom": "-%d%% veleno", "toxic": "-%d%% danni della nube",
 	"climb_cost": "-%d%% costo della scalata", "climb_speed": "+%d%% velocità di scalata", "melee_dmg": "+%d%% danno in mischia", "gun_dmg": "+%d%% danno a distanza", "carry": "+%d%% peso trasportabile",
 	"interact": "+%d%% velocità dei gesti", "speed": "%+d%% velocità a piedi", "atk_speed": "+%d%% velocità d'attacco", "luck": "+%d%% fortuna", "rest": "+%d%% riposo", "crit": "+%d%% critici", "reload": "+%d%% ricarica",
+	"cold": "-%d%% freddo", "heat": "-%d%% caldo", "heal": "+%d%% cure ricevute",
 }
 
 var on := {}
@@ -67,6 +68,12 @@ static func tell(k: String) -> String:
 	var out := []
 	var I := Bal.info(k)
 	var f: Dictionary = I.get("fx", {})
+	var F: Dictionary = Bal.FOOD.get(k, {})
+	if not F.is_empty():
+		for x: Array in [["food", "sazia %d"], ["drink", "disseta %d"], ["warm", "scalda"], ["hp", "+%d di vita subito"], ["venom", "cruda avvelena"]]:
+			if F.has(x[0]): out.append(x[1] % F[x[0]] if x[1].contains("%") else x[1])
+		f = F.get("fx", {})
+		if F.has("time"): out.append("per %d minuti" % int(F.time / 60.0))
 	for e in f:
 		if e == "hp": out.append("+%d vita" % f[e])
 		elif e == "stamina": out.append("+%d stamina" % f[e])

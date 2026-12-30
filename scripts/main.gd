@@ -503,7 +503,7 @@ func kit_cost() -> int:
 	return ceili(t)
 
 func _kit_list(mine: bool) -> Array:
-	var l := [{"k": Bal.START_MELEE, "n": 1}]
+	var l := [{"k": Bal.START_MELEE, "n": 1}, {"k": "flask", "n": 1}]
 	for k in Bal.ITEMS:
 		var n := int(profile.kit.get(k, 0)) if mine else int(Bal.ITEMS[k].kit)
 		if n > 0: l.append({"k": k, "n": n})
@@ -682,7 +682,7 @@ func _on_level() -> void:
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_fx": p.meal_fx, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -701,13 +701,15 @@ func load_player(p: Player) -> void:
 		p.bag = pk[0]
 		if hero.d.has("sack"): p.sack = Bag.from(hero.d.sack)
 		if hero.d.has("quick"): p.quicks = hero.d.quick.duplicate()
+		p.fill_flask()
 		p.fill_quick()
 		for s in pk[1]: p.toss.call_deferred(s.k, s.n)      # al bivacco, quando il livello c'e'
 		p.hand = Bal.HAND_ITEMS.find(Bal.START_MELEE)
 		p.hp = p.max_hp()
 		p.stamina = p.max_stamina()
 	else:
-		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.hp = carry.hp; p.fed = carry.fed; p.torch_fuel = carry.fuel
+		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.digest(carry.meal_fx, carry.meal, carry.fed); p.hp = carry.hp; p.torch_fuel = carry.fuel
+		p.hunger = carry.hunger; p.thirst = minf(100.0, carry.thirst + 30.0); p.temp = carry.temp * 0.5; p.fill_flask()      # al bivacco c'e' da bere
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
 		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
 

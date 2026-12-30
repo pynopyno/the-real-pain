@@ -408,6 +408,15 @@ func _on_add(id: int) -> void:
 			ViewModel.part(n, ViewModel.cyl(0.06, 0.06, 0.18), ViewModel.mat(Color(1, 0.85, 0.6), 0.5, Color(1.6, 1.1, 0.6)), Vector3(0, 0.17, 0))
 			_omni(n, Vector3(0, 0.6, 0), Color(1.0, 0.80, 0.52), 1.9, 13.0)
 			lamps[id] = d.pos
+		"fire":
+			n = Node3D.new()
+			n.position = d.pos
+			for i in 4: ViewModel.part(n, ViewModel.cyl(0.035, 0.045, 0.5), ViewModel.mat(Color(0.10, 0.06, 0.04)), Vector3(0, 0.08, 0), Vector3(PI / 2 - 0.25, i * 1.571, 0))
+			ViewModel.flame(n, Vector3(0, 0.36, 0), Vector2(0.55, 0.7))
+			_omni(n, Vector3(0, 0.7, 0), Color(1, 0.55, 0.22), 1.9, 10.0).add_to_group("glow")
+			lamps[id] = d.pos
+			fires[id] = d.pos
+			if not _loading: Sfx.at("splat", d.pos, -8.0, 0.5)
 		"body":
 			n = Node3D.new()
 			n.position = d.pos
@@ -434,11 +443,36 @@ func _on_remove(id: int, why: String) -> void:
 		_nodes.erase(id)
 	rope_paths.erase(id)
 	lamps.erase(id)
+	fires.erase(id)
 	if gen.foams.has(id):
 		Sfx.at("rocks", gen.foams[id][0], -4.0, 1.5)
 		gen.del_foam(id)
 
 var lamps := {}
+var fires := {}            ## falo' posati: id -> punto. Stanno anche in lamps, per la luce
+
+## Quanto dista il fuoco acceso piu' vicino: bivacco, falo', bracieri.
+func fire_far(p: Vector3) -> float:
+	var d := _fire.global_position.distance_to(p)
+	for id in fires: d = minf(d, fires[id].distance_to(p))
+	for i in Net.lit: d = minf(d, (gen.braziers[i] + Vector3.UP).distance_to(p))
+	return d
+
+## Freddo (sotto zero) o caldo del posto. Come il colore della roccia, sfuma da un bioma all'altro; piu' si va a fondo (e nei livelli dopo) piu' pesa.
+func climate(p: Vector3) -> float:
+	var f := gen.biome_f(p.y)
+	var i := int(f)
+	var t: float = Bal.CLIMATE[gen._biomes[i]]
+	if i < 2: t = lerpf(t, Bal.CLIMATE[gen._biomes[i + 1]], smoothstep(0.85, 1.0, f - i))
+	return t * clampf(0.55 + 0.15 * (Net.level - 1) + 0.1 * f, 0.0, 1.0)
+
+## C'e' acqua dove guardo, a portata di mano?
+func water_seen(o: Vector3, d: Vector3) -> bool:
+	for t: float in [0.6, 1.1, 1.6, 2.1, 2.6]:
+		var q := o + d * t
+		if gen.water_at(q).x > 0.0: return true
+		if gen.sdf(q) > 0.1: return false
+	return false
 var _soft: Array = []      ## schiuma fresca: diventa solida solo quando nessuno ci sta dentro
 static var _lump: ArrayMesh
 
@@ -654,11 +688,12 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		if D.is_empty(): return      # lontano: il blocco nascera' gia' senza
 		world.clear_dig(i)
 		if D.kind == "stone": Sfx.at("break_stone", D.pos, -12.0, 1.8)
+		elif D.kind in Junk.PICK: Sfx.at("break_leaf", D.pos, -10.0, 1.3)
 		else: _shatter(D, {"heap": 26, "grass": 10}.get(D.kind, 16))
 		if c.by == Net.me() and player and player.alive:
 			var it := dig_loot(D)
 			if it.is_empty() and not D.kind in ["stone", "grass"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
-			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else 2.0)
+			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else (5.0 if D.kind in Junk.PICK else 2.0))
 			if it.is_empty(): return
 			_pop(D.pos, it)
 			hud.say("%s: %s" % [D.name, Bal.list(it)] if D.kind != "stone" else "Pietre: %d" % (player.count("stone") + 1))
@@ -930,6 +965,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			if s < bs:
 				bs = s
 				if D.kind == "stone": best = {"type": "stone", "id": D.id, "name": "Pietra", "text": "[E] Raccogli"}
+				elif D.kind in Junk.PICK: best = {"type": "herb", "id": D.id, "name": D.name, "text": "[E] Raccogli"}
 				else: best = {"type": "dig", "id": D.id, "dig": D.id, "name": D.name, "text": dig, "mute": not D.loot}
 	for i in gen.braziers.size():
 		if Net.lit.has(i) or absf(gen.braziers[i].y - o.y) > 5.0:
@@ -942,11 +978,18 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		if p.is_on_floor() and not p.sitting and absf(rp.y - p.global_position.y) < 1.6 and rp.distance_to(p.global_position) < 2.6:
 			var s: float = test.call(rp + Vector3.UP * 0.3, 1.9, 3.0, 0.35)
 			if s < bs:
-				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e riprendi fiato"}
+				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e riprendi fiato" + ("    [Tab] Cucina" if i == 0 else "")}
+	for id in fires:
+		if not p.is_on_floor() or p.sitting: continue
+		var s: float = test.call(fires[id] + Vector3.UP * 0.3, 0.9, 2.8, 0.2)
+		if s < bs:
+			bs = s; best = {"type": "rest", "id": -id, "name": "Falò", "text": "[E] Siediti e riprendi fiato    [Tab] Cucina"}
 	var se: float = test.call(gen.exit_pos + Vector3.UP * 0.3, 1.7, 3.2, 0.2)
 	if se < bs:
 		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
 		best = {"type": "exit", "id": 0, "name": "Botola: livello %d" % (Net.level + 1), "text": "[E] Annulla" if r else "[E] Pronto a scendere"}
+	if best.is_empty() and water_seen(o, d):
+		best = {"type": "water", "id": 0, "name": "Acqua", "text": "[E] Bevi e riempi la borraccia" if p.have("flask") > 0 else "[E] Bevi dalle mani: potrebbe farti male"}
 	return best
 
 func toggle_exit() -> void:
@@ -1047,6 +1090,7 @@ func _process(dt: float) -> void:
 	_update_ghost()
 	var t := Time.get_ticks_msec() * 0.001
 	_fire.light_energy = 2.3 + 0.35 * sin(t * 9.0 + sin(t * 5.0) * 2.0)
+	for l in get_tree().get_nodes_in_group("glow"): l.light_energy = 1.8 + 0.25 * sin(t * 8.0 + l.global_position.x + sin(t * 5.0) * 2.0)
 	for l in get_tree().get_nodes_in_group("flick"):
 		l.visible = sin(t * 13.0 + l.global_position.x) + sin(t * 3.1 + l.global_position.y) > -0.7
 	# nube

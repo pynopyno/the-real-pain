@@ -11,7 +11,7 @@ const GRID := Vector2(858, 144)       ## casella (0, 0) dello zaino
 const SACK := Vector2(1240, 144)
 const LEFT := 770.0
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma (tieni: scegli)", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
@@ -23,7 +23,7 @@ const PACK := Rect2(577, 392, 72, 66)
 var hud: Hud
 var game: Game
 var help := false
-var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti
+var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
 var _k := 1.0
@@ -40,6 +40,7 @@ func toggle() -> void:
 	if visible: close()
 	elif p() and p().alive and not game.loading():
 		visible = true
+		if p().sitting and p().can_cook(): tab = 2
 		game.menu_open = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Sfx.play("rope", -14.0, 1.3)
@@ -149,7 +150,7 @@ func _press(quick: bool) -> void:
 			else: help = i == 2
 			return
 	if not help:
-		for i in 2:
+		for i in 3:
 			if _tab(i).has_point(_m): tab = i; return
 		for i in Bal.RECIPES.size():
 			if _shown(i) and _row(i).has_point(_m): p().craft(i); return
@@ -251,15 +252,17 @@ func _tab(i: int) -> Rect2:
 	return Rect2(28 + i * 130, 70, 122, 28)
 
 func _shown(i: int) -> bool:
-	return int(_dress(Bal.RECIPES[i].out)) == tab
+	return _sheet(Bal.RECIPES[i].out) == tab
 
-static func _dress(k: String) -> bool:
-	return k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear"))
+## In quale scheda sta una ricetta.
+static func _sheet(k: String) -> int:
+	if Bal.FOOD.has(k): return 2
+	return int(k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear")))
 
 ## Riga di una ricetta nella sua scheda.
 func _row(i: int) -> Rect2:
 	var n := 0
-	for j in i: n += int(_dress(Bal.RECIPES[j].out) == _dress(Bal.RECIPES[i].out))
+	for j in i: n += int(_sheet(Bal.RECIPES[j].out) == _sheet(Bal.RECIPES[i].out))
 	return Rect2(28, 104 + n * 37, 430, 33)
 
 func _check(i: int) -> Rect2:
@@ -282,11 +285,12 @@ func _draw() -> void:
 	if help:
 		for i in HELP.size(): _txt(Vector2(28, 108 + i * 36), HELP[i], 20)
 	else:
-		for i in 2:
+		for i in 3:
 			draw_rect(_tab(i), Hud.BLOOD if tab == i else Hud.ROW)
-			_txt(_tab(i).position + Vector2(12, 21), ["Attrezzi", "Vestiti"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
+			_txt(_tab(i).position + Vector2(12, 21), ["Attrezzi", "Vestiti", "Cucina"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
 		for i in Bal.RECIPES.size():
 			if _shown(i): _recipe(i, pl)
+		if tab == 2: _txt(Vector2(28, 392), "Il fuoco è acceso: si cucina." if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
 	_worn(pl)
 	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
 	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
@@ -297,6 +301,7 @@ func _draw() -> void:
 		_txt(SACK + Vector2(0, -16), "Borsa in mano", 26, Hud.BONE, hud.f_t)
 		_txt(SACK + Vector2(0, Z * 4 + 22), "[Shift+Clic] sposta", 17, Hud.DIM)
 		_grid(pl.sack, SACK)
+	_needs(pl)
 	for i in 3:
 		var c := _check(i)
 		var on: bool = [false, not help, help][i]
@@ -307,6 +312,28 @@ func _draw() -> void:
 	_end(LEFT + 440, BAR + 20, "%d/%d kg" % [ceili(kg), int(pl.carry_limit())], 24, Hud.RED, hud.f_h)
 	if pl.loot_value() > 0: _txt(Vector2(LEFT + 470, BAR + 19), "Bottino: %d crediti" % pl.loot_value(), 19, Hud.YEL)
 	_info(pl)
+
+## Fame, sete e temperatura, sotto la borsa in mano.
+func _needs(pl: Player) -> void:
+	var o := Vector2(SACK.x, 392)
+	_txt(o, "Bisogni", 26, Hud.BONE, hud.f_t)
+	for i in 2:
+		var v: float = [pl.hunger, pl.thirst][i]
+		var y := o.y + 18 + i * 44
+		_txt(Vector2(o.x, y + 14), ["Sazietà", "Idratazione"][i], 17, Color(Hud.BONE, 0.8))
+		_end(o.x + 172, y + 14, "%d%%" % ceili(v), 17, Hud.RED if v < 10.0 else (Hud.YEL if v < Bal.NEED_LOW else Hud.BONE), hud.f_h)
+		draw_rect(Rect2(o.x, y + 20, 172, 8), Hud.NIGHT)
+		draw_rect(Rect2(o.x, y + 20, 172 * v / 100.0, 8), [Hud.OCHRE, Hud.TEAL][i])
+	var y := o.y + 106
+	_txt(Vector2(o.x, y + 14), "Temperatura", 17, Color(Hud.BONE, 0.8))
+	_end(o.x + 172, y + 14, "gelo" if pl.temp <= -85.0 else ("freddo" if pl.cold() > 0.0 else ("arsura" if pl.temp >= 85.0 else ("caldo" if pl.hot() > 0.0 else "buona"))), 17, Hud.YEL if pl.cold() + pl.hot() > 0.0 else Hud.BONE, hud.f_h)
+	draw_rect(Rect2(o.x, y + 20, 172, 8), Hud.NIGHT)
+	var x := 86.0 * clampf(pl.temp / 100.0, -1.0, 1.0)
+	draw_rect(Rect2(o.x + 86 + minf(x, 0.0), y + 20, absf(x), 8), Hud.PETROL.lightened(0.2) if x < 0.0 else Hud.BLOOD.lightened(0.15))
+	draw_line(Vector2(o.x + 86, y + 17), Vector2(o.x + 86, y + 31), Color(Hud.BONE, 0.6), 2.0)
+	if pl.fed > 0.0:
+		_txt(Vector2(o.x, y + 56), Bal.info(pl.meal).name, 18, Hud.SLIME, hud.f_h)
+		_end(o.x + 172, y + 56, "%d:%02d" % [int(pl.fed) / 60, int(pl.fed) % 60], 18, Hud.SLIME, hud.f_h)
 
 ## Cosa c'e' sotto il mouse, o cosa si puo' fare.
 func _info(pl: Player) -> void:
@@ -343,7 +370,8 @@ func _info(pl: Player) -> void:
 	var I := Bal.info(s.k)
 	_txt(Vector2(LEFT, y), I.name, 26, Hud.BONE, hud.f_h)
 	var l := "%.1f kg" % (I.kg * s.n)
-	if s.d > 0: l += ("    regge ancora %d colpi" if s.k != "armor" else "    regge ancora %d danni") % ceili(s.d)
+	if s.k == "flask": l += "    %d sorsi" % int(s.d)
+	elif s.d > 0: l += ("    regge ancora %d colpi" if s.k != "armor" else "    regge ancora %d danni") % ceili(s.d)
 	if I.has("val"): l += "    vale %d crediti" % I.val
 	_txt(Vector2(LEFT + 24 + hud.f_h.get_string_size(I.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x, y), l, 18, Hud.DIM)
 	var tell := Gear.tell(s.k)

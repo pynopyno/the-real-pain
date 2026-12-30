@@ -709,6 +709,7 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 			sims.erase(id)
 			s.nest.sp.erase(s)
 			Net.send_effect("spider_die", [id, s.pos, s.up])
+			if randf() < Bal.LEG_DROP: Net.drop_items(gen.drop(s.pos + s.up * 0.3, 80.0) + Vector3.UP * 0.05, {"leg": 1 + s.size})
 			director.spoils(s)
 		else:
 			# piu' e' grosso, meno lo fermi
