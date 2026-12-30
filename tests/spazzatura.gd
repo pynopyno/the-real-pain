@@ -2,7 +2,7 @@ extends "res://tests/meccaniche.gd"
 ## Spazzatura: ogni pezzo che si vede si puo' colpire, il contorno grigio c'e' su tutto cio' che contiene qualcosa e solo li', si parte con posto libero.
 func _ready():
 	await get_tree().process_frame; var mine = main.profile.hero; Bag.pockets = 0
-	ok("niente taniche ne' coni", not Junk.KINDS.has("jerry") and not Junk.KINDS.has("cone") and not Junk.ALONE.has("jerry") and not Junk.ALONE.has("cone"))
+	ok("niente televisori", not Junk.KINDS.has("tv") and not Junk.ALONE.has("tv")); ok("niente taniche ne' coni", not Junk.KINDS.has("jerry") and not Junk.KINDS.has("cone") and not Junk.ALONE.has("jerry") and not Junk.ALONE.has("cone"))
 	for t in Junk.THEMES: for k in t: if not Junk.KINDS.has(k): ok("tipo " + k, false)
 	var least := 99
 	for r in Hero.RACES: for j in Hero.JOBS:

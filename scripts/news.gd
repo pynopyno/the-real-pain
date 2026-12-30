@@ -6,6 +6,9 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.34", "notes": [
+		["-", "Niente più televisori fra i rifiuti: i componenti cercali in radio, attrezzi e bobine."],
+	]},
 	{"v": "0.33", "notes": [
 		["+", "Corpi e mani nuovi per le quattro razze, e zombie fatti come loro."],
 		["+", "In parete superi le sporgenze. Clic destro: afferri o lasci; tenuto: pari, o in parete estrai l'arma."],

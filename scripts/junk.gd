@@ -64,9 +64,6 @@ const KINDS := {
 	"radio": ["Radio", "plastic", 1, 0.22, {"parts": 4, "battery": 1}, [Color(0.10, 0.10, 0.11), Color(0.46, 0.09, 0.06), Color(0.42, 0.40, 0.34)], [
 		["b", Vector3(0.36, 0.20, 0.11), Vector3(0, 0.10, 0), Vector3.ZERO, T], ["c", Vector3(0.065, 0.065, 0.02), Vector3(-0.10, 0.09, 0.056), Vector3(90, 0, 0), STEEL], ["c", Vector3(0.065, 0.065, 0.02), Vector3(0.10, 0.09, 0.056), Vector3(90, 0, 0), STEEL],
 		["b", Vector3(0.18, 0.03, 0.01), Vector3(0, 0.172, 0.057), Vector3.ZERO, PALE], ["b", Vector3(0.24, 0.02, 0.03), Vector3(0, 0.245, 0), Vector3.ZERO, DARK], ["b", Vector3(0.008, 0.26, 0.008), Vector3(0.15, 0.32, -0.03), Vector3(0, 0, -24), STEEL]]],
-	"tv": ["Televisore", "glass", 2, 0.32, {"parts": 5, "metal": 1}, [Color(0.09, 0.08, 0.08), Color(0.28, 0.18, 0.10)], [
-		["b", Vector3(0.46, 0.36, 0.20), Vector3(0, 0.19, 0.06), Vector3.ZERO, T], ["b", Vector3(0.32, 0.26, 0.18), Vector3(0, 0.17, -0.12), Vector3.ZERO, T], ["b", Vector3(0.32, 0.26, 0.012), Vector3(-0.04, 0.20, 0.165), Vector3.ZERO, Color(0.10, 0.14, 0.14)],
-		["c", Vector3(0.02, 0.02, 0.02), Vector3(0.18, 0.28, 0.165), Vector3(90, 0, 0), STEEL], ["c", Vector3(0.02, 0.02, 0.02), Vector3(0.18, 0.21, 0.165), Vector3(90, 0, 0), STEEL]]],
 	"pot": ["Pentola", "metal", 1, 0.22, {"metal": 1}, [Color(0.36, 0.37, 0.38), Color(0.40, 0.12, 0.08), Color(0.10, 0.10, 0.11)], [
 		["c", Vector3(0.15, 0.14, 0.15), Vector3(0, 0.075, 0), Vector3.ZERO, T], ["c", Vector3(0.158, 0.158, 0.012), Vector3(0, 0.15, 0), Vector3.ZERO, STEEL], ["c", Vector3(0.135, 0.135, 0.006), Vector3(0, 0.157, 0), Vector3.ZERO, DARK], ["b", Vector3(0.20, 0.018, 0.03), Vector3(0.24, 0.12, 0), Vector3(0, 0, 6), DARK]]],
 	"boot": ["Scarpone", "soft", 1, 0.18, {"rubber": 3, "cloth": 2}, [Color(0.18, 0.11, 0.06), Color(0.08, 0.08, 0.09), Color(0.24, 0.24, 0.14)], [
@@ -125,11 +122,11 @@ const THEMES := [
 	["bag", "bag", "carton", "carton", "can", "bottle", "flask", "pot", "boot", "cushion", "basin", "umbrella", "chair"],
 	["bag", "can", "can", "bottle", "bottle", "flask", "bucket", "tire", "crate", "boards", "carton"],
 	["carton", "carton", "bag", "cubes", "ball", "duck", "truck", "doll", "cushion", "flask", "bear", "can"],
-	["elbow", "elbow", "spool", "gas", "can", "radio", "tv", "boards", "rubble", "tire", "paint"],
+	["elbow", "elbow", "spool", "gas", "can", "radio", "boards", "rubble", "tire", "paint"],
 ]
 ## Oggetti che stanno da soli: [tipo, peso]
 const ALONE := {"bricks": 3, "block": 3, "cement": 3, "paint": 4, "toolbox": 2, "spool": 2, "helmet": 3, "crate": 4, "boards": 4, "elbow": 3, "gas": 2, "ext": 2, "tiles": 2,
-	"bucket": 5, "basin": 3, "suitcase": 3, "radio": 2, "tv": 2, "pot": 3, "boot": 3, "chair": 3, "cushion": 2, "umbrella": 2,
+	"bucket": 5, "basin": 3, "suitcase": 3, "radio": 3, "pot": 3, "boot": 3, "chair": 3, "cushion": 2, "umbrella": 2,
 	"bear": 2, "duck": 2, "doll": 2, "robot": 2, "truck": 2, "cubes": 2, "ball": 2, "aid": 0.7, "ammo": 0.7, "fuse": 1}
 
 static var PD := {}        ## tipo -> [vertici, normali, [colori per variante]], gia' srotolati per i thread
