@@ -1,43 +1,76 @@
 class_name Bag
 extends RefCounted
-## Contenitore a griglia (zaino, borsa): ogni oggetto occupa caselle, come nel concept.
+## Contenitore a griglia (zaino, borsa): ogni oggetto occupa caselle, disposte come nel concept.
+## Colonne 0..5 al centro, -2 e -1 a sinistra, 6 e 7 a destra. Righe: 0 e 1 tasche, 2..7 zaino, 8 e 9 in fondo.
 
-## Zone di caselle di ogni tipo: 0 solo tasche (si parte cosi'), 1 zaino, 2 e 3 zaino ampliato, 10 borsa da tenere in mano.
-const SHAPES := {
-	0: [Rect2i(0, 0, 5, 3)],
-	1: [Rect2i(0, 0, 5, 3), Rect2i(0, 3, 5, 3)],
-	2: [Rect2i(0, 0, 5, 3), Rect2i(0, 3, 5, 3), Rect2i(5, 0, 2, 2), Rect2i(5, 3, 1, 1)],
-	3: [Rect2i(0, 0, 5, 3), Rect2i(0, 3, 5, 3), Rect2i(5, 0, 2, 2), Rect2i(5, 3, 1, 1), Rect2i(-2, 4, 2, 1), Rect2i(0, 6, 5, 1)],
-	10: [Rect2i(0, 0, 4, 4)],
-}
-const MAX_PACK := 3
-static var pockets := 0            ## colonne di tasche in piu', dalle migliorie di chi gioca su questo PC
+enum {BASE, PACK, PLUS, CHARM, BELT}      ## zone: tasche, zaino, ampliamenti, ninnoli, cintura
+## Che cosa aggiunge ogni grandezza dello zaino alla precedente. 10 e' la borsa da tenere in mano.
+const STEPS := [
+	[[Rect2i(0, 0, 6, 2), BASE]],
+	[[Rect2i(0, 2, 6, 3), PACK]],
+	[[Rect2i(0, 5, 6, 3), PACK]],
+	[[Rect2i(6, 2, 2, 6), PLUS], [Rect2i(6, 8, 2, 2), CHARM]],
+	[[Rect2i(-2, 2, 2, 6), PLUS], [Rect2i(-2, 8, 2, 2), CHARM]],
+	[[Rect2i(0, 8, 6, 2), PLUS]],
+]
+const MAX_PACK := 5
+const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
+## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
+const HANGS := ["pistol", "shotgun", "machete", "club", "blade", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp"]
+static var pockets := 0            ## tasche in piu', dalle migliorie di chi gioca su questo PC: tre caselle ciascuna, sopra le altre
 
 var kind := 1
-var cells := {}                    ## casella -> indice della zona
+var belt := 0                      ## caselle della cintura: 1 a sinistra, 2 a destra (Gear.belts)
+var cells := {}                    ## casella -> zona
 var st: Array[Dictionary] = []     ## {k, n, x, y, r, d}: oggetto, quanti, casella in alto a sinistra, ruotato, usi rimasti (-1 = non si consuma)
 
-func _init(k := 1) -> void:
+func _init(k := 1, b := 0) -> void:
+	belt = b
 	grow(k)
 
 func grow(k: int) -> void:
 	kind = k
 	cells.clear()
-	for i in SHAPES[k].size():
-		var a: Rect2i = SHAPES[k][i]
-		for x in range(a.position.x, a.end.x):
-			for y in range(a.position.y, a.end.y): cells[Vector2i(x, y)] = i
-	if k != 10:
-		for x in pockets:
-			for y in 3: cells[Vector2i(-1 - x, y)] = 0
+	if k == 10:
+		_open(Rect2i(0, 0, 4, 4), PACK)
+		return
+	for i in k + 1:
+		for z in STEPS[i]: _open(z[0], z[1])
+	for i in 2:
+		if belt & (1 << i): _open(BELTS[i], BELT)
+	for x in mini(6, pockets * 3): cells[Vector2i(x, -1)] = BASE
 
-## Si toglie lo zaino: resta cio' che sta tutto nelle tasche, il resto va via con lui.
+func _open(a: Rect2i, zone: int) -> void:
+	for x in range(a.position.x, a.end.x):
+		for y in range(a.position.y, a.end.y): cells[Vector2i(x, y)] = zone
+
+## Cambia cintura. Restituisce cio' che non ha piu' posto e va rimesso altrove.
+func gird(b: int) -> Array:
+	if b == belt: return []
+	belt = b
+	grow(kind)
+	var out := []
+	var keep: Array[Dictionary] = []
+	for s in st: (keep if _in(s) else out).append(s)
+	st = keep
+	return out
+
+func _in(s: Dictionary) -> bool:
+	var z := size_of(s.k, s.r)
+	for x in z.x:
+		for y in z.y:
+			if not cells.has(Vector2i(s.x + x, s.y + y)): return false
+	return true
+
+## Si toglie lo zaino: resta cio' che sta tutto nelle tasche e alla cintura, il resto va via con lui.
 func split() -> Bag:
 	var out := Bag.new(kind)
 	var mine: Array[Dictionary] = []
 	for s in st:
 		var z := size_of(s.k, s.r)
-		var pocket: bool = cells.get(Vector2i(s.x, s.y), -1) == 0 and cells.get(Vector2i(s.x + z.x - 1, s.y + z.y - 1), -1) == 0
+		var pocket := true
+		for x in z.x:
+			for y in z.y: pocket = pocket and cells.get(Vector2i(s.x + x, s.y + y), -1) in [BASE, BELT]
 		(mine if pocket else out.st).append(s)
 	st = mine
 	grow(0)
@@ -49,6 +82,26 @@ func is_pack() -> bool:
 static func size_of(k: String, r: bool) -> Vector2i:
 	var s: Vector2i = Bal.info(k).get("size", Vector2i.ONE)
 	return Vector2i(s.y, s.x) if r else s
+
+## Ninnoli al loro posto, cioe' in una casella degli ampliamenti: ognuno apre un angolo viola, prima quello di destra.
+func charms() -> int:
+	var n := 0
+	for s in st: n += int(s.k == "charm" and cells.get(Vector2i(s.x, s.y), -1) == PLUS)
+	return n
+
+static func _corner(c: Vector2i) -> int:
+	return 0 if c.x > 0 else 1
+
+## Vero se togliendo un ninnolo resterebbe qualcosa in un angolo che si chiude.
+func charm_stuck() -> bool:
+	var n := charms() - 1
+	for s in st:
+		var z := size_of(s.k, s.r)
+		for x in z.x:
+			for y in z.y:
+				var c := Vector2i(s.x + x, s.y + y)
+				if cells.get(c, -1) == CHARM and _corner(c) >= n: return true
+	return false
 
 func _taken(skip := {}) -> Dictionary:
 	var t := {}
@@ -65,16 +118,20 @@ func at(c: Vector2i) -> Dictionary:
 func fits(k: String, x: int, y: int, r: bool, skip := {}) -> bool:
 	return _free(k, x, y, r, _taken(skip))
 
-func _free(k: String, x: int, y: int, r: bool, t: Dictionary) -> bool:
+func _free(k: String, x: int, y: int, r: bool, t: Dictionary, only := -1) -> bool:
 	var z := size_of(k, r)
 	for i in z.x:
 		for j in z.y:
 			var c := Vector2i(x + i, y + j)
 			if not cells.has(c) or t.has(c): return false
+			var zone: int = cells[c]
+			if only >= 0 and zone != only: return false
+			if zone == BELT and not k in HANGS: return false
+			if zone == CHARM and (k == "charm" or charms() <= _corner(c)): return false
 	return true
 
 ## Mette quanto entra e restituisce quanto resta fuori.
-func add(k: String, n: int, d := -1) -> int:
+func add(k: String, n: int, d := -1.0) -> int:
 	var I := Bal.info(k)
 	var most: int = I.get("stack", 1)
 	if d < 0: d = I.get("uses", -1)
@@ -91,12 +148,14 @@ func add(k: String, n: int, d := -1) -> int:
 		n -= m
 	return 0
 
+## Armi e attrezzi vanno prima alla cintura, i ninnoli negli ampliamenti.
 func _place(k: String) -> Array:
 	var t := _taken()
-	for r in [false, true]:
-		for y in 7:
-			for x in range(-2, 7):
-				if _free(k, x, y, r, t): return [x, y, r]
+	for only: int in ([BELT, -1] if k in HANGS else ([PLUS, -1] if k == "charm" else [-1])):
+		for r in [false, true]:
+			for y in range(-1, 10):
+				for x in range(-2, 8):
+					if _free(k, x, y, r, t, only): return [x, y, r]
 	return []
 
 func count(k: String) -> int:
@@ -144,7 +203,7 @@ func value() -> int:
 	for s in st: v += s.n * int(Bal.info(s.k).get("val", 0))
 	return v
 
-## Rimette in ordine, prima gli oggetti grandi. Se cosi' non entra tutto lascia com'era.
+## Rimette in ordine, prima i ninnoli (aprono caselle), poi gli oggetti grandi. Se cosi' non entra tutto lascia com'era.
 func sort() -> bool:
 	return fill(st)
 
@@ -153,7 +212,7 @@ func fill(list: Array) -> bool:
 	var l := list.duplicate()
 	l.sort_custom(func(a, b):
 		var x := size_of(a.k, false); var y := size_of(b.k, false)
-		var u := x.x * x.y * 100 + maxi(x.x, x.y); var v := y.x * y.y * 100 + maxi(y.x, y.y)
+		var u := x.x * x.y * 100 + maxi(x.x, x.y) + (9999 if a.k == "charm" else 0); var v := y.x * y.y * 100 + maxi(y.x, y.y) + (9999 if b.k == "charm" else 0)
 		return u > v if u != v else a.k < b.k)
 	st = []
 	for s in l:
@@ -171,5 +230,5 @@ static func from(a: Array) -> Bag:
 	var b := Bag.new(int(a[0]))
 	for i in range(1, a.size()):
 		var s: Array = a[i]
-		b.st.append({"k": s[0], "n": s[1], "x": s[2], "y": s[3], "r": s[4], "d": s[5]})
+		b.st.append({"k": s[0], "n": int(s[1]), "x": int(s[2]), "y": int(s[3]), "r": s[4], "d": s[5]})      # dal profilo salvato i numeri tornano con la virgola
 	return b

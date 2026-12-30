@@ -5,8 +5,8 @@ extends Node3D
 
 const BASE := 20000            ## i numeri da qui in su, nei pacchetti, sono compagni
 const MAX := 7
-const CAST := [["Talpa", 0, Color(0.80, 0.42, 0.06)], ["Brisa", 3, Color(0.10, 0.42, 0.45)], ["Mastro", 1, Color(0.65, 0.55, 0.12)], ["Fiato", 2, Color(0.45, 0.10, 0.40)],
-	["Ruggine", 4, Color(0.20, 0.30, 0.65)], ["Spina", 2, Color(0.70, 0.20, 0.35)], ["Fosco", 0, Color(0.25, 0.45, 0.15)]]
+const CAST := [["Talpa", 0, Color(0.66, 0.42, 0.17)], ["Brisa", 3, Color(0.08, 0.36, 0.42)], ["Mastro", 1, Color(0.50, 0.38, 0.22)], ["Fiato", 2, Color(0.36, 0.14, 0.15)],
+	["Ruggine", 4, Color(0.04, 0.40, 0.34)], ["Spina", 2, Color(0.55, 0.17, 0.13)], ["Fosco", 0, Color(0.14, 0.48, 0.27)]]
 enum { WALK, CLIMB, AIR, DOWN }
 
 var game: Game

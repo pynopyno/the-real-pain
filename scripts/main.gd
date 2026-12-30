@@ -13,7 +13,7 @@ var _joining := false
 var _pause: Control
 var _dev: Node
 
-const COLORS := [Color(0.72, 0.10, 0.07), Color(0.85, 0.47, 0.08), Color(0.13, 0.30, 0.60), Color(0.32, 0.42, 0.18), Color(0.62, 0.58, 0.50), Color(0.42, 0.16, 0.42)]
+const COLORS := [Color(0.55, 0.17, 0.13), Color(0.66, 0.42, 0.17), Color(0.08, 0.36, 0.42), Color(0.14, 0.48, 0.27), Color(0.62, 0.58, 0.50), Color(0.40, 0.74, 0.52)]
 
 func _ready() -> void:
 	_inputs()
@@ -62,9 +62,35 @@ func hero_up() -> void:
 
 func hero_back(dep: int) -> void:
 	if not hero.exists(): return
+	if game and game.player: _bring_home(game.player)
 	hero.d.best = maxi(int(hero.d.best), dep)
 	hero.d.runs = int(hero.d.runs) + 1
 	save()
+
+## Cio' che indossa, lo zaino e cio' che ha raccolto restano suoi (concept). Il bottino e' gia' diventato crediti.
+func _bring_home(p: Player) -> void:
+	hero.d.gear = p.gear.on.duplicate(true)
+	hero.d.quick = p.quicks.duplicate()
+	for b: Bag in [p.bag, p.sack]:
+		if b: b.st = b.st.filter(func(s): return not Bal.info(s.k).has("val"))
+	for g in p.mags:
+		if p.mags[g] > 0 and Bal.WEAPONS[g].ammo != "foamcan": p.bag.add(Bal.WEAPONS[g].ammo, p.mags[g])
+	hero.d.bag = p.bag.data()
+	if p.sack: hero.d.sack = p.sack.data()
+	else: hero.d.erase("sack")
+
+## Con cosa si parte: cio' che ha riportato, e la dotazione a completare. [borsa, cio' che non entra]
+func packed(mine := true) -> Array:
+	var b := Bag.from(hero.d.bag) if hero.d.has("bag") else Bag.new(0)
+	b.gird(hero.gear().belts())
+	var left := []
+	if b.st.is_empty() and b.fill(_kit_list(mine)): return [b, left]
+	for s in _kit_list(mine):
+		var n: int = s.n - b.count(s.k)
+		if n > 0: n = b.add(s.k, n)
+		if n > 0 and b.sort(): n = b.add(s.k, n)
+		if n > 0: left.append({"k": s.k, "n": n})
+	return [b, left]
 
 ## Morto e non rianimato: abilita', perk e lui stesso sono persi. Crediti, schemi e migliorie restano al campo.
 func _bury() -> void:
@@ -101,7 +127,7 @@ func _create(then: Callable) -> void:
 	for k in Hero.JOBS:
 		var J: Dictionary = Hero.JOBS[k]
 		var b := _btn(a, J.name, func(): _new.job = k; _new.extra = {}; _create(then), 470)
-		if k == _new.job: b.add_theme_stylebox_override("normal", _sb(Color(0.45, 0.09, 0.06), Hud.BONE))
+		if k == _new.job: b.add_theme_stylebox_override("normal", _sb(Hud.BLOOD, Hud.BONE))
 	var J: Dictionary = Hero.JOBS[_new.job]
 	var tx := _lab(a, J.text, 22, Hud.YEL)
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -230,13 +256,13 @@ func _theme() -> void:
 	th.set_color("font_color", "Label", bone)
 	for t in ["Button", "LineEdit"]:
 		th.set_color("font_color", t, bone)
-		th.set_stylebox("normal", t, _sb(Color(0.09, 0.075, 0.07)))
+		th.set_stylebox("normal", t, _sb(Hud.ROW))
 		th.set_stylebox("focus", t, _sb(Color.TRANSPARENT, Color(bone, 0.6)))
 	th.set_color("font_hover_color", "Button", Color.WHITE)
 	th.set_color("font_disabled_color", "Button", Color(bone, 0.3))
-	th.set_stylebox("hover", "Button", _sb(Color(0.45, 0.09, 0.06)))
-	th.set_stylebox("pressed", "Button", _sb(Color(0.30, 0.05, 0.04)))
-	th.set_stylebox("disabled", "Button", _sb(Color(0.05, 0.045, 0.045)))
+	th.set_stylebox("hover", "Button", _sb(Hud.BLOOD))
+	th.set_stylebox("pressed", "Button", _sb(Hud.BLOOD.darkened(0.3)))
+	th.set_stylebox("disabled", "Button", _sb(Hud.PANEL))
 	th.set_color("font_placeholder_color", "LineEdit", Color(bone, 0.35))
 
 func _page(n: String) -> VBoxContainer:
@@ -306,7 +332,7 @@ func _news(list: Array) -> void:
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.add_child(mid)
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.042, 0.04), Color(Hud.BONE, 0.25), 36.0))
+	box.add_theme_stylebox_override("panel", _sb(Hud.PANEL, Color(Hud.BONE, 0.25), 36.0))
 	mid.add_child(box)
 	var v := _col(box, 900)
 	_lab(v, "Novità", 54, Hud.BONE, true)
@@ -314,7 +340,7 @@ func _news(list: Array) -> void:
 		_lab(v, "Versione " + e.v, 28, Hud.YEL)
 		for n in e.notes:
 			var r := _row(v, 14)
-			var c := Color(0.45, 0.85, 0.32) if n[0] == "+" else Color(0.95, 0.35, 0.25)
+			var c := Hud.MINT if n[0] == "+" else Hud.RED
 			_lab(r, "+" if n[0] == "+" else "−", 24, c).custom_minimum_size.x = 18
 			var l := _lab(r, n[1], 24, c)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -370,7 +396,7 @@ func _to_menu() -> void:
 	_btn(er, "Novità", func(): _news(News.since("")), 223)
 	_btn(er, "Esci", func(): save(); get_tree().quit(), 223)
 	if _err != "":
-		var l := _lab(a, _err, 22, Color(0.95, 0.35, 0.25))
+		var l := _lab(a, _err, 22, Hud.RED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_figure(h, bd)
 	var b2 := _col(h, 420)
@@ -490,7 +516,7 @@ func _kit_list(mine: bool) -> Array:
 	return l
 
 func kit_fits() -> bool:
-	return Bag.new(0).fill(_kit_list(true))
+	return packed()[1].is_empty()
 
 func _lobby() -> void:
 	_bury()
@@ -521,10 +547,10 @@ func _lobby() -> void:
 			_lab(a, "Dai questo IP Radmin agli amici", 20, Color(Hud.BONE, 0.6))
 			_btn(a, "%s   (copia)" % ad[0][0], func(): DisplayServer.clipboard_set(ad[0][0]))
 		else:
-			_lab(a, "Radmin VPN non rilevato", 24, Color(0.95, 0.35, 0.25))
+			_lab(a, "Radmin VPN non rilevato", 24, Hud.RED)
 			var l := _lab(a, "Accendilo ed entra nella stessa rete degli amici. In LAN puoi usare: " + ", ".join(ad[1]), 20, Color(Hud.BONE, 0.6))
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		var over := kit_cost() > points() or not kit_fits()
+		var over := kit_cost() > points()
 		_btn(a, "Inizia la spedizione", func(): _go(0.0)).disabled = over
 		_lab(a, "Il primo livello è corto, ogni livello dopo è più lungo.", 20, Color(Hud.BONE, 0.6))
 		var n := clampi(int(profile.sandbox), 0, Bal.SIZES.size() - 1)
@@ -558,11 +584,12 @@ func _lobby() -> void:
 		var hr := _row(b, 14)
 		_lab(hr, "%s, %s di livello %d" % [hero.d.name, str(Hero.JOBS[hero.d.job].name).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 400
 		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 220)
-		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit), 20, Color(Hud.BONE, 0.6))
+		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. Sotto scegli cosa completare.", 20, Color(Hud.BONE, 0.6))
 	else:
 		_btn(b, "Crea un esploratore per la prossima spedizione", func(): _create(_new_ready))
 		_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
-	var kg := 4.0 + float(Bal.info(Bal.START_MELEE).kg)
+	var pk := packed()
+	var pack: Bag = pk[0]
 	for k in Bal.ITEMS:
 		var it: Dictionary = Bal.ITEMS[k]
 		var r := _row(b)
@@ -573,11 +600,9 @@ func _lobby() -> void:
 		pb.disabled = kit_cost() + it.cost * it.get("step", 1) > points() or int(profile.kit.get(k, 0)) >= it.max
 		var st := int(it.get("step", 1))
 		_lab(r, "%s punti, %.1f kg %s" % [str(snappedf(it.cost * st, 0.5)).trim_suffix(".0"), it.kg * st, "l'uno" if st == 1 else "ogni %d" % st], 20, Color(Hud.BONE, 0.5))
-		kg += int(profile.kit.get(k, 0)) * it.kg
-	_lab(b, "Punti %d / %d      Peso %.1f kg" % [kit_cost(), points(), kg], 24, Hud.YEL)
-	var pack := Bag.new(0)
-	if pack.fill(_kit_list(true)): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
-	else: _lab(b, "Non entra tutto nelle tasche: togli qualcosa.", 20, Color(0.95, 0.35, 0.25))
+	_lab(b, "Punti %d / %d      Peso %.1f kg" % [kit_cost(), points(), 4.0 + pack.weight() + hero.gear().weight()], 24, Hud.YEL)
+	if pk[1].is_empty(): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
+	else: _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(pk[1].reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
 	_btn(b, "Officina: migliorie e schemi   (%d crediti)" % int(profile.credits), _workshop)
 
 func _new_ready() -> void:
@@ -647,6 +672,7 @@ func _drop_game() -> void:
 		game.queue_free()
 		game = null
 	Sfx.stop_loops()
+	hero.at_camp()
 
 func _on_level() -> void:
 	_joining = false
@@ -656,7 +682,7 @@ func _on_level() -> void:
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "armor": p.armor, "hp": p.hp, "fed": p.fed, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -669,13 +695,19 @@ func _on_level() -> void:
 
 func load_player(p: Player) -> void:
 	if carry.is_empty():
-		var ok := kit_cost() <= points() and kit_fits()
-		p.bag.fill(_kit_list(ok))
+		p.gear = hero.gear()
+		p.geared()
+		var pk := packed(kit_cost() <= points())
+		p.bag = pk[0]
+		if hero.d.has("sack"): p.sack = Bag.from(hero.d.sack)
+		if hero.d.has("quick"): p.quicks = hero.d.quick.duplicate()
+		p.fill_quick()
+		for s in pk[1]: p.toss.call_deferred(s.k, s.n)      # al bivacco, quando il livello c'e'
 		p.hand = Bal.HAND_ITEMS.find(Bal.START_MELEE)
 		p.hp = p.max_hp()
 		p.stamina = p.max_stamina()
 	else:
-		p.bag = carry.bag; p.sack = carry.sack; p.armor = carry.armor; p.hp = carry.hp; p.fed = carry.fed; p.torch_fuel = carry.fuel
+		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.hp = carry.hp; p.fed = carry.fed; p.torch_fuel = carry.fuel
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
 		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
 
@@ -711,7 +743,7 @@ func _toggle_pause() -> void:
 	_pause.add_child(cc)
 	var v := _col(cc, 440)
 	_lab(v, "Pausa", 64, Hud.BONE, true)
-	_lab(v, "Il mondo non si ferma. Tab apre lo zaino e l'elenco dei comandi.", 21, Color(Hud.BONE, 0.6))
+	_lab(v, "Il mondo non si ferma. Tab apre inventario e comandi.", 21, Color(Hud.BONE, 0.6))
 	_btn(v, "Riprendi", _toggle_pause)
 	_options(v)
 	_btn(v, "Abbandona la partita", func(): _err = ""; Net.leave(); _to_menu())

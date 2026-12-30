@@ -85,6 +85,15 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Repo `pynopyno/the-real-pain`, account personale. Non usare altre organizzazioni o repo.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
+## Inventario ed equipaggiamento (0.27, disegni del concept)
+- **Regola del committente:** "riadatta tutto al concept e come torna meglio, siamo flessibili": dove concept e regole vecchie si scontrano vince il concept. Quindi i tasti 1-8 sono gli slot della cintura e non piu' armi fisse; chi torna tiene vestiti, zaino e oggetti.
+- `Bag`: colonne -2..7, righe 0..9 (-1 = miglioria tasche). `STEPS` dice cosa aggiunge ogni grandezza (1-5), `belt` e' una maschera (1 sinistra, 2 destra), `HANGS` cio' che va alla cintura. Gli angoli CHARM si aprono con un ninnolo in una casella PLUS.
+- `Gear` (`scripts/gear.gd`): cio' che si indossa. I capi sono in `Bal.THINGS` con `wear`, `fx` (stessi nomi degli effetti di `Hero`) e `quick`. Dopo ogni cambio chiamare `Player.geared()`. `Player.armor` legge e scrive il capo sul corpo.
+- Al campo restano in `hero.d`: `gear`, `bag`, `sack`, `quick`. `Main.packed()` completa la dotazione senza raddoppiarla.
+- Vestiti e accessori **non si vedono addosso ai personaggi** e non viaggiano in rete.
+- **Colori, in tutto il gioco:** "ogni colore dovrebbe tendere ad avere quelle tonalita' escludendone altre". Niente viola, blu, giallo o rossi accesi. `palette()` in `post.gdshader` porta ogni tinta su caldi spenti o verdi-petrolio a pari luminosita'; luci e materiali nuovi vanno comunque scelti gia' dentro. I "funghi blu" ora sono petrolio. Prova: `foto_tinte` con finestra. Tavolozza nelle costanti di `Hud` (NIGHT, BLOOD, OCHRE, MINT, GREEN, LEAF, TEAL, MOSS, PETROL, DEEP). HUD molto tetro: niente colori accesi nuovi, usare quelle.
+- Prova: `equip` (`--foto=1` con finestra).
+
 ## Esploratore e maestrie (0.26, dal concept del committente)
 - `scripts/hero.gd` (`Hero`): dati puri e regole. `ATTR` 8 attributi, `MAST` 8 maestrie, `JOBS` 5 professioni, `PERKS`, `CAPS`. Tutto si somma in effetti con nome, letti con `hero.v("climb_cost")`; senza esploratore vale 0 e il gioco e' quello di prima (cosi' girano le prove: `dev.gd` mette un `Hero` vuoto senza toccare quello salvato).
 - Vive in `profile.hero`, **in rete non viaggia**: chi colpisce manda gia' il danno finale (`Player.power`). La vita nello stato e' in percentuale.
@@ -92,13 +101,13 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `scripts/sheet_ui.gd`: scheda (tasto K, o pulsante nel menu e al campo), disegnata a mano come `BagUi`.
 - **Morte (decisione del committente):** muore l'esploratore (livelli, perk, bottino); crediti, schemi e Officina restano. Rianimato in tempo, resta. `d.down` si salva alla morte, `Main._bury()` lo seppellisce al campo, nel menu, a inizio livello e all'avvio.
 - **Partenza (decisione del committente):** machete a tutti piu' l'arma o gli attrezzi della professione (`JOBS.kit`); il veterano ha la pistola.
-- **Tappe ancora da fare, d'accordo col committente:** inventario ed equipaggiamento (vestiario, cintura, slot, ninnoli), bisogni e cucina (fame, sete, freddo, caldo, moodle), campo base e quest (magazzino, mercante, storia), magia (mana, sciamano, rune), altre razze (goblino, troll, uomo talpa). Prova: `esploratore` (`--foto=1` con finestra).
+- **Tappe ancora da fare, d'accordo col committente:** bisogni e cucina (fame, sete, freddo, caldo, moodle), campo base e quest (magazzino, mercante, storia), magia (mana, sciamano, rune), altre razze (goblino, troll, uomo talpa). Prova: `esploratore` (`--foto=1` con finestra).
 - **Fendenti:** pose in `ViewModel.CUTS` (prima persona) e `Body.CUTS` (da fuori), tre in sequenza, scia in `_sweep`. La terza posa cade a `BLOW_LAND`. Foto: `foto_swing`.
 - **Sassi:** `Bal.PEBBLES`, modelli `cob*`, senza urto. Un masso `rock*` ha 240 vertici, un sasso 60-75: non usare i massi per i sassi piccoli.
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25 e la 0.26 no.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26 e la 0.27 no.
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.

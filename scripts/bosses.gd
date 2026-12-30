@@ -7,7 +7,7 @@ const BASE := 40000            ## numero nei pacchetti: BASE + tipo
 const NONE := Vector3.INF
 enum { MOTHER, GIANT, WORM }
 enum { SLEEP, HUNT, WIND, RUSH, STUN, OUT, UNDER, WARN }
-const GLOW := [Color(1.0, 0.10, 0.55), Color(1.0, 0.25, 0.05), Color(0.15, 0.85, 1.0)]
+const GLOW := [Color(0.85, 0.20, 0.18), Color(0.90, 0.48, 0.16), Color(0.20, 0.85, 0.75)]
 const SIZE := [3.4, 2.5, 1.9]
 
 static var turn := randi() % 3      ## il prossimo tipo: a rotazione, cosi' non si ripete

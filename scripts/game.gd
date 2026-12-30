@@ -120,12 +120,12 @@ func _make_env() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color.BLACK
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.30, 0.42, 0.55)
+	_env.ambient_light_color = Color(0.24, 0.44, 0.46)
 	_env.ambient_light_energy = Bal.AMBIENT
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.25
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.01, 0.012, 0.016)
+	_env.fog_light_color = Color(0.009, 0.013, 0.014)
 	_env.fog_density = 0.018
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.7
@@ -221,7 +221,7 @@ func _build_places() -> void:
 	ViewModel.part(_exit, ViewModel.torus(0.32, 0.42), iron, Vector3(0, 0.32, 0))
 	for j in 2:
 		ViewModel.part(_exit, ViewModel.box(Vector3(0.75, 0.06, 0.07)), iron, Vector3(0, 0.32, 0), Vector3(0, j * PI / 2, 0))
-	_omni(_exit, Vector3(0, 1.4, 0), Color(1.0, 0.10, 0.05), 1.6, 11.0)
+	_omni(_exit, Vector3(0, 1.4, 0), Color(0.85, 0.22, 0.16), 1.6, 11.0)
 	for n in _cache_nodes: _far.append([n, 45.0])
 	for n in _braz: _far.append([n, 85.0])
 	_far.append([_exit, 90.0])
@@ -341,7 +341,7 @@ func _corpse(n: Node3D, c: Color, lamp: bool, look: int, live := false, yaw := I
 	n.basis = Basis(Quaternion(Vector3.UP, up) if up.y > 0.55 else Quaternion.IDENTITY) * Basis(Vector3.UP, n.rotation.y if yaw == INF else yaw)
 	n.add_child(b)
 	if lamp:
-		var l := _omni(n, Vector3(0.2, 0.45, 0.6), Color(0.75, 0.85, 1.0), 0.7, 7.0)
+		var l := _omni(n, Vector3(0.2, 0.45, 0.6), Color(0.62, 0.90, 0.80), 0.7, 7.0)
 		l.set_meta("flick", true)
 		l.add_to_group("flick")
 
@@ -684,6 +684,10 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		else:
 			for k in ["metal", "parts", "powder"]:
 				if randf() < 0.45: it[k] = randi_range(1, 2)
+		var f: Vector2 = Bal.WEAR_FIND[gen.caches[i].kind]
+		if randf() < lerpf(f.x, f.y, clampf(-gen.caches[i].pos.y / gen.depth, 0.0, 1.0)):
+			var from: Array = Bal.WEAR_RARE if randf() < Bal.WEAR_ACC else Bal.WEAR_COMMON
+			it[from[randi() % from.size()]] = 1
 		_forage(it, 12.0)
 		hud.say("Trovi: " + Bal.list(it))
 		for k in it: player.add_item(k, it[k])
@@ -704,7 +708,7 @@ func _open_vis(i: int) -> void:
 func _on_lit(i: int) -> void:
 	var n := _braz[i]
 	ViewModel.flame(n, Vector3(0, 2.4, 0), Vector2(1.3, 1.7), true)
-	_omni(n, Vector3(0, 2.6, 0), Color(0.45, 1.0, 0.5), 3.2, 30.0)
+	_omni(n, Vector3(0, 2.6, 0), Color(0.38, 0.95, 0.58), 3.2, 30.0)
 	Sfx.at("splat", n.global_position, 0.0, 0.6)
 
 func _on_state(id: int, s: Array) -> void:
@@ -724,9 +728,9 @@ func _on_effect(kind: String, d: Array) -> void:
 			if d[0] in Sfx.NAMES:
 				Sfx.at(d[0], d[1], 2.0, d[2], 140.0)
 		"slime":
-			var m := ViewModel.part(self, SphereMesh.new(), ViewModel.mat(Color(0.1, 0.5, 0.1), 0.3, Color(0.3, 1.7, 0.35)), d[0], Vector3.ZERO, Vector3.ONE * 0.16)
+			var m := ViewModel.part(self, SphereMesh.new(), ViewModel.mat(Color(0.1, 0.5, 0.1), 0.3, Color(0.25, 1.5, 0.70)), d[0], Vector3.ZERO, Vector3.ONE * 0.16)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var l := _omni(self, d[0], Color(0.45, 1.0, 0.45), 1.5, 11.0)
+			var l := _omni(self, d[0], Color(0.38, 0.95, 0.58), 1.5, 11.0)
 			_balls.append({"m": m, "l": l, "v": d[1], "t": Bal.SLIME_LIFE, "stuck": false})
 			Sfx.at("throw", d[0], -4.0)
 		"stone":
@@ -899,7 +903,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			"bag":
 				var s: float = test.call(ob.data.pos + Vector3.UP * 0.2, 0.7, 2.8, 0.0)
 				if s < bs:
-					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in [1, 2, 3] else "[E] Prendi in mano"}
+					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else "[E] Prendi in mano"}
 	for i in gen.caches.size():
 		if Net.opened.has(i) or absf(gen.caches[i].pos.y - o.y) > 5.0:
 			continue
@@ -1054,10 +1058,10 @@ func _process(dt: float) -> void:
 	var inside := smoothstep(-1.0, 2.5, cy - ty)
 	hud.toxic = lerpf(hud.toxic, inside, 1.0 - exp(-dt * 3.0))
 	_env.fog_density = lerpf(0.018, 0.22, hud.toxic)
-	_env.fog_light_color = Color(0.01, 0.012, 0.016).lerp(Color(0.13, 0.15, 0.03), hud.toxic)
+	_env.fog_light_color = Color(0.009, 0.013, 0.014).lerp(Color(0.05, 0.14, 0.085), hud.toxic)
 	Sfx.loop("fog", clampf(1.0 - absf(ty - fp.y) / 35.0, 0.0, 1.0) * 0.5 + hud.toxic * 0.3)
 	if player and player.alive and not player.frozen and cy > ty + 0.5:
-		player.damage(Bal.FOG_DAMAGE * dt, "soffocato dalla nube")
+		player.damage(Bal.FOG_DAMAGE * (1.0 - player.hero.v("toxic")) * dt, "soffocato dalla nube")
 	# ambiente sonoro
 	Sfx.loop("amb_low", 0.42)
 	var open := clampf(-gen.sdf(fp + Vector3.UP * 3.0) / 14.0, 0.0, 1.0)

@@ -889,7 +889,7 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 
 ## Sangue scuro per chi e' stato uomo, umori giallastri per ragni e vermi.
 static func blood_of(kind: String, id: int) -> Color:
-	if kind in ["spider", "worm"] or kind == "boss" and id != Bosses.BASE + Bosses.GIANT: return Color(0.42, 0.40, 0.07)
+	if kind in ["spider", "worm"] or kind == "boss" and id != Bosses.BASE + Bosses.GIANT: return Color(0.11, 0.34, 0.20)
 	return Color(0.22, 0.03, 0.04) if kind in ["zombie", "boss"] else Color(0.42, 0.04, 0.03)
 
 ## Un mostro accusa il colpo, sullo schermo di tutti. h: [tipo, id, punto, verso, forza]. Nessun mostro resta fermo.
@@ -975,7 +975,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			m.position = d[0] - n * 3.4
 			add_child(m)
 			m.set_instance_shader_parameter("worm", 1.0)
-			m.set_instance_shader_parameter("eyes", Color(1.0, 0.25, 0.75))
+			m.set_instance_shader_parameter("eyes", Color(0.85, 0.28, 0.22))
 			_dust(d[0], n, 40)
 			Sfx.at("rocks", d[0], 5.0, 0.85)
 			if d[2] == Net.me():

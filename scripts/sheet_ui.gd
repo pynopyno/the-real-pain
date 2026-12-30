@@ -4,7 +4,7 @@ extends Control
 
 const W := 1490.0
 const H := 760.0
-const GREEN := Color(0.32, 0.68, 0.32)
+const GREEN := Hud.LEAF
 
 var main: Node
 var game: Game                 ## null fuori dalla partita
@@ -88,7 +88,7 @@ func _end(x: float, y: float, t: String, sz: int, col: Color, f: Font) -> void:
 func _draw() -> void:
 	var h: Hero = main.hero
 	draw_set_transform(_o, 0.0, Vector2.ONE * _k)
-	draw_rect(Rect2(0, 0, W, H), Color(0.025, 0.022, 0.022, 0.97))
+	draw_rect(Rect2(0, 0, W, H), Color(Hud.PANEL, 0.98))
 	if not h.exists():
 		_txt(Vector2(28, 56), "Nessun esploratore", 38, Hud.BONE, f_t)
 		return
@@ -104,6 +104,11 @@ func _draw() -> void:
 		_txt(Vector2(28, y), Hero.ATTR[k][0], 22, Hud.BONE, f_h)
 		_end(230, y, str(h.at(k)), 24, Hud.YEL if h.at(k) > Hero.BASE else Hud.BONE, f_h)
 		y += 34
+	if game == null:      # al campo: cosa indossera' alla prossima spedizione
+		_txt(Vector2(28, y + 24), "Indossa", 30, Hud.BONE, f_t)
+		var on: Array = h.gear().on.values()
+		for i in mini(on.size(), 7): _txt(Vector2(28, y + 54 + i * 25), Bal.info(on[i].k).name, 19, Color(Hud.BONE, 0.85))
+		if on.size() > 7: _txt(Vector2(28, y + 54 + 175), "e altri %d" % (on.size() - 7), 19, Hud.DIM)
 	for k in Hero.ATTR.size():
 		if Rect2(20, 146 + k * 34, 220, 34).has_point(_m): _txt(Vector2(28, H - 24), Hero.ATTR.values()[k][1], 20, Hud.YEL)
 	_txt(Vector2(290, 138), "Statistiche", 30, Hud.BONE, f_t)
@@ -136,9 +141,9 @@ func _mastery(h: Hero, k: String, y: float) -> void:
 	for i in Hero.STEP:
 		var w := 62.0 if i < Hero.STEP - 1 else 150.0
 		var r := Rect2(x, y - 18, w, 22)
-		draw_rect(r, Color(0.09, 0.075, 0.07))
-		if i < on or full: draw_rect(r, GREEN if i < Hero.STEP - 1 else Hud.YEL)
-		elif i == on: draw_rect(Rect2(r.position, Vector2(w * h.part(k), 22)), Color(0.6, 0.6, 0.6))
+		draw_rect(r, Hud.ROW)
+		if i < on or full: draw_rect(r, GREEN if i < Hero.STEP - 1 else Hud.OCHRE)
+		elif i == on: draw_rect(Rect2(r.position, Vector2(w * h.part(k), 22)), Hud.MOSS.lightened(0.18))
 		draw_rect(r, Color(Hud.BONE, 0.45), false, 2.0)
 		x += w + 3
 	_txt(Vector2(x + 12, y), str(lv), 24, Hud.YEL if lv > 0 else Hud.DIM, f_h)
@@ -152,7 +157,7 @@ func _cards(h: Hero) -> void:
 		var c: String = P.cards[i]
 		var r := card(i)
 		var col: Color = Hero.RAR_COL[Hero.rarity(c)]
-		draw_rect(r, Color(col.r * 0.22, col.g * 0.22, col.b * 0.22) if r.has_point(_m) else Color(0.07, 0.06, 0.057))
+		draw_rect(r, Color(col.r * 0.22, col.g * 0.22, col.b * 0.22) if r.has_point(_m) else Hud.ROW)
 		draw_rect(r, col, false, 4.0 if r.has_point(_m) else 2.0)
 		_txt(r.position + Vector2(20, 38), Hero.RARITY[Hero.rarity(c)], 20, col, f_h)
 		draw_multiline_string(f_t, r.position + Vector2(20, 88), Hero.title(c), HORIZONTAL_ALIGNMENT_LEFT, 270, 32, 2, Hud.BONE)

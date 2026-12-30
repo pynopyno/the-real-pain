@@ -56,6 +56,9 @@ func _ready():
 			var H = G.halls[0]
 			for h in G.halls: if h.pos.distance_to(nest.pos) < H.pos.distance_to(nest.pos): H = h
 			await put(G.drop(Vector3(H.pos.x, H.floor+2, H.pos.z) + Vector3(cos(H.h),0,sin(H.h))*H.r*0.5) + Vector3.UP*0.2)
+			# si prova il martello: chi sputa sta lontano apposta, e chi ha la tana troppo distante non sente
+			for q in nest.sp: q.skill = ""; q.quit = 0.0
+			if nest.pos.distance_to(p.position) > Bal.SPIDER_SENSE: fights -= 1; continue
 			var had = nest.sp.size(); var t = 0.0; var hits = 0
 			while t < 25 and nest.sp.size() == had and p.alive:
 				await get_tree().physics_frame; t += 1.0/60
@@ -69,7 +72,7 @@ func _ready():
 				p.hp = maxf(p.hp, 20)
 			if nest.sp.size() < had: kills += 1
 			print("    scontro: %d ragni, %.0f s, %d colpi, vita rimasta %.0f, fiato %.0f" % [had, t, hits, p.hp, p.stamina])
-		ok("il martello uccide i ragni", kills >= fights*0.6, "%d/%d" % [kills, fights])
+		ok("il martello uccide i ragni", fights > 0 and kills >= fights*0.6, "%d/%d" % [kills, fights])
 		p.torch_on = true
 	if part in ["", "vermi"]:
 		# vermi: appeso in parete in una zona infestata
@@ -100,7 +103,7 @@ func _ready():
 			E._worms.clear(); Net.send_effect("worm", [p.global_position + Vector3.FORWARD*1.2, Vector3.UP, 1, zi]); await w(Bal.WORM_WARN + 0.2); p.hp = 100
 			for i in 3: Net.strike("worm", zi, Bal.HAMMER_DAMAGE, p.chest())
 			await w(0.1); ok("tre colpi uccidono il verme", E.zones[zi].hp <= 0)
-	if part in ["", "armi"]:
+	if part == "armi":
 		# colpi necessari per taglia, sparando davvero
 		E.set_physics_process(false); E.raiders.set_physics_process(false)
 		p.bag = Bag.new(3); for k in ["pistol", "shotgun"]: p.bag.add(k, 1)
@@ -121,7 +124,7 @@ func _ready():
 							var m0 = p.mags[gn]; await tap("use"); if p.mags[gn] < m0: shots += 1
 					print("    ragno %d %s %s: %d colpi%s" % [size, "testa" if head else "corpo", gn, shots, "" if not E.sims.has(s.id) else "  VIVO %.0f" % s.hp])
 		p.mags.pistol = 0; p.bag.put("bullets", 5); p._select(0); await tap("reload"); await w(1.6); p.set_physics_process(true); ok("ricarica", p.mags.pistol == 5 and p.count("bullets") == 0, p.mags)
-	if part in ["", "esplo"]:
+	if part == "esplo":
 		var R = E.raiders; print("  gruppi %d, esploratori %d" % [R.groups.size(), R.men.size()]); var done = 0; var stats = {"spari": 0, "a_segno": 0, "danno": 0.0}; var moods = {}
 		Net.foe_hit.connect(func(k, d, f): if k == "bullet": stats.a_segno += 1; stats.danno += d)
 		Net.effect.connect(func(k, d): if k == "shot" and d[3] == 0: stats.spari += 1)

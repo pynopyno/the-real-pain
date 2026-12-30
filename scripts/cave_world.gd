@@ -486,10 +486,10 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		var m := (faces[j] + faces[j + 1] + faces[j + 2]) / 3.0
 		for q in range(j * 3, j * 3 + 9, 3): mid[q] = m.x; mid[q + 1] = m.y; mid[q + 2] = m.z
 	var pv := PackedVector3Array(); var pn := PackedVector3Array(); var pc := PackedColorArray()
-	for t in pr.cap: _merge("cap", t, Color(0.015, 0.10, 0.62, 0.85), pv, pn, pc)
-	for t in pr.rim: _merge("cap", t, Color(0.55, 0.56, 0.62, 0.75), pv, pn, pc)
-	for t in pr.lure: _merge("cap", t, Color(0.75, 0.30, 0.02, 0.95), pv, pn, pc)
-	for t in pr.red: _merge("cap", t, Color(0.62, 0.03, 0.015, 0.85), pv, pn, pc)
+	for t in pr.cap: _merge("cap", t, Color(0.010, 0.24, 0.25, 0.85), pv, pn, pc)
+	for t in pr.rim: _merge("cap", t, Color(0.32, 0.60, 0.50, 0.70), pv, pn, pc)
+	for t in pr.lure: _merge("cap", t, Color(0.46, 0.22, 0.05, 0.95), pv, pn, pc)
+	for t in pr.red: _merge("cap", t, Color(0.26, 0.035, 0.025, 0.72), pv, pn, pc)
 	for t in pr.bone: _merge("bone", t, Color(0.72, 0.66, 0.52, 0.0), pv, pn, pc)
 	for x in pr.junk:
 		var jd: Array = Junk.PD[x[0]]
@@ -508,7 +508,7 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	for x in pr.pool:
 		for i0 in 9:
 			for q: Vector3 in [x[0], x[1][i0], x[1][(i0 + 1) % 9]]:
-				pv.append(q); pn.append(Vector3.UP); pc.append(Color(0.08, 0.50, 0.10, 0.9))
+				pv.append(q); pn.append(Vector3.UP); pc.append(Color(0.04, 0.42, 0.17, 0.9))
 	var digs := []
 	for D in pr.digs:
 		if D.v.is_empty() or D.kind == "heap" and D.v.size() < 3: continue
@@ -645,7 +645,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 					var q := gr.at(p + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
 					if not q.is_empty(): out.cap.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * sc), q[0] + Vector3.DOWN * 0.02))
 				if out.lights.is_empty():
-					out.lights.append([p + nn * 0.6, Color(0.12, 0.32, 1.0)])
+					out.lights.append([p + nn * 0.6, Color(0.10, 0.62, 0.62)])
 			elif r < 0.26 and bio == 3:
 				# stessa forma e misura di quelli blu, solo rossi
 				for j in rng.randi_range(1, 4):
@@ -653,7 +653,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 					var q := gr.at(p + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
 					if not q.is_empty(): out.red.append(Transform3D(yaw * Basis.from_scale(Vector3.ONE * sc), q[0] + Vector3.DOWN * 0.02))
 				if out.lights.is_empty():
-					out.lights.append([p + nn * 0.6, Color(0.9, 0.08, 0.04)])
+					out.lights.append([p + nn * 0.6, Color(0.70, 0.20, 0.15)])
 			elif r > 0.93:
 				for j in rng.randi_range(2, 5):
 					var o := Vector3(rng.randf_range(-0.5, 0.5), 0.04, rng.randf_range(-0.5, 0.5))
@@ -691,7 +691,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 			for j in tr.randi_range(1, 3):
 				var w := gr.at(f + Vector3(tr.randf_range(-0.3, 0.3), 0, tr.randf_range(-0.3, 0.3)))
 				if not w.is_empty(): out.cap.append(Transform3D(Basis(Vector3.UP, tr.randf() * TAU) * Basis.from_scale(Vector3.ONE * tr.randf_range(0.10, 0.22)), w[0] + Vector3.DOWN * 0.02))
-			if every % 2 == 0: out.lights.append([f + Vector3.UP * 0.5, Color(0.12, 0.32, 1.0), 0.32, 4.5])
+			if every % 2 == 0: out.lights.append([f + Vector3.UP * 0.5, Color(0.10, 0.62, 0.62), 0.32, 4.5])
 			every += 1
 	# orli dei buchi (funghi pallidi) e nicchie da scalare (funghi ambrati)
 	var shown := {}
@@ -706,7 +706,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 				out["rim" if m[1] == 1 else "lure"].append(Transform3D(Basis(Vector3.UP, tr.randf() * TAU) * Basis.from_scale(Vector3.ONE * tr.randf_range(0.14, 0.3)), o - org + Vector3.DOWN * 0.04))
 			if not shown.has(m[1]):
 				shown[m[1]] = true
-				out.lights.append([f - org + Vector3.UP * 0.7, Color(0.7, 0.72, 0.85) if m[1] == 1 else Color(1.0, 0.45, 0.08)])
+				out.lights.append([f - org + Vector3.UP * 0.7, Color(0.52, 0.74, 0.62) if m[1] == 1 else Color(0.80, 0.46, 0.18)])
 	return out
 
 ## Pavimento vero del blocco, triangolo per triangolo: quello che si vede, non la distanza calcolata (le facce piane se ne scostano).
@@ -821,10 +821,10 @@ static func _trash(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: Pa
 		out.digs[z].pos = q[0]
 		out.junk.append([kind, c, Transform3D(_upright(q[1], yaw) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.95, 1.15)), q[0]), z])
 
-const MOSS := Color(0.13, 0.21, 0.06)
-const GRASS := [Color(0.20, 0.30, 0.09), Color(0.26, 0.32, 0.12), Color(0.14, 0.25, 0.11)]
-const LEAF := [Color(0.13, 0.22, 0.07), Color(0.20, 0.24, 0.08), Color(0.10, 0.19, 0.10)]
-const BLOOM := [Color(0.80, 0.06, 0.32), Color(0.38, 0.10, 0.85), Color(0.90, 0.30, 0.03)]
+const MOSS := Color(0.07, 0.18, 0.11)
+const GRASS := [Color(0.12, 0.27, 0.17), Color(0.17, 0.30, 0.20), Color(0.08, 0.23, 0.17)]
+const LEAF := [Color(0.07, 0.20, 0.12), Color(0.11, 0.23, 0.15), Color(0.05, 0.18, 0.14)]
+const BLOOM := [Color(0.46, 0.13, 0.11), Color(0.06, 0.40, 0.36), Color(0.55, 0.32, 0.12)]
 
 ## Quanto e' verde un punto, da 0 a 1: a zone, uguale per muschio, erba e cespugli.
 static func green(g: CaveGen, p: Vector3) -> float:
@@ -924,7 +924,7 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 		if CaveGen.cell(p) != k: continue
 		var o := gr.at(p - org, 2.0)
 		if o.is_empty(): continue
-		out.lights.append([o[0] + Vector3.UP * 0.6, Color(0.35, 1.0, 0.35)])
+		out.lights.append([o[0] + Vector3.UP * 0.6, Color(0.30, 0.95, 0.52)])
 		var ring := []
 		for i in 9:
 			var w := gr.at(o[0] + Vector3(cos(i * TAU / 9), 0, sin(i * TAU / 9)) * rng.randf_range(0.55, 0.95), 0.7)
@@ -933,7 +933,7 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 		for i in 6:
 			var a := rng.randf() * TAU
 			var w := gr.at(o[0] + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.2, 0.9), 0.7)
-			if not w.is_empty(): out.plant.append(["moss", Color(0.10, 0.62, 0.12, 0.8), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.5, 1.8, 0.5) * rng.randf_range(0.5, 1.1)), w[0]), -1])
+			if not w.is_empty(): out.plant.append(["moss", Color(0.06, 0.52, 0.22, 0.8), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.5, 1.8, 0.5) * rng.randf_range(0.5, 1.1)), w[0]), -1])
 
 func _attach(r: Dictionary) -> void:
 	var k: Vector3i = r.key

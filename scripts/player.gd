@@ -20,7 +20,13 @@ var frozen := true
 
 var bag := Bag.new(0)
 var sack: Bag                  # borsa nella sinistra, o null
-var armor := 0.0               # punti rimasti alle protezioni
+var gear := Gear.new()         # cio' che indosso
+## Punti rimasti alle protezioni di gomma, se le indosso.
+var armor: float:
+	get: return maxf(0.0, gear.on.body.d) if gear.on.has("body") and gear.on.body.k == "armor" else 0.0
+	set(v):
+		if v > 0.0: gear.on["body"] = {"k": "armor", "d": v}
+		elif armor > 0.0: gear.on.erase("body")
 var _pick_t := 0.0             # trazione della piccozza
 var _pick_m := 0.0             # metri di parete non ancora scalati dalla sua durata
 var _pick_at := Vector3.ZERO
@@ -166,7 +172,7 @@ func heal(v: float) -> void:
 
 func weight() -> float:
 	var w := 4.0
-	w += bag.weight()
+	w += bag.weight() + gear.weight()
 	if sack: w += sack.weight()
 	return w
 
@@ -188,15 +194,16 @@ func have(k: String) -> int:
 	return bag.count(k) + (sack.count(k) if sack else 0)
 
 ## Nello zaino, poi nella borsa; cio' che non entra finisce a terra.
-func add_item(k: String, n: int, d := -1) -> void:
+func add_item(k: String, n: int, d := -1.0) -> void:
 	n = bag.add(k, n, d)
 	if n > 0 and sack: n = sack.add(k, n, d)
 	if n > 0 and bag.sort(): n = bag.add(k, n, d)      # prima di lasciarlo a terra prova a riordinare
+	if k in Bal.QUICK: fill_quick()
 	if n > 0:
 		toss(k, n, d)
 		game.hud.say("Non c'è posto per %d %s: resta a terra. [Tab] per fare spazio." % [n, Bal.info(k).name])
 
-func toss(k: String, n: int, d := -1) -> void:
+func toss(k: String, n: int, d := -1.0) -> void:
 	var a := randf() * TAU
 	Net.place("drop", {"pos": gen.drop(global_position + Vector3(cos(a) * 0.5, 0.8, sin(a) * 0.5), 60.0) + Vector3.UP * 0.03, "items": {k: n}, "dur": {k: d}})
 
@@ -232,6 +239,29 @@ func craft(i: int) -> void:
 	learn("cucina" if r.out == "ration" else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp * (2.5 if r.out in ["ration", "serum"] else 1.0))
 
 ## Smonta un pezzo della pila.
+## Dopo ogni cambio di vestiti: effetti, caselle della cintura, e cio' che non ci sta piu' trova un altro posto.
+func geared() -> void:
+	hero.wear(gear.fx())
+	hp = minf(hp, max_hp())
+	for s in bag.gird(gear.belts()): add_item(s.k, s.n, s.d)
+	fill_quick()
+
+## Indossa un oggetto gia' tolto dallo zaino. Cio' che c'era torna fra le mie cose.
+func equip(slot: String, k: String, d: float) -> void:
+	var old: Dictionary = gear.on.get(slot, {})
+	gear.on[slot] = {"k": k, "d": d}
+	geared()
+	if not old.is_empty(): add_item(old.k, 1, old.d)
+	Sfx.play("rope", -6.0, 0.9)
+
+func unequip(slot: String) -> Dictionary:
+	var x: Dictionary = gear.on.get(slot, {})
+	if x.is_empty(): return x
+	gear.on.erase(slot)
+	geared()
+	Sfx.play("rope", -8.0, 1.2)
+	return x
+
 func scrap(b: Bag, s: Dictionary) -> void:
 	if not Bal.SCRAP.has(s.k): return
 	_one(b, s)
@@ -245,11 +275,6 @@ func _one(b: Bag, s: Dictionary) -> void:
 
 func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 	match s.k:
-		"armor":
-			if armor >= Bal.ARMOR: return
-			_one(b, s)
-			armor = Bal.ARMOR
-			Sfx.play("rope", -6.0, 0.8)
 		"oldpack":
 			if bag.kind >= Bag.MAX_PACK: game.hud.say("Il tuo zaino è già il più grande. [X] per smontare questo.")
 			else:
@@ -263,7 +288,13 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 				sack = Bag.new(10)
 				Sfx.play("rope", -6.0, 0.9)
 		_:
-			if s.k in Bal.HAND_ITEMS:
+			if Bal.info(s.k).has("wear"):
+				var to := gear.place(s.k)
+				if to == "": game.hud.say("Ne porti già uno uguale.")
+				else:
+					_one(b, s)
+					equip(to, s.k, s.d)
+			elif s.k in Bal.HAND_ITEMS:
 				if not is_same(b, bag):      # dalla borsa alla cintura
 					b.st = b.st.filter(func(x): return not is_same(x, s))
 					s.n = bag.add(s.k, s.n, s.d)
@@ -276,6 +307,7 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 ## In spalla: cio' che avevo in tasca resta dov'era.
 func wear(pk: Bag) -> void:
 	var old := bag.st
+	pk.gird(gear.belts())
 	bag = pk
 	for s in old:
 		if bag.fits(s.k, s.x, s.y, s.r): bag.st.append(s)
@@ -1168,9 +1200,8 @@ func _on_ladder(iv: Vector2, dt: float) -> void:
 # ---------------------------------------------------------------------- azioni
 
 func _actions(dt: float) -> void:
-	for i in 10:
-		if tapped("slot%d" % (i + 1)):
-			_select(i)
+	for i in Gear.QUICK_MAX:
+		if tapped("slot%d" % (i + 1)): _quick(i)
 	_wheel(dt)
 	if tapped("next"): _cycle(1)
 	if tapped("prev"): _cycle(-1)
@@ -1235,6 +1266,36 @@ func _actions(dt: float) -> void:
 		if hold.t >= need:
 			hold = {"what": "", "t": -0.6, "need": 1.0}
 			_hold_done(want)
+
+## Slot rapidi della cintura, "" = vuoto.
+var quicks := ["", "", "", "", "", "", "", ""]
+
+func _quick(i: int) -> void:
+	if i >= gear.quick():
+		game.hud.say("Per lo slot %d serve una cintura migliore." % (i + 1))
+		return
+	var k: String = quicks[i]
+	if k == "": game.hud.say("Slot %d vuoto: con [Tab] trascinaci qualcosa." % (i + 1))
+	elif count(k) <= 0: game.hud.say("Non hai: %s." % Bal.info(k).name)
+	else: _select(Bal.HAND_ITEMS.find(k))
+
+## Mette un oggetto in uno slot rapido. Se era gia' in un altro, si scambiano.
+func set_quick(i: int, k: String) -> bool:
+	if i >= gear.quick() or not k in Bal.HAND_ITEMS: return false
+	var was := quicks.find(k)
+	if was >= 0: quicks[was] = quicks[i]
+	quicks[i] = k
+	Sfx.play("pickup", -14.0, 1.2)
+	return true
+
+## Le cose di uso immediato occupano da sole gli slot vuoti; un'arma anche quello di qualcosa che e' finito.
+func fill_quick() -> void:
+	for k in Bal.QUICK:
+		if count(k) <= 0 or k in quicks: continue
+		for i in gear.quick():
+			if quicks[i] == "" or (Bal.MELEE.has(k) or Bal.WEAPONS.has(k)) and count(quicks[i]) <= 0:
+				quicks[i] = k
+				break
 
 var wheel := {}            ## ventaglio di Q o G: {key, t, v: dove punta il mouse, pick}
 var _gear := "slime"       ## ultimo accessorio usato con G

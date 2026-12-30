@@ -1,19 +1,30 @@
 class_name BagUi
 extends Control
-## Zaino, borsa e costruzione. Il mondo non si ferma mentre e' aperto.
+## Inventario come nel concept: costruzione, equipaggiamento con le statistiche, griglia a zone. Il mondo non si ferma mentre e' aperto.
 
-const Z := 54.0
-const W := 1490.0
+const Z := 44.0
+const W := 1440.0
 const H := 760.0
-const ZONES := [Color(0.20, 0.42, 0.24, 0.55), Color(0.17, 0.30, 0.47, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55)]
-const GRID := Vector2(620, 100)       ## casella (0, 0) dello zaino
-const SACK := Vector2(1105, 100)
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1, 2  armi      Q  picchetti      3  machete", "Q (tieni)  picchetti, corda, scala, piccozza, rampino", "G  accessori: melma, pietre, schiuma (tieni: scegli)", "4 piccozza   5 corda   6 scala   7 razione", "8 benda   9 schiuma   0 lampada", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+## Colori delle zone (Bag.BASE...): tasche verdi, zaino petrolio, ampliamenti ocra, ninnoli rosso scuro, cintura muschio.
+const ZONES := [Hud.LEAF, Hud.PETROL, Hud.OCHRE, Hud.BLOOD, Hud.MOSS]
+const GRID := Vector2(858, 144)       ## casella (0, 0) dello zaino
+const SACK := Vector2(1240, 144)
+const LEFT := 770.0
+const BAR := 612.0                    ## riga sotto la griglia
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma (tieni: scegli)", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+## Posti dell'equipaggiamento, disposti come nel disegno.
+const SLOT := {
+	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
+	"belt1": Rect2(571, 208, 40, 40), "belt2": Rect2(615, 208, 40, 40), "legs": Rect2(582, 254, 62, 62), "feet": Rect2(582, 322, 62, 62),
+	"acc1": Rect2(530, 262, 36, 36), "acc2": Rect2(530, 304, 36, 36), "acc3": Rect2(530, 346, 36, 36), "acc4": Rect2(660, 262, 36, 36), "acc5": Rect2(660, 304, 36, 36), "acc6": Rect2(660, 346, 36, 36),
+}
+const PACK := Rect2(577, 392, 72, 66)
 
 var hud: Hud
 var game: Game
 var help := false
-var _drag := {}       ## {s, from, x, y, r}: pila sollevata e dove tornare
+var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti
+var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
 var _k := 1.0
 var _o := Vector2.ZERO
@@ -46,9 +57,9 @@ func _process(_dt: float) -> void:
 		_drag = {}
 		close()
 		return
-	# in alto: vita, stamina e mani restano visibili
-	_k = minf(1.0, minf(size.x / (W + 20.0), (size.y - 126.0) / H))
-	_o = Vector2((size.x - W * _k) * 0.5, 12.0)
+	# sotto restano visibili vita, stamina, mani e slot rapidi
+	_k = minf(1.0, minf(size.x / (W + 20.0), (size.y - 156.0) / H))
+	_o = Vector2((size.x - W * _k) * 0.5, 6.0)
 	_m = (get_local_mouse_position() - _o) / _k
 	queue_redraw()
 
@@ -65,11 +76,18 @@ func _under() -> Array:
 		if not s.is_empty(): return [b[0], s]
 	return []
 
+## Posto dell'equipaggiamento sotto il mouse, o "".
+func _slot() -> String:
+	for s in SLOT:
+		if SLOT[s].has_point(_m): return s
+	return ""
+
 func _back() -> void:
 	if _drag.is_empty(): return
-	var s: Dictionary = _drag.s
-	s.r = _drag.r
-	_drag.from.st.append(s)
+	if not _drag.has("slot"):
+		var s: Dictionary = _drag.s
+		s.r = _drag.r
+		_drag.from.st.append(s)
 	_drag = {}
 
 func _gui_input(e: InputEvent) -> void:
@@ -80,40 +98,67 @@ func _gui_input(e: InputEvent) -> void:
 	_m = (e.position - _o) / _k
 	if e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed: _press(e.shift_pressed)
-		elif not _drag.is_empty(): _release()
+		elif not _drag.is_empty(): _release(hud.quick_at(e.position))
 	elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
 		if not _drag.is_empty(): _turn()
+		elif _slot() != "":
+			var x := p().unequip(_slot())
+			if not x.is_empty(): p().add_item(x.k, 1, x.d)
+		elif PACK.has_point(_m): p().doff()
 		else:
 			var u := _under()
-			if not u.is_empty(): p().use_from(u[0], u[1], self)
+			if u.is_empty(): return
+			if _held_by_charm(u): return
+			p().use_from(u[0], u[1], self)
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not e is InputEventKey or not e.pressed or e.echo: return
+	var u := _under()
 	if e.physical_keycode == KEY_R:
 		if _drag.is_empty(): p().bag.sort()
 		else: _turn()
-	elif e.physical_keycode == KEY_H and _drag.is_empty():
+	elif not _drag.is_empty(): return
+	elif e.physical_keycode == KEY_H:
 		if p().sack: p().put_down()
 		else: p().doff()
-	elif e.physical_keycode == KEY_X and _drag.is_empty():
-		var u := _under()
+	elif e.physical_keycode == KEY_X:
 		if not u.is_empty(): p().scrap(u[0], u[1])
+	elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8 and not u.is_empty(): _assign(e.physical_keycode - KEY_1, u[1].k)
+
+func _assign(i: int, k: String) -> void:
+	if p().set_quick(i, k): return
+	hud.say("Per lo slot %d serve una cintura migliore." % (i + 1) if i >= p().gear.quick() else "Negli slot rapidi vanno le cose che si usano in mano.")
+
+## Un ninnolo non si toglie finche' c'e' qualcosa nell'angolo che tiene aperto.
+func _held_by_charm(u: Array) -> bool:
+	if u[1].k != "charm" or u[0].cells.get(Vector2i(u[1].x, u[1].y), -1) != Bag.PLUS or not u[0].charm_stuck(): return false
+	hud.say("Prima svuota le caselle rosse.")
+	return true
 
 func _turn() -> void:
 	_drag.s.r = not _drag.s.r
 
 func _press(quick: bool) -> void:
-	if Rect2(28, 24, 200, 44).has_point(_m): help = false; return
-	if Rect2(240, 24, 160, 44).has_point(_m): help = true; return
-	if Rect2(W - 190, 20, 170, 44).has_point(_m):
-		close()
-		hud.sheet.toggle()
-		return
+	if Rect2(28, 24, 200, 40).has_point(_m): help = false; return
+	if Rect2(240, 24, 160, 40).has_point(_m): help = true; return
+	for i in 3:
+		if _check(i).has_point(_m):
+			if i == 0:
+				close()
+				hud.sheet.toggle()
+			else: help = i == 2
+			return
 	if not help:
+		for i in 2:
+			if _tab(i).has_point(_m): tab = i; return
 		for i in Bal.RECIPES.size():
-			if _row(i).has_point(_m): p().craft(i); return
+			if _shown(i) and _row(i).has_point(_m): p().craft(i); return
+	var at := _slot()
+	if at != "":
+		if p().gear.on.has(at): _drag = {"s": {"k": p().gear.on[at].k, "n": 1, "r": false, "d": p().gear.on[at].d}, "slot": at}
+		return
 	var u := _under()
-	if u.is_empty(): return
+	if u.is_empty() or _held_by_charm(u): return
 	var s: Dictionary = u[1]
 	if quick and p().sack:
 		var to: Bag = p().sack if is_same(u[0], p().bag) else p().bag
@@ -134,8 +179,25 @@ func _corner(org: Vector2) -> Vector2i:
 	var z := Vector2(Bag.size_of(_drag.s.k, _drag.s.r))
 	return Vector2i(((_m - z * Z * 0.5 - org) / Z).round())
 
-func _release() -> void:
+func _release(bar: int) -> void:
 	var s: Dictionary = _drag.s
+	if bar >= 0:      # lasciato su uno slot rapido
+		_back()
+		_assign(bar, s.k)
+		return
+	var at := _slot()
+	if _drag.has("slot"):
+		_move_worn(s, at)
+		return
+	if at != "":
+		if not Gear.takes(at, s.k): _back()
+		elif Gear.SLOTS[at][0] in ["acc", "belt"] and p().gear.worn(s.k):
+			hud.say("Ne porti già uno uguale.")
+			_back()
+		else:
+			_drag = {}
+			p().equip(at, s.k, s.d)
+		return
 	for b in _bags():
 		var c := _corner(b[1])
 		if b[0].fits(s.k, c.x, c.y, s.r):
@@ -158,73 +220,183 @@ func _release() -> void:
 		return
 	_back()
 
+## Un capo sollevato da un posto addosso: in un altro posto, in una casella, a terra. Altrimenti resta dov'era.
+func _move_worn(s: Dictionary, at: String) -> void:
+	var from: String = _drag.slot
+	var g := p().gear
+	if at != "":
+		if at != from and Gear.takes(at, s.k):
+			var other: Dictionary = g.on.get(at, {})
+			g.on[at] = g.on[from]
+			if other.is_empty(): g.on.erase(from)
+			else: g.on[from] = other
+			p().geared()
+		_drag = {}
+		return
+	var inside := Rect2(0, 0, W, H).has_point(_m)
+	for b in _bags():
+		var c := _corner(b[1])
+		if not b[0].cells.has(_cell(_m, b[1])): continue
+		_drag = {}
+		p().unequip(from)
+		if b[0].fits(s.k, c.x, c.y, s.r): b[0].st.append({"k": s.k, "n": 1, "x": c.x, "y": c.y, "r": s.r, "d": s.d})
+		else: p().add_item(s.k, 1, s.d)
+		return
+	_drag = {}
+	if not inside:
+		p().unequip(from)
+		p().toss(s.k, 1, s.d)
+
+func _tab(i: int) -> Rect2:
+	return Rect2(28 + i * 130, 70, 122, 28)
+
+func _shown(i: int) -> bool:
+	return int(_dress(Bal.RECIPES[i].out)) == tab
+
+static func _dress(k: String) -> bool:
+	return k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear"))
+
+## Riga di una ricetta nella sua scheda.
 func _row(i: int) -> Rect2:
-	return Rect2(28, 82 + i * 40, 430, 36)
+	var n := 0
+	for j in i: n += int(_dress(Bal.RECIPES[j].out) == _dress(Bal.RECIPES[i].out))
+	return Rect2(28, 104 + n * 37, 430, 33)
+
+func _check(i: int) -> Rect2:
+	return Rect2(LEFT + i * 118, BAR, 112, 26)
 
 func _txt(pos: Vector2, t: String, sz := 20, col := Hud.BONE, f: Font = null) -> void:
 	draw_string(f if f else hud.f_b, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
+func _end(x: float, y: float, t: String, sz: int, col: Color, f: Font) -> void:
+	_txt(Vector2(x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x, y), t, sz, col, f)
 
 func _draw() -> void:
 	var pl := p()
 	if pl == null: return
 	draw_set_transform(_o, 0.0, Vector2.ONE * _k)
-	draw_rect(Rect2(0, 0, W, H), Color(0.025, 0.022, 0.022, 0.95))
-	_txt(Vector2(28, 56), "Costruisci", 34, Hud.BONE if not help else Hud.DIM, hud.f_t)
-	_txt(Vector2(250, 56), "Comandi", 34, Hud.BONE if help else Hud.DIM, hud.f_t)
-	_txt(Vector2(W - 180, 54), "Scheda  [K]", 26, Hud.YEL if Rect2(W - 190, 20, 170, 44).has_point(_m) or not pl.hero.d.get("pend", []).is_empty() else Hud.DIM, hud.f_h)
+	draw_rect(Rect2(0, 0, W, H), Color(Hud.PANEL, 0.97))
+	for x: float in [472.0, LEFT - 16.0]: draw_line(Vector2(x, 20), Vector2(x, H - 20), Color(Hud.BONE, 0.14), 2.0)
+	_txt(Vector2(28, 56), "Costruisci", 32, Hud.BONE if not help else Hud.DIM, hud.f_t)
+	_txt(Vector2(250, 56), "Comandi", 32, Hud.BONE if help else Hud.DIM, hud.f_t)
 	if help:
-		for i in HELP.size(): _txt(Vector2(28, 112 + i * 34), HELP[i], 21)
+		for i in HELP.size(): _txt(Vector2(28, 108 + i * 36), HELP[i], 20)
 	else:
-		for i in Bal.RECIPES.size(): _recipe(i, pl)
-	_txt(GRID + Vector2(0, -44), "Zaino" if pl.bag.kind else "Tasche", 34, Hud.BONE, hud.f_t)
-	_txt(GRID + Vector2(110, -46), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
-	if pl.bag.kind == 0: _txt(GRID + Vector2(0, 220), "Non hai uno zaino: %s e te lo fai." % Bal.list(Bal.FIRST_PACK.need), 20, Hud.YEL)
+		for i in 2:
+			draw_rect(_tab(i), Hud.BLOOD if tab == i else Hud.ROW)
+			_txt(_tab(i).position + Vector2(12, 21), ["Attrezzi", "Vestiti"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
+		for i in Bal.RECIPES.size():
+			if _shown(i): _recipe(i, pl)
+	_worn(pl)
+	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
+	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
+	if pl.bag.kind == 0: _txt(Vector2(LEFT, 84), "Non hai uno zaino: %s e te lo fai." % Bal.list(Bal.FIRST_PACK.need), 19, Hud.YEL)
+	_locked(pl.bag)
 	_grid(pl.bag, GRID)
 	if pl.sack:
-		_txt(SACK + Vector2(0, -44), "Borsa in mano", 30, Hud.BONE, hud.f_t)
+		_txt(SACK + Vector2(0, -16), "Borsa in mano", 26, Hud.BONE, hud.f_t)
+		_txt(SACK + Vector2(0, Z * 4 + 22), "[Shift+Clic] sposta", 17, Hud.DIM)
 		_grid(pl.sack, SACK)
+	for i in 3:
+		var c := _check(i)
+		var on: bool = [false, not help, help][i]
+		draw_rect(Rect2(c.position + Vector2(0, 4), Vector2(16, 16)), Hud.BONE, false, 2.0)
+		if on: draw_rect(Rect2(c.position + Vector2(4, 8), Vector2(8, 8)), Hud.YEL)
+		_txt(c.position + Vector2(24, 19), ["Scheda [K]", "Costruisci", "Comandi"][i], 18, Hud.YEL if c.has_point(_m) or i == 0 and not pl.hero.d.get("pend", []).is_empty() else Color(Hud.BONE, 0.8))
 	var kg := pl.weight()
-	_txt(Vector2(GRID.x, 520), "%d/%d Kg" % [ceili(kg), int(pl.carry_limit())], 28, Hud.RED, hud.f_h)
-	_txt(Vector2(GRID.x + 150, 518), "Bottino %d crediti" % pl.loot_value(), 21, Hud.YEL)
-	if not hud._msgs.is_empty(): _txt(Vector2(GRID.x, H - 24), hud._msgs[-1][0], 20, Hud.BONE)
+	_end(LEFT + 440, BAR + 20, "%d/%d kg" % [ceili(kg), int(pl.carry_limit())], 24, Hud.RED, hud.f_h)
+	if pl.loot_value() > 0: _txt(Vector2(LEFT + 470, BAR + 19), "Bottino: %d crediti" % pl.loot_value(), 19, Hud.YEL)
+	_info(pl)
+
+## Cosa c'e' sotto il mouse, o cosa si puo' fare.
+func _info(pl: Player) -> void:
+	var y := BAR + 58
+	if not hud._msgs.is_empty(): _txt(Vector2(LEFT, H - 14), hud._msgs[-1][0], 18, Hud.YEL)
 	if not _drag.is_empty():
-		var z := Vector2(Bag.size_of(_drag.s.k, _drag.s.r)) * Z
+		var s: Dictionary = _drag.s
+		var z := Vector2(Bag.size_of(s.k, s.r)) * Z
 		for b in _bags():
 			var c := _corner(b[1])
-			if b[0].cells.has(c): draw_rect(Rect2(b[1] + Vector2(c) * Z, z), Color(0.4, 0.9, 0.4, 0.25) if b[0].fits(_drag.s.k, c.x, c.y, _drag.s.r) else Color(0.9, 0.2, 0.2, 0.25))
-		_stack(_drag.s, _m - z * 0.5, 0.75)
-		_txt(Vector2(GRID.x, 566), "[R] gira    fuori dal riquadro: lascia a terra", 20, Hud.DIM)
+			if b[0].cells.has(c): draw_rect(Rect2(b[1] + Vector2(c) * Z, z), Color(Hud.GREEN, 0.35) if b[0].fits(s.k, c.x, c.y, s.r) else Color(Hud.RED, 0.35))
+		_stack(s, _m - z * 0.5, 0.75)
+		_txt(Vector2(LEFT, y), "[R] gira    fuori dal riquadro: lascia a terra", 19, Hud.DIM)
+		if s.k in Bag.HANGS: _txt(Vector2(LEFT, y + 28), "Può stare nelle caselle grigie della cintura.", 19, Hud.DIM)
 		return
 	var u := _under()
-	if u.is_empty():
-		_txt(Vector2(GRID.x, 566), "Trascina gli oggetti. Fuori dal riquadro li lasci a terra.", 20, Hud.DIM)
+	var at := _slot()
+	var s := {}
+	if not u.is_empty(): s = u[1]
+	elif at != "" and pl.gear.on.has(at): s = {"k": pl.gear.on[at].k, "n": 1, "d": pl.gear.on[at].d}
+	if s.is_empty():
+		var tip := "Trascina gli oggetti. Fuori dal riquadro li lasci a terra."
+		if at != "": tip = Gear.SLOTS[at][1] + ": non indossi niente."
+		elif PACK.has_point(_m): tip = "Nessuno zaino." if pl.bag.kind == 0 else "Zaino, grandezza %d di %d.  [Clic destro] toglilo" % [pl.bag.kind, Bag.MAX_PACK]
+		else:
+			var c := _cell(_m, GRID)
+			if Rect2i(-2, 0, 10, 10).has_point(c):
+				var zone := _zone(c)
+				if not pl.bag.cells.has(c): tip = ["", "Si apre con uno zaino.", "Si apre ingrandendo lo zaino.", "Si apre ingrandendo lo zaino, poi con un ninnolo.", "Si apre con una cintura o un marsupio."][zone]
+				elif zone == Bag.BELT: tip = "Cintura: solo armi e attrezzi."
+				elif zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): tip = "Si apre mettendo un ninnolo in una casella ocra."
+		_txt(Vector2(LEFT, y), tip, 19, Hud.DIM)
 		return
-	var I := Bal.info(u[1].k)
-	_txt(Vector2(GRID.x, 572), I.name, 28, Hud.BONE, hud.f_h)
-	_txt(Vector2(GRID.x, 602), I.get("text", ""), 20, Color(Hud.BONE, 0.8))
-	var l := "%.1f kg" % (I.kg * u[1].n)
-	if u[1].d > 0: l += "    ancora %d usi" % u[1].d
+	var I := Bal.info(s.k)
+	_txt(Vector2(LEFT, y), I.name, 26, Hud.BONE, hud.f_h)
+	var l := "%.1f kg" % (I.kg * s.n)
+	if s.d > 0: l += ("    regge ancora %d colpi" if s.k != "armor" else "    regge ancora %d danni") % ceili(s.d)
 	if I.has("val"): l += "    vale %d crediti" % I.val
-	_txt(Vector2(GRID.x, 632), l, 20, Hud.DIM)
+	_txt(Vector2(LEFT + 24 + hud.f_h.get_string_size(I.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x, y), l, 18, Hud.DIM)
+	var tell := Gear.tell(s.k)
+	_txt(Vector2(LEFT, y + 28), tell.left(1).to_upper() + tell.substr(1) if tell != "" else I.get("text", ""), 19, Hud.SLIME if tell != "" else Color(Hud.BONE, 0.8))
 	l = ""
-	if u[1].k in Bal.HAND_ITEMS: l = "[Clic destro] prendi in mano    "
-	elif I.has("use"): l = "[Clic destro] %s    " % I.use
-	if Bal.SCRAP.has(u[1].k): l += "[X] smonta: " + Bal.list(Bal.SCRAP[u[1].k]) + "    "
-	if pl.sack: l += "[Shift+Clic] sposta"
-	_txt(Vector2(GRID.x, 664), l, 20, Hud.YEL)
+	if u.is_empty(): l = "[Clic destro] toglilo"
+	else:
+		if I.has("wear"): l = "[Clic destro] indossa    "
+		elif s.k in Bal.HAND_ITEMS: l = "[Clic destro] in mano    [1…%d] slot rapido    " % pl.gear.quick()
+		elif I.has("use"): l = "[Clic destro] %s    " % I.use
+		if Bal.SCRAP.has(s.k): l += "[X] smonta: " + Bal.list(Bal.SCRAP[s.k]) + "    "
+	_txt(Vector2(LEFT, y + 56), l, 18, Hud.YEL)
+
+## Equipaggiamento e statistiche, colonna di mezzo.
+func _worn(pl: Player) -> void:
+	_txt(Vector2(488, 52), "Equipaggiamento", 26, Hud.BONE, hud.f_t)
+	for id in SLOT:
+		var r: Rect2 = SLOT[id]
+		var ok: bool = not _drag.is_empty() and Gear.takes(id, _drag.s.k)
+		draw_rect(r, Hud.MOSS if ok else Hud.NIGHT)
+		draw_rect(r, Color(Hud.BONE, 0.8 if r.has_point(_m) or ok else 0.35), false, 2.0)
+		if pl.gear.on.has(id) and _drag.get("slot", "") != id:
+			var x: Dictionary = pl.gear.on[id]
+			hud._icon(x.k, r.get_center(), Bal.info(x.k).get("col", Hud.BONE), self, r.size.x / 58.0)
+			if x.d > 0: draw_rect(Rect2(r.position + Vector2(4, r.size.y - 7), Vector2((r.size.x - 8) * x.d / float(Bal.info(x.k).uses), 3)), Hud.YEL)
+		elif r.size.x > 40:
+			var nm: String = Gear.SLOTS[id][1].split(" ")[0].to_lower()
+			_txt(r.get_center() + Vector2(-hud.f_b.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 5), nm, 14, Color(Hud.BONE, 0.35))
+	draw_rect(PACK, Hud.NIGHT)
+	draw_rect(PACK, Color(Hud.BONE, 0.8 if PACK.has_point(_m) else 0.35), false, 2.0)
+	if pl.bag.kind > 0: hud._icon("pack", PACK.get_center(), Hud.BONE, self, 1.2)
+	else: _txt(PACK.get_center() + Vector2(-15, 5), "zaino", 14, Color(Hud.BONE, 0.35))
+	draw_line(Vector2(488, 470), Vector2(LEFT - 30, 470), Color(Hud.BONE, 0.14), 2.0)
+	_txt(Vector2(488, 498), "Statistiche", 26, Hud.BONE, hud.f_t)
+	var y := 522.0
+	var rows := pl.hero.sheet()
+	for i: int in [0, 1, 3, 4, 5, 8, 9, 10, 11, 12, 13]:
+		_txt(Vector2(488, y), rows[i][0], 17, Color(Hud.BONE, 0.75))
+		_end(LEFT - 30, y, rows[i][1], 17, Hud.BONE, hud.f_h)
+		y += 21
 
 func _recipe(i: int, pl: Player) -> void:
 	var r := pl.recipe(i)
 	var ok := pl.can_craft(i)
 	var b := _row(i)
-	draw_rect(b, Color(0.45, 0.09, 0.06, 0.9) if ok and b.has_point(_m) else Color(0.09, 0.075, 0.07, 1.0 if ok else 0.4))
+	draw_rect(b, Hud.BLOOD if ok and b.has_point(_m) else Color(Hud.ROW, 1.0 if ok else 0.45))
 	var nm: String = r.name if r.has("name") else Bal.info(r.out).name
 	if not game.main.knows(r.out):
-		_txt(b.position + Vector2(10, 25), nm, 20, Color(Hud.BONE, 0.25), hud.f_h)
-		_txt(Vector2(b.end.x - 170, b.position.y + 25), "schema da trovare", 18, Color(Hud.YEL, 0.5))
+		_txt(b.position + Vector2(10, 23), nm, 19, Color(Hud.BONE, 0.25), hud.f_h)
+		_txt(Vector2(b.end.x - 160, b.position.y + 23), "schema da trovare", 18, Color(Hud.YEL, 0.5))
 		return
 	if r.get("n", 1) > 1: nm = "%d %s" % [r.n, nm]
-	_txt(b.position + Vector2(10, 25), nm, 20, (Hud.YEL if r.out == "pack" and pl.bag.kind == 0 else Hud.BONE) if ok else Color(Hud.BONE, 0.4), hud.f_h)
+	_txt(b.position + Vector2(10, 23), nm, 19, (Hud.YEL if r.out == "pack" and pl.bag.kind == 0 else Hud.BONE) if ok else Color(Hud.BONE, 0.4), hud.f_h)
 	var x := b.end.x - 8.0
 	var ks: Array = r.need.keys()
 	ks.reverse()
@@ -232,30 +404,46 @@ func _recipe(i: int, pl: Player) -> void:
 		var have := pl.have(k)
 		var t := "%d/%d" % [have, r.need[k]]
 		x -= hud.f_b.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		_txt(Vector2(x, b.position.y + 25), t, 17, Hud.SLIME if have >= r.need[k] else Color(0.9, 0.4, 0.3, 0.8))
+		_txt(Vector2(x, b.position.y + 23), t, 17, Hud.SLIME if have >= r.need[k] else Hud.RED)
 		x -= 16
-		hud._icon(k, Vector2(x, b.position.y + 18), Bal.info(k).get("col", Hud.BONE), self, 0.5)
+		hud._icon(k, Vector2(x, b.position.y + 17), Bal.info(k).get("col", Hud.BONE), self, 0.5)
 		x -= 20
 	if b.has_point(_m) and _under().is_empty():
-		_txt(Vector2(28, H - 22), "Servono: " + Bal.list(r.need), 20, Hud.YEL)
+		var tell := Gear.tell(r.out) if r.out != "pack" else ""
+		_txt(Vector2(28, H - 14), "Servono: " + Bal.list(r.need) + (".  " + tell if tell != "" else ""), 17, Hud.YEL)
+
+## Zona di una casella nel disegno completo, anche se non e' ancora aperta.
+static func _zone(c: Vector2i) -> int:
+	var mid := c.x >= 0 and c.x < 6
+	if c.y < 2: return Bag.BASE if mid else Bag.BELT
+	if c.y < 8: return Bag.PACK if mid else Bag.PLUS
+	return Bag.PLUS if mid else Bag.CHARM
+
+## Le caselle ancora da aprire, spente.
+func _locked(b: Bag) -> void:
+	for x in range(-2, 8):
+		for y in 10:
+			var c := Vector2i(x, y)
+			if b.cells.has(c): continue
+			draw_rect(Rect2(GRID + Vector2(c) * Z, Vector2.ONE * Z).grow(-2.5), Color(ZONES[_zone(c)], 0.45), false, 1.5)
 
 func _grid(b: Bag, org: Vector2) -> void:
+	var open := b.charms()
 	for c: Vector2i in b.cells:
-		var r := Rect2(org + Vector2(c) * Z, Vector2.ONE * Z).grow(-1.5)
-		draw_rect(r, ZONES[1 if b.kind == 10 else b.cells[c]])
-		draw_rect(r, Color(0, 0, 0, 0.5), false, 1.0)
+		var r := Rect2(org + Vector2(c) * Z, Vector2.ONE * Z).grow(-1.0)
+		if b.cells[c] == Bag.CHARM and open <= Bag._corner(c):      # manca il ninnolo
+			draw_rect(r.grow(-1.5), Color(ZONES[Bag.CHARM], 0.9), false, 1.5)
+			continue
+		draw_rect(r, Color(ZONES[b.cells[c]], 0.72))
 	for s in b.st: _stack(s, org + Vector2(s.x, s.y) * Z, 1.0)
 
 func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	var r := Rect2(pos, Vector2(Bag.size_of(s.k, s.r)) * Z).grow(-3.0)
 	var I := Bal.info(s.k)
 	var col: Color = I.get("col", Hud.BONE)
-	draw_rect(r, Color(0.07, 0.065, 0.06, 0.92 * a))
+	draw_rect(r, Color(Hud.PANEL, 0.86 * a))
 	draw_rect(r, Color(col, 0.55 * a), false, 1.5)
 	var z := Bag.size_of(s.k, s.r)
-	hud._icon(s.k, r.get_center(), Color(col, a), self, 0.85 if maxi(z.x, z.y) == 1 else (1.7 if mini(z.x, z.y) > 1 else 1.15))
-	if s.n > 1 or I.get("stack", 1) > 1:
-		var t := str(s.n)
-		_txt(r.end - Vector2(hud.f_h.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 4, 5), t, 18, Color(Hud.BONE, a), hud.f_h)
-	if s.d > 0 and I.has("uses"):
-		draw_rect(Rect2(r.position + Vector2(3, r.size.y - 6), Vector2((r.size.x - 6) * s.d / float(I.uses), 3)), Hud.YEL)
+	hud._icon(s.k, r.get_center(), Color(col, a), self, 0.72 if maxi(z.x, z.y) == 1 else (1.4 if mini(z.x, z.y) > 1 else 0.95))
+	if s.n > 1 or I.get("stack", 1) > 1: _end(r.end.x - 4, r.end.y - 4, str(s.n), 16, Color(Hud.BONE, a), hud.f_h)
+	if s.d > 0 and I.has("uses"): draw_rect(Rect2(r.position + Vector2(3, r.size.y - 5), Vector2((r.size.x - 6) * s.d / float(I.uses), 3)), Hud.YEL)

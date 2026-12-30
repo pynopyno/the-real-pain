@@ -37,7 +37,7 @@ func _ready():
 	for k in Bal.SCRAP:
 		p.bag = Bag.new(1); p.bag.add(k, 1); p.scrap(p.bag, p.bag.st[0]); ok("smonta " + k, total(p.bag) == Bal.SCRAP[k], total(p.bag))
 	# troppo pieno: finisce a terra, e si riprende
-	p.bag = Bag.new(0); p.sack = null; p.bag.add("wood", 30); p.add_item("rope", 2); p.add_item("rope", 2); await w(0.3)
+	p.bag = Bag.new(0); p.sack = null; p.bag.add("wood", 12); p.add_item("rope", 2); p.add_item("rope", 2); await w(0.3)
 	ok("cio' che non entra resta a terra", p.count("rope") == 2 and things("drop").size() == 1 and not overlaps(p.bag), total(p.bag))
 	p.bag.grow(1); Net.take(things("drop")[0]); await w(0.3); ok("si riprende", p.count("rope") == 4 and things("drop").is_empty())
 	p.bag = Bag.new(1); p.bag.add("club", 1, 3); p.toss("club", 1, 3); p.bag.remove("club"); await w(0.3); Net.take(things("drop")[0]); await w(0.3); ok("l'usura resta", p.bag.uses("club") == 3)
@@ -62,9 +62,9 @@ func _ready():
 	var click = func(at, down, b = MOUSE_BUTTON_LEFT, shift = false):
 		var e = InputEventMouseButton.new(); e.position = at; e.pressed = down; e.button_index = b; e.shift_pressed = shift; U._gui_input(e)
 	click.call(cell.call(U.GRID, 0, 0), true); ok("solleva", not U._drag.is_empty() and p.bag.count("pistol") == 0)
-	click.call(cell.call(U.GRID, 3, 4), true, MOUSE_BUTTON_RIGHT); click.call(cell.call(U.GRID, 3, 4.5), false); ok("posa girata", p.bag.at(Vector2i(3, 4)).get("k", "") == "pistol" and p.bag.at(Vector2i(3, 5)).get("k", "") == "pistol", p.bag.data())
-	click.call(cell.call(U.GRID, 3, 4), true); click.call(cell.call(U.GRID, 5.0, 5.0), false); ok("fuori griglia torna al suo posto", p.bag.at(Vector2i(3, 4)).get("k", "") == "pistol")
-	click.call(cell.call(U.GRID, 3, 4), true, MOUSE_BUTTON_LEFT, true); ok("maiuscolo: passa nella borsa", p.sack.count("pistol") == 1 and p.bag.count("pistol") == 0)
+	click.call(cell.call(U.GRID, 3, 3), true, MOUSE_BUTTON_RIGHT); click.call(cell.call(U.GRID, 3, 3.5), false); ok("posa girata", p.bag.at(Vector2i(3, 3)).get("k", "") == "pistol" and p.bag.at(Vector2i(3, 4)).get("k", "") == "pistol", p.bag.data())
+	click.call(cell.call(U.GRID, 3, 3), true); click.call(cell.call(U.GRID, 5.0, 5.0), false); ok("fuori griglia torna al suo posto", p.bag.at(Vector2i(3, 3)).get("k", "") == "pistol")
+	click.call(cell.call(U.GRID, 3, 3), true, MOUSE_BUTTON_LEFT, true); ok("maiuscolo: passa nella borsa", p.sack.count("pistol") == 1 and p.bag.count("pistol") == 0)
 	click.call(U._o + (U._row(0).get_center()) * U._k, true); ok("clic su una ricetta", p.have("bandage") == 1 and p.have("cloth") == 2)
 	var c0 = p.bag.st.filter(func(s): return s.k == "cloth")[0]; click.call(cell.call(U.GRID, c0.x, c0.y), true); click.call(Vector2(2, 2), false); await w(0.3); ok("fuori dal riquadro va a terra", p.have("cloth") == 0 and things("drop").size() == 1)
 	U.toggle(); p.sack = null; for id in things("drop"): Net._remove.rpc(id, "old")

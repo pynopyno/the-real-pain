@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.26
+# The Real Pain, prototipo 0.27
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -22,7 +22,7 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
 | Tasto destro | afferra o lascia la parete. Anche cadendo: strisci fino a fermarti e perdi fino a meta' della stamina |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
-| 1, 2, 3 | pistola, fucile a pompa, machete |
+| 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
 | G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
@@ -49,6 +49,14 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
 - Mangiare una razione da' due minuti "a stomaco pieno": piu' stamina.
 
+## Equipaggiamento e slot rapidi (Tab)
+- **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
+- **Zaino:** cinque grandezze. Ogni volta che lo ingrandisci, o ci cuci quello di un morto, si apre un altro pezzo della griglia.
+- **Addosso:** testa, corpo, due guanti, pantaloni, scarpe, due cinture e sei accessori. Si trovano su cadaveri e casse, o si cuciono nella scheda Vestiti. Clic destro per indossare o togliere, oppure trascina.
+- **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
+- **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
+- Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. Il bottino diventa crediti.
+
 ## Zaino e costruzione (Tab)
 Il gioco non si ferma mentre lo zaino e' aperto.
 - **Trascina** gli oggetti nelle caselle. **R** gira quello che hai preso, o riordina tutto se non hai preso niente. Fuori dal riquadro lo lasci a terra.
@@ -58,7 +66,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - **Rompere:** in terra c'e' di tutto (secchi, attrezzi, radio, valigie, mattoni, giocattoli, cespugli) e tutto si rompe in uno o due colpi: click con un'arma da mischia, o **V** se hai altro in mano. Solo una parte contiene qualcosa e la riconosci dal contorno grigio: al campo l'host sceglie quanta (12, 25, 50 o 100%). Quello che esce dipende dall'oggetto: parti elettriche da radio e televisori, stoffa da valigie, orsetti e cespugli, legno dalle cassette, bende dalla cassetta medica. I mucchi grandi danno sempre qualcosa.
 - **Pietre:** si raccolgono con E, si scelgono con G e si lanciano col click. Fanno male, di solito si riprendono da terra, e il rumore attira gli zombie dove cadono.
 - **Pozze di melma:** con E riempi la borsa. Ognuna torna pronta dopo un minuto e mezzo.
-- **Zaino:** si parte con le sole tasche (15 caselle, in verde). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
+- **Zaino:** si parte con le sole tasche (12 caselle) e una cintura logora (4). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
 - **Togliersi lo zaino:** con Tab aperto premi **H**. Resta a terra con cio' che contiene, le tasche restano a te. Chi non ha uno zaino se lo mette in spalla con **E**, chi ce l'ha gia' lo prende in mano come borsa.
 - **Borsa in mano:** spazio in piu', ma arrampicarsi costa di piu'. Con H la posi.
 - Chi muore lascia a terra zaino e borsa: chiunque puo' prenderli. Cio' che ha in tasca gli resta.
@@ -111,10 +119,10 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Difficolta':** cambia quanti mostri ci sono. Facile 30% in meno, normale, difficile 30% in piu'. Vita e danni restano uguali.
 
 ## Trovare la strada
-- E' quasi buio: i **funghetti blu** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
+- E' quasi buio: i **funghetti color petrolio** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
 - La **torcia** sta al petto e lascia le mani libere. Una batteria dura circa il 5% della discesa (almeno 75 secondi): usala a tratti. Le batterie si trovano nelle casse, addosso ai morti e a volte ai ragni; munizioni e batterie si raccolgono passandoci sopra.
 - **Statue:** nelle sale grandi, da due metri fino a colossi alti quasi quanto la sala, con dei lumini ai piedi. Sono di pietra vera: ci si arrampica e ci si ripara dietro.
-- La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi blu, pochi e ai lati del cammino: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
+- La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi petrolio, pochi e ai lati del cammino: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
 - **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
 - **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
 - Le scorciatoie si nascondono: guarda in alto sulle pareti e dietro i cumuli di rifiuti.
@@ -130,7 +138,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Vermi:** dove vedi buchi nella roccia, chi sta in parete li sveglia, e ancora di piu' martellate e spari. Quando la roccia si sbriciola, spostati subito.
 - **Arrivano ovunque**, anche nei tunnel e alle spalle, dalle pieghe del soffitto e del pavimento. A volte un minuto di silenzio, a volte in dieci. Piu' scendi, piu' sono. In parete e in corda ne arrivano molti meno, sulla via dei funghi blu di piu'.
 - **Zombie:** pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
-- **Altri esploratori**, con la torcia fredda, gli occhi viola, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Se muoiono lasciano lo zaino.
+- **Altri esploratori**, con la torcia fredda, gli occhi color petrolio, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Se muoiono lasciano lo zaino.
 - **Mira:** il mirino mostra dove finiscono davvero i colpi. Si allarga se cammini, corri, salti o spari a raffica; da fermo e accovacciato si stringe. Le armi hanno un po' di rinculo.
 - La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. Rende entro una decina di metri.
 - Munizioni: casse, cadaveri, zaini, oppure si costruiscono.

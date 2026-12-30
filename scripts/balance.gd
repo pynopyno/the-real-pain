@@ -147,7 +147,7 @@ const SPIT_HIT := 0.7
 const SPIT_DAMAGE := 0.8           ## in morsi
 const SPIDER_LIGHT := 22.0         ## metri a cui il fascio della torcia li abbaglia
 const SPIDER_DAZZLE := 0.9         ## secondi di fuga dal fascio, poi per 4 secondi lo ignorano. I grossi lo ignorano sempre
-const SPIDER_EYES := [Color(1.0, 0.62, 0.05), Color(0.25, 1.0, 0.15), Color(1.0, 0.04, 0.02)]   ## piccoli, medi, grossi
+const SPIDER_EYES := [Color(0.95, 0.58, 0.20), Color(0.24, 0.95, 0.48), Color(0.90, 0.14, 0.09)]   ## piccoli, medi, grossi
 const SPIDER_COOL := 1.7           ## secondi tra un morso e l'altro
 
 # --- Vermi: attirati da martellate e da chi resta in parete ---
@@ -341,24 +341,47 @@ const THINGS := {
 	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 2, "text": "Otto grumi per lo sparaschiuma."},
 	"stone": {"name": "Pietra", "kg": 0.35, "stack": 5, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
 	"slime": {"name": "Borsa di melma", "kg": 0.0, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
-	"wood": {"name": "Legno", "kg": 0.5, "stack": 6, "col": Color(0.72, 0.48, 0.25)},
-	"rubber": {"name": "Gomma", "kg": 0.4, "stack": 6, "col": Color(0.55, 0.55, 0.60)},
-	"parts": {"name": "Parti elettriche", "kg": 0.2, "stack": 6, "col": Color(0.35, 0.75, 0.70)},
-	"metal": {"name": "Scarti metallici", "kg": 0.5, "stack": 6, "col": Color(0.70, 0.74, 0.80)},
-	"cloth": {"name": "Stoffa", "kg": 0.15, "stack": 8, "col": Color(0.85, 0.72, 0.60)},
-	"powder": {"name": "Polvere da sparo", "kg": 0.1, "stack": 8, "col": Color(0.95, 0.60, 0.25)},
-	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.75, 0.40, 0.95), "text": "Pulsa. Esce dai mostri, ogni tanto."},
+	"wood": {"name": "Legno", "kg": 0.5, "stack": 6, "col": Color(0.58, 0.40, 0.23)},
+	"rubber": {"name": "Gomma", "kg": 0.4, "stack": 6, "col": Color(0.44, 0.50, 0.50)},
+	"parts": {"name": "Parti elettriche", "kg": 0.2, "stack": 6, "col": Color(0.20, 0.58, 0.50)},
+	"metal": {"name": "Scarti metallici", "kg": 0.5, "stack": 6, "col": Color(0.56, 0.62, 0.62)},
+	"cloth": {"name": "Stoffa", "kg": 0.15, "stack": 8, "col": Color(0.72, 0.62, 0.52)},
+	"powder": {"name": "Polvere da sparo", "kg": 0.1, "stack": 8, "col": Color(0.72, 0.42, 0.24)},
+	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
 	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
 	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
 	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 9, "text": "Fa molto male, dura poco."},
 	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 14, "text": "Più svelta della mazza."},
-	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "use": "indossa", "text": "Assorbono gran parte dei colpi finché reggono."},
+	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "wear": "body", "uses": 60, "text": "Assorbono gran parte dei colpi finché reggono."},
 	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
-	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.75, 0.40, 0.95), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
-	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.80, 0.34, 0.28), "text": "Tre pezzi fanno una razione."},
-	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.85, 0.72, 0.60), "text": "Da smontare."},
-	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
-	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.55, 0.65, 0.40), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
+	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.66, 0.36, 0.34), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
+	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.66, 0.30, 0.25), "text": "Tre pezzi fanno una razione."},
+	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.72, 0.62, 0.52), "text": "Da smontare."},
+	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
+	# da indossare: wear = posto (Gear.SLOTS), fx = effetti con i nomi di Hero, quick = slot rapidi in piu'
+	"coat": {"name": "Giacca imbottita", "kg": 2.2, "size": Vector2i(2, 2), "wear": "body", "fx": {"tough": 0.08, "hp": 10.0}},
+	"helmet": {"name": "Casco da minatore", "kg": 1.2, "size": Vector2i(2, 2), "wear": "head", "fx": {"tough": 0.06, "fall": 0.10}},
+	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10}},
+	"gasmask": {"name": "Maschera antigas", "kg": 0.9, "size": Vector2i(2, 1), "wear": "head", "fx": {"toxic": 0.50}},
+	"glove": {"name": "Guanto da scalata", "kg": 0.2, "wear": "hand", "fx": {"climb_cost": 0.05, "climb_speed": 0.03}},
+	"knuckle": {"name": "Guanto chiodato", "kg": 0.5, "wear": "hand", "fx": {"melee_dmg": 0.07}},
+	"trousers": {"name": "Pantaloni rinforzati", "kg": 1.2, "size": Vector2i(1, 2), "wear": "legs", "fx": {"tough": 0.05, "fall": 0.10}},
+	"cargo": {"name": "Pantaloni da lavoro", "kg": 0.8, "size": Vector2i(1, 2), "wear": "legs", "fx": {"carry": 0.15, "interact": 0.10}},
+	"boots": {"name": "Scarponi", "kg": 1.4, "size": Vector2i(2, 1), "wear": "feet", "fx": {"speed": 0.04, "fall": 0.10}},
+	"crampons": {"name": "Ramponi", "kg": 1.6, "size": Vector2i(2, 1), "wear": "feet", "fx": {"climb_cost": 0.12, "speed": -0.03}},
+	"belt0": {"name": "Cintura logora", "kg": 0.3, "wear": "belt", "quick": 1},
+	"belt": {"name": "Cintura da attrezzi", "kg": 0.7, "size": Vector2i(2, 1), "wear": "belt", "quick": 3},
+	"pouch": {"name": "Marsupio", "kg": 0.4, "size": Vector2i(2, 1), "wear": "belt", "quick": 2},
+	"charm": {"name": "Ninnolo", "kg": 0.1, "col": Color(0.66, 0.36, 0.34), "text": "In una casella ocra dello zaino apre un angolo rosso."},
+	"tooth": {"name": "Dente di ragno", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"atk_speed": 0.06}},
+	"eye": {"name": "Occhio di vetro", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"crit": 0.05}},
+	"compass": {"name": "Bussola rotta", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"luck": 0.08}},
+	"medal": {"name": "Medaglia al merito", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"hp": 8.0}},
+	"rune": {"name": "Amuleto runico", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fear": 0.15, "rest": 0.20}},
+	"copper": {"name": "Bracciale di rame", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"stamina": 7.0}},
+	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
+	"feather": {"name": "Piuma di corvo", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.15}},
+	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
 }
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
 const RECIPES := [
@@ -379,12 +402,31 @@ const RECIPES := [
 	{"out": "armor", "need": {"rubber": 4, "cloth": 2}},
 	{"out": "serum", "need": {"exotic": 2, "cloth": 1}},
 	{"out": "pack", "name": "Zaino più grande", "need": {"cloth": 6, "rubber": 2}},
+	# scheda dei vestiti
+	{"out": "belt", "need": {"cloth": 3, "metal": 2}},
+	{"out": "pouch", "need": {"cloth": 3, "rubber": 1}},
+	{"out": "glove", "need": {"cloth": 2, "rubber": 1}},
+	{"out": "knuckle", "need": {"cloth": 1, "metal": 2}},
+	{"out": "hood", "need": {"cloth": 3}},
+	{"out": "helmet", "need": {"metal": 4, "rubber": 1}},
+	{"out": "coat", "need": {"cloth": 7}},
+	{"out": "trousers", "need": {"cloth": 4, "rubber": 1}},
+	{"out": "cargo", "need": {"cloth": 5}},
+	{"out": "boots", "need": {"cloth": 2, "rubber": 3}},
+	{"out": "crampons", "need": {"metal": 4, "rubber": 2}},
+	{"out": "charm", "need": {"exotic": 1, "metal": 1}},
 ]
+## Vestiti e accessori: quota di cadaveri e di casse che ne hanno (in superficie, sul fondo), e quante volte e' un accessorio.
+const WEAR_FIND := {"corpse": Vector2(0.45, 0.65), "crate": Vector2(0.12, 0.22)}
+const WEAR_ACC := 0.3
+const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch"]
+const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "charm"]
 ## Smontare: cosa si ricava.
 const SCRAP := {
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
+	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
 const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
@@ -417,10 +459,13 @@ const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre que
 ## Pesi di cio' che si trova frugando.
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
-## L'ordine decide i tasti 1..9, 0; il resto si raggiunge con la rotella.
+## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam"]}
+## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
+## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
+const QUICK := ["machete", "club", "blade", "pistol", "shotgun", "bandage", "ration", "serum", "lamp"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...
@@ -435,12 +480,12 @@ static func list(d: Dictionary) -> String:
 	return ", ".join(out)
 
 const LOOT := [
-	{"name": "Moneta senza volto", "kg": 0.3, "val": 25, "size": Vector2i(1, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Idolo runico", "kg": 3.5, "val": 110, "size": Vector2i(1, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Cristallo nero", "kg": 6.0, "val": 170, "size": Vector2i(2, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Maschera d'osso", "kg": 1.2, "val": 80, "size": Vector2i(2, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Cuore di pietra", "kg": 11.0, "val": 320, "size": Vector2i(2, 2), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Dente di qualcosa", "kg": 2.0, "val": 65, "size": Vector2i(1, 1), "col": Color(0.93, 0.70, 0.18), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Moneta senza volto", "kg": 0.3, "val": 25, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Idolo runico", "kg": 3.5, "val": 110, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cristallo nero", "kg": 6.0, "val": 170, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Maschera d'osso", "kg": 1.2, "val": 80, "size": Vector2i(2, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cuore di pietra", "kg": 11.0, "val": 320, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Dente di qualcosa", "kg": 2.0, "val": 65, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
 ]
 
 ## Nube: quanto si allungano l'attesa prima che parta e il tempo totale. "difficile" e' il ritmo di prima.

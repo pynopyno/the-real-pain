@@ -15,13 +15,26 @@ var _intro := 0.0
 var _black := 1.0
 var ui := BagUi.new()
 
-const BONE := Color(0.88, 0.83, 0.74)
-const DIM := Color(0.88, 0.83, 0.74, 0.5)
-const RED := Color(0.80, 0.16, 0.12)
-const YEL := Color(0.93, 0.70, 0.18)
-const SLIME := Color(0.35, 0.95, 0.42)
-const TOX := Color(0.70, 0.74, 0.18)
-const INK := Color(0.02, 0.02, 0.022, 0.62)
+## Tavolozza del committente (0.27), dal nero vinaccia al petrolio. Tetra: i pieni usano questi, le scritte le versioni appena piu' chiare.
+const NIGHT := Color("27191c")
+const BLOOD := Color("532621")
+const OCHRE := Color("7f5429")
+const MINT := Color("71cd8c")
+const GREEN := Color("30af62")
+const LEAF := Color("277649")
+const TEAL := Color("096556")
+const MOSS := Color("273f32")
+const PETROL := Color("0f414a")
+const DEEP := Color("0a2f38")
+const PANEL := Color(0.050, 0.034, 0.038)      ## NIGHT ancora piu' scuro: fondo delle finestre
+const ROW := Color(0.098, 0.066, 0.073)
+const BONE := Color(0.76, 0.71, 0.64)
+const DIM := Color(0.76, 0.71, 0.64, 0.5)
+const RED := Color(0.70, 0.31, 0.25)
+const YEL := Color(0.70, 0.50, 0.28)
+const SLIME := GREEN
+const TOX := Color(0.44, 0.80, 0.55)
+const INK := Color(0.060, 0.038, 0.043, 0.74)
 
 var f_t: Font = load("res://assets/fonts/title.woff2")
 var f_b: Font = load("res://assets/fonts/body.woff2")
@@ -107,7 +120,7 @@ func _draw_hud() -> void:
 		var a := clampf(minf(_intro, 6.5 - _intro) * 0.8, 0, 1)
 		_t(Vector2(S.x * 0.5, S.y * 0.30), ("Sandbox, livello %d" if Net.sandbox else "Livello %d") % Net.level, 84, Color(BONE, a), f_t, C)
 		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "%s   ·   uscita a %d m" % [CaveGen.BIOME_NAME[game.gen.biome_at(0)], int(game.gen.depth)], 25, Color(BONE, a * 0.8), f_b, C)
-	var y := S.y - 190.0
+	var y := S.y - 200.0
 	for i in range(-1 if ui.visible or sheet.visible else _msgs.size() - 1, -1, -1):
 		_t(Vector2(S.x * 0.5, y), _msgs[i][0], 24, Color(BONE, clampf(_msgs[i][1], 0, 1)), f_b, C)
 		y -= 30
@@ -134,7 +147,7 @@ func _boss(S: Vector2) -> void:
 	var o := Vector2((S.x - w) * 0.5, 74)
 	_t(Vector2(S.x * 0.5, 64), b.name, 34, BONE, f_t, HORIZONTAL_ALIGNMENT_CENTER)
 	_c.draw_rect(Rect2(o, Vector2(w, 12)), INK)
-	_c.draw_rect(Rect2(o, Vector2(w * b.hp, 12)), YEL if b.stun else RED)
+	_c.draw_rect(Rect2(o, Vector2(w * b.hp, 12)), OCHRE if b.stun else BLOOD.lightened(0.10))
 
 ## Dove giacciono i compagni da rianimare, anche attraverso la roccia.
 func _fallen(S: Vector2) -> void:
@@ -155,41 +168,76 @@ func _bars(S: Vector2, p: Player) -> void:
 	var w := 300.0
 	var y := S.y - 96.0
 	_c.draw_rect(Rect2(x, y, w, 26), INK)
-	_c.draw_rect(Rect2(x, y, w * p.hp / p.max_hp(), 26), RED)
+	_c.draw_rect(Rect2(x, y, w * p.hp / p.max_hp(), 26), BLOOD.lightened(0.10))
 	if p.venom > 0.0:      # la parte che il veleno si portera' via
 		var lost := minf(p.venom, p.hp)
-		_c.draw_rect(Rect2(x + w * (p.hp - lost) / p.max_hp(), y, w * lost / p.max_hp(), 26), Color(0.42, 0.62, 0.16))
+		_c.draw_rect(Rect2(x + w * (p.hp - lost) / p.max_hp(), y, w * lost / p.max_hp(), 26), LEAF)
 	_t(Vector2(x + 8, y + 20), "Avvelenato" if p.venom > 0.0 else "Vita", 20, BONE, f_h)
 	if p.armor > 0.0:
 		_c.draw_rect(Rect2(x, y - 14, w, 10), INK)
-		_c.draw_rect(Rect2(x, y - 14, w * p.armor / Bal.ARMOR, 10), Color(0.62, 0.68, 0.74))
+		_c.draw_rect(Rect2(x, y - 14, w * p.armor / Bal.ARMOR, 10), PETROL.lightened(0.15))
 	y += 32
 	_c.draw_rect(Rect2(x, y, w, 26), INK)
 	var low := p.stamina < 20.0 and fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.2
-	_c.draw_rect(Rect2(x, y, w * p.stamina / p.top_stamina(), 26), Color.WHITE if low else YEL)
+	_c.draw_rect(Rect2(x, y, w * p.stamina / p.top_stamina(), 26), BONE if low else OCHRE)
 	var mx := p.max_stamina() / p.top_stamina()
 	if mx < 0.995:   # parte bloccata dalla fatica
 		var r := Rect2(x + w * mx, y, w * (1.0 - mx), 26)
-		_c.draw_rect(r, Color(0.16, 0.13, 0.10, 0.95))
+		_c.draw_rect(r, Color(NIGHT, 0.95))
 		var hx := r.position.x + 4
 		while hx < r.end.x - 3:
-			_c.draw_line(Vector2(hx, r.end.y - 3), Vector2(minf(hx + 8, r.end.x), r.position.y + 3), Color(0.45, 0.36, 0.22, 0.8), 1.5)
+			_c.draw_line(Vector2(hx, r.end.y - 3), Vector2(minf(hx + 8, r.end.x), r.position.y + 3), Color(OCHRE, 0.55), 1.5)
 			hx += 8
-	_t(Vector2(x + 8, y + 20), "Stamina", 20, Color(0.10, 0.07, 0.03) if p.stamina > 26 else BONE, f_h)
+	_t(Vector2(x + 8, y + 20), "Stamina", 20, BONE, f_h)
 	var kg := p.weight()
-	_t(Vector2(x + w + 12, y + 20), "%d / %d kg" % [int(kg), int(p.carry_limit())], 20, RED if kg > p.carry_limit() * 0.6 else DIM)
-	if p.fed > 0.0: _t(Vector2(x, S.y - 118), "A stomaco pieno  %d:%02d" % [int(p.fed) / 60, int(p.fed) % 60], 20, SLIME)
+	_t(Vector2(x + w + 16, y + 46), "%d / %d kg" % [int(kg), int(p.carry_limit())], 20, RED if kg > p.carry_limit() * 0.6 else DIM)
+	_moodles(Vector2(x, S.y - (120.0 if p.armor > 0.0 else 106.0)), p)
 
+## Bonus e malus in atto, sopra le barre come nel concept: niente in corso, niente riquadri. Dieci per riga, dal basso.
+func _moodles(o: Vector2, p: Player) -> void:
+	var l := []      # [simbolo, colore, scritta]
+	if p.fed > 0.0: l.append(["ration", SLIME, "%d:%02d" % [int(p.fed) / 60, int(p.fed) % 60]])
+	if p.venom > 0.0: l.append(["venom", MINT, str(ceili(p.venom))])
+	if toxic > 0.35: l.append(["gasmask", TOX, "nube"])
+	if fear > 0.45: l.append(["eye", RED, "paura"])
+	if p.fatigue > 25.0: l.append(["tired", YEL, "fatica"])
+	if p.load_f() > 0.6: l.append(["pack", RED if p.load_f() > 1.0 else YEL, "peso"])
+	if p.hp < p.max_hp() * 0.35: l.append(["bandage", RED, "ferito"])
+	if p.torch_fuel <= 0.0: l.append(["battery", RED, "buio"])
+	for i in l.size():
+		var r := Rect2(o + Vector2((i % 10) * 50.0, -46.0 - int(i / 10.0) * 50.0), Vector2(46, 46))
+		_c.draw_rect(r, INK)
+		_c.draw_rect(r, Color(l[i][1], 0.7), false, 1.5)
+		_icon(l[i][0], r.get_center() - Vector2(0, 6), l[i][1], null, 0.62)
+		_t(Vector2(r.get_center().x, r.end.y - 4), l[i][2], 13, BONE, f_b, HORIZONTAL_ALIGNMENT_CENTER)
+
+## Slot rapido i, in coordinate dello schermo.
+func _quick_rect(i: int) -> Rect2:
+	return Rect2(_c.size.x * 0.5 + (i - Gear.QUICK_MAX * 0.5) * 48.0 + 1.0, _c.size.y - 58.0, 46, 46)
+
+## Quale slot rapido c'e' in quel punto, -1 nessuno.
+func quick_at(q: Vector2) -> int:
+	for i in Gear.QUICK_MAX:
+		if _quick_rect(i).has_point(q): return i
+	return -1
+
+## Come nel concept: le due mani, sotto gli slot della cintura, melma e torcia accanto alle barre.
 func _hands(S: Vector2, p: Player) -> void:
-	var b := 74.0
-	var x := S.x * 0.5 - b * 1.6
-	var y := S.y - b - 32.0
-	_c.draw_rect(Rect2(x, y, b * 2, b), INK)
-	_c.draw_line(Vector2(x + b, y - 2), Vector2(x + b, y + b + 2), Color(BONE, 0.5), 2)
+	var b := 72.0
+	var x := S.x * 0.5 - b - 2.0
+	var y := S.y - 58.0 - b - 8.0
 	var it := p.item()
 	var n := p.count(it)
 	var col := BONE if n > 0 else Color(BONE, 0.3)
-	_icon(it, Vector2(x + b * 0.5, y + b * 0.46), col)
+	var two := it == "shotgun" and n > 0
+	_c.draw_rect(Rect2(x, y, b, b), INK)
+	_c.draw_rect(Rect2(x + b + 4, y, b, b), INK)
+	if p.sack: _icon("sack", Vector2(x + b * 0.5, y + b * 0.5), MOSS.lightened(0.35))
+	elif two: _icon(it, Vector2(x + b * 0.5, y + b * 0.5), DIM)
+	else: _palm(Vector2(x + b * 0.5, y + b * 0.52), 1.0)
+	var xr := x + b + 4
+	if n > 0 or it != "piton": _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
+	else: _palm(Vector2(xr + b * 0.5, y + b * 0.52), -1.0)
 	var cnt := str(n)
 	if p.gun() != "":
 		var W: Dictionary = Bal.WEAPONS[it]
@@ -197,31 +245,55 @@ func _hands(S: Vector2, p: Player) -> void:
 		if p.mags[it] == 0: col = RED
 	elif p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
 	if it == "slime": cnt = "%d%%" % int(p.slime)
-	_t(Vector2(x + b - 6, y + b - 6), cnt, 22, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
-	_t(Vector2(x + 6, y + 18), "G" if it in Bal.WHEELS.slime else "Q" if it == "piton" else (str((p.hand + 1) % 10) if p.hand < 10 else ""), 17, DIM)
+	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in Gear.QUICK_MAX:
+		var r := _quick_rect(i)
+		if i >= p.gear.quick():
+			if ui.visible: _c.draw_rect(r, Color(BONE, 0.12), false, 1.5)      # si aprono con una cintura migliore
+			continue
+		var k: String = p.quicks[i]
+		var m := p.count(k) if k != "" else 0
+		_c.draw_rect(r, INK)
+		if k == it and m > 0: _c.draw_rect(r, YEL, false, 2.0)
+		elif ui.visible: _c.draw_rect(r, Color(BONE, 0.3), false, 1.5)
+		if k != "": _icon(k, r.get_center() + Vector2(2, 2), Color(BONE, 1.0 if m > 0 else 0.16), null, 0.72)
+		_t(r.position + Vector2(4, 14), str(i + 1), 14, DIM)
+		if m > 1: _t(r.end - Vector2(4, 4), str(m), 15, BONE, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
+	b = 58.0
+	x = 352.0
+	y = S.y - 96.0
+	_c.draw_rect(Rect2(x, y, b, b), INK)
 	var frac := p.torch_fuel / p.torch_max
-	_icon("torch", Vector2(x + b * 1.5, y + b * 0.46), Color(1, 0.93, 0.7) if p.torch_on else Color(BONE, 0.35))
-	_c.draw_rect(Rect2(x + b + 8, y + b - 9, (b - 16) * frac, 4), YEL if frac > 0.12 else RED)
-	_t(Vector2(x + b + 6, y + 18), "F", 17, DIM)
-	if p.count("battery") > 0: _t(Vector2(x + b * 2 - 6, y + 18), "+%d" % p.count("battery"), 17, DIM, f_b, HORIZONTAL_ALIGNMENT_RIGHT)
+	_icon("torch", Vector2(x + b * 0.5, y + b * 0.5), Color(0.86, 0.72, 0.50) if p.torch_on else Color(BONE, 0.35), null, 0.85)
+	_c.draw_rect(Rect2(x + 6, y + b - 7, (b - 12) * frac, 4), OCHRE if frac > 0.12 else RED)
+	_t(Vector2(x + 5, y + 15), "F", 15, DIM)
+	if p.count("battery") > 0: _t(Vector2(x + b - 5, y + 15), "+%d" % p.count("battery"), 15, DIM, f_b, HORIZONTAL_ALIGNMENT_RIGHT)
+	x += b + 6
 	# borsa di melma, come nel concept
-	var bx := x + b * 2 + 18
+	var bx := x
 	_c.draw_rect(Rect2(bx, y, b, b), INK)
-	var c := Vector2(bx + b * 0.5, y + b * 0.58)
+	var c := Vector2(bx + b * 0.5, y + b * 0.60)
 	var shape := func(k: float) -> PackedVector2Array:
 		var pts := PackedVector2Array()
 		for i in 25:
 			var a := TAU * i / 24.0
-			var v := Vector2(sin(a) * 24, -cos(a) * 23)
-			if v.y < 0: v.x *= lerpf(1.0, 0.42, pow(-v.y / 23.0, 1.5))
-			v.y = maxf(v.y, 23 - 46 * k)
+			var v := Vector2(sin(a) * 20, -cos(a) * 19)
+			if v.y < 0: v.x *= lerpf(1.0, 0.42, pow(-v.y / 19.0, 1.5))
+			v.y = maxf(v.y, 19 - 38 * k)
 			pts.append(c + v)
 		return pts
-	_c.draw_colored_polygon(shape.call(1.0), Color(0.3, 0.3, 0.3, 0.6))
+	_c.draw_colored_polygon(shape.call(1.0), Color(MOSS, 0.7))
 	if p.slime > 6.0: _c.draw_colored_polygon(shape.call(p.slime / 100.0), SLIME)
 	_c.draw_polyline(shape.call(1.0), Color(0.03, 0.03, 0.03), 3.0)
-	_c.draw_colored_polygon(PackedVector2Array([c + Vector2(-12, -34), c + Vector2(12, -34), c + Vector2(7, -25), c + Vector2(-7, -25)]), Color(0.03, 0.03, 0.03))
-	_t(Vector2(bx + 6, y + 18), "G", 17, DIM)
+	_c.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -29), c + Vector2(10, -29), c + Vector2(6, -21), c + Vector2(-6, -21)]), Color(0.03, 0.03, 0.03))
+	_t(Vector2(bx + 5, y + 15), "G", 15, DIM)
+
+## Mano vuota: palmo e dita. side = da che parte sta il pollice.
+func _palm(c: Vector2, side: float) -> void:
+	var col := Color(BONE, 0.28)
+	_c.draw_arc(c + Vector2(0, 8), 10, 0, TAU, 20, col, 3)
+	for i in 4: _c.draw_line(c + Vector2(-9 + i * 6, -2), c + Vector2(-10 + i * 6.6, -19 + absf(i - 1.5) * 3), col, 4)
+	_c.draw_line(c + Vector2(9 * side, 8), c + Vector2(17 * side, -4), col, 4)
 
 ## o = su cosa disegnare, sc = scala. Chi chiama deve avere la trasformazione identita', salvo BagUi.
 func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -> void:
@@ -309,6 +381,57 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 			for s in [-1, 1]: L.call(Vector2(s * 12, 0), Vector2(s * 19, 0), 2)
 		"slime":
 			A.call(Vector2(0, 4), 13, 4); B.call(Vector2(-7, -18), Vector2(14, 7)); B.call(Vector2(-7, 0), Vector2(14, 10))
+		"venom":
+			o.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -19) * sc, c + Vector2(10, 2) * sc, c + Vector2(-10, 2) * sc]), col); o.draw_circle(c + Vector2(0, 6) * sc, 11 * sc, col)
+		"tired":
+			for q: Array in [[-14, -13, 2, -13], [2, -13, -14, 5], [-14, 5, 2, 5], [6, 0, 17, 0], [17, 0, 6, 13], [6, 13, 17, 13]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 3)
+		"helmet":
+			o.draw_arc(c + Vector2(0, 4) * sc, 14 * sc, PI, TAU, 14, col, 6 * sc); L.call(Vector2(-20, 6), Vector2(20, 6), 4); B.call(Vector2(-4, -17), Vector2(8, 7))
+		"hood":
+			o.draw_arc(c + Vector2(0, 0), 13 * sc, PI * 0.85, TAU + PI * 0.15, 16, col, 6 * sc); L.call(Vector2(-13, 6), Vector2(-16, 16), 6); L.call(Vector2(13, 6), Vector2(16, 16), 6)
+		"gasmask":
+			A.call(Vector2(-8, -6), 6, 3); A.call(Vector2(8, -6), 6, 3); A.call(Vector2(0, 9), 6, 5)
+		"glove", "knuckle":
+			B.call(Vector2(-10, -2), Vector2(18, 18)); L.call(Vector2(8, 8), Vector2(15, 0), 5)
+			for i in 4: L.call(Vector2(-8 + i * 5, 0), Vector2(-8 + i * 5, -13), 4)
+			if k == "knuckle":
+				for i in 4: o.draw_circle(c + Vector2(-8 + i * 5, -16) * sc, 2.6 * sc, col)
+		"coat":
+			B.call(Vector2(-12, -14), Vector2(24, 12)); B.call(Vector2(-12, 0), Vector2(24, 7)); B.call(Vector2(-12, 9), Vector2(24, 7))
+			for s in [-1, 1]: L.call(Vector2(s * 12, -11), Vector2(s * 21, 6), 8)
+		"trousers", "cargo":
+			B.call(Vector2(-11, -18), Vector2(22, 10))
+			for s in [-1, 1]:
+				L.call(Vector2(s * 7, -10), Vector2(s * 8, 19), 8)
+				if k == "cargo": B.call(Vector2(s * 13 - 4, -1), Vector2(8, 9))
+		"boots", "crampons":
+			for s in [-1, 1]:
+				B.call(Vector2(s * 11 - 9, -12), Vector2(9, 20)); B.call(Vector2(s * 11 - 9, 4), Vector2(17, 7))
+				if k == "crampons":
+					for i in 3: L.call(Vector2(s * 11 - 7 + i * 6, 11), Vector2(s * 11 - 7 + i * 6, 17), 3)
+		"belt0", "belt", "pouch":
+			L.call(Vector2(-21, 0), Vector2(21, 0), 6); A.call(Vector2.ZERO, 6, 3)
+			if k == "belt":
+				for s in [-1, 1]: B.call(Vector2(s * 15 - 4, 2), Vector2(8, 11))
+			if k == "pouch": B.call(Vector2(-10, -4), Vector2(20, 16))
+		"charm":
+			L.call(Vector2(0, -18), Vector2(0, -5), 2); A.call(Vector2(0, 4), 8, 3); L.call(Vector2(-3, 13), Vector2(-5, 20), 2); L.call(Vector2(3, 13), Vector2(5, 20), 2)
+		"tooth":
+			L.call(Vector2(-6, -12), Vector2(-2, 14), 6); L.call(Vector2(6, -12), Vector2(-1, 14), 6)
+		"eye":
+			A.call(Vector2.ZERO, 14, 3); A.call(Vector2.ZERO, 4, 7)
+		"compass":
+			A.call(Vector2.ZERO, 14, 3); L.call(Vector2(-5, 7), Vector2(5, -8), 4)
+		"medal":
+			A.call(Vector2(0, 6), 8, 5); L.call(Vector2(-7, -17), Vector2(-2, -3), 4); L.call(Vector2(7, -17), Vector2(2, -3), 4)
+		"rune":
+			A.call(Vector2.ZERO, 14, 3); L.call(Vector2(0, -9), Vector2(0, 9), 3); L.call(Vector2(0, -5), Vector2(6, 1), 3)
+		"copper":
+			A.call(Vector2.ZERO, 12, 5)
+		"casing":
+			L.call(Vector2(0, -12), Vector2(0, 12), 10); L.call(Vector2(-8, 14), Vector2(8, 14), 4)
+		"feather":
+			L.call(Vector2(-10, 16), Vector2(10, -16), 3); L.call(Vector2(-4, 8), Vector2(10, -10), 9)
 		"clothes":
 			B.call(Vector2(-10, -14), Vector2(20, 30))
 			for s in [-1, 1]: L.call(Vector2(s * 9, -11), Vector2(s * 20, 2), 8)
@@ -329,7 +452,7 @@ func _fan(c: Vector2, p: Player) -> void:
 		var pts := PackedVector2Array()
 		for k in 9: pts.append(c + Vector2.from_angle(a - half + half * k / 4.0) * (218.0 if on else 206.0))
 		for k in range(8, -1, -1): pts.append(c + Vector2.from_angle(a - half + half * k / 4.0) * 92.0)
-		_c.draw_colored_polygon(pts, Color(0.45, 0.09, 0.06, 0.9) if on and n > 0 else Color(0.03, 0.028, 0.028, 0.86))
+		_c.draw_colored_polygon(pts, Color(BLOOD, 0.94) if on and n > 0 else Color(PANEL, 0.88))
 		pts.append(pts[0])
 		_c.draw_polyline(pts, Color(BONE, 0.8 if on else 0.25), 2.0)
 		var q := c + Vector2.from_angle(a) * 152.0
@@ -382,7 +505,7 @@ func _center(S: Vector2, p: Player) -> void:
 		elif not p.target.is_empty() and not p.target.get("mute", false):      # cio' che si rompe a vuoto non lo dice
 			_t(c + Vector2(0, 48), p.target.name, 25, BONE, f_h, C)
 			_t(c + Vector2(0, 74), p.target.text, 21, DIM, f_b, C)
-	var y := S.y - 118.0
+	var y := S.y - 158.0
 	var info := ""
 	if not p.tie.is_empty():
 		var out: float = p.tie_used() + p.tie.piv[p.tie.piv.size() - 1].distance_to(p.chest())
@@ -447,7 +570,7 @@ func _team(_S: Vector2) -> void:
 		if tag != "": _t(Vector2(nx, y), tag, 19, DIM)
 		elif Net.states.has(id):
 			_c.draw_rect(Rect2(nx, y - 11, 70, 7), INK)
-			_c.draw_rect(Rect2(nx, y - 11, 70 * Net.states[id][6] / 100.0, 7), RED)
+			_c.draw_rect(Rect2(nx, y - 11, 70 * Net.states[id][6] / 100.0, 7), RED.darkened(0.15))
 		y += 30
 	if game.player and game.player.alive and not game.main.hero.d.get("pend", []).is_empty():      # freccia gialla: c'e' una carta da scegliere
 		_c.draw_colored_polygon(PackedVector2Array([Vector2(46, y - 14), Vector2(56, y - 1), Vector2(50, y - 1), Vector2(50, y + 8), Vector2(42, y + 8), Vector2(42, y - 1), Vector2(36, y - 1)]), YEL)

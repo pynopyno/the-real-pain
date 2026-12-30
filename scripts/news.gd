@@ -6,6 +6,14 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.27", "notes": [
+		["+", "Inventario nuovo: tasche, cintura, zaino in cinque grandezze e caselle dei ninnoli."],
+		["+", "Quattordici posti per vestiti e accessori, da trovare o costruire."],
+		["+", "Slot rapidi da 1 a 8: li riempi tu con Tab, la cintura ne apre altri."],
+		["+", "Chi torna in superficie tiene vestiti, zaino e oggetti."],
+		["+", "Tutto il gioco in una palette sola, cupa: terra, sangue, verdi e petrolio."],
+		["-", "Tasche da 12 caselle, più 4 della cintura solo per armi e attrezzi."],
+	]},
 	{"v": "0.26", "notes": [
 		["+", "Crei un esploratore: cinque professioni e otto attributi."],
 		["+", "Otto maestrie: ogni 5 livelli scegli un perk su tre, tasto K."],

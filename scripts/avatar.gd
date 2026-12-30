@@ -30,7 +30,7 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_body.add_child(_eyes)
 	# torcia al petto; gli esploratori nemici ce l'hanno fredda, e occhi viola che si vedono al buio
 	var foe := not ext.is_empty() and not mate
-	_light = Player.chest_lamp(Color(0.72, 0.84, 1.0) if foe else Color(1.0, 0.93, 0.78))
+	_light = Player.chest_lamp(Color(0.62, 0.90, 0.84) if foe else Color(1.0, 0.93, 0.78))
 	_light.light_energy *= 0.7
 	_bulb = ViewModel.part(_body, ViewModel.cyl(0.035, 0.045, 0.06), ViewModel.mat(Color(0.7, 0.7, 0.65), 0.3, Color(3.0, 3.0, 2.8)), Vector3(0.09, 1.3, -0.19), Vector3(-PI / 2, 0, 0))
 	if foe:
@@ -39,7 +39,7 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 		for sx: float in [-1.0, 1.0]:
 			var sp := SphereMesh.new(); sp.radius = 0.027 if zed else 0.02; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
 			var e := ViewModel.part(_eyes, sp, em, Vector3(0.036 * sx, 0.10, -0.155))
-			e.set_instance_shader_parameter("eyes", Color(1.0, 0.03, 0.02) if zed else Color(0.75, 0.2, 1.0))
+			e.set_instance_shader_parameter("eyes", Color(0.90, 0.12, 0.08) if zed else Color(0.20, 0.85, 0.75))
 			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light.position = Vector3(0.09, 1.3, -0.26)
 	_body.add_child(_light)

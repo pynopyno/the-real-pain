@@ -9,6 +9,6 @@ void fragment() {
 	float b = texture(tex_h, wp.xz * 0.045 - TIME * 0.013).b;
 	float d = smoothstep(0.35, 0.95, a * 0.6 + b * 0.6);
 	float fade = 1.0 - smoothstep(30.0, 60.0, length(wp.xz - CAMERA_POSITION_WORLD.xz));
-	ALBEDO = mix(vec3(0.03, 0.036, 0.006), vec3(0.115, 0.125, 0.026), d);
+	ALBEDO = mix(vec3(0.012, 0.036, 0.022), vec3(0.045, 0.125, 0.075), d);
 	ALPHA = (0.30 + 0.5 * d) * fade;
 }

@@ -6,7 +6,7 @@ func _ready():
 	ok("senza crediti non si compra", not main.can_buy("points")); main.profile.credits = 5000; main.buy("points"); ok("punti", main.points() == 80 and main.profile.credits == 4850, main.profile.credits)
 	for i in 5: main.buy("points")
 	ok("l'ultimo livello vuole il trofeo", main.up("points") == 3); main.profile.trophies[1] = 1; main.buy("points"); ok("col trofeo si", main.up("points") == 4 and main.profile.trophies[1] == 0 and not main.can_buy("points"))
-	var c0 = Bag.new(0).cells.size(); main.buy("pockets"); ok("tasche piu' grandi", c0 == 15 and Bag.new(0).cells.size() == 18 and Bag.new(3).cells.size() == Bag.new(3).cells.keys().size() and Bag.new(10).cells.size() == 16)
+	var c0 = Bag.new(0).cells.size(); main.buy("pockets"); ok("tasche piu' grandi", c0 == 12 and Bag.new(0).cells.size() == 15 and Bag.new(3).cells.size() == Bag.new(3).cells.keys().size() and Bag.new(10).cells.size() == 16)
 	main.buy("stock"); main.buy("torch"); ok("materiali in partenza", main.kit_fits() and main._kit_list(true).any(func(x): return x.k == "cloth" and x.n == 3))
 	var js = JSON.parse_string(JSON.stringify(main.profile)); main.profile.merge(js, true); ok("si rilegge dal file", main.up("points") == 4 and main.up("torch") == 1 and not main.can_buy("points"))
 	main._do_host(); main._workshop(); await get_tree().process_frame; ok("officina", main.ui.name == "Officina"); main._lobby(); Net.start_expedition(int(dev.a.get("seed","1001")), 0.5); g = main.game
@@ -14,7 +14,7 @@ func _ready():
 	p = g.player; p.bot = {"x": 1}; for x in [g.enemies, g.enemies.director, g.enemies.raiders, g.enemies.zombies, g.enemies.bosses]: x.set_physics_process(false)
 	await w(1); ok("equipaggiato", p.count("cloth") == 3 and p.count("wood") == 1, p.bag.data()); ok("torcia", is_equal_approx(p.torch_max, maxf(Bal.TORCH_MIN, g.gen.length_of(g.gen.path) * Bal.TORCH_PATH / Bal.TRAVEL_SPEED) * 1.2))
 	var ri = func(o): return Bal.RECIPES.find_custom(func(r): return r.out == o)
-	p.craft(ri.call("pack")); ok("zaino con tasche larghe", p.bag.kind == 1 and p.bag.cells.size() == 33); p.bag.grow(3); p.bag.add("metal", 12); p.bag.add("cloth", 8); p.bag.add("rubber", 6)
+	p.craft(ri.call("pack")); ok("zaino con tasche larghe", p.bag.kind == 1 and p.bag.cells.size() == 37); p.bag.grow(3); p.bag.add("metal", 12); p.bag.add("cloth", 8); p.bag.add("rubber", 6)
 	ok("rampino ignoto", not p.can_craft(ri.call("hook"))); p.craft(ri.call("hook")); ok("non si costruisce", p.count("hook") == 0)
 	var ks = range(g.gen.caches.size()).filter(func(i): return g.gen.caches[i].has("schema")); ok("casse con schema", ks.size() >= 1, ks.size()); Net.open_cache(ks[0]); await w(0.2); ok("schema imparato", main.profile.know.size() == 1, main.profile.know)
 	for i in 7: main.learn(i * 7)

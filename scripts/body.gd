@@ -10,7 +10,7 @@ const TITLES := ["TEST", "Verricello", "Maschera", "Funghi", "Scala"]
 const MEN := [0, 1, 4]
 const WOMEN := [2, 3]
 const FOE := Color(0.17, 0.19, 0.13)      ## tinta degli esploratori nemici: i compagni non l'hanno mai, e scurisce tutto l'abito
-const ZED := Color(0.16, 0.24, 0.10)      ## segna gli zombie: pelle verde, vedi zombie.gdshader
+const ZED := Color(0.10, 0.24, 0.15)      ## segna gli zombie: pelle verde, vedi zombie.gdshader
 const STOOP := {"test": 0.85, "verricello": 0.52, "maschera": 0.62, "funghi": 0.48, "scala": 0.72}      ## schiena curva, in radianti
 const BULGE := {"verricello": 0.16, "maschera": 0.04}      ## quanto sporge il petto: sposta torcia e armi
 const HEIGHT := 0.96
@@ -83,7 +83,7 @@ func _build(which: String, color: Color) -> void:
 		_vial = _cloth.duplicate()
 		_vial.roughness = 0.15
 		_vial.emission_enabled = true
-		_vial.emission = Color(0.25, 0.6, 0.05)
+		_vial.emission = Color(0.14, 0.52, 0.27)
 		_vial.emission_energy_multiplier = 0.12
 	var root: Node3D = _scenes[which].instantiate()
 	root.rotation.y = PI

@@ -200,7 +200,7 @@ func _ready() -> void:
 	part(n, box(Vector3(0.05, 0.055, 0.13)), steel, Vector3(0, 0.21, -0.14), Vector3(-0.5, 0, 0))
 	_items["piton"] = n
 	n = Node3D.new()  # borsa di melma
-	part(n, caps(0.05, 0.12), mat(Color(0.10, 0.28, 0.12), 0.35, Color(0.08, 0.42, 0.13)), Vector3(0, 0.0, -0.07))
+	part(n, caps(0.05, 0.12), mat(Color(0.10, 0.28, 0.12), 0.35, Color(0.06, 0.38, 0.18)), Vector3(0, 0.0, -0.07))
 	part(n, cyl(0.018, 0.028, 0.05), mat(Color(0.06, 0.05, 0.04), 0.95), Vector3(0, 0.07, -0.07))
 	_items["slime"] = n
 	n = Node3D.new()
@@ -291,7 +291,7 @@ func _extras(wood: Material, steel: Material) -> void:
 	part(n, box(Vector3(0.008, 0.34, 0.045)), steel, Vector3(0, 0.23, -0.16), Vector3(-0.5, 0, 0))
 	_items["blade"] = n
 	n = Node3D.new()
-	part(n, cyl(0.016, 0.016, 0.13), mat(Color(0.5, 0.25, 0.7), 0.3, Color(0.35, 0.1, 0.55)), Vector3(0, 0.07, -0.06))
+	part(n, cyl(0.016, 0.016, 0.13), mat(Color(0.12, 0.42, 0.40), 0.3, Color(0.05, 0.30, 0.28)), Vector3(0, 0.07, -0.06))
 	part(n, cyl(0.003, 0.002, 0.06), steel, Vector3(0, 0.16, -0.06))
 	_items["serum"] = n
 	_sack = Node3D.new()      # la borsa nella sinistra

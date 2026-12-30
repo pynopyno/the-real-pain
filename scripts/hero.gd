@@ -44,7 +44,7 @@ const JOBS := {
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
 }
 const RARITY := ["Comune", "Raro", "Epico"]
-const RAR_COL := [Color(0.72, 0.70, 0.64), Color(0.35, 0.62, 0.95), Color(0.80, 0.42, 0.95)]
+const RAR_COL := [Color(0.66, 0.62, 0.56), Color(0.44, 0.80, 0.55), Color(0.80, 0.54, 0.28)]
 ## Perk: maestria, rarita', effetti. Ognuno si prende una volta sola.
 const PERKS := {
 	"filo": ["melee", 0, "Filo tenuto bene", "+12% danno in mischia", {"melee_dmg": 0.12}],
@@ -95,13 +95,15 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6}
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8}
 
 var d := {}
 var _v := {}
+var _g := {}                   ## effetti di cio' che si indossa, vedi wear()
 
 func _init(data := {}) -> void:
 	d = data
+	at_camp()
 	refresh()
 
 func exists() -> bool:
@@ -122,15 +124,24 @@ func refresh() -> void:
 	for k in MAST: _sum(MAST[k][2], level(k))
 	for id in d.perks:
 		if PERKS.has(id): _sum(PERKS[id][4], 1.0)
-	for k in CAPS:
-		if _v.has(k): _v[k] = minf(_v[k], CAPS[k])
 
 func _sum(what: Dictionary, n: float) -> void:
 	for k in what: _v[k] = _v.get(k, 0.0) + what[k] * n
 
 ## Quanto vale un effetto, 0 se non c'e'.
 func v(k: String) -> float:
-	return _v.get(k, 0.0)
+	return minf(_v.get(k, 0.0) + _g.get(k, 0.0), CAPS.get(k, INF))
+
+## Effetti dell'equipaggiamento addosso (Gear.fx).
+func wear(fx: Dictionary) -> void:
+	_g = fx
+
+## Al campo indossa cio' che ha riportato dall'ultima spedizione.
+func gear() -> Gear:
+	return Gear.new(d.get("gear", Gear.START))
+
+func at_camp() -> void:
+	wear(gear().fx())
 
 func at(k: String) -> int:
 	return int(d.at.get(k, BASE)) if exists() else BASE

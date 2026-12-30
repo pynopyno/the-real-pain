@@ -47,7 +47,7 @@ var _rng := RandomNumberGenerator.new()
 var _biomes := [0, 1, 2]
 
 const BIOME_NAME := ["Gole d'ocra", "Budella di basalto", "Marmo gelido", "Pietra viva"]
-const BIOME_COL := [Color(0.62, 0.47, 0.32), Color(0.27, 0.27, 0.30), Color(0.36, 0.56, 0.58), Color(0.46, 0.19, 0.17)]
+const BIOME_COL := [Color(0.55, 0.40, 0.26), Color(0.22, 0.29, 0.26), Color(0.24, 0.49, 0.50), Color(0.42, 0.21, 0.18)]
 
 func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
 	size = p_size
@@ -1735,6 +1735,6 @@ func tint(p: Vector3) -> Color:
 	match rock_kind(p):
 		1: c = c.darkened(0.42); wet = 0.95
 		2: c = c.lerp(Color(0.72, 0.66, 0.55), 0.5); wet *= 0.45
-		3: c = c.lerp(Color(0.62, 0.85, 0.92), 0.65); wet = 1.0
+		3: c = c.lerp(Color(0.48, 0.80, 0.74), 0.65); wet = 1.0
 	c.a = wet
 	return c
