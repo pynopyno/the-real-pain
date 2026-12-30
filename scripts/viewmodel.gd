@@ -137,15 +137,14 @@ static func build_gun(p: Node3D, kind: String) -> void:
 		part(p, box(Vector3(0.032, 0.06, 0.13)), wood, Vector3(0, 0.015, 0.12), Vector3(-0.3, 0, 0))
 
 ## Una mano di assets/corpi/mani.glb (strumenti/crea_mani.py), col colore del giocatore. La sinistra e' la destra
-## specchiata, salvo dove il personaggio ne ha una sua (la tenaglia di Verricello).
+## specchiata, salvo dove il personaggio ne ha una sua (nome m<corpo>s_<posa>).
 static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 	if _meshes.is_empty():
 		var root: Node = load("res://assets/corpi/mani.glb").instantiate()
 		for c in root.get_children():
 			if c is MeshInstance3D: _meshes[str(c.name)] = c.mesh
 		root.free()
-	var kin := Body.kin_of(look)
-	look = Body.look_of(look)
+	look = Body.fix(look)
 	var own := "m%ds_%s" % [look, pose]
 	var i := MeshInstance3D.new()
 	i.mesh = _meshes[own if is_left and _meshes.has(own) else "m%d_%s" % [look, pose]]
@@ -154,7 +153,7 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		mt.vertex_color_use_as_albedo = true
 		var src := i.mesh.surface_get_material(k)
 		if src and src.resource_name == "Tinta": mt.albedo_color = Net.my_color.darkened(0.2)
-		i.set_surface_override_material(k, Body.pelt(kin, 0.62) if kin > 0 and not (src and src.resource_name == "Tinta") else mt)
+		i.set_surface_override_material(k, mt)
 	return i
 
 ## Allunga la manica all'indietro: nei fendenti ampi se ne vedrebbe la fine.
@@ -470,7 +469,7 @@ func _process(dt: float) -> void:
 	if _cut_t > CUT_END or not player.item() in SLASHERS: _cut_t = -1.0
 	var jab := sin(_swing * PI)
 	_swap = maxf(0.0, _swap - dt * 4.0)
-	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or player.hang()
+	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or (player.hang() and not player.guarding)
 	_lamp.light_energy = ((player._torch.light_energy / Bal.TORCH_ENERGY * 0.11 if player.torch_on else 0.0) + 0.012 + _flash * 0.5) * (4.0 if player.mode == Player.M.CLIMB else 1.0)
 	_lamp.position = Vector3(-0.30, 0.12, -0.75) if player.mode != Player.M.CLIMB else Vector3(-0.5, 0.6, 0.9)
 	var it := player.item() if player.count(player.item()) > 0 or player.item() == "piton" else ""   # il martello resta sempre
@@ -481,7 +480,7 @@ func _process(dt: float) -> void:
 		_hold(it)
 	var t := Time.get_ticks_msec() * 0.001
 	var mv := player.moving * 0.004 if player.mode == Player.M.WALK else 0.0
-	var show_r := not climbing or player.gun() != "" or not player.hammer.is_empty() or player._blow_t > 0.0
+	var show_r := not climbing or player.one_hand() or (player.gun() != "" and player.mode != Player.M.CLIMB)
 	var ry := -0.30 if show_r else -0.75
 	_flash = maxf(0.0, _flash - dt * 7.0)
 	# la sinistra serve solo a reggere la pompa
@@ -493,6 +492,7 @@ func _process(dt: float) -> void:
 	var rl := 0.0
 	var g := player.gun()
 	if g != "" and player.reloading > 0.0: rl = sin(PI * clampf(player.reloading / Bal.WEAPONS[g].reload, 0.0, 1.0))
+	right.visible = show_r or right.position.y > -0.62      # con due mani sulla roccia l'arma e' riposta: non deve spuntare
 	right.position.z += _kick * _kick * 0.075 * _force
 	right.rotation.y = REST[2] if _shown in SLASHERS else 0.0
 	right.rotation.x = -jab * 0.8 + _kick * _kick * 0.38 * _force - rl * 0.5
@@ -525,12 +525,12 @@ func _climb_hands(on: bool) -> void:
 	var ph := int(player._climb_step)
 	for i in 2:
 		var h := _hands[i]
-		h.visible = on and (i == 0 or (player.hammer.is_empty() and player.gun() == ""))   # con un'arma ci si regge con la sinistra
+		h.visible = on and (i == 0 or not player.one_hand())   # con un'arma ci si regge con la sinistra
 		if not on:
 			_phase = -1
 			continue
 		# chi si regge con una mano sola la sposta a ogni passo; una presa rimasta sotto gli occhi si riprende
-		var alone := not player.hammer.is_empty() or player.gun() != ""
+		var alone := player.one_hand()
 		if _phase == -1 or (ph != _phase and (ph % 2 == i or alone)) or _grip[i].distance_to(c) > 1.1 or (_grip[i] - c).dot(up) < -0.42:
 			var s := -1.0 if i == 0 else 1.0
 			var o := c + side * s * 0.27 + up * randf_range(0.04, 0.26) + player.velocity * 0.25
@@ -541,6 +541,11 @@ func _climb_hands(on: bool) -> void:
 			elif _phase == -1:
 				_grip[i] = o - n * 0.4
 				_gn[i] = n
+		# sporgenza: prima la destra, poi la sinistra, ben salde sull'orlo
+		var on_lip: bool = not player._lip.is_empty() and not (player._lip.hands[i] as Array).is_empty() and float(player._lip.t) > (0.02 if i == 1 or alone else 0.42)
+		if on_lip:
+			_grip[i] = player._lip.hands[i][0]
+			_gn[i] = player._lip.hands[i][1]
 		# l'avambraccio punta verso la spalla
 		var sh := c + side * (-0.24 if i == 0 else 0.24) - up * 0.42 + n * 0.12 - _grip[i]
 		var z := (sh - _gn[i] * sh.dot(_gn[i]) * 0.75).normalized()
@@ -548,6 +553,7 @@ func _climb_hands(on: bool) -> void:
 		var b := Basis(bx, z.cross(bx), z)
 		if i == 0:
 			b.x = -b.x
+		if on_lip: b.z *= clampf(sh.length() / 0.55, 1.0, 2.2)      # staccati dalla parete le braccia si stendono
 		var tr := Transform3D(b, _grip[i])
 		h.global_transform = tr if _phase == -1 else Transform3D(tr.basis, h.global_position.lerp(tr.origin, 0.3))
 	if on:

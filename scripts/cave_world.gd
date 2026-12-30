@@ -21,6 +21,7 @@ var _gen_id := 0
 var rock_mat: ShaderMaterial
 var prop_mat: ShaderMaterial
 var statue_mat: ShaderMaterial
+var homes := {}           ## numero della casa -> nodo (null = la sta disegnando un altro filo)
 var statues := {}         ## numero della statua -> nodo, solo quelle vicine
 var water_mat: ShaderMaterial
 var digs := {}             ## blocco -> cio' che si rompe: {id, kind, name, snd, hp, pos, r, pile, loot, tint, v: tratti di vertici, mesh}
@@ -56,6 +57,20 @@ func _ready() -> void:
 		_bake("tuft", _tuft())
 		for i in ROCKS: _bake("rock%d" % i, _chisel(40 + i))
 		for i in 6: _bake("cob%d" % i, _lump(1.0, 0.8, 5 if i < 3 else 4, 60 + i))      # sassi: un quarto dei triangoli di un masso
+		# suppellettili delle case (Homes)
+		_bake("jug", _lathe([0.07, 0.14, 0.17, 0.13, 0.055, 0.08, 0.01], 0.42, 7, 0.0))
+		_bake("bowl", _lathe([0.05, 0.10, 0.13, 0.02], 0.07, 7, 0.0))
+		_bake("basket", _lathe([0.13, 0.17, 0.18, 0.02], 0.24, 8, 0.0))
+		_bake("pot", _lathe([0.09, 0.19, 0.23, 0.20, 0.22, 0.03], 0.32, 8, 0.0))
+		_bake("stool", _lathe([0.20, 0.17, 0.18, 0.02], 0.38, 6, 0.015))
+		for x: Array in [["beam", Vector3(0.10, 0.10, 0.5), 0.0], ["cloth", Vector3(0.46, 0.62, 0.015), -0.31], ["cord", Vector3(0.014, 1.0, 0.014), -0.5]]:
+			var bm := ArrayMesh.new()
+			var arr := ViewModel.box(x[1]).surface_get_arrays(0)
+			var pv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for i in pv.size(): pv[i].y += x[2]
+			arr[Mesh.ARRAY_VERTEX] = pv
+			bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			_bake(x[0], bm)
 		Junk.bake()
 	if _bugs == null: _bugs = _swarm()
 
@@ -166,7 +181,7 @@ static func _merge(k: String, t: Transform3D, c: Color, v: PackedVector3Array, n
 	col.resize(v.size())
 	for i in range(from, v.size()): col[i] = c
 
-func _lathe(prof: Array, h: float, seg: int) -> ArrayMesh:
+func _lathe(prof: Array, h: float, seg: int, wob := 0.05) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := prof.size()
@@ -176,8 +191,8 @@ func _lathe(prof: Array, h: float, seg: int) -> ArrayMesh:
 			var a1 := TAU * (j + 1) / seg
 			var y0 := h * i / (n - 1)
 			var y1 := h * (i + 1) / (n - 1)
-			var wob0 := sin(i * 2.1) * 0.05
-			var wob1 := sin((i + 1) * 2.1) * 0.05
+			var wob0 := sin(i * 2.1) * wob
+			var wob1 := sin((i + 1) * 2.1) * wob
 			var p := func(a: float, y: float, r: float, w: float) -> Vector3:
 				return Vector3(cos(a) * r + w, y, sin(a) * r)
 			var v00: Vector3 = p.call(a0, y0, prof[i], wob0)
@@ -218,6 +233,8 @@ func clear() -> void:
 	chunks.clear()
 	for i in statues: statues[i].queue_free()
 	statues.clear()
+	for i in homes: if homes[i]: homes[i].queue_free()
+	homes.clear()
 	digs.clear()
 	masks.clear()
 	_pending.clear()
@@ -267,6 +284,11 @@ func _process(delta: float) -> void:
 		_announced = true
 		ready_around.emit()
 
+func _housed(i: int, drawn: Array, me: int) -> void:
+	if me != _gen_id or gen == null: return
+	homes[i] = Homes.node(gen.homes[i], drawn, statue_mat, prop_mat)
+	add_child(homes[i])
+
 func _scan() -> void:
 	var c := CaveGen.cell(focus)
 	for k: Vector3i in chunks.keys():
@@ -277,6 +299,18 @@ func _scan() -> void:
 			chunks.erase(k)
 			digs.erase(k)
 			masks.erase(k)
+	for i in gen.homes.size():
+		var h: Dictionary = gen.homes[i]
+		var far: float = focus.distance_to(h.pos)
+		if far < 80.0 and not homes.has(i):
+			homes[i] = null
+			var me := _gen_id
+			var tint := gen.tint(h.pos)
+			_tasks.append(WorkerThreadPool.add_task(func(): _housed.call_deferred(i, Homes.draw(h, tint, _merge), me)))
+			if _announced: break
+		elif far > 100.0 and homes.get(i):
+			homes[i].queue_free()
+			homes.erase(i)
 	for i in gen.statues.size():
 		var st: Dictionary = gen.statues[i]
 		var far: float = focus.distance_to(st.pos + Vector3.UP * st.h * 0.5)
@@ -486,7 +520,8 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		var m := (faces[j] + faces[j + 1] + faces[j + 2]) / 3.0
 		for q in range(j * 3, j * 3 + 9, 3): mid[q] = m.x; mid[q + 1] = m.y; mid[q + 2] = m.z
 	var pv := PackedVector3Array(); var pn := PackedVector3Array(); var pc := PackedColorArray()
-	for t in pr.cap: _merge("cap", t, Color(0.010, 0.24, 0.25, 0.85), pv, pn, pc)
+	var glow: Color = CaveGen.GLOW[g.epoch(org.y + 8.0)]
+	for t in pr.cap: _merge("cap", t, glow, pv, pn, pc)
 	for t in pr.rim: _merge("cap", t, Color(0.32, 0.60, 0.50, 0.70), pv, pn, pc)
 	for t in pr.lure: _merge("cap", t, Color(0.46, 0.22, 0.05, 0.95), pv, pn, pc)
 	for t in pr.red: _merge("cap", t, Color(0.26, 0.035, 0.025, 0.72), pv, pn, pc)
@@ -511,8 +546,19 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 				pv.append(q); pn.append(Vector3.UP); pc.append(Color(0.04, 0.42, 0.17, 0.9))
 	var digs := []
 	for D in pr.digs:
-		if D.v.is_empty() or D.kind == "heap" and D.v.size() < 3: continue
+		if D.v.is_empty(): continue
 		D.pos += org
+		# un punto per ogni pezzo: si colpisce cio' che si vede, non un cerchio attorno al centro
+		D.pts = PackedVector3Array()
+		for t: Vector2i in D.v:
+			var box := AABB(pv[t.x], Vector3.ZERO)
+			for u in range(t.x, t.y): box = box.expand(pv[u])
+			D.pts.append(org + box.get_center())
+			D.pr = maxf(D.get("pr", 0.24), minf(box.size.length() * 0.5, 0.6))
+		if D.kind == "heap":      # il centro vero, per contorno e distanze
+			var cen := Vector3.ZERO
+			for q: Vector3 in D.pts: cen += q
+			D.pos = cen / D.pts.size()
 		D.loot = not D.rest and (D.pile >= 0 or Junk.lucky(g, D.id, D.kind))
 		if D.loot: D.tri = D.v.map(func(t: Vector2i): return pv.slice(t.x, t.y))      # per il contorno
 		digs.append(D)
@@ -610,6 +656,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 			for up in 2:
 				for m in g.marks.get(k + Vector3i(0, up, 0), []): ok = ok and m[0].distance_to(org + q) > r + 1.4
 			for D in pr.digs: ok = ok and (D.v.is_empty() and D.pos == Vector3.ZERO or D.pos.distance_to(q) > r * 1.2 + D.r)
+			ok = ok and not g.home_near(org + q, r + 0.6)
 			for list: Array in [g.caches, g.rests]:
 				for o in list: ok = ok and o.pos.distance_squared_to(org + q) > 9.0
 			if not ok or (org + q).distance_to(g.start_pos) < 4.0 or (org + q).distance_to(g.exit_pos) < 4.0: continue
@@ -661,7 +708,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 	var floors := PackedInt32Array()
 	for i in v.size():
 		if n[i].y > 0.76: floors.append(i)
-	if not g._si.is_empty():      # niente oggetti infilati nelle basi delle statue
+	if not g._si.is_empty() or not g.homes.is_empty():      # niente oggetti infilati nelle basi delle statue
 		var clear := PackedInt32Array()
 		for i in floors:
 			if not g.statue_near(org + v[i], 0.9): clear.append(i)
@@ -773,20 +820,24 @@ static func _trash(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: Pa
 	var wide := minf(1.0, floors.size() / 60.0)
 	var spots := []
 	for r in g.rests:
-		if CaveGen.cell(r.pos) == k: spots.append([r.pos - org, 1.3, 3.4, 26])
+		if CaveGen.cell(r.pos) != k: continue
+		var a0 := rng.randf() * TAU
+		for i in 3: spots.append([r.pos - org + CaveGen._dir(a0 + i * 2.1) * 2.6, 0.0, 0.55, 8, -1, true])
 	for h in g.heaps:
-		if CaveGen.cell(h) == k: spots.append([h - org, 0.0, 2.6, 60])
+		if CaveGen.cell(h) != k: continue
+		# tanti cumuli accostati, non uno enorme: ognuno si rompe per conto suo
+		for i in 6: spots.append([h - org + (CaveGen._dir(i * TAU / 5.0) * 1.35 if i < 5 else Vector3.ZERO), 0.0, 0.8, 18])
 	for i in g.piles.size():
-		if CaveGen.cell(g.piles[i]) == k: spots.append([g.piles[i] - org, 0.0, 1.4, 34, i])
+		if CaveGen.cell(g.piles[i]) == k: spots.append([g.piles[i] - org, 0.0, 0.85, 28, i])
 	for j in int(round((0.3 + dens * 2.0) * Bal.TRASH * wide + rng.randf() * 0.6)):
-		spots.append([v[floors[rng.randi() % floors.size()]], 0.0, rng.randf_range(0.6, 1.5), rng.randi_range(6, 12 + int(dens * 8))])
+		spots.append([v[floors[rng.randi() % floors.size()]], 0.0, rng.randf_range(0.35, 0.75), rng.randi_range(5, 10 + int(dens * 6))])
 	for s: Array in spots:
-		var z := _dig(out, k, "heap", s[0], clampf(s[2] * 0.7, 0.6, 1.2), s[4] if s.size() > 4 else -1, s[1] > 0.0)
+		var z := _dig(out, k, "heap", s[0], s[2], s[4] if s.size() > 4 else -1, s.size() > 5)
 		var theme: Array = Junk.THEMES[rng.randi() % Junk.THEMES.size()]
-		var tall: float = {60: 1.0, 34: 0.55}.get(s[3], 0.16)
+		var tall: float = {18: 0.7, 28: 0.5}.get(s[3], 0.16)
 		for j in s[3]:
 			var a := rng.randf() * TAU
-			var d := lerpf(s[1], s[2], pow(rng.randf(), 0.8 if s[1] > 0.0 else 1.5))
+			var d := lerpf(s[1], s[2], pow(rng.randf(), 1.3))
 			var kind: String = theme[rng.randi() % theme.size()]
 			var yaw := rng.randf() * TAU
 			var tilt := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
@@ -1077,6 +1128,13 @@ func _visibility() -> void:
 			if not seen.has(t):
 				seen[t] = true
 				q.append([t, went | (1 << d)])
+	for j in homes:
+		if homes[j] == null: continue
+		var h: Dictionary = gen.homes[j]
+		var on := false
+		for u: Vector3 in [Vector3(0, 1, 0.8), Vector3((h.nx - 1) * Homes.M, 1, 0.8), Vector3((h.nx - 1) * Homes.M * 0.5, Homes.tall(h), -h.nz * Homes.M * 0.5), Vector3((h.nx - 1) * Homes.M * 0.5, 1, -h.nz * Homes.M * 0.5)]:
+			on = on or seen.has(CaveGen.cell(h.pos + (h.inv as Basis).inverse() * u))
+		homes[j].visible = on
 	for j in statues:
 		var st: Dictionary = gen.statues[j]
 		var on := false

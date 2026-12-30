@@ -1,32 +1,19 @@
 class_name Body
 extends Node3D
-## Corpo animato dei Reietti. Scheletro e animazioni sono di Quaternius (CC0). Guarda verso -Z.
+## Corpo animato. Scheletro e animazioni sono di Quaternius (CC0). Guarda verso -Z.
 ## Le animazioni del pacchetto fanno passi, fermo, colpi e morte; parete, scala, corda, armi e
 ## accovacciamento sono pose calcolate qui piegando braccia e gambe verso un punto.
 
-## I cinque Reietti, disegnati dal committente (strumenti/crea_test.py e crea_altri.py). Li usano tutti: giocatori, bot, esploratori nemici.
-const NAMES := ["test", "verricello", "maschera", "funghi", "scala"]
-const TITLES := ["TEST", "Verricello", "Maschera", "Funghi", "Scala"]
-const MEN := [0, 1, 4]
-const WOMEN := [2, 3]
+## I quattro popoli del disegno del committente (strumenti/crea_corpi.py), nell'ordine di Hero.RACES: l'indice del corpo e' la razza.
+## Li usano tutti: giocatori, bot, esploratori nemici e zombie.
+const NAMES := ["umano", "goblin", "troll", "talpa"]
 const FOE := Color(0.17, 0.19, 0.13)      ## tinta degli esploratori nemici: i compagni non l'hanno mai, e scurisce tutto l'abito
-const ZED := Color(0.10, 0.24, 0.15)      ## segna gli zombie: pelle verde, vedi zombie.gdshader
-const STOOP := {"test": 0.85, "verricello": 0.52, "maschera": 0.62, "funghi": 0.48, "scala": 0.72}      ## schiena curva, in radianti
-const BULGE := {"verricello": 0.16, "maschera": 0.04}      ## quanto sporge il petto: sposta torcia e armi
+const ZED := Color(0.10, 0.24, 0.15)      ## segna gli zombie: gli stessi corpi, scuri e verdognoli (zombie.gdshader)
+const STOOP := [0.80, 0.85, 0.80, 0.30]      ## schiena curva, in radianti
+const BULGE := [0.0, 0.0, 0.05, 0.13]        ## quanto sporge il petto: sposta torcia e armi
 const HEIGHT := 0.96
-const KIN := 8                     ## indice del corpo = Reietto + KIN * razza (Hero.RACES): in rete viaggia un numero solo
 
-static func look_of(i: int) -> int: return clampi(i % KIN, 0, NAMES.size() - 1)
-static func kin_of(i: int) -> int: return clampi(int(i / float(KIN)), 0, Hero.RACES.size() - 1)
-static func fix(i: int) -> int: return look_of(maxi(i, 0)) + KIN * kin_of(maxi(i, 0))
-
-static func pelt(kin: int, rough := 0.85) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/race.gdshader")
-	var c: Color = Hero.race_at(kin).hide
-	m.set_shader_parameter("hide", Vector3(c.r, c.g, c.b))
-	m.set_shader_parameter("rough", rough)
-	return m
+static func fix(i: int) -> int: return clampi(i, 0, NAMES.size() - 1)
 
 var sk: Skeleton3D
 var an: AnimationPlayer
@@ -82,10 +69,11 @@ static var _vial: StandardMaterial3D
 
 static func make(i: int, color: Color) -> Body:
 	var n := Body.new()
-	n._build(NAMES[look_of(i)], color, kin_of(i))
+	n._build(fix(i), color)
 	return n
 
-func _build(which: String, color: Color, kin := 0) -> void:
+func _build(kin: int, color: Color) -> void:
+	var which: String = NAMES[kin]
 	if not _scenes.has(which): _scenes[which] = load("res://assets/corpi/%s.glb" % which)
 	if _cloth == null:
 		_cloth = StandardMaterial3D.new()
@@ -112,30 +100,27 @@ func _build(which: String, color: Color, kin := 0) -> void:
 		if not a in ["Death", "HitRecieve"]: an.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	var tint: StandardMaterial3D = _cloth.duplicate()
 	tint.albedo_color = color
-	var base := _cloth
-	bulge = BULGE.get(which, 0.0)
-	cane = which == "scala"
-	if STOOP.has(which):      # bagnato e curvo, come nel disegno
-		stoop = STOOP[which]
-		base = _cloth.duplicate()
-		base.roughness = 0.48
-		tint.roughness = 0.6
+	# bagnato e curvo, come nel disegno
+	bulge = BULGE[kin] * size
+	stoop = STOOP[kin]
+	cane = which == "troll"
+	var base: StandardMaterial3D = _cloth.duplicate()
+	base.roughness = 0.48
+	tint.roughness = 0.6
 	if color.is_equal_approx(FOE):
-		if base == _cloth: base = _cloth.duplicate()
 		base.albedo_color = Color(0.40, 0.47, 0.36)
 	var rot: ShaderMaterial = null
 	if color.is_equal_approx(ZED):
 		rot = ShaderMaterial.new()
 		rot.shader = load("res://shaders/zombie.gdshader")
 		stoop = maxf(stoop, 0.35)
-	var skin: Material = pelt(kin, base.roughness) if kin > 0 else base
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if m.name == "Attrezzo": _tool = m
 		for i in m.mesh.get_surface_count():
 			var mt := m.mesh.surface_get_material(i)
 			if mt and mt.resource_name == "Luce": _lamps.append([m, i, base])
 			if rot: m.set_surface_override_material(i, rot)
-			else: m.set_surface_override_material(i, {"Tinta": tint, "Luce": _glow, "Fiala": _vial}.get(mt.resource_name if mt else "", skin))
+			else: m.set_surface_override_material(i, {"Tinta": tint, "Luce": _glow, "Fiala": _vial}.get(mt.resource_name if mt else "", base))
 	var x := sk.transform
 	var p := sk.get_parent()
 	while p != self:
@@ -153,56 +138,6 @@ func _build(which: String, color: Color, kin := 0) -> void:
 		_len["l" + s] = [_at("UpperLeg" + s).distance_to(shin.origin), l]
 		_foot[s] = foot - (shin.origin + shin.basis.y.normalized() * l)
 	_read()
-	if kin > 0: _features(kin)
-
-## Un pezzo che segue un osso; g e' dove sta adesso, nello spazio del corpo.
-func _on(bone: String, g: Transform3D) -> Node3D:
-	var a := BoneAttachment3D.new()
-	sk.add_child(a)
-	a.bone_idx = _b[bone]
-	var n := Node3D.new()
-	n.transform = sk.get_bone_global_pose(_b[bone]).affine_inverse() * (_to * g)
-	a.add_child(n)
-	return n
-
-## Cio' che distingue le razze: orecchie e naso, zanne, muso e artigli.
-func _features(kin: int) -> void:
-	var c: Color = Hero.race_at(kin).hide
-	var skin := ViewModel.mat(c * 0.42, 0.85)
-	var dark := ViewModel.mat(c * 0.26, 0.85)
-	var bone := ViewModel.mat(Color(0.56, 0.49, 0.36), 0.7)
-	var h := _on("Head", Transform3D(Basis.from_scale(Vector3.ONE * size), head))
-	match Hero.RACES.keys()[kin]:
-		"goblino":
-			for s: float in [-1.0, 1.0]:
-				_spike(h, Vector3(s * 0.08, 0.10, 0.0), Vector3(s * 0.30, 0.19, 0.07), 0.042, skin, 0.45)
-				_spike(h, Vector3(s * 0.10, 0.10, -0.012), Vector3(s * 0.24, 0.165, 0.035), 0.024, dark, 0.45)
-			_spike(h, Vector3(0, 0.085, -0.12), Vector3(0, 0.035, -0.25), 0.030, skin)
-		"troll":
-			for s: float in [-1.0, 1.0]:
-				_spike(h, Vector3(s * 0.045, 0.0, -0.13), Vector3(s * 0.062, 0.085, -0.185), 0.016, bone)
-				_spike(h, Vector3(s * 0.07, 0.17, -0.06), Vector3(s * 0.12, 0.25, -0.05), 0.026, bone)
-			ViewModel.part(h, ViewModel.box(Vector3(0.15, 0.06, 0.09)), skin, Vector3(0, -0.015, -0.11), Vector3(0.2, 0, 0))
-			ViewModel.part(h, ViewModel.box(Vector3(0.17, 0.035, 0.05)), dark, Vector3(0, 0.135, -0.13), Vector3(0.25, 0, 0))
-		"talpa":
-			_spike(h, Vector3(0, 0.06, -0.09), Vector3(0, 0.045, -0.29), 0.062, skin)
-			var tip := SphereMesh.new(); tip.radius = 0.020; tip.height = 0.036; tip.radial_segments = 6; tip.rings = 3
-			ViewModel.part(h, tip, ViewModel.mat(Color(0.52, 0.22, 0.20), 0.5), Vector3(0, 0.046, -0.275))
-			for s: float in [-1.0, 1.0]:
-				for i in 2: _spike(h, Vector3(s * 0.025, 0.045, -0.22), Vector3(s * 0.11, 0.055 - i * 0.035, -0.20), 0.003, bone)
-			var inv := _to.affine_inverse()
-			for s: String in ["_L", "_R"]:
-				var w := inv * _at("Wrist" + s)
-				var out := (w - inv * _at("LowerArm" + s)).normalized()
-				var side := out.cross(Vector3.RIGHT).normalized()
-				var n := _on("Wrist" + s, Transform3D(Basis(), w))
-				for i in 4: _spike(n, out * 0.09 + side * (i - 1.5) * 0.022, out * 0.20 + side * (i - 1.5) * 0.034, 0.011, bone)
-
-static func _spike(p: Node3D, a: Vector3, b: Vector3, r: float, m: Material, flat := 1.0) -> void:
-	var mesh := ViewModel.cyl(0.001, r, a.distance_to(b))
-	mesh.radial_segments = 5
-	var i := ViewModel.part(p, mesh, m, (a + b) * 0.5)
-	i.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized())) * Basis.from_scale(Vector3(1, 1, flat))
 
 func _at(n: String) -> Vector3:
 	return sk.get_bone_global_pose(_b[n]).origin
@@ -275,7 +210,7 @@ func preview(gun: String) -> void:
 	ViewModel.build_gun(_prop, gun)
 	add_child(_prop)
 
-## Lampada sull'elmetto (solo TEST): segue la torcia.
+## Lampada sull'elmetto (o sulla cintura): segue la torcia.
 func lamp(on: bool) -> void:
 	for l in _lamps: (l[0] as MeshInstance3D).set_surface_override_material(l[1], _glow if on else l[2])
 
@@ -367,7 +302,7 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		elif gun == "machete":      # la sinistra sta in guardia
 			if mode == "walk": t["a_L"] = chest + Vector3(-0.24, -0.10, -0.30)
 		elif mode == "walk": t["a_L"] = grip.origin - L * 0.06 + Vector3(-0.04, -0.04, 0)
-	if guard > 0 and mode == "walk":
+	if guard > 0 and (mode == "walk" or mode == "hang" and guard != 3):
 		if guard == 1: t["a_L"] = chest + Vector3(-0.08, 0.02, -0.42 - bulge)
 		elif guard == 3 and gun != "shotgun": t["a_L"] = chest + Vector3(-0.32, -0.26, -0.20)
 		elif guard == 2 and gun == "machete" and C.is_empty():

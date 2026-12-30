@@ -38,21 +38,30 @@ func _ready():
 	var z = E.zombies._rise(at, 0.0); await w(0.4); if E.zombies.men.is_empty(): ok("lo zombie c'e'", false)
 	else:
 		z = E.zombies.men.values()[0]; z.hp = 400.0; z.stun = 0.0; z.wind = 5.0; await aim(z.pos + Vector3.UP * 1.2); fresh()
-		p.bot["grab"] = true; await get_tree().process_frame; await get_tree().process_frame; ok("con un nemico davanti si para", p.guarding and p.mode == Player.M.WALK)
+		p.bot["grab"] = true; await w(0.27); ok("con un nemico davanti si para", p.guarding and p.mode == Player.M.WALK)
 		E._on_hit("zombie", 11.0, z.pos + Vector3.UP * 1.2); ok("perfetta: nessun danno", p.hp == p.max_hp() and p.guard_fx > 0.9 and p.riposte > 0, p.hp); await pic("perfetta")
 		await get_tree().physics_frame; ok("lo zombie resta scoperto", z.stun > 1.2 and z.wind == 0.0, [z.stun, z.wind])
 		var h0 = z.hp; await tap("use"); await w(0.4); var hit = h0 - z.hp; ok("la risposta fa piu' male", p.riposte == 0.0 and hit > 36.0 * 1.4, hit)
-		await w(1.0); z.stun = 1e6; z.wind = 0.0; fresh(); p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await w(0.05)
-		p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await get_tree().process_frame; await get_tree().process_frame
+		await w(1.0); z.stun = 1e6; z.wind = 0.0; fresh(); p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await w(0.25)
+		p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await w(0.27)
 		E._on_hit("zombie", 11.0, z.pos + Vector3.UP * 1.2); ok("a raffica non vale", p.guard_fx == 0.0 and p.hp < p.max_hp(), [p.guard_fx, p.hp]); E.zombies.men.clear()
 	p.bot.erase("grab"); await w(1.5)
 	# la presa resta la presa
-	var ok_g = false
+	var ok_g = false; var held_no = true
 	for a in 24:
 		p.yaw = a * TAU / 24; p.pitch = 0; await get_tree().process_frame; var c = p.chest(); var h = p.ray(c, c + Vector3(-sin(p.yaw), 0, -cos(p.yaw)) * 14.0)
 		if h.is_empty() or h.normal.y > 0.4 or h.normal.y < -0.3: continue
-		await put(h.position + h.normal * 0.55 - Vector3.UP * 0.9); await aim(h.position); p.stamina = 100; p.bot["grab"] = true; p.bot["tap_grab"] = true; await w(0.3); p.bot.erase("tap_grab"); ok_g = p.mode == Player.M.CLIMB; p.bot.erase("grab"); if ok_g: break
-	ok("col destro ci si aggrappa ancora", ok_g and not p.guarding, p.mode); await pic("parete")
+		await put(h.position + h.normal * 0.55 - Vector3.UP * 0.9); await aim(h.position); p.stamina = 100; p.mode = 0; p.bot["grab"] = true; await w(0.3); held_no = held_no and p.mode == Player.M.WALK; p.bot.erase("grab"); await w(0.1); await put(h.position + h.normal * 0.55 - Vector3.UP * 0.9); p.bot["grab"] = true; await w(0.1); p.bot.erase("grab"); await w(0.1); ok_g = p.mode == Player.M.CLIMB; if ok_g: break
+	ok("col destro ci si aggrappa ancora", ok_g and not p.guarding, p.mode); ok("tenuto non afferra", held_no)
+	# in parete: due mani, poi una con l'arma
+	p.yaw = atan2(p.wall_n.x, p.wall_n.z); p.pitch = 0.25; p.torch_on = true; p.torch_fuel = 100.0
+	p.stamina = 100; p._select(Bal.HAND_ITEMS.find("machete")); await w(0.6); await pic("parete"); ok("in parete due mani", not p.one_hand() and not p._vm.right.visible and p._vm._hands[1].visible and int(p.state()[12]) >= 100, p.state()[12])
+	p.bot["grab"] = true; await w(0.6); p.stamina = 100; ok("tenuto: arma in pugno, una mano sulla roccia", p.mode == Player.M.CLIMB and p.drawn and not p._vm._hands[1].visible and p._vm._hands[0].visible and not p.guarding, [p.mode, p.drawn]); await pic("estratta")
+	var y0 = p.global_position; p.bot["right"] = true; await w(0.7); p.stamina = 100; ok("si scala mirando", p.mode == Player.M.CLIMB and p.drawn and p.global_position.distance_to(y0) > 0.15, p.global_position.distance_to(y0)); p.bot.erase("right")
+	p.bot.erase("grab"); await w(0.3); ok("lasciato: non si cade e l'arma resta", p.mode == Player.M.CLIMB and p.drawn, [p.mode, p.drawn]); p.bot["left"] = true; await w(0.3); p.bot.erase("left"); p.stamina = 100; ok("si riparte: due mani", p.mode == Player.M.CLIMB and not p.drawn and p._vm._hands[1].visible)
+	p._select(Bal.HAND_ITEMS.find("pistol")); p.mags["pistol"] = 5; await w(0.3); ok("pistola riposta", not p.drawn); await tap("use"); ok("sparando esce da sola", p.drawn and p.mags["pistol"] == 4, p.mags["pistol"]); p.bot["grab"] = true; await w(0.5); await pic("mira"); p.bot.erase("grab"); p.stamina = 100
+	p._select(Bal.HAND_ITEMS.find("rope") if p.count("rope") > 0 else Bal.HAND_ITEMS.find("piton")); var had = p.hand; await w(0.1); p.bot["left"] = true; await w(0.2); p.bot.erase("left"); p.bot["grab"] = true; await w(0.4); ok("con un attrezzo in mano esce l'arma", p.drawn and p._armed()); p.bot.erase("grab"); p.bot["left"] = true; await w(0.2); p.bot.erase("left"); ok("e poi torna l'attrezzo", p.hand == had, p.item()); p.stamina = 100
+	await tap("grab"); await w(0.1); ok("un clic lascia la presa", p.mode == Player.M.WALK, p.mode)
 	print("FALLITI ", fails); get_tree().quit()
 
 ## I compagni con lo scudo, visti da fuori (--parte=figure --foto=1).

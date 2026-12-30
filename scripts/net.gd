@@ -25,12 +25,12 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 29
+const VERSION := 30
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
 var my_color := Color(0.75, 0.12, 0.08)
-var my_body := 0          ## indice in Body.NAMES + Body.KIN * razza
+var my_body := 0          ## indice in Body.NAMES, cioe' la razza
 var players := {}        ## id -> {name, color, status, ready, loot, depth}
 var states := {}         ## id -> ultimo pacchetto di stato
 var running := false
@@ -125,7 +125,7 @@ func rename(n: String, b: int) -> void:
 
 ## Razza di un giocatore; chi non c'e' (bot, nemici) e' umano.
 func race(id: int) -> Dictionary:
-	return Hero.race_at(Body.kin_of(players[id].body) if players.has(id) else 0)
+	return Hero.race_at(players[id].body if players.has(id) else 0)
 
 @rpc("any_peer", "call_local", "reliable")
 func _rename_req(n: String, b: int) -> void:

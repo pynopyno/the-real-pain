@@ -975,7 +975,12 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		if ((Vector3(k) + Vector3.ONE * 0.5) * CaveGen.CELL).distance_squared_to(o) > 300.0: continue
 		for D in world.digs[k]:
 			if D.pos.distance_squared_to(o) > 14.0 or Net.opened.has(D.id) or D.pile >= 0 and not Net.opened.has(Bal.HEAP + D.pile): continue
-			var s: float = test.call(D.pos + Vector3.UP * 0.15, D.r, 2.6, 0.4)
+			var s := 9.0
+			for i in range(ceili(D.pts.size() * float(D.get("gone", 0.0))), D.pts.size()):      # solo i pezzi ancora li'
+				var q: Vector3 = D.pts[i]
+				var t := clampf((q - o).dot(d), 0.0, 2.7)
+				var off := q.distance_to(o + d * t)
+				if off < D.pr and q.distance_to(o) < 2.7 + D.pr: s = minf(s, 0.4 + off / D.pr * 0.5 + t * 0.03)
 			if s < bs:
 				bs = s
 				if D.kind == "stone": best = {"type": "stone", "id": D.id, "name": "Pietra", "text": "[E] Raccogli"}

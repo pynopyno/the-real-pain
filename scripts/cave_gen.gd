@@ -103,8 +103,395 @@ func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
 	_open_ways(old)
 	_folds()
 	_mark_trail()
+	_homes()
 	_statues()
+	_ways.clear()
 	_scatter()
+
+## Case e gruppi di case (vedi Homes): contro le pareti di hall e sale, e dentro le rientranze scavate apposta.
+## Come le statue non toccano mai le vie; per nemici e sguardi i muri sono roccia, la mesh della caverna non li vede.
+var homes: Array[Dictionary] = []
+var _hi := {}
+var recesses: Array[Dictionary] = []      ## {pos: soglia sul pavimento, d: verso l'interno, n: celle affiancate, r}
+
+func home_near(p: Vector3, m: float) -> bool:
+	for i: int in _hi.get(cell(p), _none):
+		if Homes.inside(homes[i], p, m, 3.0): return true
+	return false
+
+## Rientranze a livello del pavimento, nelle sale e lungo le gallerie. Alcune restano vuote.
+func _recesses() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "rientranze"])
+	var all: Array[Dictionary] = halls + rooms
+	var from := []      # [punto sul pavimento, verso, quanto dista la parete, vie da non toccare, sala]
+	for i in range(1, all.size()):
+		var X := all[i]
+		if X.lake or X.r < 5.5: continue
+		for t in (2 if i < halls.size() else 1):
+			if g.randf() > (Bal.RECESS.x if i < halls.size() else Bal.RECESS.y): continue
+			var ways := _through(X, i)
+			var low: float = (X.pos.y - X.floor) / X.r
+			for k in 8:
+				var d := _dir(g.randf() * TAU)
+				var hz: float = X.r * sqrt(maxf(0.2, 1.0 - low * low))
+				var p: Vector3 = X.pos + d * hz
+				p.y = _floor_at(X, p) + (g.randf_range(1.2, 3.4) if g.randf() < 0.45 else 0.0)      # rialzate: ci si arriva coi gradini
+				if _recess(p, d, hz, 2 if g.randf() < 0.45 else 1, ways, X): break
+	for l in links:
+		if l.kind != "galleria": continue
+		var pts: PackedVector3Array = l.pts
+		for i in range(3, pts.size() - 3, 5):
+			if g.randf() > Bal.RECESS.z: continue
+			var v := pts[i + 1] - pts[i - 1]
+			var flat := _flat(v).length()
+			if flat < 3.0 or absf(v.y) > flat * 0.22: continue
+			var d := Vector3(-v.z, 0, v.x) / flat * (1.0 if g.randf() < 0.5 else -1.0)
+			var p := pts[i] + d * 2.7
+			p.y = pts[i].y - 1.45
+			if not _recess(p, d, 2.7, 1, [pts], {"pos": pts[i], "r": 4.0}):
+				p = pts[i] - d * 2.7
+				p.y = pts[i].y - 1.45
+				_recess(p, -d, 2.7, 1, [pts], {"pos": pts[i], "r": 4.0})
+
+func _recess(p: Vector3, d: Vector3, hz: float, n: int, ways: Array, X: Dictionary) -> bool:
+	var r := 3.4
+	var side := Vector3(-d.z, 0, d.x)
+	var mid := p + Vector3.UP * r * 0.42
+	for e: float in ([0.0] if n == 1 else [-1.7, 1.7]):
+		var c := mid + d * 5.6 + side * e
+		if not _free(c, r * 1.3 + 1.5, [X]) or _way_off(c, ways) < r * 1.3 + 2.6: return false
+	for e: float in ([0.0] if n == 1 else [-1.7, 1.7]):
+		_prim(mid - d * minf(hz * 0.4, 3.0) + side * e, mid + d * 6.0 + side * e, r, r, 0.42)
+		_occupy(mid + d * 5.2 + side * e, r * 1.3, -1)
+	recesses.append({"pos": p, "d": d, "n": n, "r": r})
+	return true
+
+func _homes() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "case"])
+	var keep := PackedVector3Array([start_pos, exit_pos])
+	for c in caches: keep.append(c.pos)
+	for r in rests: keep.append(r.pos)
+	keep.append_array(braziers)
+	keep.append_array(heaps)
+	for n in niches: keep.append(n.lip)
+	for k in marks:
+		for m in marks[k]: keep.append(m[0])
+	for R in recesses:
+		if g.randf() > Bal.HOMES.z: continue
+		var ctx := _home_ctx(R.pos, 16.0, keep)
+		var done := false
+		for n in range(R.n, 0, -1):
+			var P := Homes.plan(g, n, 1, true)
+			var side := Vector3(-R.d.z, 0, R.d.x)
+			for t in 13:      # il piu' in fondo possibile: la facciata resta incassata
+				var yaw := atan2(-R.d.x, -R.d.z)
+				var o: Vector3 = R.pos + R.d * (3.6 - t * 0.35)
+				for e: float in [0.0, 0.4, -0.4]:
+					if _home_fits(P, o + side * e, yaw, ctx, 1.4): done = true; break
+				if done: break
+			if done: break
+	var wide: Array[Dictionary] = halls + rooms
+	for hi in range(1, wide.size()):
+		var X: Dictionary = wide[hi]
+		var hall := hi < halls.size()
+		if X.r < 6.5 or g.randf() > (Bal.HOMES.x if hall else Bal.HOMES.y): continue
+		var ctx := _home_ctx(X.pos, X.r * 1.8 + 12.0, keep)
+		var sizes: Array = [[4, 2], [3, 2], [3, 1], [2, 2], [2, 1], [1, 1]] if hall else [[2, 2], [2, 1], [1, 1]]
+		var left := g.randi_range(1, 2) if hall else 1
+		# i posti lungo il bordo si cercano una volta sola: [punto sul pavimento, verso della parete, quanto dista]
+		var edge := []
+		for t in (26 if hall else 10):
+			var d := _dir(g.randf() * TAU)
+			var from: Vector3 = X.pos + Vector3(-d.z, 0, d.x) * X.r * g.randf_range(-0.5, 0.5)
+			if bare(from) > -1.0: continue
+			var y := _down(from, 34.0)
+			if y < 0.0: continue
+			from += Vector3.DOWN * (y - 1.6)
+			var wall := march(from, d, X.r * 2.0)
+			if wall > Homes.M + 1.0: edge.append([from, d, wall])
+		for i in range(g.randi_range(0, 1), sizes.size()):
+			if left <= 0: break
+			for turn in (2 if hall and sizes[i][0] > 1 else 1):      # prima si prova col secondo piano
+				for E: Array in edge:
+					if left <= 0: break
+					var depth_: float = sizes[i][1] * Homes.M
+					if E[2] < depth_ + 1.0: continue
+					var P := Homes.plan(g, sizes[i][0], sizes[i][1])
+					if turn == 0 and hall and sizes[i][0] > 1 and P.stair == 0: continue
+					var yaw := atan2(-E[1].x, -E[1].z) + g.randf_range(-0.2, 0.2)
+					for k in 4:
+						var o: Vector3 = E[0] + E[1] * (E[2] - depth_ - 0.1 - k * 0.6)
+						var y := _down(o, 6.0)
+						if y < 0.0: continue
+						if _home_fits(P, o + Vector3.DOWN * y, yaw, ctx, 2.4, turn == 0 and hall and sizes[i][0] > 1):
+							left -= 1
+							break
+
+	_fronts(g, keep)
+
+## Facciate scolpite nelle pareti di hall e sale alte: gruppi di fatture diverse, sparse a piu' altezze.
+func _fronts(g: RandomNumberGenerator, keep: PackedVector3Array) -> void:
+	var wide: Array[Dictionary] = halls + rooms
+	for hi in range(1, wide.size()):
+		var X: Dictionary = wide[hi]
+		var hall := hi < halls.size()
+		if X.r < 7.5 or g.randf() > (Bal.FRONTS.x if hall else Bal.FRONTS.y): continue
+		var ctx := _home_ctx(X.pos, X.r * 1.6 + 6.0, keep)
+		var way := g.randf() * TAU      # stanno vicine, come in una necropoli
+		var left := g.randi_range(4, 9) if hall else g.randi_range(2, 4)
+		var styles: Array = Homes.STYLES[epoch(X.pos.y)]
+		var temple: bool = hall and styles[0] == "tempio"      # uno grande a testa
+		for t in left * 6:
+			if left <= 0: break
+			var style := "tempio" if temple else str(styles[g.randi() % styles.size()])
+			var P := Homes.front(g, style)
+			var d := _dir(way + g.randfn(0.0, 0.42))
+			var from: Vector3 = X.pos + Vector3.UP * (lerpf(X.floor, X.pos.y + X.r * 0.5, g.randf()) + 0.6 - X.pos.y)
+			if t > left * 3: temple = false
+			if _front_fits(P, from, d, X.r * 2.0, ctx):
+				left -= 1
+				if style == "tempio": temple = false
+
+func _front_fits(P: Dictionary, from: Vector3, d: Vector3, far: float, ctx: Array) -> bool:
+	if bare(from) > -1.0: return false
+	var l := march(from, d, far)
+	if l < 3.0: return false
+	var hit := from + d * l
+	var nn := normal(hit, 1.2)
+	if absf(nn.y) > 0.55: return false
+	var out := _flat(nn).normalized()
+	var b := Basis(Vector3.UP, atan2(out.x, out.z))
+	# quanto dista la roccia dietro ai quattro angoli e al centro: la facciata sta appena fuori dal punto piu' vicino
+	var near := 9.0
+	var last := 0.0
+	for x: float in [-0.5, 0.0, 0.5]:
+		for y: float in [0.05, 0.5, 0.95]:
+			var q := hit + b * Vector3(x * P.w, (y - 0.5) * P.h, 2.4)
+			if bare(q) > -0.3: return false
+			var m := march(q, -out, 5.5)
+			if m < 0.0: return false
+			near = minf(near, m)
+			last = maxf(last, m)
+	if last - near > 1.9: return false
+	# dietro serve roccia vera: la facciata chiude una nicchia scavata per lei
+	for x: float in [-0.35, 0.0, 0.35]:
+		for y: float in [-0.3, 0.3]:
+			for z: float in [2.6, 4.2]:
+				if bare(hit + out * (2.4 - last) + b * Vector3(x * P.w, y * P.h, -z)) < 0.3: return false
+	# a filo della roccia, o un po' inghiottita
+	var pos: Vector3 = hit + out * (2.4 - near + 0.1 - (P.seed as int) % 5 * 0.09) - Vector3.UP * P.h * 0.5
+	var inv := b.inverse()
+	var a: Rect2 = P.rect
+	for s: Vector3 in ctx[0]:
+		var q: Vector3 = inv * (s - pos)
+		if q.y > -3.0 and q.y < P.h + 1.5 and a.grow(1.9).has_point(Vector2(q.x, q.z)): return false
+	for k: Vector3 in ctx[1]:
+		var q: Vector3 = inv * (k - pos)
+		if q.y > -2.5 and q.y < P.h + 1.0 and a.grow(1.2).has_point(Vector2(q.x, q.z)): return false
+	var mid: Vector3 = pos + Vector3.UP * P.h * 0.5
+	var r := maxf(P.w, P.h) * 0.5
+	for h in homes:
+		if h.mid.distance_to(mid) < (h.r + r) * (0.95 if h.has("style") else 1.0) + 0.4: return false
+	var tall: float = P.h * (0.70 if P.style == "tempio" else 0.86)
+	var rows := 2 if tall > 3.4 else 1
+	var rr := minf(tall / rows * 0.5 + 0.15 * (rows - 1), P.w * 0.5) * 0.98
+	for i in rows:
+		var half := maxf(0.0, P.w * 0.5 - rr - 0.1)
+		var c := pos + b * Vector3(0, tall * (i + 0.5) / rows + 0.1, -0.95)
+		_prim(c - b.x * half, c + b.x * half, rr, rr)
+		_insert(_ip, _pa.size() - 1, AABB(c - b.x * half, Vector3.ZERO).expand(c + b.x * half).grow(rr * 1.4 + 3.5))
+	P.pos = pos
+	P.epoch = epoch(pos.y)
+	P.inv = inv
+	P.mid = mid
+	P.r = r
+	homes.append(P)
+	var ex := Vector3.ONE * (r + 4.0)
+	_insert(_hi, homes.size() - 1, AABB(mid - ex, ex * 2.0))
+	return true
+
+## Quanto dista il pavimento sotto un punto, a passi lunghi finche' c'e' aria; -1 se non c'e'.
+func _down(p: Vector3, far: float) -> float:
+	var y := 0.0
+	while y < far:
+		var s := bare(p + Vector3.DOWN * y)
+		if s > -0.03: return y
+		y += clampf(-s * 0.7, 0.08, 3.0)
+	return -1.0
+
+## Tratti di via e punti da rispettare attorno a un posto. Le vie si ordinano una volta sola per caselle da 32 m.
+var _ways := {}
+func _home_ctx(c: Vector3, m: float, keep: PackedVector3Array) -> Array:
+	if _ways.is_empty():
+		for l in links:
+			var pts: PackedVector3Array = l.pts
+			for i in range(1, pts.size()):
+				var bb := AABB(pts[i - 1], Vector3.ZERO).expand(pts[i])
+				var a := Vector3i((bb.position / 32.0).floor())
+				var e := Vector3i((bb.end / 32.0).floor())
+				for x in range(a.x, e.x + 1):
+					for y in range(a.y, e.y + 1):
+						for z in range(a.z, e.z + 1):
+							var k := Vector3i(x, y, z)
+							if not _ways.has(k): _ways[k] = []
+							_ways[k].append([pts[i - 1], pts[i]])
+		for p in keep:
+			var k := Vector3i((p / 32.0).floor())
+			if not _ways.has(k): _ways[k] = []
+			_ways[k].append(p)
+	var segs := PackedVector3Array()
+	var near := PackedVector3Array()
+	var r := m + 12.0
+	var a := Vector3i(((c - Vector3.ONE * r) / 32.0).floor())
+	var e := Vector3i(((c + Vector3.ONE * r) / 32.0).floor())
+	for x in range(a.x, e.x + 1):
+		for y in range(a.y, e.y + 1):
+			for z in range(a.z, e.z + 1):
+				for s in _ways.get(Vector3i(x, y, z), []):
+					if s is Vector3: near.append(s)
+					elif Geometry3D.get_closest_point_to_segment(c, s[0], s[1]).distance_to(c) < r:
+						var n := ceili((s[1] - s[0]).length() / 0.9)
+						for i in n + 1: segs.append((s[0] as Vector3).lerp(s[1], float(i) / n))
+	return [segs, near]
+
+func _stair_fits(P: Dictionary, pos: Vector3, b: Basis, drop_: float) -> bool:
+	var top := Homes.stair_top(P)
+	var foot := top + Vector3(0, -Homes.H - drop_, (Homes.H + drop_) / Homes.RISE * Homes.RUN)
+	# al piede c'e' gia' posto e il terreno non sta piu' in basso dell'ultimo scalino
+	var end := pos + b * (foot + Vector3(0, 0, 0.6))
+	if bare(end + Vector3.UP * 1.0) > -0.75 or bare(end + Vector3.UP * 1.9) > -0.75 or bare(end + Vector3.DOWN * 0.15) < 0.0: return false
+	var shut := false
+	for k in 6:
+		var q := top.lerp(foot, k / 5.0) if k > 0 else top + Vector3(0, 0, -0.7)
+		for y: float in [0.9, 1.9]: shut = shut or bare(pos + b * (q + Vector3.UP * y)) > -1.6
+	# in cima si sta in piedi, e il secondo piano ci sta tutto
+	for c: Vector2i in P.up:
+		for y: float in [1.1, 1.9 if P.up[c] == 1 else Homes.H + 0.3]:
+			for sx: float in [-1.3, 0.0, 1.3]:
+				if bare(pos + b * (Homes.at(c) + Vector3(sx, (P.up[c] as int) * Homes.H + y - (Homes.H if P.up[c] == 2 else 0.0), 0))) > -0.3: return false
+	P.carve = [b * (top + Vector3(-P.stair * 1.2, 1.5, -0.7)), b * (top + Vector3(0, 1.5, -0.6)), b * (foot + Vector3.UP * 1.5)] if shut else []
+	return true
+
+## Mette la casa con la facciata centrata in o, se ci sta: aria dentro, terreno quasi piano, porte raggiungibili, vie libere.
+func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, must := false) -> bool:
+	const M := Homes.M
+	var b := Basis(Vector3.UP, yaw)
+	var x0 := o - b * Vector3((P.nx - 1) * M * 0.5, 0, 0)      # origine: centro della facciata della prima cella
+	var w0: float = P.nx * M
+	var core := Rect2(-M * 0.5, -P.nz * M, w0, P.nz * M).grow(off * 0.9)
+	var binv := b.inverse()
+	var c0 := x0 + b * Vector3((P.nx - 1) * M * 0.5, 0, -P.nz * M * 0.5)
+	for h in homes:
+		if h.mid.distance_to(c0) < h.r + minf(w0, P.nz * M) * 0.5: return false
+	for s: Vector3 in ctx[0]:
+		if absf(s.y - o.y) > 2.0: continue
+		var q: Vector3 = binv * (s - x0)
+		if core.has_point(Vector2(q.x, q.z)): return false
+	for c: Vector2i in P.up:
+		if bare(x0 + b * (Homes.at(c) + Vector3.UP * 1.7)) > -0.3: return false
+	var lo := 1e9
+	var hi := -1e9
+	for c: Vector2i in P.up:
+		var m := Homes.at(c)
+		for sx: float in [-1.5, 0.0, 1.5]:
+			for sz: float in [-1.5, 0.0, 1.5]:
+				var q := x0 + b * (m + Vector3(sx, 1.7, sz))
+				if bare(q) > -0.2: return false
+				var y := 0.0
+				while y < 3.4:
+					var s := bare(q + Vector3.DOWN * y)
+					if s > -0.03: break
+					y += clampf(-s * 0.7, 0.08, 0.5)
+				if y >= 3.4: return false
+				lo = minf(lo, q.y - y)
+				hi = maxf(hi, q.y - y)
+				if hi - lo > (1.5 if P.nx < 3 else 2.0): return false
+	var pos := Vector3(x0.x, hi + 0.12, x0.z)
+	for c: Vector2i in P.up:
+		var m := Homes.at(c)
+		for l in (P.up[c] as int):
+			for sx: float in [-1.45, 0.0, 1.45]:
+				for sz: float in [-1.45, 0.0, 1.45]:
+					for y: float in [1.2, 2.35]:
+						if bare(pos + b * (m + Vector3(sx, y + l * Homes.H, sz))) > -0.35: return false
+	var drop_ := pos.y - lo
+	# porte: davanti alla prima cella libera e, a caso, alle altre
+	var steps := {}
+	for i: int in P.nx:
+		var c := Vector2i(i, 0)
+		if not P.up.has(c): c.y = 1
+		if not P.up.has(c): continue
+		var f := pos + b * Vector3(c.x * M, 1.3, -c.y * M + 1.1)
+		if bare(f) > -0.75 or bare(f + b * Vector3(0, 0, 1.0)) > -0.75: continue
+		if not steps.is_empty() and hash([P.seed, i]) % 100 >= 45: continue
+		for n in (17 if P.wings else 6):      # scalini finche' l'ultimo non tocca il terreno vero
+			var q := f + b * Vector3(0, 0, n * Homes.RUN - 0.85)
+			var y := _down(q, 5.4)
+			if y < 0.0: y = 5.4
+			if y < 0.95 or bare(q + Vector3(0, 0.6 - n * Homes.RISE, 0)) > -0.4: break
+			if y - 1.3 <= n * Homes.RISE + 0.12:
+				steps[c] = n * Homes.RISE
+				break
+	if steps.is_empty(): return false
+	if P.stair != 0:
+		var ok := false
+		for turn in 2:      # se da una parte non ci sta, si prova dall'altra
+			if ok: break
+			if turn == 1:
+				P.stair = -P.stair
+				if P.nx > 1:
+					for c in P.up: P.up[c] = 1
+					P.up[Vector2i(P.nx - 2 if P.stair > 0 else 1, P.nz - 1)] = 2
+			ok = _stair_fits(P, pos, b, drop_)
+		if not ok:
+			P.stair = 0
+			for c in P.up: P.up[c] = 1
+			if must: return false
+	var a := Homes.area(P, drop_)
+	var inv := b.inverse()
+	for s: Vector3 in ctx[0]:
+		var q: Vector3 = inv * (s - pos)
+		if q.y < -7.0 or q.y > Homes.tall(P) + 3.0: continue
+		if q.y > -4.0 and a.grow(off).has_point(Vector2(q.x, q.z)): return false
+		if q.z < -1.0 or q.y > 3.0: continue
+		for c in steps:      # nemmeno la scalinata sta sulla via
+			if steps[c] > 0.0 and absf(q.x - c.x * M) < 0.95 + off * 0.8 and q.z < -c.y * M + steps[c] / Homes.RISE * Homes.RUN + off * 0.7: return false
+	for k: Vector3 in ctx[1]:
+		var q := inv * (k - pos)
+		if q.y > -6.0 and q.y < Homes.tall(P) + 3.0 and a.grow(1.5).has_point(Vector2(q.x, q.z)): return false
+	var mid: Vector3 = pos + b * Vector3(a.get_center().x, 1, a.get_center().y)      # scala compresa
+	var r := a.size.length() * 0.5
+	for h in homes:
+		if h.mid.distance_to(mid) < h.r + r + 1.5: return false
+	if water_at(pos).x > 0.05 or water_at(pos + Vector3.DOWN * drop_).x > 0.05: return false
+	for l in lakes:
+		if Vector2(l.pos.x - mid.x, l.pos.z - mid.z).length() < l.r + r + 0.5 and absf(l.pos.y - pos.y) < 12.0: return false
+	P.pos = pos
+	P.epoch = epoch(pos.y)
+	P.inv = inv
+	P.mid = mid
+	P.r = r
+	if P.stair != 0 and not P.get("carve", []).is_empty():      # la scala si apre la strada nella roccia
+		for i in 2:
+			var from: Vector3 = pos + P.carve[i]
+			var to: Vector3 = pos + P.carve[i + 1]
+			_prim(from, to, 1.65, 1.65)
+			_insert(_ip, _pa.size() - 1, AABB(from, Vector3.ZERO).expand(to).grow(5.5))
+	Homes.raise(P, drop_, steps)
+	homes.append(P)
+	var ex := Vector3(r + 4.0, 0, r + 4.0)
+	_insert(_hi, homes.size() - 1, AABB(mid - ex + Vector3.DOWN * (drop_ + 3.0), ex * 2.0 + Vector3.UP * (Homes.tall(P) + drop_ + 8.0)))
+	if P.crate != Vector3.INF:
+		var g := RandomNumberGenerator.new()
+		g.seed = P.seed + 1
+		var it := {"piton": g.randi_range(2, 4)}
+		if g.randf() < 0.35: it["bandage"] = 1
+		if g.randf() < 0.3: it["battery"] = 1
+		if g.randf() < 0.25: it["ration"] = 1
+		caches.append({"pos": pos + b * P.crate, "kind": "crate", "items": it, "loot": [g.randi_range(0, Bal.LOOT.size() - 1)] if g.randf() < 0.5 else [], "yaw": yaw})
+	return true
 
 ## Statue nelle sale grandi: {pos, kind, look, h, inv, r}. Mai sulle vie, sugli orli o in acqua; quelle enormi si
 ## rimpiccioliscono finche' ci stanno. Per i nemici sono roccia (sdf), la mesh della caverna non le vede (bare).
@@ -122,11 +509,11 @@ func _statues() -> void:
 	for k in marks:
 		for m in marks[k]: keep.append(m[0])
 	var wide: Array[Dictionary] = halls + rooms
-	for hi in range(1, wide.size()):
+	for hi in wide.size():
 		var H: Dictionary = wide[hi]
 		var hall := hi < halls.size()
 		if not hall and H.r < 7.0: continue
-		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y): continue
+		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y) and hi > 0: continue
 		var segs := []
 		for l in links:
 			var pts: PackedVector3Array = l.pts
@@ -141,13 +528,14 @@ func _statues() -> void:
 		else: tall.append(g.randf_range(2.2, 5.0))
 		for i in (g.randi_range(0, 3) if hall else 0): tall.append(g.randf_range(1.9, 4.5))
 		for want: float in tall:
-			var list: Array = Statues.BIG if want > 5.0 else Statues.SMALL
+			if hi == 0: want = 2.3 + want * 0.1      # al bivacco: una, sempre, ad altezza d'uomo
+			var list: Array = ["incappucciato", "angelo", "velata", "monaci", "santa"] if hi == 0 else Statues.BIG if want > 5.0 else Statues.SMALL
 			var kind: String = list[g.randi() % list.size()]
 			for o in statues:      # due uguali nella stessa sala no
 				if o.kind == kind and o.pos.distance_to(H.pos) < H.r * 2.0: kind = list[(list.find(kind) + 1) % list.size()]
 			var lean := g.randf_range(0.05, 0.2) if g.randf() < 0.3 and want < 12.0 else 0.0
 			var best := {}
-			for t in 26:
+			for t in (120 if hi == 0 else 26):
 				# le vie si fermano a mezzo raggio dal centro: i colossi stanno li' in mezzo, le altre dove capita
 				var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * (g.randf() * 0.25 if t % 2 == 0 and want > 9.0 else sqrt(g.randf()) * 0.95)
 				var turn := g.randf_range(-0.5, 0.5)
@@ -185,9 +573,12 @@ func _statue_fits(kind: String, f: Vector3, b: Basis, h: float, segs: Array, nea
 		for y: float in [1.5, h * 0.5, h]:
 			var q := Geometry3D.get_closest_point_to_segment(f + Vector3.UP * y, s[0], s[1])
 			var up := q.y - f.y
-			if up > -5.0 and up < h + 3.0 and Vector2(q.x - f.x, q.z - f.z).length() < (low if up < 5.0 else wide) + 2.3: return {}
+			if up > -5.0 and up < h + 3.0 and Vector2(q.x - f.x, q.z - f.z).length() < (low if up < 5.0 and h > 5.0 else wide) + 2.3: return {}
 	for k in near:
 		if Vector2(k.x - f.x, k.z - f.z).length() < wide + 2.5 and k.y - f.y > -9.0 and k.y - f.y < h + 4.0: return {}
+	for o in homes:
+		var c: Vector3 = o.pos + (o.inv as Basis).inverse() * Vector3((o.nx - 1) * Homes.M * 0.5, 0, -o.nz * Homes.M * 0.5)
+		if absf(c.y - f.y) < h + 8.0 and Homes.inside(o, Vector3(f.x, o.pos.y + 1.0, f.z), wide + 1.6): return {}
 	for o in statues:
 		if Vector2(o.pos.x - f.x, o.pos.z - f.z).length() < wide + o.r + 2.0 and absf(o.pos.y - f.y) < maxf(h, o.h) + 2.0: return {}
 	# il corpo sta nell'aria, con un po' di spazio per girarci attorno in basso
@@ -214,6 +605,7 @@ func _statue_fits(kind: String, f: Vector3, b: Basis, h: float, segs: Array, nea
 	return {"pos": Vector3(f.x, lo - 0.05 - h * 0.012, f.z), "kind": kind, "look": "clean", "h": h, "inv": b.inverse(), "r": wide}
 
 func statue_near(p: Vector3, m: float) -> bool:
+	if home_near(p, m): return true
 	for i: int in _si.get(cell(p), _none):
 		if Statues.dist(statues[i], p) < m: return true
 	return false
@@ -235,6 +627,7 @@ func _scatter() -> void:
 	for p in at:
 		if sdf(p) > -0.6: continue
 		var q := drop(p, 34.0)
+		if home_near(q, 1.2): continue
 		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.75 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
 		var ok := q.distance_to(start_pos) > 8.0 and q.distance_to(exit_pos) > 5.0
 		for o in piles: ok = ok and o.distance_to(q) > 5.0
@@ -250,6 +643,7 @@ func _scatter() -> void:
 	for p in at:
 		if sdf(p) > -0.6: continue
 		var q := drop(p, 34.0)
+		if home_near(q, 1.5): continue
 		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.85 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
 		var ok := q.distance_to(start_pos) > 15.0 and q.distance_to(exit_pos) > 5.0
 		for o in pools: ok = ok and o.distance_to(q) > 25.0
@@ -268,6 +662,7 @@ func _scatter() -> void:
 			if altars.size() >= clampi(int(halls.size() / 3.0), 1, int(Bal.ALTARS.z)) or turn > 0 and not altars.is_empty(): break
 			if sdf(p) > -0.6: continue
 			var q := drop(p, 34.0)
+			if home_near(q, 1.5): continue
 			if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.88 or water_at(q).x > 0.05 or sdf(q + Vector3.UP * 1.3) > -1.0: continue
 			var ok := q.distance_to(start_pos) > 18.0 and q.distance_to(exit_pos) > 6.0
 			for o in altars: ok = ok and o.distance_to(q) > 30.0
@@ -363,6 +758,7 @@ func _layout() -> void:
 	_rooms()
 	_holes()
 	_niches()
+	_recesses()
 	_route()
 
 ## Quanto lontano dall'asse puo' stare una hall: la rete si apre fino a meta' e poi si richiude.
@@ -1637,6 +2033,8 @@ func foam_near(p: Vector3, m: float) -> int:
 func sdf(p: Vector3) -> float:
 	var k := cell(p)
 	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	if _hi.has(k):
+		for i in _hi[k]: d = maxf(d, -Homes.dist(homes[i], p))
 	if _si.has(k):
 		for i in _si[k]: d = maxf(d, -Statues.dist(statues[i], p))
 	if foams.is_empty() or OS.get_thread_caller_id() != _main_id: return d
@@ -1733,6 +2131,16 @@ func march(p: Vector3, d: Vector3, maxd: float) -> float:
 func biome_f(y: float) -> float:
 	return clampf(-y / maxf(depth, 1.0), 0.0, 0.999) * 3.0
 
+## Eta' della pietra, da 0 (la piu' recente) a 3: cresce scendendo nel livello e di livello in livello.
+const AGE := [Color(1.08, 1.0, 0.90), Color(1.08, 0.92, 0.84), Color(0.88, 1.02, 0.92), Color(0.78, 0.98, 1.06)]
+## Funghi della via: restano petrolio, ma cambiano un poco con l'epoca.
+const GLOW := [Color(0.010, 0.24, 0.25, 0.85), Color(0.015, 0.26, 0.19, 0.85), Color(0.010, 0.17, 0.27, 0.90), Color(0.06, 0.28, 0.27, 0.95)]
+func age(y: float) -> float:
+	return clampf(biome_f(y) * 0.75 + (level - 1) * 0.75, 0.0, 3.0)
+
+func epoch(y: float) -> int:
+	return mini(int(age(y) + 0.25), 3)
+
 func biome_at(y: float) -> int:
 	return _biomes[int(biome_f(y))]
 
@@ -1752,6 +2160,9 @@ func tint(p: Vector3) -> Color:
 	if i < 2:
 		c = c.lerp(BIOME_COL[_biomes[i + 1]], smoothstep(0.85, 1.0, f - i))
 	var wet := clampf(0.5 + _n3.get_noise_3dv(p * 2.0 + Vector3(0, 300, 0)) * 0.9, 0.2, 0.85)
+	var a := age(p.y)      # piu' si scende, piu' la roccia si fa fredda
+	var k := mini(int(a), 2)
+	c *= (AGE[k] as Color).lerp(AGE[k + 1], a - k)
 	c = c.darkened(wet * 0.22)
 	match rock_kind(p):
 		1: c = c.darkened(0.42); wet = 0.95

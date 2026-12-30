@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.32
+# The Real Pain, prototipo 0.33
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -11,7 +11,13 @@ Se non vi connettete, l'host deve consentire il gioco nel firewall, sia reti pri
 Fino a 8 giocatori. Se va a scatti: Grafica "bassa" nel menu. F3 mostra FPS, scheda video, numero della caverna e posizione: se qualcosa ti blocca, manda una schermata con F3 acceso.
 
 ## Il tuo esploratore
-Nel menu scegli il colore, poi col primo pulsante **Uomo** o **Donna** e col secondo quale Reietto: TEST, Verricello e Scala, oppure Maschera e Funghi. Il tuo colore tinge corda, toppe, fazzoletto o cinghie. Per ora cambia solo l'aspetto. Gli altri ti vedono cosi'; tu, in prima persona, vedi le mani e le maniche del tuo personaggio.
+L'aspetto dipende dalla razza: umano, goblino, troll o uomo talpa, ognuno col suo corpo e le sue mani. Il colore che scegli nel menu tinge una parte dei vestiti, cosi' gli altri ti riconoscono.
+
+## Case nella roccia
+Ogni tanto una parete ha una rientranza, una casa, un gruppo di case con le scale o una facciata scolpita. Dentro ci sono tavoli, brocche, funghi che fanno luce e, molto spesso, **zombie**. Piu' si scende, piu' cambiano le epoche e i colori della roccia.
+
+## Sporgenze e finestre in parete
+Se scalando trovi una sporgenza continua a salire: il personaggio si stacca, afferra il bordo e la scavalca, spendendo un po' di stamina. Funziona anche in discesa. Davanti a buchi e finestre si tira dritto, senza finirci dentro.
 
 ## Si parte quasi senza niente
 In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemici piu' deboli. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
@@ -20,8 +26,8 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 | Tasto | Azione |
 |---|---|
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
-| Tasto destro | afferra o lascia la parete. Anche cadendo: strisci fino a fermarti e perdi fino a meta' della stamina |
-| Tasto destro tenuto | alza la guardia: para con lo scudo o con l'arma da mischia |
+| Clic destro veloce | afferra o lascia la parete. In caduta afferra appena premi: strisci fino a fermarti e perdi fino a meta' della stamina |
+| Tasto destro tenuto | a terra o appeso a un picchetto alza la guardia; in parete estrae l'arma e ti regge una mano sola |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
@@ -58,7 +64,8 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Uomo talpa:** da fermo sente i mostri entro 22 m, anche oltre la roccia (cerchi che pulsano). Vede meglio al buio, rompe tutto con un colpo. Miope: spara peggio.
 
 ## Parata e scudi
-- **Tieni premuto il tasto destro** per alzare la guardia. E' lo stesso tasto della presa: con i piedi a terra e un nemico davanti para, altrimenti davanti alla roccia ti aggrappi.
+- **Tieni premuto il tasto destro** per alzare la guardia (parte dopo 0,2 secondi; un clic piu' corto e' la presa). Funziona anche appeso a un picchetto, non mentre scali.
+- **In parete** si vedono le due mani. Tenendo il destro esce l'arma nella destra e puoi mirare, colpire e continuare a scalare con la sinistra. Lasci il tasto e riparti: tornano le due mani.
 - Con un'**arma da mischia** fermi meta' del colpo, non proiettili e sputi. Con lo **scudo** fermi quasi tutto, anche quelli, e il veleno resta fuori. Vale solo per cio' che arriva da davanti.
 - **Parata perfetta:** alza la guardia un attimo prima del colpo. Nessun danno, il nemico resta scoperto (i boss no) e il tuo prossimo colpo fa il 50% in piu'.
 - Ogni colpo fermato costa stamina: senza fiato la guardia cede. In guardia vai piano.
@@ -211,7 +218,7 @@ Apri la cartella con Godot 4.6.3 (versione standard) importando `project.godot`,
 Font: Grenze Gotisch e Barlow Condensed, licenza OFL. Suoni e texture sono generati dal progetto.
 
 ## Crediti
-I cinque Reietti sono modellati per il gioco. Scheletro e animazioni: Quaternius, *Ultimate Modular Men* (CC0).
+I quattro corpi giocabili sono modellati per il gioco. Scheletro e animazioni: Quaternius, *Ultimate Modular Men* (CC0).
 
 - Statue: *Low Poly Cemetery Statues* di EmacEArt (emaceart.dev). Fanno parte del gioco: non estrarle e non ridistribuirle da sole.
 - La divisione fra terra e roccia nello shader riprende un'idea di *Low Poly Terrain Builder*, (c) 2026 Fabian S (78sForge), licenza MIT.

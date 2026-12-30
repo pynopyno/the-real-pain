@@ -73,6 +73,8 @@ const CLIMB_LEAP_COST := 14.0
 const GRAB_MAX_SPEED := 13.0       ## corda: oltre non riesci piu' ad afferrarla cadendo
 const GRAB_REACH := 1.65          ## metri dal petto: fin qui ci si aggrappa
 const GRIP_REACH := 2.1           ## metri: in parete la presa si perde solo oltre
+const HOLE := Vector2(0.85, 1.0)   ## mezza larghezza e mezza altezza della buca che chi scala ignora: le finestre
+const LIP_COST := 7.0              ## stamina per superare una sporgenza di mezzo metro
 const GRIP_GRACE := 0.3           ## secondi di margine prima di staccarsi, sugli spigoli
 const GRAB_SOFT := 3.0             ## sotto questa velocita' la presa e' immediata e gratuita
 const GRAB_BRAKE := 20.0           ## m/s persi al secondo strisciando sulla roccia
@@ -172,6 +174,7 @@ const WORM_COOL := 9.0
 ## dmg per pallino; full/far: metri fino a cui il danno e' pieno e oltre cui vale "min"
 ## Mira: apertura 0 da fermi, 1 camminando, fino a 2 di corsa o in aria. La dispersione vale spread + loose * apertura,
 ## e il mirino la mostra in scala vera. Ogni colpo la apre di bloom.
+const AIM_WALL := 0.35             ## in parete col destro tenuto: si prende la mira
 const AIM_CLIMB := 0.6             ## fermi in parete, in corda o su una scala
 const AIM_AIR := 1.6
 const AIM_CROUCH := 0.6            ## accovacciati ci si muove e si mira piu' fermi
@@ -196,9 +199,10 @@ const RAIDER_MOODS := Vector3(0.30, 0.40, 0.30)  ## finiti i mostri: si accanisc
 
 # --- Zombie: lenti a notare, testardi, solo a piedi ---
 const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di machete
-const ZED_HALLS := Vector2(0.45, 0.65)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
-const ZED_ROOMS := Vector2(0.18, 0.30)
-const ZED_TUNNELS := Vector2(0.10, 0.20)
+const ZED_HALLS := Vector2(0.22, 0.42)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
+const ZED_ROOMS := Vector2(0.10, 0.20)
+const ZED_HOMES := 0.8                      ## probabilita' che una casa sia abitata
+const ZED_TUNNELS := Vector2(0.05, 0.12)
 const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza zombie
 const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
 const ZED_HEAR := 45.0                      ## uno sparo entro questa distanza li richiama
@@ -323,10 +327,10 @@ const VENOM_MAX := 40.0
 const START_MELEE := "machete"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
-	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 30, "stack": 9, "text": "Tre martellate nella roccia, poi corda o cordino."},
+	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 36, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
 	"rope": {"name": "Corda 40 m", "kg": 4.0, "cost": 9, "kit": 1, "max": 5, "size": Vector2i(2, 2)},
 	"ladder": {"name": "Scala", "kg": 7.0, "cost": 12, "kit": 0, "max": 3, "size": Vector2i(1, 3)},
-	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 2, "max": 10, "stack": 3, "text": ""},
+	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 0, "max": 10, "stack": 3, "text": ""},
 	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
 	"battery": {"name": "Batteria", "kg": 0.15, "cost": 8, "kit": 0, "max": 2, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
@@ -505,7 +509,7 @@ const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti
 const GUARD_WEAPON := 0.5          ## quota parata con la sola arma; proiettili e sputi vogliono lo scudo
 const GUARD_COST := {"weapon": 1.1, "buckler": 0.7, "shield": 0.5}     ## stamina per ogni danno fermato
 const GUARD_SPEED := 0.6           ## passo in guardia
-const GUARD_NEAR := 5.0            ## con un nemico davanti entro questi metri il destro para, non si aggrappa
+const CLICK := 0.2                 ## secondi: il destro piu' corto afferra o lascia, piu' lungo para o estrae l'arma in parete
 const PARRY := 0.22                ## secondi dall'alzata in cui la parata e' perfetta
 const PARRY_REST := 0.7            ## fra un'alzata e l'altra, o non vale: niente raffiche di clic
 const PARRY_STUN := 1.6            ## chi ha colpito resta scoperto
@@ -550,7 +554,10 @@ const LOOTS := [0.12, 0.25, 0.5, 1.0]
 const PEBBLES := 22.0              ## gruppi di sassi sciolti per blocco di pavimento
 const STONES := 0.55               ## probabilita' di una pietra da lancio per blocco di pavimento
 const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
-const STATUES := Vector3(0.45, 0.2, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
+const RECESS := Vector3(0.35, 0.16, 0.12)      ## rientranze: due tentativi per hall, uno per sala, uno ogni cinquanta metri di galleria
+const HOMES := Vector3(0.4, 0.28, 0.75)       ## case: probabilita' per hall, per sala, per rientranza
+const FRONTS := Vector2(0.45, 0.14)            ## facciate scolpite in parete: probabilita' per hall, per sala alta
+const STATUES := Vector3(0.6, 0.3, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
 const POOLS := Vector2(0.5, 0.12)  ## pozze di melma: per hall, per sala
 const POOL_WAIT := 90.0            ## secondi prima di poter riattingere alla stessa pozza
 const STONE_SPEED := 19.0

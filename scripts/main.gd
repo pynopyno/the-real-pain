@@ -3,7 +3,7 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
 	"stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
 var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
 var camp: Camp                 ## deposito, mercante, contratti
@@ -25,8 +25,10 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
 		if d is Dictionary:
 			for k in d: profile[k] = d[k]
-			if not d.has("reject"): profile.reject = {3: 2, 4: 2, 5: 3, 6: 0, 7: 1, 8: 2, 9: 3, 10: 4}.get(int(d.get("body", 0)), 0)      # profili di quando c'erano altri corpi
 	if profile.kit.has("pistol") or not profile.kit.has("piton"): profile.kit = {}      # profilo di quando si partiva armati
+	if not profile.has("light_kit"):      # dalla 0.33 si parte senza razioni e con le tasche non piene
+		profile.light_kit = true
+		profile.kit = {}
 	for k in Bal.ITEMS:      # anche i profili vecchi ricevono gli oggetti nuovi
 		if not profile.kit.has(k): profile.kit[k] = Bal.ITEMS[k].kit
 	hero = Hero.new(profile.hero)
@@ -119,9 +121,9 @@ func _set_hero(d: Dictionary) -> void:
 	_embody()
 	save()
 
-## Il corpo che gli altri vedono: Reietto scelto e razza dell'esploratore.
+## Il corpo che gli altri vedono: quello della razza dell'esploratore.
 func _embody() -> void:
-	Net.my_body = Body.look_of(maxi(0, int(profile.reject))) + Body.KIN * Hero.RACES.keys().find(hero.d.get("race", "umano"))
+	Net.my_body = Hero.RACES.keys().find(hero.d.get("race", "umano"))
 
 ## Senza un esploratore prima lo si crea, poi si continua.
 func _with_hero(f: Callable) -> void:
@@ -180,7 +182,7 @@ func _create(then: Callable) -> void:
 		_btn(r, "+", func(): _new.extra[k] = ex + 1; _create(then), 44).disabled = used >= Hero.points(_new.race) or n >= Hero.TOP
 	_lab(b, "Maestrie: " + ", ".join(J.m.keys().map(func(k): return "%s %d" % [Hero.MAST[k][0], J.m[k]])), 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
 	var c := _col(h, 300)
-	_figure(c, Body.look_of(maxi(0, int(profile.reject))) + Body.KIN * Hero.RACES.keys().find(_new.race))
+	_figure(c, Hero.RACES.keys().find(_new.race))
 	if not profile.graves.is_empty():
 		_lab(c, "Caduti", 26, Hud.BONE, true)
 		for g in profile.graves.slice(0, 4): _lab(c, "%s, %s %s, %d m" % [g.name, str(Hero.RACES[g.get("race", "umano")].name).to_lower(), str(Hero.JOBS[g.job].name).to_lower(), int(g.deep)], 18, Hud.DIM)
@@ -382,6 +384,7 @@ func _to_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Net.listen_servers(true)
 	var v := _page("Menu")
+	_idols()
 	_lab(v, "The Real Pain", 130, Hud.BONE, true)
 	_lab(v, "Più scendi, meno di te torna su.", 26, Color(Hud.BONE, 0.6))
 	var sp := Control.new(); sp.custom_minimum_size.y = 24; v.add_child(sp)
@@ -407,11 +410,6 @@ func _to_menu() -> void:
 			b.add_theme_stylebox_override(st, _sb(COLORS[i], Hud.BONE if sel else Color.TRANSPARENT))
 		b.pressed.connect(func(): profile.color = i; _to_menu())
 		cr.add_child(b)
-	var br := _row(a, 14)
-	var bd := clampi(int(profile.reject), 0, Body.NAMES.size() - 1)
-	var kin: Array = Body.WOMEN if bd in Body.WOMEN else Body.MEN
-	_btn(br, "Donna" if kin == Body.WOMEN else "Uomo", func(): profile.reject = (Body.MEN if kin == Body.WOMEN else Body.WOMEN)[0]; _to_menu())
-	_btn(br, "Reietto: " + Body.TITLES[bd], func(): profile.reject = kin[(kin.find(bd) + 1) % kin.size()]; _to_menu())
 	_btn(a, "Ospita una partita", func(): _with_hero(_do_host))
 	var ip := LineEdit.new()
 	ip.placeholder_text = "IP Radmin dell'host, es. 26.12.34.56"
@@ -434,6 +432,43 @@ func _to_menu() -> void:
 	var o := Control.new(); o.custom_minimum_size.y = 20; b2.add_child(o)
 	_options(b2)
 	_lab(b2, "Crediti %d    Record %d m" % [profile.credits, profile.best], 22, Color(Hud.BONE, 0.6))
+
+## Le statue della grotta, in penombra dietro il menu.
+func _idols() -> void:
+	var c := SubViewportContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.stretch = true
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(c)
+	ui.move_child(c, 1)
+	var sv := SubViewport.new()
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	c.add_child(sv)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.30, 0.28, 0.24)
+	stone.roughness = 0.9
+	for x: Array in [["angelo", 7.4, Vector3(5.6, -3.1, -9.6), -0.35], ["incappucciato", 4.6, Vector3(1.4, -3.1, -11.5), 0.1], ["monaci", 3.6, Vector3(7.6, -3.1, -7.6), -0.7], ["teschio", 3.0, Vector3(-6.6, -3.1, -8.6), 0.6]]:
+		var i := MeshInstance3D.new()
+		i.mesh = Statues.mesh_of(x[0], "clean")
+		i.material_override = stone
+		i.transform = Transform3D(Basis(Vector3.UP, x[3]).scaled(Vector3.ONE * x[1]), x[2])
+		sv.add_child(i)
+	var cam := Camera3D.new()
+	cam.fov = 45
+	sv.add_child(cam)
+	# lumini dal basso, tinta ambra; un filo di luce fredda dall'alto stacca le sagome
+	for l: Array in [[Vector3(3.6, -2.4, -6.6), Color(0.95, 0.66, 0.42), 1.5, 8.0], [Vector3(-5.4, -2.6, -6.8), Color(0.95, 0.66, 0.42), 0.8, 5.0], [Vector3(2.0, 5.5, -13.0), Color(0.19, 0.69, 0.38), 1.6, 12.0]]:
+		var o := OmniLight3D.new()
+		o.position = l[0]
+		o.light_color = l[1]
+		o.light_energy = l[2]
+		o.omni_range = l[3]
+		sv.add_child(o)
+	var tw := c.create_tween().set_loops()
+	tw.tween_property(cam, "position", Vector3(0.25, 0.05, 0), 7.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(cam, "position", Vector3(-0.25, -0.05, 0), 7.0).set_trans(Tween.TRANS_SINE)
 
 ## Il tuo esploratore, come lo vedranno gli altri.
 func _figure(p: Node, look: int) -> void:

@@ -6,6 +6,13 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.33", "notes": [
+		["+", "Corpi e mani nuovi per le quattro razze, e zombie fatti come loro."],
+		["+", "In parete superi le sporgenze. Clic destro: afferri o lasci; tenuto: pari, o in parete estrai l'arma."],
+		["+", "Case, scale e facciate antiche nella roccia: più scendi, più cambiano epoca e colori."],
+		["+", "Picchetti a 12 per slot e zaino con spazio libero. Rifiuti in mucchi compatti."],
+		["-", "Nelle case ci stanno spesso gli zombie. Si parte senza razioni."],
+	]},
 	{"v": "0.32", "notes": [
 		["+", "Si para: tieni premuto il tasto destro. Con l'arma ferma metà del colpo."],
 		["+", "Scudi di assi e di lamiera: fermano quasi tutto, anche proiettili e sputi."],

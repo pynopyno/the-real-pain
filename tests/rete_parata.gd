@@ -25,6 +25,6 @@ func _ready():
 		p.add_item("buckler", 1); p.bot["grab"] = true; await until(func(): return seen.any(func(x): return x[0] == "test_zed"))
 		var at = seen.filter(func(x): return x[0] == "test_zed")[0][1][1]; await aim(at + Vector3.UP * 1.2); p.bot.erase("grab"); await w(1.0); p._safe = 0; p.hp = p.max_hp()
 		# la rete ha il suo ritardo: qui interessa il giro dei messaggi, si tiene fresca l'alzata finche' il colpo arriva
-		p.bot["grab"] = true; await get_tree().process_frame; await get_tree().process_frame; Net.send_effect("test_su", [])
+		p.bot["grab"] = true; await w(0.25); Net.send_effect("test_su", [])
 		await until(func(): p._guard_t = 0.0; p._guard_ok = true; return p.guard_fx > 0.0, 6.0); ok("C parata perfetta, vita intatta", p.guard_fx > 0.0 and p.hp >= p.max_hp() - 0.1, [p.guard_fx, p.hp])
 	print(n, "FALLITI ", fails); await w(3); get_tree().quit()

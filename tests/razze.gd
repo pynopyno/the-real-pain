@@ -11,7 +11,7 @@ func lineup():
 	for set in 2:
 		var all = []
 		for i in 10:
-			var kin = (i % 4) if set == 0 else (i % 3 + 1); var b = Body.make(i % 5 + 8 * kin, Color(0.33,0.14,0.13)); W.add_child(b); all.append(b)
+			var kin = (i % 4) if set == 0 else (i % 3 + 1); var b = Body.make(kin, Color(0.33,0.14,0.13)); W.add_child(b); all.append(b)
 			b.position = Vector3(3.6 - (i % 5) * 1.8, 0, 0 if i < 5 else 9.0); b.rotation.y = 0.35 if set == 0 else 0.9
 		for f in 40:
 			await get_tree().process_frame
@@ -34,13 +34,13 @@ func _ready():
 		var h = Hero.new(Hero.create("Prova", "cuoco", {}, k)); ok(k + ": effetti e testi", R.fx.keys().all(func(e): return is_equal_approx(h.v(e) - Hero.new(Hero.create("P", "cuoco")).v(e) + (0.1 if e == "xp" and k == "umano" else 0.0), R.fx[e]) or Hero.CAPS.has(e)) and R.gift != "" and R.bad != "")
 	ok("esploratore di prima: umano", Hero.new({"job": "cuoco", "at": {}, "m": {}, "perks": []}).race().name == "Umano"); ok("l'umano ha un punto in piu'", Hero.points("umano") == 4 and Hero.points("troll") == 3)
 	var t = Hero.new(Hero.create("P", "bardo", {}, "troll")).sheet(); ok("i pesi si leggono giusti", t[12][1] == "+25%" or t[12][1] == "+23%", t[12]); 
-	for i in 40: if Body.fix(i) != Body.look_of(i) + 8 * Body.kin_of(i) or Body.look_of(i) > 4 or Body.kin_of(i) > 3: ok("indice del corpo", false, i)
-	ok("indici strani", Body.fix(999) < 32 and Body.fix(-5) == 0)
+	ok("un corpo per razza, nello stesso ordine", Body.NAMES.size() == Hero.RACES.size() and range(4).all(func(i): return Body.fix(i) == i))
+	ok("indici strani", Body.fix(999) == 3 and Body.fix(-5) == 0)
 	if foto:
 		await lineup()
 		for k in ["goblino", "troll", "talpa", "umano"]: main._new = {"race": k, "job": "sciamano" if k != "troll" else "guerriero", "extra": {}, "msg": ""}; main._create(func(): pass); await w(0.5); await pic("crea_" + k)
 	for k in ["goblino", "troll", "talpa"]:
-		main._set_hero(Hero.create("Prova", "guerriero", {}, k)); main._do_host(); await w(0.2); Net.cloud = 3; ok(k + ": il corpo viaggia", Body.kin_of(Net.players[1].body) == Hero.RACES.keys().find(k) and Net.race(1).name == Hero.RACES[k].name and Net.race(-105).name == "Umano")
+		main._set_hero(Hero.create("Prova", "guerriero", {}, k)); main._do_host(); await w(0.2); Net.cloud = 3; ok(k + ": il corpo viaggia", Net.players[1].body == Hero.RACES.keys().find(k) and Net.race(1).name == Hero.RACES[k].name and Net.race(-105).name == "Umano")
 		if k == "goblino" and foto: await w(0.4); await pic("campo")
 		Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 		while g.loading(): await get_tree().process_frame

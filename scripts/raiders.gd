@@ -326,7 +326,7 @@ func see(a: PackedFloat32Array) -> void:
 	vis[id].apply(s)
 	_seen[id] = 0.0
 
-## Uno dei Reietti, uguale per tutti i giocatori.
+## Uno dei quattro popoli, uguale per tutti i giocatori.
 static func look_of(id: int) -> int:
 	return id % Body.NAMES.size()
 

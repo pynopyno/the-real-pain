@@ -566,7 +566,7 @@ func _center(S: Vector2, p: Player) -> void:
 		_t(c + Vector2(0, 136), "[Click] al centro", 20, DIM, f_b, C)
 	else:
 		var g := p.gun()
-		if g != "":
+		if g != "" and (p.mode != Player.M.CLIMB or p.drawn):
 			# in scala vera: i colpi finiscono dentro il mirino
 			var rr := 5.0 + tan(p.spread(Bal.WEAPONS[g])) / tan(deg_to_rad(p.cam.fov * 0.5)) * S.y * 0.5
 			for i in 4:

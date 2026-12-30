@@ -67,6 +67,9 @@ var _snag_t := 0.0
 var _brake := 0.0             ## velocita' che resta da smaltire dopo essersi aggrappati cadendo
 var _brake_cost := 0.0        ## stamina al secondo, mentre si frena
 var _mantle := {}
+var _lip := {}                ## sporgenza che si sta superando: vedi _try_lip
+var _no_lip := 0.0
+var in_hole := false          ## davanti alle mani c'e' una finestra o una buca stretta: si tira dritto
 var _ladder := {}
 var _no_grab := 0.0
 var _no_mantle := 0.0
@@ -494,18 +497,66 @@ func guard_with() -> String:
 	return k if k != "" else ("weapon" if Bal.MELEE.has(item()) and count(item()) > 0 else "")
 
 func _can_guard() -> bool:
-	return mode == M.WALK and not hang() and not sitting and _broken <= 0.0 and hammer.is_empty() and reloading <= 0.0 and hold.what == "" and not wheel_open() and guard_with() != ""
+	return mode == M.WALK and not (hang() and (key("fwd") or key("back"))) and not sitting and _broken <= 0.0 and hammer.is_empty() and reloading <= 0.0 and hold.what == "" and not wheel_open() and guard_with() != ""
 
-## Il destro para invece di aggrapparsi: piedi a terra e un nemico davanti.
-func _guard_first() -> bool:
-	return is_on_floor() and _can_guard() and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.GUARD_NEAR).is_empty()
+## Il tasto destro: clic breve = afferra o lascia, tenuto = guardia, o arma in pugno se si e' in parete.
+var _rmb := -1.0           ## da quanto e' premuto, -1 se non lo e'
+var _rmb_was := false
+var _rmb_used := false     ## questa pressione ha gia' afferrato: tenerla non fa altro
+var clicked := false       ## clic breve, vero per un solo passo
+var held := false          ## tenuto oltre Bal.CLICK
+var drawn := false         ## in parete: arma nella destra, ci si regge con la sinistra
+var _draw_t := 0.0
+var _draw_from := -1       ## cio' che si aveva in mano prima di estrarre
+
+func _right(dt: float) -> void:
+	var down := key("grab")
+	var start := tapped("grab") or (down and not _rmb_was)
+	_rmb_was = down
+	clicked = false
+	if start:
+		_rmb = 0.0
+		_rmb_used = false
+		if mode == M.WALK and _air_t > 0.1 and not hang():      # in aria ogni istante conta: si afferra subito
+			clicked = true
+			_rmb_used = true
+	elif _rmb >= 0.0:
+		if down: _rmb += dt
+		else:
+			clicked = _rmb < Bal.CLICK and not _rmb_used and (game.input_ok() or not bot.is_empty())
+			_rmb = -1.0
+	held = down and _rmb >= Bal.CLICK and not _rmb_used
+
+func _armed() -> bool:
+	return gun() != "" or (Bal.MELEE.has(item()) and count(item()) > 0)
+
+## Arma in parete: esce col destro tenuto o sparando, resta fuori da fermi, sparisce quando si riprende a salire.
+func _draw(iv: Vector2, dt: float) -> void:
+	_draw_t = maxf(0.0, _draw_t - dt)
+	var on := mode == M.CLIMB and hammer.is_empty()
+	if on and held and not drawn:
+		if not _armed():
+			_draw_from = hand
+			_select(Bal.HAND_ITEMS.find("pistol" if count("pistol") > 0 else melee()))
+		if _armed():
+			drawn = true
+			Sfx.at("rope", chest(), -16.0, 1.5)
+	elif on and (_draw_t > 0.0 or reloading > 0.0 or _blow_t > 0.0) and _armed(): drawn = true
+	elif drawn and (not on or (not held and iv.length() > 0.1)):
+		drawn = false
+		if _draw_from >= 0 and _armed(): _select(_draw_from)
+		_draw_from = -1
+
+## La destra e' occupata: in parete ci si regge con la sola sinistra.
+func one_hand() -> bool:
+	return drawn or not hammer.is_empty() or _blow_t > 0.0
 
 func _guard(dt: float) -> void:
 	_broken = maxf(0.0, _broken - dt)
 	_guard_rest = maxf(0.0, _guard_rest - dt)
 	riposte = maxf(0.0, riposte - dt)
 	guard_fx = maxf(0.0, guard_fx - dt * 2.5)
-	var down := key("grab")
+	var down := held
 	if down and not _guard_was and mode == M.WALK and _no_grab <= 0.0:
 		_guard_on = true
 		_guard_ok = _guard_rest <= 0.0
@@ -604,6 +655,9 @@ func _physics_process(dt: float) -> void:
 	_safe -= dt
 	_no_grab -= dt
 	_no_mantle -= dt
+	_no_lip -= dt
+	if mode != M.CLIMB: _lip = {}
+	_right(dt)
 	_air_t = 0.0 if is_on_floor() else _air_t + dt
 	_slip -= dt
 	var iv := Vector2(float(key("right")) - float(key("left")), float(key("fwd")) - float(key("back")))
@@ -612,6 +666,7 @@ func _physics_process(dt: float) -> void:
 	if sitting:
 		if iv.length() > 0.1 or tapped("jump"): sitting = false
 		iv = Vector2.ZERO
+	_draw(iv, dt)
 	motion_mode = MOTION_MODE_FLOATING if mode == M.CLIMB else MOTION_MODE_GROUNDED
 	match mode:
 		M.WALK: _walk(iv, dt)
@@ -669,10 +724,10 @@ func _process(dt: float) -> void:
 	var sway := (sin(_step * PI) * 0.022 * _gait) * Bal.HEAD_BOB
 	cam.position = Vector3(randf_range(-1, 1) * s * 0.06, _eye + bob + randf_range(-1, 1) * s * 0.06, 0) + Basis(Vector3.UP, yaw) * Vector3(sway, 0, 0)
 	if mode == M.CLIMB:
-		cam.position += wall_n * 0.12
+		cam.position += wall_n * (0.12 + 0.16 * lean()) + Vector3.DOWN * 0.05 * lean()
 	_rc = _rc.lerp(_rc_to, 1.0 - exp(-dt * 38.0))
 	_rc_to = _rc_to.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
-	cam.rotation = Vector3(clampf(pitch + _rc.x, -1.55, 1.55), yaw + _rc.y, (sin(_climb_step * PI) * 0.022 if mode == M.CLIMB else -sin(_step * PI) * 0.005 * _gait) * Bal.HEAD_BOB)
+	cam.rotation = Vector3(clampf(pitch + _rc.x, -1.55, 1.55), yaw + _rc.y, (sin(_climb_step * PI) * 0.022 + 0.05 * lean() * sin(float(_lip.get("t", 0.0)) * 7.0) if mode == M.CLIMB else -sin(_step * PI) * 0.005 * _gait) * Bal.HEAD_BOB)
 	# torcia al petto: segue lo sguardo con un attimo di ritardo
 	if torch_on:
 		torch_fuel -= dt
@@ -938,7 +993,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 			_jumped = true
 			spend(5.0)
 			_coyote = 0.0
-	if tapped("grab") and _no_grab <= 0.0 and not _guard_first():
+	if clicked and _no_grab <= 0.0 and hammer.is_empty():
 		_try_grab()
 		if mode == M.CLIMB:
 			return
@@ -1035,11 +1090,27 @@ func _climb(iv: Vector2, dt: float) -> void:
 	var pick := picking()
 	if pick: _pick_wear()
 	_pick_at = global_position
+	if not _lip.is_empty():
+		_do_lip(dt)
+		return
 	var nt := gen.normal(c - wall_n * 0.25, 0.6)
 	var far := Bal.GRIP_REACH * (1.4 if _brake > 0.0 else 1.0)
 	var hit := ray(c, c - nt * far)
 	if hit.is_empty():
 		hit = ray(c, c - wall_n * far)
+	in_hole = false
+	var flat := _across(c, hit)
+	if not flat.is_empty():      # finestra: vale la parete attorno, come se la buca non ci fosse
+		hit = flat
+		nt = flat.normal
+		in_hole = true
+	elif nt.y > 0.5:      # col petto appena sopra un gradino la roccia piu' vicina sta sotto: conta la parete che prosegue
+		var ahead := Vector3(wall_n.x, 0, wall_n.z)
+		if ahead.length() > 0.3:
+			var w := ray(c, c - ahead.normalized() * 1.15)
+			if not w.is_empty() and w.normal.y < 0.4:
+				hit = w
+				nt = w.normal
 	if hit.is_empty():
 		# girando uno spigolo vivo la roccia puo' stare appena sopra o sotto
 		for y: float in [-0.7, 0.7]:
@@ -1143,9 +1214,14 @@ func _climb(iv: Vector2, dt: float) -> void:
 		if _snag <= 0.25: _snag_n = get_slide_collision(0).get_normal()
 		_snag = clampf(_snag + (dt if (global_position - was).dot(mv) < sp * dt * 0.3 else -dt * 0.7), 0.0, 0.6)
 	else: _snag = maxf(0.0, _snag - dt)
+	if _snag > 0.07 and moving > 0.1 and _no_lip <= 0.0 and _try_lip(mv): return
 	if iv.y < 0:
 		var gr := ray(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.15)
 		if not gr.is_empty() and gr.normal.y > 0.68:
+			# un gradino stretto col vuoto subito fuori si scavalca anche in discesa
+			var o := global_position + wall_n * 1.0 + Vector3.UP * 0.3
+			if ray(chest(), o).is_empty() and ray(o, o + Vector3.DOWN * 1.5).is_empty():
+				if not _lip.is_empty() or _try_lip(-up): return
 			mode = M.WALK
 			return
 	if tapped("jump") and stamina > Bal.CLIMB_LEAP_COST * 0.6:
@@ -1160,7 +1236,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		Sfx.at("rocks", c, -4.0)
 		_no_grab = 0.6
 		_let_go()
-	elif tapped("grab"):
+	elif clicked and hammer.is_empty():
 		_let_go()
 
 func _let_go() -> void:
@@ -1169,6 +1245,120 @@ func _let_go() -> void:
 	velocity = wall_n * 0.6 + Vector3.DOWN * _brake      # chi molla a meta' frenata continua a cadere
 	_brake = 0.0
 	_fix_len()
+
+## Una buca stretta con la parete da tutte e due le parti (o sopra e sotto): restituisce il punto dove la parete sarebbe, o {}.
+func _across(c: Vector3, hit: Dictionary) -> Dictionary:
+	var n := wall_n
+	if absf(n.y) > 0.5: return {}
+	var side := Vector3.UP.cross(n).normalized()
+	var up := n.cross(side)
+	var deep: float = Bal.GRIP_REACH if hit.is_empty() else (c - (hit.position as Vector3)).dot(n)
+	for o: Vector3 in [side * Bal.HOLE.x, up * Bal.HOLE.y]:
+		if not ray(c, c + o).is_empty() or not ray(c, c - o).is_empty(): continue
+		var a := ray(c + o, c + o - n * 1.3)
+		var b := ray(c - o, c - o - n * 1.3)
+		if a.is_empty() or b.is_empty() or a.normal.dot(n) < 0.6 or b.normal.dot(n) < 0.6: continue
+		var da: float = (c - (a.position as Vector3)).dot(n)
+		var db: float = (c - (b.position as Vector3)).dot(n)
+		if absf(da - db) > 0.35 or deep < maxf(da, db) + 0.3: continue
+		var m: Vector3 = ((a.normal as Vector3) + (b.normal as Vector3)).normalized()
+		return {"position": c - n * (da + db) * 0.5, "normal": m, "collider": a.collider}
+	return {}
+
+## Vero se il punto b sta dentro un'apertura troppo stretta per essere un passaggio: architrave basso e stipiti ai lati.
+func _slot(b: Vector3, f: Vector3) -> bool:
+	var q := b + Vector3.UP * 0.5
+	var side := Vector3.UP.cross(f).normalized()
+	return not ray(q, q + Vector3.UP * 1.8).is_empty() and not ray(q, q + side * Bal.HOLE.x).is_empty() and not ray(q, q - side * Bal.HOLE.x).is_empty()
+
+## Una sporgenza ferma il corpo: ci si stacca dalla parete, si allungano le mani sul suo bordo e la si scavalca.
+## Cerca lo scarto piu' piccolo che la supera; vale in ogni direzione.
+func _try_lip(mv: Vector3) -> bool:
+	_no_lip = 0.25
+	if stamina < 4.0 or not hammer.is_empty(): return false
+	var n := wall_n
+	var way := mv.normalized()
+	var sh := CapsuleShape3D.new()
+	sh.radius = cap.radius * 0.92
+	sh.height = cap.height * 0.96
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = 1
+	var sp := get_world_3d().direct_space_state
+	var mid := Vector3.UP * (cap.height * 0.5 + 0.02)
+	var sweep := func(a: Vector3, b: Vector3) -> bool:
+		q.transform = Transform3D(Basis(), a + mid)
+		q.motion = b - a
+		return sp.cast_motion(q)[0] > 0.99 and ray(a + mid, b + mid).is_empty()
+	var a := global_position + n * 0.03
+	for e: float in [0.2, 0.35, 0.5, 0.7, 0.9, 1.1]:
+		var p1 := a + n * e
+		if not sweep.call(a, p1): return false
+		for r: float in [0.45, 0.75, 1.1]:
+			var p2 := p1 + way * r
+			if not sweep.call(p1, p2 + way * 0.15): break
+			# da li' le mani devono arrivare alla roccia, e il corpo non deve ritrovarsi contro la stessa sporgenza
+			var c2 := p2 + (chest() - global_position)
+			var g := ray(c2, c2 - n * (e + 0.95))
+			if g.is_empty() or g.normal.y > 0.72: continue
+			var near: float = (c2 - (g.position as Vector3)).dot(n)
+			var back := minf(e, maxf(0.0, near - 0.5))
+			if back > 0.05 and r < 1.0 and sweep.call(p2, p2 - n * minf(back, 0.25)) == false and near > 0.9: continue
+			_lip = {"a": global_position, "mid": p1, "b": p2, "t": 0.0, "e": e, "time": 0.55 + e * 0.45, "n": n, "way": way, "hands": _edge(a, n, way, e)}
+			_snag = 0.0
+			velocity = Vector3.ZERO
+			spend(Bal.LIP_COST * (0.5 + e) * (0.0 if picking() else 1.0))
+			Sfx.at("grab", chest(), -5.0, 0.75)
+			return true
+	return false
+
+## Dove vanno le mani: la faccia della sporgenza, vicino al suo orlo. [punto, normale] per mano.
+func _edge(a: Vector3, n: Vector3, way: Vector3, e: float) -> Array:
+	var c := a + (chest() - global_position) + n * (e + 0.25)
+	var side := way.cross(n).normalized()
+	var out := []
+	for s: float in [-1.0, 1.0]:
+		var best := {}
+		var far := 9.0
+		for i in 10:
+			var o := c + side * s * 0.23 + way * (0.15 + i * 0.09)
+			var h := ray(o, o - n * (e + 1.2))
+			if h.is_empty() or h.normal.dot(n) < 0.3: continue
+			var d: float = (o - (h.position as Vector3)).dot(n)
+			if d < far + 0.06:      # il punto piu' in fuori, e di quello il piu' lontano: l'orlo
+				far = minf(far, d)
+				best = h
+		out.append([] if best.is_empty() else [best.position + best.normal * 0.03, best.normal])
+	return out
+
+func _do_lip(dt: float) -> void:
+	_lip.t += dt / float(_lip.time)
+	var t: float = minf(1.0, _lip.t)
+	var a: Vector3 = _lip.a
+	var m: Vector3 = _lip.mid
+	var b: Vector3 = _lip.b
+	# mano al bordo; il corpo si stacca e dondola; poi la tirata
+	var to := a.lerp(m, smoothstep(0.18, 0.5, t)) if t < 0.5 else m.lerp(b, smoothstep(0.5, 1.0, t))
+	var was := global_position
+	velocity = (to - was) / dt
+	move_and_slide()
+	moving = 1.0
+	_climb_step += dt * 0.8
+	if t > 0.5 and not _lip.has("pull"):
+		_lip.pull = true
+		shake = maxf(shake, 0.16)
+		Sfx.at("grab", chest(), -3.0, 1.1)
+	if stamina <= 0.0 or clicked:
+		_lip = {}
+		_let_go()
+	elif t >= 1.0 or global_position.distance_to(to) > 0.35:
+		_no_lip = 0.1 if t >= 1.0 else 1.0
+		_lip = {}
+		_no_mantle = minf(_no_mantle, 0.0)
+
+## Quanto si e' staccati dalla parete mentre si supera una sporgenza, 0..1.
+func lean() -> float:
+	return 0.0 if _lip.is_empty() else sin(clampf((float(_lip.t) - 0.15) / 0.85, 0.0, 1.0) * PI)
 
 ## Issarsi su un bordo o una cengia.
 func _try_mantle() -> bool:
@@ -1197,6 +1387,7 @@ func _try_mantle() -> bool:
 			if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 				continue
 			var b: Vector3 = g.position + Vector3.UP * 0.04
+			if mode == M.CLIMB and _slot(b, f): continue      # il davanzale di una finestra non e' una cengia
 			var mid := _mantle_way(b, -f)
 			if mid == Vector3.INF: continue
 			_mantle = {"a": global_position, "mid": mid, "b": b, "t": 0.0, "climb": mode == M.CLIMB}
@@ -1428,7 +1619,7 @@ func _on_ladder(iv: Vector2, dt: float) -> void:
 	velocity = (goal - global_position) * 12.0
 	velocity = velocity.limit_length(5.0)
 	move_and_slide()
-	if tapped("jump") or tapped("interact") or tapped("grab"):
+	if tapped("jump") or tapped("interact") or clicked:
 		mode = M.WALK
 		velocity = n * 1.5
 		return
@@ -1844,6 +2035,7 @@ func _gun(dt: float, use: bool) -> void:
 	reloading = 0.0
 	mags[g] -= 1
 	_gun_t = W.cool
+	_draw_t = 0.8
 	sitting = false
 	if g != "foam": _fire(W, g)
 	if mags[g] <= 0: _reload(g)
@@ -1906,7 +2098,7 @@ func _steady(dt: float) -> void:
 	if mode == M.WALK and is_on_floor() and not hang():
 		to = clampf(Vector2(velocity.x, velocity.z).length() / Bal.WALK, 0.0, 2.0) * (Bal.AIM_CROUCH if crouched else 1.0)
 	elif mode == M.WALK and not hang(): to = Bal.AIM_AIR
-	else: to = Bal.AIM_CLIMB + clampf(moving, 0.0, 1.0)
+	else: to = (Bal.AIM_WALL if drawn and held else Bal.AIM_CLIMB) + clampf(moving, 0.0, 1.0)
 	aim_open = lerpf(aim_open, to, 1.0 - exp(-dt * (12.0 if to > aim_open else 6.0)))      # si apre in fretta, si richiude piano
 	_bloom = maxf(0.0, _bloom - dt * 1.6)
 
@@ -2049,7 +2241,7 @@ func _hammer(dt: float, use: bool) -> void:
 	if cam.global_position.distance_to(hammer.pos) > 2.9 or mode == M.MANTLE:
 		hammer = {}
 		return
-	if tapped("grab") or tapped("untie"):
+	if clicked or tapped("untie"):
 		hammer = {}
 		return
 	if not use:
@@ -2086,4 +2278,4 @@ func _throw_slime() -> void:
 	_vm.strike()
 
 func state() -> Array:
-	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding)]
+	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding) + 100 * int(mode == M.CLIMB and not one_hand())]

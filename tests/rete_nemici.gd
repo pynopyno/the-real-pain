@@ -25,7 +25,7 @@ func _ready():
 		ok("H un ragno e' morto per mano dell'ospite", best < n0, "%d -> %d" % [n0, best]); ok("H io illeso, lontano", g.player.hp >= 100)
 		print("H FALLITI ", fails); get_tree().quit(); return
 	await get_tree().create_timer(1.5).timeout
-	main.profile.reject = Body.NAMES.size() - 1; main._do_join("127.0.0.1")
+	Net.my_body = Body.NAMES.size() - 1; main._do_join("127.0.0.1")
 	while main.game == null: await get_tree().process_frame
 	g = main.game
 	while g.loading(): await get_tree().process_frame

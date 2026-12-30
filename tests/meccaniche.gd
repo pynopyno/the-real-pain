@@ -63,6 +63,9 @@ func _ready():
 	if p.mode==1: await tap("grab")
 	await w(4); ok("il cordino ferma la caduta", p.hang() and p.hp > 60, "sopra %.1f, sotto %.1f, vita %.0f, stam %.0f" % [above, Net.objs[pid].data.pos.y - p.chest().y, p.hp, p.stamina])
 	p.stamina = 20; await w(3); ok("riposo appeso", p.stamina > 45, p.stamina)
+	var had = p.hand; p.hand = Bal.HAND_ITEMS.find("machete"); p.bot = {"grab": true}; await w(0.5); ok("appesi si para", p.hang() and p.guarding, [p.hang(), p.guarding])
+	if dev.a.has("foto"): await dev.shot("appeso")
+	p.bot = {"grab": true, "fwd": true}; await w(0.1); ok("mentre ci si tira su no", not p.guarding or not p.hang()); p.bot = {"x": 1}; p.hand = had; await w(1.0)
 	# corda sul paletto, dal bordo
 	await aim(Net.objs[pid].data.pos + Net.objs[pid].data.n*0.1); print("  mira ", p.target.get("type"), " dist ", p.cam.global_position.distance_to(Net.objs[pid].data.pos))
 	p.bot={"fwd":true}; await w(2.5); p.bot={"x":1}; await aim(Net.objs[pid].data.pos + Net.objs[pid].data.n*0.1); p.hand = Bal.HAND_ITEMS.find("rope"); print("  mira ", p.target)

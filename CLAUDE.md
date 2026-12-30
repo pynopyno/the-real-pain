@@ -90,7 +90,8 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Scudo e parata (0.32, dal concept)
 - Tutto in `player.gd`, sezione "parata": `_guard` (alza e abbassa), `_parried` (quanto passa), `shield()`, `guard_with()`. Numeri in `Bal`, sezione Parata.
-- **Il destro e' presa e guardia insieme.** `_guard_first`: a terra con un nemico davanti entro 5 m si para; in ogni altro caso la presa viene prima, e in caduta riesce sempre.
+- **Il destro: clic breve o tenuto (0.33, `Player._right`, soglia `Bal.CLICK`).** `clicked` = afferra o lascia, `held` = guardia; in aria la presa parte alla pressione. Si para anche da appesi (`hang`), mai in parete ne' mentre si sale la corda.
+- In parete `drawn` (`_draw`): destro tenuto, sparo o ricarica tirano fuori l'arma e ci si regge con la sinistra; si ripone ripartendo senza destro. `one_hand()` lo dice a mani e avatar; in rete +100 nell'ultimo numero dello stato = due mani sulla roccia.
 - `struck(..., guard)`: 0 non si para (schianti, vermi), 1 con tutto, 2 solo con lo scudo (proiettili, sputi, boss). Rende falso se il colpo e' stato fermato: chi avvelena lo controlla.
 - La parata la giudica chi e' colpito, sul proprio schermo; quella perfetta avvisa l'host (`Net.parry`), che lascia scoperto il mostro. Boss e razziatori no.
 - Scudi: `wear: "shield"`, solo nel posto `handl`, `block` = quota fermata, `uses` = danni che regge. Lo stato di rete ha in fondo un numero: 1 assi, 2 lamiera, +10 guardia alzata.
@@ -100,8 +101,8 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Razze (0.31, dal concept)
 - `Hero.RACES`: dono, pregi, pesi, effetti (`fx`, si sommano come gli attributi; anche negativi), occhi, statura, pelle. La razza sta in `profile.hero.race`; chi non ce l'ha e' umano. L'ordine delle razze non si cambia: il numero viaggia in rete.
 - **La capsula che urta la roccia e' uguale per tutti**: una razza non deve mai restare bloccata dove un'altra passa. Cambiano solo occhi e aspetto.
-- In rete un numero solo: indice del corpo = Reietto + `Body.KIN` * razza (`Body.look_of`, `kin_of`, `fix`). L'host legge la razza con `Net.race(id)` (serve per la furtivita' del goblino, in `zombies.gd`).
-- Corpi: i cinque Reietti con pelle ricolorata (`race.gdshader`), scala e pezzi aggiunti alle ossa (`Body._features`). Nessun modello nuovo.
+- In rete un numero solo: indice del corpo = posizione della razza in `Hero.RACES` = posizione in `Body.NAMES` (`Body.fix` lo tiene fra 0 e 3). L'host legge la razza con `Net.race(id)` (serve per la furtivita' del goblino, in `zombies.gd`).
+- Dalla 0.33 ogni razza ha il suo modello (vedi Corpi).
 - Abilita': `quiet`, `raw`, `regrow`, `firm`, `sense` (`Hud._tremors`), `dark` (luce ambiente in `Game`).
 - Prove: `tests/razze.gd` (`--foto=1` con finestra: ra_*), `tests/rete_razze.gd` (due processi).
 
@@ -156,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -194,7 +195,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Zombie e partenza (0.16)
 - **Nube:** `Net.cloud` (0 facile, 1 medio, 2 difficile, 3 spenta per prove, `Bal.CLOUDS` = moltiplicatori di attesa e durata), scelta dall'host, viaggia con `_level` e `_full`.
-- `Zombies`: come `Raiders` (host, `gen.sdf()`, `Avatar` con `zed`), id da 30000, numeri `ZED_*`. Fermi in hall, sale e gallerie, piu' le orde del regista (fase `zombies`, contano nella scorta di zona). Pelle verde: `zombie.gdshader` riconosce le tinte da pelle nei colori dei vertici; il corpo lo usa se il colore e' `Body.ZED`.
+- `Zombies`: come `Raiders` (host, `gen.sdf()`, `Avatar` con `zed`), id da 30000, numeri `ZED_*`. Fermi in hall, sale e gallerie, piu' le orde del regista (fase `zombies`, contano nella scorta di zona). Sono gli stessi quattro corpi: `zombie.gdshader` li scurisce e li vira al verde (il corpo lo usa se il colore e' `Body.ZED`). Dalla 0.33 stanno soprattutto nelle case (`ZED_HOMES`), dove restano vicino al loro posto (`lair`).
 - **Partenza:** `START_MELEE` (machete) sempre, piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il machete finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
 
 ## Cadaveri
@@ -215,13 +216,23 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Ogni triangolo ha vertici propri. CUSTOM0 = centro, dove si calcola la luce (`LIGHT_VERTEX`): un tono per triangolo.
 - Gli spigoli vivi facevano incastrare chi scala: vedi `_snag` in `player.gd`. Dopo ogni modifica rilanciare `scalata` su piu' seed.
 
+## Case, rientranze, facciate (0.33, BOZZA)
+- `homes.gd` (`Homes`): forma, disegno e urti di una casa; `cave_gen.gd` (`_homes`, `_home_fits`, `_stair_fits`, `_down`) decide dove: in rientranze scavate nelle pareti, ai bordi delle sale, mai sulle vie (`_home_ctx`). Epoche per profondita' (`epoch`), con la tinta di roccia e funghi. Numeri: `Bal.RECESS`, `HOMES`, `FRONTS`.
+- Le scale si percorrono su una **rampa invisibile** (`Homes.node`): deve finire sotto terra (scalini in piu'), altrimenti il bordo ferma chi arriva.
+- E' una bozza: il committente fa ripensare le stanze a un'altra IA e si adatta a cio' che esce. Copia nel ramo locale `bozza-case`, da non pubblicare.
+- Generare il livello costa piu' di prima per queste ricerche. Prove: `tests/case.gd` (`-- SEED SEED TAGLIA`), `tests/case_vive.gd`, `tests/foto_case.gd`.
+
+## Sporgenze e buchi in parete (0.33)
+- `Player._try_lip`: se la salita e' ferma (`_snag`) cerca il distacco e l'alzata piu' piccoli che fanno passare la capsula, poi `_do_lip` anima il giro; `lean()` stacca la vista. Vale anche in discesa sui gradini col vuoto fuori. Costo `Bal.LIP_COST`.
+- `_across`: davanti a un buco stretto (`Bal.HOLE`) conta la parete ai lati, quindi il percorso non cambia; `_slot` vieta di issarsi sul davanzale. Dopo ogni modifica: `tests/sporgenze.gd` e `scalata` su piu' seed.
+
 ## Mani (`viewmodel.gd`, `assets/corpi/mani.glb`)
-- Da `strumenti/crea_mani.py`: mesh `m<corpo>_<presa|larga|sotto|aperta>`, `m1s_*` per l'artiglio di Verricello. `HOLD` dice come si tiene ogni oggetto.
+- Da `strumenti/crea_mani.py`: mesh `m<corpo>_<presa|larga|sotto|aperta>`, quattro mani (umano, goblin, troll, talpa). `HOLD` dice come si tiene ogni oggetto. Sulle sporgenze le mani vanno ai punti di `Player._edge()`.
 
 ## Corpi (`body.gd`, `assets/corpi/`)
-- Solo i cinque Reietti (dic 2026: tolti i modelli del pack, richiesta del committente). Scheletro e animazioni di Quaternius (CC0), presi da `strumenti/scheletro.glb`. Superficie "Corpo" con colori nei vertici, "Tinta" = colore del giocatore. Stesso scheletro e stesse animazioni per tutti. Indici in `Body.NAMES`; `MEN` = TEST, Verricello, Scala; `WOMEN` = Maschera (bombola) e Funghi (verde). Gli esploratori nemici sono gli stessi corpi con tinta `Body.FOE`, che scurisce l'abito.
-- **Reietti**: geometria scritta da codice, da un disegno del committente. `strumenti/forme.py` = attrezzi comuni (viso, mani, braccia, brache, stivali, `cape` per i panni a brandelli), `crea_test.py` = TEST, `crea_altri.py [nome]` = verricello, maschera, funghi, scala. Lanciarli dalla radice, senza `-I`.
-- Superfici in piu': "Luce" (lampade, seguono la torcia), "Fiala"; mesh "Attrezzo" (piccone, lanterna, bastone), nascosta quando servono le mani. Gobba (`STOOP`) e sporgenza del petto (`BULGE`, sposta torcia e armi) stanno in `body.gd`. Il bastone di Scala e' legato all'osso Root e la mano lo raggiunge.
+- Quattro corpi, uno per razza, dal disegno del committente (0.33; i cinque Reietti sono stati cancellati su sua richiesta). Scheletro e animazioni di Quaternius (CC0), presi da `strumenti/scheletro.glb`. Superficie "Corpo" con colori nei vertici, "Tinta" = colore del giocatore. Indici in `Body.NAMES`. Gli esploratori nemici sono gli stessi corpi con tinta `Body.FOE`.
+- Geometria scritta da codice: `strumenti/forme.py` = attrezzi comuni, `strumenti/crea_corpi.py [nome]` = umano, goblin, troll, talpa. Lanciarli dalla radice, senza `-I`.
+- Superfici in piu': "Luce" (lampade, seguono la torcia), "Fiala"; mesh "Attrezzo" (piccone, lanterna, bastone), nascosta quando servono le mani. Gobba (`STOOP`) e sporgenza del petto (`BULGE`, sposta torcia e armi) stanno in `body.gd`. Il bastone del troll e' legato all'osso Root e la mano lo raggiunge.
 - Le armi non fanno parte dei corpi ne' dello scheletro: le costruisce `ViewModel.build_gun`, `pose()` dice dove metterle e piega le braccia fino all'impugnatura.
 - Parete, corda, armi e accovacciamento non hanno animazioni: `pose()` piega gli arti verso un punto (`_reach`, `_limb`). Prima di ogni posa serve `reset_bone_poses()`: le ossa senza traccia accumulano le rotazioni.
 - Il corpo scelto viaggia in `_hello` (`Net.my_body`) e nell'effetto "corpse".

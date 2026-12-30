@@ -61,6 +61,6 @@ func _ready():
 			for k in herbs: var D = herbs[k]; p.bot = {"x": 1}; p.global_position = g.gen.drop(D.pos + Vector3(0.9, 1, 0), 10) + Vector3.UP * 0.1; await w(0.5); d = D.pos - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.7; p.torch_on = true; p.torch_fuel = 100.0; await w(0.5); await dev.shot("bi_" + k)
 	# si spegne
 	Net.level = 1
-	var fi = g.fires.keys()[0]; Net.objs[fi].data.t0 -= Bal.FIRE_LIFE + 5; await w(1.5); ok("si spegne", g.fires.is_empty() and g.lamps.is_empty())
+	var fi = g.fires.keys()[0]; Net.objs[fi].data.t0 -= Bal.FIRE_LIFE + 5; await w(2.4); ok("si spegne", g.fires.is_empty() and g.lamps.is_empty(), [g.fires, g.lamps])
 	p.hunger = 5; p.thirst = 5; p.rise(home, {}); ok("rianimato non muore di fame", p.hunger == 40.0 and p.thirst == 40.0)
 	main._set_hero(mine); print("FALLITI ", fails); get_tree().quit()

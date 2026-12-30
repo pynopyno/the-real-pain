@@ -114,8 +114,9 @@ func _process(dt: float) -> void:
 	if _was != Vector3.INF and dt > 0.0: _vel = _vel.lerp((position - _was) / dt, 1.0 - exp(-dt * 10.0))
 	_was = position
 	var gun := ""
+	var both: bool = s.size() > 12 and int(s[12]) >= 100      # in parete con tutte e due le mani
 	for w in _guns:
-		_guns[w].visible = not down and s[5] == w and (w != "shotgun" or m == Player.M.WALK and not hanging)
+		_guns[w].visible = not down and not both and s[5] == w and (w != "shotgun" or m == Player.M.WALK and not hanging)
 		if _guns[w].visible: gun = w
 	var mode := "climb" if m == Player.M.CLIMB or m == Player.M.LADDER else ("hang" if hanging else "walk")
 	if down: mode = "down"
@@ -123,7 +124,7 @@ func _process(dt: float) -> void:
 		gun = "zed" if s[5] != "calm" else ""
 		# si alzano piano e calano di scatto
 		_man.lunge = move_toward(_man.lunge, 1.0 if s[5] == "lunge" else 0.0, dt * (3.0 if s[5] == "lunge" else 9.0))
-	var sh: int = s[12] if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
+	var sh: int = int(s[12]) % 100 if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
 	_man.guard = 0 if down else ([0, 3, 3][sh % 10] if sh < 10 else (2 if sh == 10 else 1))
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)

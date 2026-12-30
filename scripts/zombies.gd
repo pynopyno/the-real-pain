@@ -32,6 +32,18 @@ func _ready() -> void:
 		var odds: Vector2 = Bal.ZED_ROOMS if room else Bal.ZED_HALLS
 		if rng.randf() > lerpf(odds.x, odds.y, f) or (not room and (hi in busy or hi == enemies.lair)): continue
 		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 2.0 if room else 2.5 + f * 2.0) * Net.mob), rng)
+	# le case: chi ci abitava non se n'e' mai andato
+	for h in gen.homes:
+		if h.spots.is_empty() or rng.randf() > Bal.ZED_HOMES: continue
+		var left := maxi(1, Enemies.some(rng.randf_range(1.0, 1.0 + minf(h.spots.size(), 3.0)) * Net.mob))
+		var from := rng.randi() % (h.spots.size() as int)
+		for i in h.spots.size():
+			if left <= 0: break
+			var q: Vector3 = h.pos + (h.inv as Basis).inverse() * (h.spots[(from + i) % h.spots.size()] as Vector3)
+			var p := enemies.raiders.ground(q + Vector3.UP * 0.3)
+			if p == NONE or p.distance_to(gen.start_pos) < Bal.ZED_SAFE: continue
+			_rise(p, rng.randf() * TAU).lair = true
+			left -= 1
 	for l in gen.links:
 		if l.kind != "galleria": continue
 		for i in range(4, l.pts.size(), 12):
@@ -146,7 +158,7 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		if z.t <= 0.0:
 			z.t = randf_range(2.0, 6.0)
 			var a := randf() * TAU
-			z.dir = Vector3.ZERO if randf() < 0.5 else (Vector3(cos(a), 0, sin(a)) if z.pos.distance_to(z.home) < 5.0 else z.home - z.pos)
+			z.dir = Vector3.ZERO if randf() < 0.5 else (Vector3(cos(a), 0, sin(a)) if z.pos.distance_to(z.home) < (1.2 if z.has("lair") else 5.0) else z.home - z.pos)
 		goal = z.pos + z.dir
 		speed = 0.7
 	var dir: Vector3 = goal - z.pos
