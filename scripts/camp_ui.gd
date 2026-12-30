@@ -1,0 +1,246 @@
+class_name CampUi
+extends RefCounted
+## Schermate del campo base: deposito e banco, mercante, contratti. Le regole stanno in Camp.
+
+var m: Node
+var c: Camp
+var msg := ""
+var tab := 0            ## banco: 0 attrezzi, 1 vestiti, 2 cucina
+var _info: Label
+var _at := {}           ## dove era arrivato lo scorrimento di ogni elenco
+
+const PAGES := [["Deposito", "stash"], ["Mercante", "shop"], ["Contratti", "jobs"], ["Officina", "work"]]
+const DIMMED := Color(Hud.BONE, 0.6)
+
+## Casella con disegno e quantita'.
+class Tile extends Button:
+	var k := ""
+	var n := 1
+	var pale := false
+	func _init() -> void:
+		custom_minimum_size = Vector2(74, 74)
+		draw.connect(func() -> void:
+			var col: Color = Bal.info(k).get("col", Hud.BONE)
+			Hud.draw_icon(self, k, size * 0.5 - Vector2(0, 4), Color(col, 0.3 if pale else 1.0), 1.0)
+			if n > 1: draw_string(get_theme_font("font"), Vector2(0, size.y - 7), str(n), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 19, Hud.BONE))
+
+func _init(main: Node) -> void:
+	m = main
+	c = m.camp
+
+func open(k: String) -> void:
+	msg = ""
+	_go(k)
+
+func _go(k: String) -> void:
+	match k:
+		"stash": stash()
+		"shop": shop()
+		"jobs": jobs()
+		"work": m._workshop()
+		_: m._lobby()
+
+## Tasti per girare il campo. Il numero dice se c'e' qualcosa da fare.
+func nav(p: Node, here := "") -> void:
+	for x in PAGES:
+		var n := c.ready_n() if x[1] == "jobs" else 0
+		var b: Button = m._btn(p, x[0] + (" (%d)" % n if n > 0 else ""), open.bind(x[1]), 170)
+		b.disabled = x[1] == here
+		if n > 0: b.add_theme_color_override("font_color", Hud.SLIME)
+
+func _head(v: Node, title: String, here: String) -> void:
+	var r: HBoxContainer = m._row(v, 12)
+	m._lab(r, title, 50, Hud.BONE, true).custom_minimum_size.x = 330
+	m._btn(r, "Campo", func(): m._lobby(), 130)
+	nav(r, here)
+	var l: Label = m._lab(r, "%d crediti" % int(m.profile.credits), 28, Hud.YEL)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+func _foot(v: Node) -> void:
+	_info = m._lab(v, msg if msg != "" else " ", 22, Hud.YEL)
+	_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS      # una scheda lunga non allarga la pagina
+
+func _list(p: Node, id: String, w: int, h: int) -> VBoxContainer:
+	var s := ScrollContainer.new()
+	s.custom_minimum_size = Vector2(w + 14, h)
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(s)
+	var v: VBoxContainer = m._col(s, w)
+	v.add_theme_constant_override("separation", 6)
+	s.set_deferred("scroll_vertical", _at.get(id, 0))
+	s.get_v_scroll_bar().value_changed.connect(func(x): _at[id] = int(x))
+	return v
+
+func _grid(p: Node, cols: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = cols
+	for s in ["h_separation", "v_separation"]: g.add_theme_constant_override(s, 6)
+	p.add_child(g)
+	return g
+
+func _tell(k: String, n := 1, d := -1.0) -> String:
+	var I := Bal.info(k)
+	var t: String = I.name + (" ×%d" % n if n > 1 else "") + "    %.1f kg" % (float(I.kg) * n)
+	if I.has("uses") and d >= 0.0: t += "    %d/%d" % [int(d), int(I.uses)]
+	for x: String in [Gear.tell(k), I.get("text", "")]:
+		if x != "": t += "    " + x
+	return t
+
+## left: cosa fa il clic; right: il clic destro, se c'e'.
+func _tile(p: Node, k: String, n: int, about: String, left: Callable, right := Callable(), pale := false) -> void:
+	var t := Tile.new()
+	t.k = k; t.n = n; t.pale = pale
+	t.mouse_entered.connect(func(): _info.text = about)
+	t.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and right.is_valid(): right.call())
+	t.pressed.connect(left)
+	p.add_child(t)
+
+## Fa una cosa e ridisegna.
+func _do(f: Callable, page: String) -> void:
+	var r = f.call()
+	msg = r if r is String else ""
+	Sfx.play("rope", -12.0, 1.2)
+	_go.call_deferred(page)
+
+# ------------------------------------------------------------------ deposito
+
+func stash() -> void:
+	var v: VBoxContainer = m._page("Deposito")
+	_head(v, "Deposito", "stash")
+	var h: HBoxContainer = m._row(v, 34)
+	var a: VBoxContainer = m._col(h, 400)
+	m._lab(a, "Con sé", 30, Hud.BONE, true)
+	if m.hero.exists():
+		var l := _list(a, "con", 400, 510)
+		var g: Gear = m.hero.gear()
+		if not g.on.is_empty():
+			m._lab(l, "Addosso", 20, DIMMED)
+			var w := _grid(l, 5)
+			for s in g.on: _tile(w, g.on[s].k, 1, "Clic: nel deposito.    " + _tell(g.on[s].k, 1, g.on[s].d), func(): _do(c.undress.bind(s), "stash"))
+		for x in [["bag", "Zaino"], ["sack", "Borsa"]]:
+			var b := c.bag(x[0])
+			if b == null: continue
+			m._lab(l, "%s: %d caselle libere" % [x[1], b.cells.size() - b._taken().size()], 20, DIMMED)
+			var w := _grid(l, 5)
+			for i in b.st.size(): _tile(w, b.st[i].k, b.st[i].n, "Clic: nel deposito.    " + _tell(b.st[i].k, b.st[i].n, b.st[i].d), func(): _do(c.store.bind(x[0], i), "stash"))
+		m._btn(a, "Deposita materiali e cibo", func(): _do(c.store_scraps, "stash"), 400)
+		var e: Label = m._lab(a, "La dotazione scelta al campo si aggiunge alla partenza.", 18, DIMMED)
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD
+	else: m._btn(a, "Crea un esploratore", func(): m._create(func(): m._new_ready(); stash()), 400)
+	var b2: VBoxContainer = m._col(h, 486)
+	m._lab(b2, "Deposito   %d / %d" % [m.profile.stash.size(), Camp.SLOTS], 30, Hud.BONE, true)
+	var q := _grid(_list(b2, "dep", 480, 510), 6)
+	for i in m.profile.stash.size():
+		var s: Array = m.profile.stash[i]
+		var worn: bool = Bal.info(s[0]).has("wear")
+		_tile(q, s[0], int(s[1]), ("Clic: nello zaino. Destro: indossa.    " if worn else "Clic: nello zaino.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): _do(c.pack.bind(i), "stash"), (func(): _do(c.dress.bind(i), "stash")) if worn else Callable())
+	m._btn(b2, "Riordina", func(): _do(c.sort, "stash"), 486)
+	m._lab(b2, "Resta qui anche se l'esploratore muore.", 18, DIMMED)
+	var d: VBoxContainer = m._col(h, 430)
+	m._lab(d, "Banco", 30, Hud.BONE, true)
+	var tr: HBoxContainer = m._row(d, 6)
+	for i in 3: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina"][i], func(): tab = i; _do(func(): return "", "stash"), 139).disabled = tab == i
+	var r := _list(d, "banco%d" % tab, 430, 484)
+	for i in Bal.RECIPES.size():
+		var R := c.recipe(i)
+		if BagUi._sheet(Bal.RECIPES[i].out) != tab: continue
+		if not m.knows(R.out):
+			m._lab(r, "Schema da trovare", 20, Hud.DIM)
+			continue
+		var need := ",  ".join(R.need.keys().map(func(k): return "%s %d" % [Bal.info(k).name, R.need[k]] if k == "water" else "%s %d/%d" % [Bal.info(k).name, c.count(k), R.need[k]]))
+		var bt: Button = m._btn(r, R.get("name", Bal.info(R.out).name) + ("  ×%d" % R.n if R.has("n") else ""), func(): _do(c.make.bind(i), "stash"), 424)
+		bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		bt.disabled = not c.can_make(i)
+		_wrap(m._lab(r, need, 17, DIMMED if c.can_make(i) else Hud.DIM), 420)
+		bt.mouse_entered.connect(func(): _info.text = _tell(R.out, R.get("n", 1)))
+	m._lab(d, "Usa solo ciò che sta nel deposito.", 18, DIMMED)
+	_foot(v)
+
+# ------------------------------------------------------------------ mercante
+
+func shop() -> void:
+	var v: VBoxContainer = m._page("Mercante")
+	_head(v, "Mercante", "shop")
+	var h: HBoxContainer = m._row(v, 34)
+	var a: VBoxContainer = m._col(h, 430)
+	m._lab(a, "Sempre sul banco", 30, Hud.BONE, true)
+	var l := _list(a, "banco", 430, 600)
+	for x in Camp.COUNTER: _ware(l, x[0], x[1], func(): _do(c.buy.bind(x[0], x[1]), "shop"), false)
+	var b: VBoxContainer = m._col(h, 430)
+	m._lab(b, "Arrivati oggi", 30, Hud.BONE, true)
+	var o := c.offers()
+	for i in o.size(): _ware(b, o[i], 1, func(): _do(c.buy_offer.bind(i), "shop"), i in c._sold())
+	var t: Label = m._lab(b, "Cambiano a ogni spedizione. Ciò che compri va nel deposito." + ("" if c.deal() <= 0.0 else " Il carisma ti fa risparmiare il %d%%." % roundi(c.deal() * 100.0)), 18, DIMMED)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var d: VBoxContainer = m._col(h, 456)
+	m._lab(d, "Vendi", 30, Hud.BONE, true)
+	var sp := c.spare_loot()
+	m._btn(d, "Tutti i tesori: +%d crediti" % sp[1] if sp[0] > 0 else "Nessun tesoro da vendere", func(): _do(c.sell_loot, "shop"), 456).disabled = sp[0] == 0
+	var g := _grid(_list(d, "vendi", 456, 490), 5)
+	for i in m.profile.stash.size():
+		var s: Array = m.profile.stash[i]
+		var w := c.worth(s[0], int(s[1]))
+		_tile(g, s[0], int(s[1]), ("Clic: vendi per %d crediti.    " % w if w > 0 else "Non la compra: il campo la dà già.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): if w > 0: _do(c.sell.bind(i), "shop"), Callable(), w <= 0)
+	m._lab(d, "I tesori chiesti da un contratto restano da parte.", 18, DIMMED)
+	_foot(v)
+
+func _ware(p: Node, k: String, n: int, f: Callable, gone: bool) -> void:
+	var r: HBoxContainer = m._row(p, 10)
+	var ic := Control.new()
+	ic.custom_minimum_size = Vector2(46, 48)
+	var kk := "sack" if k == "schema" else k
+	ic.draw.connect(func(): Hud.draw_icon(ic, kk, Vector2(23, 24), Color(Bal.info(kk).get("col", Hud.BONE), 0.3 if gone else 1.0), 0.8))
+	r.add_child(ic)
+	var nm: String = "Schema da imparare" if k == "schema" else Bal.info(k).name
+	m._lab(r, nm + ("  ×%d" % n if n > 1 else ""), 22, Hud.DIM if gone else Hud.BONE).custom_minimum_size.x = 226
+	var b: Button = m._btn(r, "Preso" if gone else "%d" % c.cost(k, n), f, 128)
+	b.disabled = gone or int(m.profile.credits) < c.cost(k, n)
+	b.mouse_entered.connect(func(): _info.text = "Impari a costruire qualcosa che non sai ancora fare." if k == "schema" else _tell(k, n))
+
+# ----------------------------------------------------------------- contratti
+
+func jobs() -> void:
+	var v: VBoxContainer = m._page("Contratti")
+	_head(v, "Contratti", "jobs")
+	var h: HBoxContainer = m._row(v, 60)
+	var a: VBoxContainer = m._col(h, 640)
+	var t := c.tale()
+	if t.is_empty(): _para(a, "Il debito", Camp.STORY_END, 640)
+	else:
+		_para(a, "%d. %s" % [int(m.profile.story) + 1, t.name], t.text, 640)
+		_job(a, t, func(): _do(c.deliver.bind(-1), "jobs"))
+	var sp := Control.new(); sp.custom_minimum_size.y = 6; a.add_child(sp)
+	m._lab(a, "I tuoi contratti   %d / %d" % [m.profile.jobs.size(), Camp.JOBS_MAX], 30, Hud.BONE, true)
+	for i in m.profile.jobs.size(): _job(a, m.profile.jobs[i], func(): _do(c.deliver.bind(i), "jobs"), func(): _do(c.drop.bind(i), "jobs"))
+	if m.profile.jobs.is_empty(): m._lab(a, "Nessuno. Prendine dalla bacheca: valgono finché non li finisci.", 20, DIMMED)
+	var b: VBoxContainer = m._col(h, 700)
+	m._lab(b, "Bacheca", 30, Hud.BONE, true)
+	for j in c.board():
+		var r: HBoxContainer = m._row(b, 14)
+		var x: VBoxContainer = m._col(r, 530)
+		x.add_theme_constant_override("separation", 0)
+		m._lab(x, Camp.ask(j), 24)
+		m._lab(x, "%s.  %s" % [j.who, j.text], 18, DIMMED)
+		m._lab(x, Camp.pay(j), 20, Hud.YEL)
+		m._btn(r, "Accetta", func(): _do(c.accept.bind(j), "jobs"), 150).disabled = m.profile.jobs.size() >= Camp.JOBS_MAX
+	_wrap(m._lab(b, "Si rinnova a ogni spedizione. Uccisioni, casse e bracieri contano per tutto il gruppo, chiunque li faccia.", 18, DIMMED), 700)
+	_foot(v)
+
+func _wrap(l: Label, w: int) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.custom_minimum_size.x = w
+
+func _para(p: Node, title: String, t: String, w: int) -> void:
+	m._lab(p, title, 34, Hud.BONE, true)
+	_wrap(m._lab(p, t, 22, Color(Hud.BONE, 0.8)), w)
+
+func _job(p: Node, j: Dictionary, f: Callable, quit := Callable()) -> void:
+	var r: HBoxContainer = m._row(p, 10)
+	var x: VBoxContainer = m._col(r, 370)
+	x.add_theme_constant_override("separation", 0)
+	m._lab(x, "%s   %d/%d" % [Camp.ask(j), c.got(j), int(j.n)], 24, Hud.SLIME if c.ready(j) else Hud.BONE)
+	_wrap(m._lab(x, Camp.pay(j), 20, Hud.YEL), 370)
+	m._btn(r, "Consegna" if j.kind == "bring" else "Riscuoti", f, 126).disabled = not c.ready(j)
+	if quit.is_valid(): m._btn(r, "Rinuncia", quit, 118)

@@ -1001,8 +1001,8 @@ func teleport_home() -> void:
 	player.alive = false
 	hud.flash = 1.0
 	hud.final = "SEI TORNATO"
-	hud.final_sub = "Porti in superficie %d crediti di bottino da %d m." % [player.loot_value(), depth_now()]
-	main.bank(player.loot_value(), depth_now())
+	hud.final_sub = "Porti in superficie tesori per %d crediti da %d m. Ti aspettano nel deposito." % [player.loot_value(), depth_now()]
+	main.bank(0, depth_now())
 	main.hero_back(depth_now())
 	Net.leave_cave("out", player.loot_value(), depth_now())
 	_spectate()

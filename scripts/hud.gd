@@ -302,7 +302,10 @@ func _palm(c: Vector2, side: float) -> void:
 
 ## o = su cosa disegnare, sc = scala. Chi chiama deve avere la trasformazione identita', salvo BagUi.
 func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -> void:
-	if o == null: o = _c
+	draw_icon(_c if o == null else o, k, c, col, sc)
+
+## Il disegno di un oggetto, su qualunque superficie (anche nelle schermate del campo).
+static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.0) -> void:
 	var L := func(a: Vector2, b: Vector2, w: float) -> void: o.draw_line(c + a * sc, c + b * sc, col, w * sc)
 	var A := func(a: Vector2, r: float, w: float) -> void: o.draw_arc(c + a * sc, r * sc, 0, TAU, 22, col, w * sc)
 	var B := func(a: Vector2, z: Vector2) -> void: o.draw_rect(Rect2(c + a * sc, z * sc), col)

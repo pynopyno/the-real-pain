@@ -85,6 +85,19 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Repo `pynopyno/the-real-pain`, account personale. Non usare altre organizzazioni o repo.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
+## Prove senza toccare il profilo vero
+- Ogni copia del progetto usata per le prove deve avere un altro `config/name` in `project.godot` (es. "TRP Rete"): con "The Real Pain" le prove scrivono nel `profilo.json` di chi gioca su questo PC.
+
+## Campo base (0.29, dal concept)
+- `camp.gd` (`Camp`, in `main.camp`): regole e tabelle. `camp_ui.gd` (`CampUi`, in `main.camp_ui`): schermate Deposito, Mercante, Contratti, fatte coi mattoni di `main.gd` (`_page`, `_row`, `_btn`). L'Officina resta in `main._workshop`.
+- Tutto nel profilo di ciascuno (`stash`, `jobs`, `taken`, `sold`, `day`, `salt`, `story`, `tale`) e sopravvive alla morte. Nessun passaggio in rete. **I numeri riletti dal profilo sono con la virgola: usare `int()`.**
+- I tesori tornano nel deposito (`Camp.unload`), non diventano crediti: si vendono o si consegnano. Il resto resta nello zaino.
+- Cio' che il campo regala (dotazione, armi di professione) non si rivende: `worth()` = 0. Costruire per rivendere non deve rendere: lo controlla la prova.
+- Bacheca e arrivi escono da `salt` + `day`; `day` cresce a ogni spedizione conclusa (`next_day`).
+- Contratti e storia (`STORY`) avanzano con `main._deed(tipo, cosa)`: morti dagli effetti "*_die", bracieri, casse, livello. Contano per tutto il gruppo se si e' vivi. Un compito nuovo: tipo in `Camp.ask`, frasi in `TALK`, aggancio a `_deed`.
+- `Hud.draw_icon` (statica) disegna l'icona di un oggetto ovunque.
+- Prove: `tests/campo.gd` (`--foto=1` con finestra: ca_*), `tests/rete_campo.gd` (due processi).
+
 ## Bisogni e cucina (0.28, dal concept)
 - Tutto locale a ogni giocatore (`Player._needs`): `hunger`, `thirst` 100→0, `temp` -100..100, `wet`. Regole e numeri in `balance.gd` (da `FOOD` a `ROOTS`). Da soli non uccidono: la vita si ferma a `NEED_FLOOR`.
 - `Game.climate(p)` da' il freddo o il caldo del posto: bioma per `Bal.CLIMATE`, piu' forte in fondo e nei livelli dopo. L'ordine dei biomi cambia col seme: si puo' partire dal ghiaccio.
@@ -117,7 +130,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.

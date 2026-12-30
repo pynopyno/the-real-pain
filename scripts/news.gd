@@ -6,12 +6,18 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.29", "notes": [
+		["+", "Deposito al campo: ciò che ci metti resta, anche se muori."],
+		["+", "Al campo costruisci e cucini con i materiali del deposito."],
+		["+", "Mercante: compra tesori e roba, ha arrivi nuovi a ogni spedizione."],
+		["+", "Contratti dalla bacheca, e la storia del debito in nove compiti."],
+		["-", "I tesori non diventano più crediti da soli: vanno venduti."],
+	]},
 	{"v": "0.28", "notes": [
-		["+", "Si cucina al fuoco: sette piatti, ognuno col suo vantaggio."],
+		["+", "Si cucina al fuoco, razioni comprese: sette piatti, ognuno col suo vantaggio."],
 		["+", "Falò da campo: 3 legno e 1 stoffa. Scalda e fa luce."],
 		["+", "Funghi e radici da raccogliere, borraccia da riempire con E."],
 		["-", "Fame, sete, freddo e caldo indeboliscono, senza uccidere."],
-		["-", "Le razioni si fanno solo accanto a un fuoco."],
 	]},
 	{"v": "0.27", "notes": [
 		["+", "Inventario nuovo: tasche, cintura, zaino in cinque grandezze e caselle dei ninnoli."],

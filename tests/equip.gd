@@ -56,7 +56,7 @@ func _ready():
 	U.close(); await w(0.3); if dev.a.has("foto"): await dev.shot("eq_hud")
 	# livello dopo e ritorno al campo
 	p.sack = null; p.add_item("L2", 1); var cr = main.profile.credits; var keep = p.gear.on.keys(); p.mags["pistol"] = 5; var bl = p.count("bullets"); g.teleport_home() if g.has_method("teleport_home") else null; await w(0.3)
-	ok("a casa: vestiti, zaino e oggetti restano, il bottino e' venduto", main.hero.d.gear.keys() == keep and main.hero.d.bag[0] == 5 and main.profile.credits > cr and not main.hero.d.bag.slice(1).any(func(s): return s[0] == "L2") and main.hero.d.bag.slice(1).any(func(s): return s[0] == "charm"))
+	ok("a casa: vestiti, zaino e oggetti restano, il bottino va nel deposito", main.hero.d.gear.keys() == keep and main.hero.d.bag[0] == 5 and main.profile.credits == cr and main.camp.count("L2") >= 1 and not main.hero.d.bag.slice(1).any(func(s): return s[0] == "L2") and main.hero.d.bag.slice(1).any(func(s): return s[0] == "charm"))
 	main.hero = Hero.new(JSON.parse_string(JSON.stringify(main.hero.d))); main.profile.hero = main.hero.d; ok("al campo la scheda conta i vestiti", main.hero.v("climb_cost") >= 0.10); await w(6.5)
 	main._lobby(); await w(0.3); if dev.a.has("foto"): await dev.shot("eq_campo"); main._sheet(); await w(0.3); await dev.shot("eq_scheda")
 	var pk = main.packed(); ok("la nuova dotazione completa, non raddoppia", pk[0].count("machete") == 1 and pk[0].count("pistol") == 1 and pk[0].count("piton") >= 18 and pk[0].count("bullets") >= bl + 5 and holes(pk[0]).is_empty(), pk[0].count("piton"))

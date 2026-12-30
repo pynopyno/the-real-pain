@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.28
+# The Real Pain, prototipo 0.29
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -54,7 +54,16 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 - **Addosso:** testa, corpo, due guanti, pantaloni, scarpe, due cinture e sei accessori. Si trovano su cadaveri e casse, o si cuciono nella scheda Vestiti. Clic destro per indossare o togliere, oppure trascina.
 - **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
-- Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. Il bottino diventa crediti.
+- Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.
+
+## Campo base
+Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esploratore muore.
+- **Deposito:** 48 pile. Clic su un oggetto per spostarlo fra zaino e deposito, clic destro per indossarlo. I tesori riportati col teletrasporto ci arrivano da soli.
+- **Banco** (nel Deposito): costruisci e cucini con i materiali depositati, senza portarteli dietro. Fuoco e acqua al campo ci sono sempre.
+- **Mercante:** compra i tesori a prezzo pieno e la roba a un quarto. Ha sempre materiali e munizioni, piu' cinque arrivi che cambiano a ogni spedizione. Il Carisma migliora i prezzi. La dotazione che il campo ti da' gratis non la compra.
+- **Contratti:** fino a tre insieme, dalla bacheca: consegne, uccisioni, bracieri, casse, profondita'. Le uccisioni contano per tutto il gruppo. In caverna li vedi con Tab, "Contratti". Si riscuotono al campo.
+- **La storia:** nove compiti in fila, uno alla volta, sul debito che ti manda sottoterra.
+- **Officina:** migliorie permanenti e schemi.
 
 ## Fame, sete, freddo e cucina
 - **Fame e sete** calano piano: sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
@@ -90,7 +99,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - Chi muore lascia a terra zaino e borsa: chiunque puo' prenderli. Cio' che ha in tasca gli resta.
 
 ## Crediti, schemi e boss
-- **Crediti:** il bottino che riporti in superficie col teletrasporto diventa crediti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' punti equipaggiamento, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
+- **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' punti equipaggiamento, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
 - **Schemi:** piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
 - **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.

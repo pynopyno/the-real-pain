@@ -10,6 +10,7 @@ const ZONES := [Hud.LEAF, Hud.PETROL, Hud.OCHRE, Hud.BLOOD, Hud.MOSS]
 const GRID := Vector2(858, 144)       ## casella (0, 0) dello zaino
 const SACK := Vector2(1240, 144)
 const LEFT := 770.0
+const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
 const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
@@ -23,6 +24,7 @@ const PACK := Rect2(577, 392, 72, 66)
 var hud: Hud
 var game: Game
 var help := false
+var deeds := false    ## colonna di sinistra sui contratti
 var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
@@ -140,16 +142,16 @@ func _turn() -> void:
 	_drag.s.r = not _drag.s.r
 
 func _press(quick: bool) -> void:
-	if Rect2(28, 24, 200, 40).has_point(_m): help = false; return
-	if Rect2(240, 24, 160, 40).has_point(_m): help = true; return
+	for i in 3:
+		if Rect2(HEAD[i], 24, HEAD[i + 1] - HEAD[i] - 12, 40).has_point(_m): help = i == 2; deeds = i == 1; return
 	for i in 3:
 		if _check(i).has_point(_m):
 			if i == 0:
 				close()
 				hud.sheet.toggle()
-			else: help = i == 2
+			else: help = i == 2; deeds = false
 			return
-	if not help:
+	if not help and not deeds:
 		for i in 3:
 			if _tab(i).has_point(_m): tab = i; return
 		for i in Bal.RECIPES.size():
@@ -280,9 +282,9 @@ func _draw() -> void:
 	draw_set_transform(_o, 0.0, Vector2.ONE * _k)
 	draw_rect(Rect2(0, 0, W, H), Color(Hud.PANEL, 0.97))
 	for x: float in [472.0, LEFT - 16.0]: draw_line(Vector2(x, 20), Vector2(x, H - 20), Color(Hud.BONE, 0.14), 2.0)
-	_txt(Vector2(28, 56), "Costruisci", 32, Hud.BONE if not help else Hud.DIM, hud.f_t)
-	_txt(Vector2(250, 56), "Comandi", 32, Hud.BONE if help else Hud.DIM, hud.f_t)
-	if help:
+	for i in 3: _txt(Vector2(HEAD[i], 56), ["Costruisci", "Contratti", "Comandi"][i], 29, Hud.BONE if i == (2 if help else int(deeds)) else Hud.DIM, hud.f_t)
+	if deeds: _deeds()
+	elif help:
 		for i in HELP.size(): _txt(Vector2(28, 108 + i * 36), HELP[i], 20)
 	else:
 		for i in 3:
@@ -304,7 +306,7 @@ func _draw() -> void:
 	_needs(pl)
 	for i in 3:
 		var c := _check(i)
-		var on: bool = [false, not help, help][i]
+		var on: bool = [false, not help and not deeds, help][i]
 		draw_rect(Rect2(c.position + Vector2(0, 4), Vector2(16, 16)), Hud.BONE, false, 2.0)
 		if on: draw_rect(Rect2(c.position + Vector2(4, 8), Vector2(8, 8)), Hud.YEL)
 		_txt(c.position + Vector2(24, 19), ["Scheda [K]", "Costruisci", "Comandi"][i], 18, Hud.YEL if c.has_point(_m) or i == 0 and not pl.hero.d.get("pend", []).is_empty() else Color(Hud.BONE, 0.8))
@@ -312,6 +314,21 @@ func _draw() -> void:
 	_end(LEFT + 440, BAR + 20, "%d/%d kg" % [ceili(kg), int(pl.carry_limit())], 24, Hud.RED, hud.f_h)
 	if pl.loot_value() > 0: _txt(Vector2(LEFT + 470, BAR + 19), "Bottino: %d crediti" % pl.loot_value(), 19, Hud.YEL)
 	_info(pl)
+
+## Contratti in corso: si riscuotono al campo.
+func _deeds() -> void:
+	var c: Camp = game.main.camp
+	var y := 104.0
+	for j in [c.tale()] + c.P().jobs:
+		if j.is_empty(): continue
+		var have := p().have(j.what) + c.count(j.what) if j.kind == "bring" else int(j.have)
+		var done := have >= int(j.n)
+		_txt(Vector2(28, y), j.get("name", j.get("who", "")), 18, Hud.DIM)
+		_txt(Vector2(28, y + 26), Camp.ask(j), 22, Hud.SLIME if done else Hud.BONE, hud.f_h)
+		_end(458, y + 26, "%d/%d" % [mini(have, int(j.n)), int(j.n)], 22, Hud.SLIME if done else Hud.BONE, hud.f_h)
+		_txt(Vector2(28, y + 50), Camp.pay(j), 18, Hud.YEL)
+		y += 92.0
+	_txt(Vector2(28, y), "Si riscuotono al campo base.", 18, Hud.DIM)
 
 ## Fame, sete e temperatura, sotto la borsa in mano.
 func _needs(pl: Player) -> void:

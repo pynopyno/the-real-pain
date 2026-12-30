@@ -21,7 +21,7 @@ const ATTR := {
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Impari più in fretta, sprechi meno costruendo", {"xp": 0.04, "save": 0.02}],
 	"spirito": ["Spirito", "Cure ricevute, riposo, sangue freddo", {"heal": 0.05, "rest": 0.08, "fear": 0.06}],
-	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06}],
+	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, recuperi, soccorso", {"interact": 0.06}],
 }
 ## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
@@ -95,7 +95,7 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85}
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
 
 var d := {}
 var _v := {}

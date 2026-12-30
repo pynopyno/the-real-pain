@@ -3,8 +3,11 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": []}
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
+	"stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
 var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
+var camp: Camp                 ## deposito, mercante, contratti
+var camp_ui: CampUi
 var ui: Control
 var layer := CanvasLayer.new()
 var _err := ""
@@ -27,6 +30,8 @@ func _ready() -> void:
 	for k in Bal.ITEMS:      # anche i profili vecchi ricevono gli oggetti nuovi
 		if not profile.kit.has(k): profile.kit[k] = Bal.ITEMS[k].kit
 	hero = Hero.new(profile.hero)
+	camp = Camp.new(self)
+	camp_ui = CampUi.new(self)
 	_bury()      # chi ha chiuso il gioco da morto
 	Bag.pockets = up("pockets")
 	layer.layer = 10
@@ -35,6 +40,9 @@ func _ready() -> void:
 	_apply_opts()
 	Net.level_started.connect(_on_level)
 	Net.expedition_ended.connect(_on_end)
+	Net.effect.connect(func(k, _d): if k.ends_with("_die"): _deed("kill", k.trim_suffix("_die")))
+	Net.brazier_lit.connect(func(_i): _deed("lit"))
+	Net.cache_result.connect(func(i, _c): if i < Bal.HEAP: _deed("cache"))
 	Net.failed.connect(func(r): _err = r; _joining = false; _to_menu())
 	Net.joined.connect(func(): _joining = false; if not Net.running: _lobby())
 	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())
@@ -49,6 +57,11 @@ func _ready() -> void:
 		add_child(_dev)
 
 # ------------------------------------------------------- l'esploratore
+
+## Cio' che succede nella caverna fa avanzare contratti e storia.
+func _deed(kind: String, what := "", n := 1) -> void:
+	if game == null or game.loading() or game.player == null or not game.player.alive: return
+	for t in camp.event(kind, what, n): game.hud.say(t)
 
 func hero_down(dep: int) -> void:
 	if not hero.exists(): return
@@ -65,14 +78,15 @@ func hero_back(dep: int) -> void:
 	if game and game.player: _bring_home(game.player)
 	hero.d.best = maxi(int(hero.d.best), dep)
 	hero.d.runs = int(hero.d.runs) + 1
+	camp.event("home")
 	save()
 
-## Cio' che indossa, lo zaino e cio' che ha raccolto restano suoi (concept). Il bottino e' gia' diventato crediti.
+## Cio' che indossa, lo zaino e cio' che ha raccolto restano suoi (concept). I tesori vanno nel deposito.
 func _bring_home(p: Player) -> void:
 	hero.d.gear = p.gear.on.duplicate(true)
 	hero.d.quick = p.quicks.duplicate()
 	for b: Bag in [p.bag, p.sack]:
-		if b: b.st = b.st.filter(func(s): return not Bal.info(s.k).has("val"))
+		if b: camp.unload(b)
 	for g in p.mags:
 		if p.mags[g] > 0 and Bal.WEAPONS[g].ammo != "foamcan": p.bag.add(Bal.WEAPONS[g].ammo, p.mags[g])
 	hero.d.bag = p.bag.data()
@@ -523,11 +537,16 @@ func _lobby() -> void:
 	Net.listen_servers(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _page("Lobby")
-	_lab(v, "Campo base", 54, Hud.BONE, true)
+	var top := _row(v)
+	_lab(top, "Campo base", 50, Hud.BONE, true).custom_minimum_size.x = 330
+	camp_ui.nav(top)
+	var cr := _lab(top, "%d crediti" % int(profile.credits), 28, Hud.YEL)
+	cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if not _summary.is_empty():
 		var t := []
 		for s in _summary:
-			t.append("%s %s" % [s[0], ("è tornato con %d crediti da %d m" % [s[2], int(s[3])]) if s[1] == "out" else "è morto a %d m" % int(s[3])])
+			t.append("%s %s" % [s[0], ("è tornato con tesori per %d crediti da %d m" % [s[2], int(s[3])]) if s[1] == "out" else "è morto a %d m" % int(s[3])])
 		_lab(v, ".   ".join(t) + ".", 22, Hud.YEL)
 	var h := _row(v, 90)
 	var a := _col(h, 480)
@@ -603,7 +622,7 @@ func _lobby() -> void:
 	_lab(b, "Punti %d / %d      Peso %.1f kg" % [kit_cost(), points(), 4.0 + pack.weight() + hero.gear().weight()], 24, Hud.YEL)
 	if pk[1].is_empty(): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
 	else: _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(pk[1].reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
-	_btn(b, "Officina: migliorie e schemi   (%d crediti)" % int(profile.credits), _workshop)
+	if not camp.tale().is_empty(): _lab(b, "Compito: %s" % Camp.ask(camp.tale()), 20, Hud.SLIME if camp.ready(camp.tale()) else Color(Hud.BONE, 0.6))
 
 func _new_ready() -> void:
 	_ident()
@@ -613,8 +632,7 @@ func _new_ready() -> void:
 ## Migliorie permanenti e schemi imparati. Ognuno ha i suoi.
 func _workshop() -> void:
 	var v := _page("Officina")
-	_lab(v, "Officina", 54, Hud.BONE, true)
-	_lab(v, "Crediti %d" % int(profile.credits), 28, Hud.YEL)
+	camp_ui._head(v, "Officina", "work")
 	var h := _row(v, 90)
 	var a := _col(h, 760)
 	_lab(a, "Migliorie", 30, Hud.BONE, true)
@@ -632,13 +650,12 @@ func _workshop() -> void:
 		var c: Array = u.lv[n]
 		_btn(r, "%d crediti" % c[0] + ("" if c[1] < 0 else " e 1 trofeo"), func(): buy(k); _workshop(), 300).disabled = not can_buy(k)
 		if c[1] >= 0: _lab(t, "Serve il trofeo: " + Bal.BOSS_NAMES[c[1]], 20, Hud.YEL)
-	_lab(a, "I crediti arrivano dal bottino che riporti in superficie con il teletrasporto.", 20, Color(Hud.BONE, 0.6))
+	_lab(a, "I crediti arrivano dai contratti e dai tesori che vendi al mercante.", 20, Color(Hud.BONE, 0.6))
 	var b := _col(h, 480)
 	_lab(b, "Trofei", 30, Hud.BONE, true)
 	for i in 3: _lab(b, "%s: %d" % [Bal.BOSS_NAMES[i], int(profile.trophies[i])], 22, Hud.BONE if int(profile.trophies[i]) > 0 else Hud.DIM)
 	_lab(b, "Schemi   %d / %d" % [profile.know.size(), Bal.SCHEMAS.size()], 30, Hud.BONE, true)
 	for k in Bal.SCHEMAS: _lab(b, Bal.info(k).name if knows(k) else "Da trovare", 22, Hud.BONE if knows(k) else Hud.DIM)
-	_btn(a, "Torna al campo", _lobby)
 
 func _go(sz: float) -> void:
 	_summary = []
@@ -679,6 +696,7 @@ func _on_level() -> void:
 	_bury()      # chi non e' stato rianimato prima della botola
 	if Net.level == 1 and not hero.exists() and (_dev == null or _dev.a.is_empty()):      # l'host e' partito prima che ne creassi uno
 		_set_hero(Hero.create(Net.my_name, Hero.JOBS.keys()[randi() % Hero.JOBS.size()]))
+	if hero.exists() and (Net.level == 1 or (game and game.player and game.player.alive)): camp.event("level", "", Net.level)
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
@@ -721,6 +739,7 @@ func bank(v: int, d: int) -> void:
 func _on_end(sum: Array) -> void:
 	_summary = sum
 	carry = {}
+	camp.next_day()
 	await get_tree().create_timer(5.0).timeout
 	if Net.active() and not Net.running:
 		_drop_game()
