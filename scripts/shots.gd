@@ -146,7 +146,7 @@ func _physics_process(dt: float) -> void:
 		s.n.position = s.a.lerp(s.b, k)
 		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.SPIT_HIT
 		if hit:
-			p.struck(Bal.SPIDER_SIZES[s.size].bite * Bal.SPIT_DAMAGE, s.a, 1.0, false, "sciolto dallo sputo di un ragno")
+			p.struck(Bal.SPIDER_SIZES[s.size].bite * Bal.SPIT_DAMAGE, s.a, 1.0, false, "sciolto dallo sputo di un ragno", 2)
 		if hit or k >= 1.0:
 			s.done = true; s.t = 0.0
 			s.n.basis = Basis()

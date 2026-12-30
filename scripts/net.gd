@@ -20,11 +20,12 @@ signal granted(it: String, n: int, d: int)
 signal revived(pos: Vector3, bags: Dictionary, by: String)
 signal foes(a: PackedFloat32Array)
 signal foe_struck(kind: String, id: int, dmg: float, from: Vector3)
+signal foe_parried(kind: String, id: int, from: Vector3)
 signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 28
+const VERSION := 29
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -504,6 +505,14 @@ func strike(kind: String, id: int, dmg: float, from: Vector3) -> void:
 func _strike_req(kind: String, id: int, dmg: float, from: Vector3) -> void:
 	if multiplayer.is_server():
 		foe_struck.emit(kind, id, clampf(dmg, 0.0, 200.0), from)
+
+## Parata perfetta: chi ha colpito resta scoperto.
+func parry(kind: String, id: int, from: Vector3) -> void:
+	_parry_req.rpc_id(1, kind, id, from)
+
+@rpc("any_peer", "call_local", "reliable")
+func _parry_req(kind: String, id: int, from: Vector3) -> void:
+	if multiplayer.is_server(): foe_parried.emit(kind, id, from)
 
 @rpc("authority", "reliable")
 func _foe_hit(kind: String, dmg: float, from: Vector3) -> void:

@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.32", "notes": [
+		["+", "Si para: tieni premuto il tasto destro. Con l'arma ferma metà del colpo."],
+		["+", "Scudi di assi e di lamiera: fermano quasi tutto, anche proiettili e sputi."],
+		["+", "Parata perfetta, alzata all'ultimo: zero danni e nemico scoperto."],
+		["-", "Parare costa stamina: senza fiato la guardia cede."],
+	]},
 	{"v": "0.31", "notes": [
 		["+", "Quattro razze: umano, goblino, troll e uomo talpa. Si scelgono creando l'esploratore."],
 		["+", "Goblino furtivo con gli zombie; al troll le ferite si chiudono da sole."],

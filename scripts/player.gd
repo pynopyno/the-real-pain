@@ -206,6 +206,12 @@ func add_item(k: String, n: int, d := -1.0) -> void:
 	if n > 0 and sack: n = sack.add(k, n, d)
 	if n > 0 and bag.sort(): n = bag.add(k, n, d)      # prima di lasciarlo a terra prova a riordinare
 	if k in Bal.QUICK: fill_quick()
+	if n == 1 and Bal.info(k).has("wear"):      # nelle tasche non entra, ma se il posto addosso e' libero si indossa
+		var to := gear.place(k)
+		if to != "" and not gear.on.has(to):
+			equip(to, k, d if d >= 0.0 else float(Bal.info(k).get("uses", -1)))
+			game.hud.say("%s: indossato, nelle tasche non entrava." % Bal.info(k).name)
+			return
 	if n > 0:
 		toss(k, n, d)
 		game.hud.say("Non c'è posto per %d %s: resta a terra. [Tab] per fare spazio." % [n, Bal.info(k).name])
@@ -429,7 +435,15 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	Sfx.play("hurt", -8.0, 0.8)
 
 ## Colpito da una creatura: danno, spinta e, se drop, presa persa. Corda e cordino tengono comunque.
-func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> void:
+## guard: 0 non si para, 1 si para con tutto, 2 solo con lo scudo. Vero se qualcosa e' passato.
+func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard := 0) -> bool:
+	var held_up := false      # la guardia ha retto: passa poco danno, senza spinta
+	if guard > 0:
+		var left := _parried(v, from, guard)
+		if left <= 0.0: return false
+		held_up = left < v
+		v = left
+	if held_up: push = 0.0
 	var away := (chest() - from).normalized()
 	var firm := hero.v("firm") > 0.0      # il troll non si stacca
 	if firm: push *= 0.4
@@ -441,7 +455,7 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> vo
 		mode = M.WALK
 	if mode == M.WALK: velocity += away * push
 	hammer = {}
-	spend(12.0 if drop and not firm else 6.0)
+	if not held_up: spend(12.0 if drop and not firm else 6.0)
 	v *= 1.0 - hero.v("tough")
 	var held := minf(ward, v)
 	ward -= held
@@ -455,6 +469,106 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> vo
 		game.hud.say("Le protezioni di gomma sono a pezzi.")
 		Sfx.play("snap", -4.0, 0.7)
 	damage(v - soak, why)
+	return not held_up
+
+# ----------------------------------------------------------------- parata
+
+var guarding := false
+var guard_fx := 0.0        ## lampo della parata perfetta, da 1 a 0
+var riposte := 0.0         ## secondi in cui il prossimo colpo fa piu' male
+var _guard_t := 0.0        ## da quanto e' alzata
+var _guard_ok := false     ## l'alzata vale per la parata perfetta
+var _guard_on := false     ## il destro e' stato premuto per parare
+var _guard_was := false
+var _guard_rest := 0.0
+var _broken := 0.0
+
+## Lo scudo al braccio, "" se manca o se la sinistra serve ad altro.
+func shield() -> String:
+	var k: String = gear.on.handl.k if gear.on.has("handl") else ""
+	return k if Bal.info(k if k != "" else "glove").has("block") and sack == null and not gun() in ["shotgun", "foam"] else ""
+
+## Con cosa si para: scudo, arma da mischia, o niente.
+func guard_with() -> String:
+	var k := shield()
+	return k if k != "" else ("weapon" if Bal.MELEE.has(item()) and count(item()) > 0 else "")
+
+func _can_guard() -> bool:
+	return mode == M.WALK and not hang() and not sitting and _broken <= 0.0 and hammer.is_empty() and reloading <= 0.0 and hold.what == "" and not wheel_open() and guard_with() != ""
+
+## Il destro para invece di aggrapparsi: piedi a terra e un nemico davanti.
+func _guard_first() -> bool:
+	return is_on_floor() and _can_guard() and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.GUARD_NEAR).is_empty()
+
+func _guard(dt: float) -> void:
+	_broken = maxf(0.0, _broken - dt)
+	_guard_rest = maxf(0.0, _guard_rest - dt)
+	riposte = maxf(0.0, riposte - dt)
+	guard_fx = maxf(0.0, guard_fx - dt * 2.5)
+	var down := key("grab")
+	if down and not _guard_was and mode == M.WALK and _no_grab <= 0.0:
+		_guard_on = true
+		_guard_ok = _guard_rest <= 0.0
+		_guard_t = 0.0
+		_guard_rest = Bal.PARRY_REST
+	_guard_was = down
+	if not down or mode != M.WALK: _guard_on = false
+	var up := _guard_on and _can_guard() and _swing.is_empty() and _blow_t <= 0.1
+	if up and not guarding: Sfx.at("rope", chest(), -16.0, 1.5)
+	if guarding and not up: _guard_ok = false      # rialzata dopo un colpo: non e' piu' perfetta
+	guarding = up
+	if up: _guard_t += dt
+
+## Quanto danno passa la guardia. Uguale a v se non c'era, o se il colpo arriva di lato o alle spalle.
+func _parried(v: float, from: Vector3, guard: int) -> float:
+	var by := guard_with()
+	if not guarding or by == "" or (guard == 2 and by == "weapon"): return v
+	var to := from - chest()
+	var look := -cam.global_basis.z
+	if Vector2(to.x, to.z).length() > 0.3:      # conta il giro, non l'altezza: un ragno arriva da terra
+		to.y = 0.0
+		look.y = 0.0
+	if look.normalized().dot(to.normalized()) < Bal.GUARD_ARC: return v
+	var at := chest() + to.normalized() * 0.5
+	var snd: String = {"weapon": "clank", "buckler": "break_wood", "shield": "clank"}[by]
+	if _guard_ok and _guard_t <= Bal.PARRY:
+		_guard_rest = 0.0      # chi para bene puo' ripetersi subito
+		guard_fx = 1.0
+		riposte = Bal.PARRY_STUN
+		shake = maxf(shake, 0.3)
+		Net.send_effect("parry", [at, to.normalized(), true, "clank"])
+		learn("melee", 6.0)
+		if guard == 1:
+			var f: Dictionary = game.enemies.aimed(cam.global_position, (from - cam.global_position).normalized(), 4.0)
+			if not f.is_empty(): Net.parry(f.kind, f.id, chest())
+		return 0.0
+	var share: float = Bal.GUARD_WEAPON if by == "weapon" else float(Bal.info(by).block)
+	var held := minf(v, v * share + hero.v("block"))
+	var cost: float = held * Bal.GUARD_COST[by] * (1.0 - hero.v("guard"))
+	_vm.jolt()
+	shake = maxf(shake, 0.35)
+	Net.send_effect("parry", [at, to.normalized(), false, snd])
+	if cost > stamina:      # guardia sfondata: ferma solo quanto il fiato permette
+		held *= stamina / cost
+		_broken = Bal.GUARD_BROKEN
+		guarding = false
+		game.hud.say("Senza fiato: la guardia cede.")
+	spend(cost)
+	learn("melee", held * 0.3)
+	if by == "weapon":
+		var k := item()
+		if Bal.info(k).has("uses") and bag.wear(k):
+			game.hud.say(Bal.THINGS[k].name + " in pezzi.")
+			Sfx.play("snap", -2.0)
+	else:
+		gear.on.handl.d -= held
+		if gear.on.handl.d <= 0.0:
+			gear.on.erase("handl")
+			geared()
+			guarding = false
+			game.hud.say("Lo scudo si è spezzato.")
+			Sfx.play("break_wood" if by == "buckler" else "break_metal", -2.0, 0.8)
+	return v - held
 
 ## Tirato da una ragnatela. In parete, su scala o appeso ci si regge: costa fiato, ma non si cade.
 func reel(to: Vector3, dt: float) -> void:
@@ -758,6 +872,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		var sp := Bal.WALK
 		if crouched:
 			sp = Bal.CROUCH
+		elif guarding: sp *= Bal.GUARD_SPEED
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
 			spend(Bal.SPRINT_COST * (1.0 + load_f()) * dt)
@@ -823,7 +938,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 			_jumped = true
 			spend(5.0)
 			_coyote = 0.0
-	if tapped("grab") and _no_grab <= 0.0:
+	if tapped("grab") and _no_grab <= 0.0 and not _guard_first():
 		_try_grab()
 		if mode == M.CLIMB:
 			return
@@ -1351,6 +1466,7 @@ func _actions(dt: float) -> void:
 		Sfx.at("clip", chest(), -6.0, 1.3)
 	if tapped("interact") and mode != M.LADDER:
 		_interact()
+	_guard(dt)
 	_blow_t -= dt
 	if not _swing.is_empty():
 		_swing.t -= dt
@@ -1884,6 +2000,9 @@ func _impact() -> void:
 			Net.send_effect("clank", [o + d * t, gen.normal(o + d * t)])
 		return
 	dmg *= power("melee_dmg")
+	if riposte > 0.0:
+		dmg *= 1.0 + Bal.RIPOSTE + hero.v("riposte")
+		riposte = 0.0
 	learn("melee", minf(dmg, 90.0) * Bal.XP_HIT)
 	stamina = minf(max_stamina(), stamina + hero.v("hit_sta"))
 	hp = minf(max_hp(), hp + hero.v("hit_hp"))
@@ -1967,4 +2086,4 @@ func _throw_slime() -> void:
 	_vm.strike()
 
 func state() -> Array:
-	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null]
+	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding)]

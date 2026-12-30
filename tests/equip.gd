@@ -17,7 +17,7 @@ func _ready():
 	var kk = b.gird(0); ok("senza cintura la roba esce", not kk.is_empty() and holes(b).is_empty(), kk.size())
 	for k in Bal.THINGS:
 		var I = Bal.THINGS[k]
-		if I.has("wear"): if Gear.new({}).place(k) == "" or (I.wear != "belt" and not I.has("fx") and k != "armor") or Gear.tell(k).contains("%d"): ok("capo " + k, false, Gear.tell(k))
+		if I.has("wear"): if Gear.new({}).place(k) == "" or (I.wear != "belt" and not I.has("fx") and k != "armor" and I.wear != "shield") or Gear.tell(k).contains("%d"): ok("capo " + k, false, Gear.tell(k))
 	# in gioco
 	main._set_hero(Hero.create("Prova", "veterano")); main._do_host(); await w(0.2); Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame

@@ -575,7 +575,7 @@ func _fly(dt: float) -> void:
 		r.v.y -= Bal.GRAVITY * dt
 		r.n.rotate_x(dt * 5.0)
 		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, r.n.position).distance_to(p.chest()) < 1.1
-		if hit: p.struck(Bal.BOSS_ROCK, old, 4.0, false, "colpito da un masso del Colosso")
+		if hit: p.struck(Bal.BOSS_ROCK, old, 4.0, false, "colpito da un masso del Colosso", 2)
 		if hit or r.t > 5.0 or (r.t > 0.25 and gen.sdf(r.n.position) > -0.3):
 			enemies._dust(r.n.position, gen.normal(r.n.position, 0.8), 24)
 			Sfx.at("rocks", r.n.position, 3.0, 1.1, 70.0)

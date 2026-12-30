@@ -8,7 +8,7 @@ func _ready():
 	# regole
 	var s = Hero.new(Hero.create("Prova", "sciamano")); ok("sciamano: 125 di mana", Bal.MANA + s.v("mana") == 125, s.v("mana")); ok("rune piu' forti, mana piu' svelto", s.v("spell_dmg") > 0.19 and s.v("mana_regen") > 0.2)
 	var old = Hero.create("Prova", "medico"); old.m.erase("rune"); var o = Hero.new(old); o.gain("rune", 12.0); ok("esploratore vecchio impara le rune", o.level("rune") == 1)
-	ok("righe della scheda", s.sheet().size() == 18 and s.sheet()[16][1] == "125")
+	ok("righe della scheda", s.sheet().any(func(r): return r[0] == "Mana massimo" and r[1] == "125"))
 	for k in Bal.RUNES: ok("runa " + k, Bal.THINGS.has(k) and k in Bal.HAND_ITEMS and Magic.GLYPH.has(k) and Camp.PRICE.has(k) and Bal.THINGS[k].text.begins_with("%d mana" % int(Bal.RUNES[k].mana)))
 	if foto: main._new.job = "sciamano"; main._create(func(): pass); await w(0.5); await pic("crea")
 	main.hero = Hero.new(Hero.create("Prova", "sciamano")); main._do_host(); await w(0.2); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game

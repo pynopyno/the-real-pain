@@ -17,7 +17,7 @@ func _ready():
 	p.craft(ri.call("pack")); ok("zaino con tasche larghe", p.bag.kind == 1 and p.bag.cells.size() == 37); p.bag.grow(3); p.bag.add("metal", 12); p.bag.add("cloth", 8); p.bag.add("rubber", 6)
 	ok("rampino ignoto", not p.can_craft(ri.call("hook"))); p.craft(ri.call("hook")); ok("non si costruisce", p.count("hook") == 0)
 	var ks = range(g.gen.caches.size()).filter(func(i): return g.gen.caches[i].has("schema")); ok("casse con schema", ks.size() >= 1, ks.size()); Net.open_cache(ks[0]); await w(0.2); ok("schema imparato", main.profile.know.size() == 1, main.profile.know)
-	for i in 7: main.learn(i * 7)
+	for i in Bal.SCHEMAS.size() - 1: main.learn(i * 7)
 	ok("li sa tutti", main.profile.know.size() == Bal.SCHEMAS.size() and p.can_craft(ri.call("hook"))); var cr = main.profile.credits; main.learn(3); ok("doppione in crediti", main.profile.credits == cr + Bal.SCHEMA_PAID)
 	# ventaglio
 	p.bag = Bag.new(3); p.bag.add("machete", 1); p.bag.add("piton", 6); p.bag.add("rope", 1); p.bag.add("ladder", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.slime = 100.0

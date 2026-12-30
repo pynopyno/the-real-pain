@@ -18,6 +18,7 @@ var zed := false              ## con ext: zombie, senza torcia ne' armi, occhi r
 var down := false
 var _guns := {}
 var _sack: Node3D
+var _plates := {}
 var _was := Vector3.INF
 var _vel := Vector3.ZERO
 var _hp := 100.0
@@ -122,6 +123,8 @@ func _process(dt: float) -> void:
 		gun = "zed" if s[5] != "calm" else ""
 		# si alzano piano e calano di scatto
 		_man.lunge = move_toward(_man.lunge, 1.0 if s[5] == "lunge" else 0.0, dt * (3.0 if s[5] == "lunge" else 9.0))
+	var sh: int = s[12] if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
+	_man.guard = 0 if down else ([0, 3, 3][sh % 10] if sh < 10 else (2 if sh == 10 else 1))
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
 	if float(s[6]) < _hp - 3.0: _man.hurt()
@@ -130,6 +133,18 @@ func _process(dt: float) -> void:
 	if _guns.has(gun): _guns[gun].transform = grip
 	if s.size() > 11 and s[11] and _sack == null:
 		_sack = ViewModel.part(_body, ViewModel.box(Vector3(0.24, 0.42, 0.36)), ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(-0.42, 0.55, 0.05))
+	var pk: String = ["", "buckler", "shield"][sh % 10]
+	if pk != "" and not _plates.has(pk):
+		_plates[pk] = ViewModel.plate(pk)
+		_body.add_child(_plates[pk])
+	for q: String in _plates:
+		var pl: Node3D = _plates[q]
+		pl.visible = q == pk and not down
+		if not pl.visible: continue
+		if mode != "walk": pl.transform = Transform3D(Basis(Vector3.UP, PI), _man.chest + Vector3(0, -0.1, 0.34 + _man.bulge))      # in parete sta sulla schiena
+		else:
+			var up := float(sh >= 10)
+			pl.transform = Transform3D(Basis(Vector3.UP, lerpf(1.1, 0.0, up)), _man.palm("_L") + Vector3(-0.05, 0.0, -0.05).lerp(Vector3(0, 0, -0.19), up))
 	if _sack: _sack.visible = s.size() > 11 and s[11] and not down
 	_eyes.transform = Transform3D(_man.head_rot, _man.head)
 	_bulb.position = _man.chest + Vector3(0.09, -0.04, -0.17 - _man.bulge)

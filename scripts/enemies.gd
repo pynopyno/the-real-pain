@@ -74,6 +74,7 @@ func _ready() -> void:
 	Net.foes.connect(_on_foes)
 	Net.foe_hit.connect(_on_hit)
 	Net.foe_struck.connect(_on_struck)
+	Net.foe_parried.connect(_on_parried)
 	Net.effect.connect(_on_effect)
 
 # ------------------------------------------------------------ dove abitano
@@ -724,6 +725,17 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 		zones[id].hp -= dmg
 		if zones[id].hp <= 0.0: Net.send_effect("worm_die", [id])
 
+## Parata perfetta: il mostro resta scoperto. I boss sono troppo grossi.
+func _on_parried(kind: String, id: int, from: Vector3) -> void:
+	if kind == "spider" and sims.has(id):
+		var s: Dictionary = sims[id]
+		s.cool = maxf(s.cool, Bal.PARRY_STUN)
+		if not s.has("leap"): crawl(s, (s.pos - from).normalized(), 1.0 / (1.0 + s.size))
+	elif kind == "zombie" and zombies.men.has(id):
+		zombies.men[id].stun = maxf(zombies.men[id].stun, Bal.PARRY_STUN)
+		zombies.men[id].wind = 0.0
+	elif kind == "critter" and critters.all.has(id): critters.all[id].cool = maxf(critters.all[id].cool, Bal.PARRY_STUN * 2.0)
+
 func _die(id: int, p: Vector3) -> void:
 	if not _vis.has(id): return
 	var n: MeshInstance3D = _vis[id].n
@@ -878,16 +890,15 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 	if p == null or not p.alive or p.frozen: return
 	if kind == "spider":
 		Sfx.at("splat", p.chest(), 0.0, 0.7)
-		p.struck(dmg, from, 1.8, false, "divorato dai ragni")
+		p.struck(dmg, from, 1.8, false, "divorato dai ragni", 1)
 	elif kind == "zombie":
 		Sfx.at("splat", p.chest(), 0.0, 0.85)
-		p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie")
+		p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie", 1)
 	elif kind == "venom":
-		p.struck(Bal.PET_STING, from, 0.5, false, "avvelenato")
-		p.poison(dmg)
-	elif kind == "boss": p.struck(dmg, from, 6.0, false, "ucciso da un boss")
+		if p.struck(Bal.PET_STING, from, 0.5, false, "avvelenato", 1): p.poison(dmg)      # parato: il veleno non entra
+	elif kind == "boss": p.struck(dmg, from, 6.0, false, "ucciso da un boss", 2)
 	else:
-		p.struck(dmg, from, 0.4, false, "ucciso da un altro esploratore")
+		p.struck(dmg, from, 0.4, false, "ucciso da un altro esploratore", 2)
 
 ## Sangue scuro per chi e' stato uomo, umori giallastri per ragni e vermi.
 static func blood_of(kind: String, id: int) -> Color:
@@ -954,6 +965,9 @@ func _on_effect(kind: String, d: Array) -> void:
 			_dust(d[2], (d[3] as Vector3).cross(Vector3.UP) * (0.8 if randf() < 0.5 else -0.8) + Vector3.UP * 0.5, 14, blood_of(d[0], d[1]), true)      # schizza di lato, col fendente
 			Sfx.at("hit_shell" if d[0] in ["spider", "worm"] or d[0] == "boss" and d[1] != Bosses.BASE + Bosses.GIANT else "hit_flesh", d[2], 5.0, randf_range(0.9, 1.1) * (0.7 if d[0] == "boss" else 1.0))
 		"felt": felt(d)
+		"parry":      # [posto, verso, perfetta, suono]
+			_dust(d[0], d[1], 14 if d[2] else 5)
+			Sfx.at(d[3], d[0], 3.0 if d[2] else -2.0, (1.35 if d[2] else 0.85) * randf_range(0.95, 1.05))
 		"clank":
 			_dust(d[0], d[1], 5)
 			Sfx.at("clank", d[0], -3.0, randf_range(0.9, 1.15))

@@ -267,6 +267,10 @@ func _hands(S: Vector2, p: Player) -> void:
 	_c.draw_rect(Rect2(x + b + 4, y, b, b), INK)
 	if p.sack: _icon("sack", Vector2(x + b * 0.5, y + b * 0.5), MOSS.lightened(0.35))
 	elif two: _icon(it, Vector2(x + b * 0.5, y + b * 0.5), DIM)
+	elif p.shield() != "":
+		var h: Dictionary = p.gear.on.handl
+		_icon(h.k, Vector2(x + b * 0.5, y + b * 0.46), BONE)
+		_c.draw_rect(Rect2(x + 6, y + b - 9, (b - 12) * clampf(h.d / float(Bal.info(h.k).uses), 0.0, 1.0), 3), YEL)
 	else: _palm(Vector2(x + b * 0.5, y + b * 0.52), 1.0)
 	var xr := x + b + 4
 	if n > 0 or it != "piton": _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
@@ -447,6 +451,12 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			for i in 3: L.call(Vector2(-9, -8 - i * 5), Vector2(11, -9 - i * 5), 2)
 		"blade":
 			L.call(Vector2(0, 20), Vector2(0, 8), 7); L.call(Vector2(0, 8), Vector2(3, -20), 5); L.call(Vector2(-8, 8), Vector2(8, 8), 3)
+		"buckler":
+			for i in 3: B.call(Vector2(-17 + i * 12, -17 + absi(i - 1) * 3), Vector2(10, 34 - absi(i - 1) * 6))
+			L.call(Vector2(-18, 0), Vector2(18, 0), 3)
+		"shield":
+			for q: Array in [[-15, -19, 15, -19], [15, -19, 15, 6], [15, 6, 0, 21], [0, 21, -15, 6], [-15, 6, -15, -19]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 5)
+			L.call(Vector2(-13, -7), Vector2(13, -7), 4)
 		"armor":
 			B.call(Vector2(-13, -12), Vector2(26, 28)); B.call(Vector2(-20, -14), Vector2(9, 10)); B.call(Vector2(11, -14), Vector2(9, 10))
 		"lamp":
@@ -564,6 +574,9 @@ func _center(S: Vector2, p: Player) -> void:
 				_c.draw_line(c + d * rr, c + d * (rr + 7), Color(BONE, 0.75), 2)
 			if p.reloading > 0.0: _t(c + Vector2(0, 104), "Ricarichi…", 20, DIM, f_b, C)
 		_c.draw_circle(c, 2.2, Color(BONE, 0.8))
+		if p.guarding:      # due archi ai lati del mirino
+			for a: float in [0.0, PI]: _c.draw_arc(c, 22.0, a - 0.6, a + 0.6, 12, Color(BONE if p.shield() != "" else DIM, 0.7), 2.5)
+		if p.guard_fx > 0.0: _c.draw_arc(c, 22.0 + (1.0 - p.guard_fx) * 40.0, 0, TAU, 40, Color(YEL, p.guard_fx), 4.0)
 		if p.hit_t > 0.0:
 			for i in 4:
 				var d := Vector2.RIGHT.rotated(PI / 4 + i * PI / 2)

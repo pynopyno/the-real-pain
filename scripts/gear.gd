@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Posto -> [tipo di oggetto che accetta (Bal.info(k).wear), nome]
 const SLOTS := {
-	"head": ["head", "Testa"], "body": ["body", "Corpo"], "handl": ["hand", "Guanto sx"], "handr": ["hand", "Guanto dx"],
+	"head": ["head", "Testa"], "body": ["body", "Corpo"], "handl": ["hand", "Mano sx: guanto o scudo"], "handr": ["hand", "Guanto dx"],
 	"belt1": ["belt", "Cintura"], "belt2": ["belt", "Marsupio"], "legs": ["legs", "Pantaloni"], "feet": ["feet", "Scarpe"],
 	"acc1": ["acc", "Accessorio"], "acc2": ["acc", "Accessorio"], "acc3": ["acc", "Accessorio"], "acc4": ["acc", "Accessorio"], "acc5": ["acc", "Accessorio"], "acc6": ["acc", "Accessorio"],
 }
@@ -28,7 +28,8 @@ func _init(d := START) -> void:
 		if SLOTS.has(s) and Bal.THINGS.has(d[s].k): on[s] = {"k": d[s].k, "d": float(d[s].d)}
 
 static func takes(slot: String, k: String) -> bool:
-	return Bal.info(k).get("wear", "") == SLOTS[slot][0]
+	var w: String = Bal.info(k).get("wear", "")
+	return w == SLOTS[slot][0] or w == "shield" and slot == "handl"
 
 func worn(k: String) -> bool:
 	return on.values().any(func(x): return x.k == k)

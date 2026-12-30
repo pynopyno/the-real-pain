@@ -312,6 +312,34 @@ func _extras(wood: Material, steel: Material) -> void:
 	part(_sack, box(Vector3(0.2, 0.26, 0.34)), mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(0, -0.17, -0.02))
 	part(_sack, box(Vector3(0.21, 0.05, 0.12)), rag, Vector3(0, -0.10, -0.02))
 	left.add_child(_sack)
+	for k: String in ["buckler", "shield"]:
+		_shields[k] = plate(k)
+		_shields[k].position = Vector3(0.02, 0.04, -0.12)
+		left.add_child(_shields[k])
+
+var _shields := {}
+var _gd := 0.0             ## guardia alzata, da 0 a 1
+var _jolt := 0.0
+## Un colpo fermato dalla guardia.
+func jolt() -> void:
+	_jolt = 1.0
+
+## Scudo a facce nette, la fronte verso -z. Lo usano le mani e i corpi degli altri.
+static func plate(k: String) -> Node3D:
+	var n := Node3D.new()
+	var iron := mat(Color(0.30, 0.31, 0.30), 0.5, Color.BLACK, 0.5)
+	if k == "buckler":
+		for i in 4: part(n, box(Vector3(0.115, 0.46 - absf(i - 1.5) * 0.07, 0.028)), mat([Hud.OCHRE.darkened(0.45), Hud.OCHRE.darkened(0.3)][i % 2], 0.9), Vector3((i - 1.5) * 0.12, 0, 0), Vector3(0, 0, (i % 3 - 1) * 0.03))
+		for y: float in [-0.12, 0.12]: part(n, box(Vector3(0.46, 0.045, 0.02)), iron, Vector3(0, y, -0.022))
+	else:
+		var tin := mat(Hud.MOSS.darkened(0.35), 0.55, Color.BLACK, 0.4)
+		part(n, box(Vector3(0.30, 0.68, 0.022)), tin, Vector3.ZERO)
+		for s: float in [-1.0, 1.0]: part(n, box(Vector3(0.14, 0.64, 0.022)), tin, Vector3(s * 0.205, 0, 0.03), Vector3(0, -s * 0.45, 0))
+		part(n, box(Vector3(0.34, 0.05, 0.03)), iron, Vector3(0, 0.22, -0.012))
+		part(n, box(Vector3(0.34, 0.05, 0.03)), iron, Vector3(0, -0.22, -0.012))
+	part(n, box(Vector3(0.05, 0.03, 0.10)), mat(Color(0.20, 0.13, 0.08), 0.95), Vector3(-0.02, -0.06, 0.05))      # la cinghia in cui passa la mano
+	part(n, box(Vector3(0.05, 0.03, 0.10)), mat(Color(0.20, 0.13, 0.08), 0.95), Vector3(-0.02, 0.10, 0.05))
+	return n
 
 ## Cibi, borraccia e fascina: ciotole, spiedi e pezzi crudi nel palmo.
 func _foods(wood: Material, steel: Material) -> void:
@@ -477,7 +505,16 @@ func _process(dt: float) -> void:
 	if g == "shotgun": _items.shotgun.get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
 	var lp := Vector3(-0.36, ly + cos(t * 8.0) * mv, -0.55)
 	if pump: lp = right.transform * (_items.shotgun.transform * (_items.shotgun.get_node("pump").position as Vector3))      # segue il carrello
-	left.position = left.position.lerp(lp, 1.0 - exp(-dt * (35.0 if pump and left.position.distance_to(lp) < 0.2 else 10.0)))
+	var sh := player.shield() if not climbing else ""
+	for k in _shields: _shields[k].visible = k == sh
+	_gd = move_toward(_gd, float(player.guarding), dt * 9.0)
+	_jolt = maxf(0.0, _jolt - dt * 5.0)
+	var e := smoothstep(0.0, 1.0, _gd)
+	if sh != "": lp = Vector3(-0.46, -0.50 + cos(t * 8.0) * mv, -0.62).lerp(Vector3(-0.17, -0.24 if sh == "buckler" else -0.37, -0.58 + _jolt * 0.14), e)
+	left.rotation = Vector3(0, 0.55 * (1.0 - e), 0.12 * (1.0 - e)) if sh != "" else Vector3.ZERO
+	if sh == "" and _gd > 0.0:      # con la sola arma: la lama di traverso davanti al viso
+		right.transform = right.transform.interpolate_with(Transform3D(Basis(Vector3.BACK, 1.15) * Basis(Vector3.RIGHT, 0.25), Vector3(0.24, -0.20, -0.52 + _jolt * 0.12)), e)
+	left.position = left.position.lerp(lp, 1.0 - exp(-dt * (22.0 if sh != "" else 35.0 if pump and left.position.distance_to(lp) < 0.2 else 10.0)))
 	_climb_hands(player.mode == Player.M.CLIMB)
 
 func _climb_hands(on: bool) -> void:

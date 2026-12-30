@@ -15,7 +15,7 @@ const BOOST_MAX := 2.0         ## ...fino a +200%
 
 ## Attributi: [nome, cosa fa, {effetto: quanto per punto oltre BASE}]
 const ATTR := {
-	"forza": ["Forza", "Danno in mischia, peso trasportabile", {"melee_dmg": 0.05, "carry": 0.06}],
+	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.05, "carry": 0.06, "block": 0.5}],
 	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
@@ -63,6 +63,8 @@ const PERKS := {
 	"filo": ["melee", 0, "Filo tenuto bene", "+12% danno in mischia", {"melee_dmg": 0.12}],
 	"polso": ["melee", 0, "Polso sciolto", "+10% velocità d'attacco", {"atk_speed": 0.10}],
 	"pelle": ["melee", 0, "Pelle dura", "-10% danni subiti dai mostri", {"tough": 0.10}],
+	"braccio": ["melee", 0, "Braccio fermo", "Parare costa il 35% di stamina in meno", {"guard": 0.35}],
+	"risposta": ["melee", 1, "Risposta", "Dopo una parata perfetta il colpo fa un altro +50%", {"riposte": 0.50}],
 	"vitale": ["melee", 1, "Punti vitali", "+10% probabilità di critico in mischia e a distanza", {"crit": 0.10}],
 	"slancio": ["melee", 1, "Slancio", "Ogni colpo a segno ridà 4 di stamina", {"hit_sta": 4.0}],
 	"sete": ["melee", 2, "Sete di sangue", "Ogni colpo a segno in mischia ridà 2 di vita", {"hit_hp": 2.0}],
@@ -280,6 +282,6 @@ func sheet() -> Array:
 		["Danno in mischia", pc.call("melee_dmg")], ["Danno a distanza", pc.call("gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],
 		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
-		["Costo della scalata", pc.call("climb_cost", "-")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Fortuna", pc.call("luck")],
+		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Fortuna", pc.call("luck")],
 		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")],
 	]

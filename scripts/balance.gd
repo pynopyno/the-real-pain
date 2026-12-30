@@ -284,7 +284,7 @@ const UPGRADES := {
 }
 const STOCKS := [{}, {"cloth": 3, "wood": 1}, {"cloth": 4, "wood": 2, "metal": 2, "rubber": 1}]
 ## Ricette da imparare trovando gli schemi. Le altre si sanno gia'.
-const SCHEMAS := ["pick", "hook", "armor", "serum", "club", "blade", "battery", "foamcan"]
+const SCHEMAS := ["pick", "hook", "armor", "shield", "serum", "club", "blade", "battery", "foamcan"]
 const SCHEMA_PER := Vector2i(1, 2)  ## schemi per livello: corto, da mezzo in su
 const SCHEMA_PAID := 60            ## crediti se li sai gia' tutti
 
@@ -380,6 +380,8 @@ const THINGS := {
 	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
 	# da indossare: wear = posto (Gear.SLOTS), fx = effetti con i nomi di Hero, quick = slot rapidi in piu'
 	"coat": {"name": "Giacca imbottita", "kg": 2.2, "size": Vector2i(2, 2), "wear": "body", "fx": {"tough": 0.08, "hp": 10.0, "cold": 0.35}},
+	"buckler": {"name": "Scudo di assi", "kg": 3.0, "size": Vector2i(2, 2), "wear": "shield", "uses": 140, "block": 0.80, "text": "Mano sinistra. Tieni il destro per parare, anche proiettili e sputi."},
+	"shield": {"name": "Scudo di lamiera", "kg": 5.5, "size": Vector2i(2, 3), "wear": "shield", "uses": 340, "block": 0.92, "text": "Mano sinistra. Para quasi tutto e dura a lungo, ma pesa."},
 	"helmet": {"name": "Casco da minatore", "kg": 1.2, "size": Vector2i(2, 2), "wear": "head", "fx": {"tough": 0.06, "fall": 0.10}},
 	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10, "cold": 0.15}},
 	"bandana": {"name": "Bandana bagnata", "kg": 0.1, "wear": "head", "fx": {"heat": 0.40}},
@@ -421,6 +423,8 @@ const RECIPES := [
 	{"out": "staff", "need": {"wood": 3, "exotic": 1}},
 	{"out": "pick", "need": {"wood": 4, "metal": 8, "rubber": 2}},
 	{"out": "hook", "need": {"metal": 3, "cloth": 3}},
+	{"out": "buckler", "need": {"wood": 4, "metal": 1}},
+	{"out": "shield", "need": {"metal": 7, "rubber": 2}},
 	{"out": "armor", "need": {"rubber": 4, "cloth": 2}},
 	{"out": "serum", "need": {"exotic": 2, "cloth": 1}},
 	{"out": "pack", "name": "Zaino più grande", "need": {"cloth": 6, "rubber": 2}},
@@ -485,7 +489,7 @@ const ROOTS := 0.12
 ## Vestiti e accessori: quota di cadaveri e di casse che ne hanno (in superficie, sul fondo), e quante volte e' un accessorio.
 const WEAR_FIND := {"corpse": Vector2(0.45, 0.65), "crate": Vector2(0.12, 0.22)}
 const WEAR_ACC := 0.3
-const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "bandana", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch"]
+const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "bandana", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch", "buckler", "buckler", "shield"]
 const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "charm"]
 ## Smontare: cosa si ricava.
 const SCRAP := {
@@ -493,9 +497,20 @@ const SCRAP := {
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
-	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
+	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
 const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+# --- Parata (0.32) ---
+const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti, circa 70 gradi per lato
+const GUARD_WEAPON := 0.5          ## quota parata con la sola arma; proiettili e sputi vogliono lo scudo
+const GUARD_COST := {"weapon": 1.1, "buckler": 0.7, "shield": 0.5}     ## stamina per ogni danno fermato
+const GUARD_SPEED := 0.6           ## passo in guardia
+const GUARD_NEAR := 5.0            ## con un nemico davanti entro questi metri il destro para, non si aggrappa
+const PARRY := 0.22                ## secondi dall'alzata in cui la parata e' perfetta
+const PARRY_REST := 0.7            ## fra un'alzata e l'altra, o non vale: niente raffiche di clic
+const PARRY_STUN := 1.6            ## chi ha colpito resta scoperto
+const RIPOSTE := 0.5               ## danno in piu' del primo colpo dopo una parata perfetta
+const GUARD_BROKEN := 1.2          ## senza fiato la guardia cede per un po'
 # --- Magia ---
 const MANA := 40.0                 ## mana di chiunque; l'Intelletto ne aggiunge 15 a punto (concept)
 const MANA_REGEN := 2.6            ## al secondo, solo dopo MANA_WAIT secondi senza lanciare

@@ -73,6 +73,7 @@ func _cut_at(t: float) -> Array:
 	for i in range(1, 7): o.append(lerp(a[i], b[i], k))
 	o.append(smoothstep(0.0, K[0][0], t) * (1.0 - smoothstep(K[3][0], ViewModel.CUT_END, t)))
 	return o
+var guard := 0                     ## 1 scudo alzato, 2 arma di traverso, 3 scudo al fianco
 var lunge := 0.0                   ## zombie: braccia da tese (0) ad alzate (1), pronte a calare
 static var _scenes := {}
 static var _cloth: StandardMaterial3D
@@ -205,6 +206,10 @@ static func _spike(p: Node3D, a: Vector3, b: Vector3, r: float, m: Material, fla
 
 func _at(n: String) -> Vector3:
 	return sk.get_bone_global_pose(_b[n]).origin
+
+## Polso, nello spazio del corpo.
+func palm(s: String) -> Vector3:
+	return _to.affine_inverse() * _at("Wrist" + s)
 
 func _read() -> void:
 	var inv := _to.affine_inverse()
@@ -362,6 +367,12 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		elif gun == "machete":      # la sinistra sta in guardia
 			if mode == "walk": t["a_L"] = chest + Vector3(-0.24, -0.10, -0.30)
 		elif mode == "walk": t["a_L"] = grip.origin - L * 0.06 + Vector3(-0.04, -0.04, 0)
+	if guard > 0 and mode == "walk":
+		if guard == 1: t["a_L"] = chest + Vector3(-0.08, 0.02, -0.42 - bulge)
+		elif guard == 3 and gun != "shotgun": t["a_L"] = chest + Vector3(-0.32, -0.26, -0.20)
+		elif guard == 2 and gun == "machete" and C.is_empty():
+			grip = Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, 1.15), chest + Vector3(0.20, 0.10, -0.42 - bulge))
+			t["a_R"] = grip.origin
 	if cane and gun == "" and mode == "walk":
 		# il bastone si alza, va avanti e si ripianta a ogni passo
 		_step += sp * dt * 3.2

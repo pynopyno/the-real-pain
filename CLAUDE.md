@@ -88,6 +88,15 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Prove senza toccare il profilo vero
 - Ogni copia del progetto usata per le prove deve avere un altro `config/name` in `project.godot` (es. "TRP Rete"): con "The Real Pain" le prove scrivono nel `profilo.json` di chi gioca su questo PC.
 
+## Scudo e parata (0.32, dal concept)
+- Tutto in `player.gd`, sezione "parata": `_guard` (alza e abbassa), `_parried` (quanto passa), `shield()`, `guard_with()`. Numeri in `Bal`, sezione Parata.
+- **Il destro e' presa e guardia insieme.** `_guard_first`: a terra con un nemico davanti entro 5 m si para; in ogni altro caso la presa viene prima, e in caduta riesce sempre.
+- `struck(..., guard)`: 0 non si para (schianti, vermi), 1 con tutto, 2 solo con lo scudo (proiettili, sputi, boss). Rende falso se il colpo e' stato fermato: chi avvelena lo controlla.
+- La parata la giudica chi e' colpito, sul proprio schermo; quella perfetta avvisa l'host (`Net.parry`), che lascia scoperto il mostro. Boss e razziatori no.
+- Scudi: `wear: "shield"`, solo nel posto `handl`, `block` = quota fermata, `uses` = danni che regge. Lo stato di rete ha in fondo un numero: 1 assi, 2 lamiera, +10 guardia alzata.
+- `add_item`: cio' che si indossa e non entra nelle tasche va addosso, se il posto e' libero.
+- I bot non parano. Prove: `tests/parata.gd` (`--foto=1` con finestra: pa_*, `--parte=figure` per i corpi), `tests/rete_parata.gd` (due processi).
+
 ## Razze (0.31, dal concept)
 - `Hero.RACES`: dono, pregi, pesi, effetti (`fx`, si sommano come gli attributi; anche negativi), occhi, statura, pelle. La razza sta in `profile.hero.race`; chi non ce l'ha e' umano. L'ordine delle razze non si cambia: il numero viaggia in rete.
 - **La capsula che urta la roccia e' uguale per tutti**: una razza non deve mai restare bloccata dove un'altra passa. Cambiano solo occhi e aspetto.
@@ -147,7 +156,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -301,7 +310,7 @@ Da chiedere: le voragini sono troppe o troppo dure? 30 caselle bastano? I materi
 - Potenziamenti che restano tra una missione e l'altra, poi le classi.
 
 ### 4. Più avanti
-Punti luce, scudo e parata.
+Punti luce.
 
 ## Domande ancora senza risposta
 1. Chi è morto deve poter tornare al livello successivo?

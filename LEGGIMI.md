@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.31
+# The Real Pain, prototipo 0.32
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -21,6 +21,7 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 |---|---|
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
 | Tasto destro | afferra o lascia la parete. Anche cadendo: strisci fino a fermarti e perdi fino a meta' della stamina |
+| Tasto destro tenuto | alza la guardia: para con lo scudo o con l'arma da mischia |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
@@ -55,6 +56,14 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Goblino:** gli zombie lo notano da meta' distanza. Svelto, fortunato, digerisce la carne cruda. -20 vita, porta meno, si spaventa facilmente.
 - **Troll:** le ferite si chiudono da sole e i colpi non lo staccano dalla parete. +40 vita, piu' forte. Scalare gli costa il 25% in piu', ha piu' fame e sete, patisce il caldo.
 - **Uomo talpa:** da fermo sente i mostri entro 22 m, anche oltre la roccia (cerchi che pulsano). Vede meglio al buio, rompe tutto con un colpo. Miope: spara peggio.
+
+## Parata e scudi
+- **Tieni premuto il tasto destro** per alzare la guardia. E' lo stesso tasto della presa: con i piedi a terra e un nemico davanti para, altrimenti davanti alla roccia ti aggrappi.
+- Con un'**arma da mischia** fermi meta' del colpo, non proiettili e sputi. Con lo **scudo** fermi quasi tutto, anche quelli, e il veleno resta fuori. Vale solo per cio' che arriva da davanti.
+- **Parata perfetta:** alza la guardia un attimo prima del colpo. Nessun danno, il nemico resta scoperto (i boss no) e il tuo prossimo colpo fa il 50% in piu'.
+- Ogni colpo fermato costa stamina: senza fiato la guardia cede. In guardia vai piano.
+- **Scudo di assi:** 4 legno e 1 metallo. **Scudo di lamiera:** 7 metallo e 2 gomma, serve lo schema; pesa, ma dura molto di piu'. Si costruiscono nella scheda Vestiti e vanno nella mano sinistra al posto del guanto, si consumano e si trovano anche in giro. Col fucile a pompa, con l'arma a schiuma o con la borsa in mano non si usano.
+- Lo schianto del Colosso e i vermi non si parano: ci si sposta.
 
 ## Equipaggiamento e slot rapidi (Tab)
 - **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
