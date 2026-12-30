@@ -39,7 +39,26 @@ var _tool: Node3D                  ## attrezzo in mano: sparisce quando le mani 
 var _crouch := 0.0
 var _hit := 0.0
 var _now := ""
-var swing := 0.0                   ## fendente del macete, da 1 a 0
+var swing := -1.0                  ## secondi dall'inizio del fendente, -1 = fermo
+var cut := 0                       ## quale: da destra, di rovescio, dall'alto
+## Come ViewModel.CUTS ma visto da fuori: mano rispetto al petto, giro, alzo, rollio, polso, e quanto gira il busto.
+const CUTS := [
+	[[0.10, Vector3(0.44, 0.34, 0.02), -0.9, 0.5, -0.9, -0.3, -0.55], [0.16, Vector3(0.12, 0.10, -0.56), 0.1, 0.0, -1.3, 0.8, 0.1], [0.24, Vector3(-0.36, -0.18, -0.34), 1.1, -0.2, -1.5, 1.2, 0.65], [0.32, Vector3(-0.38, -0.24, -0.28), 1.2, -0.2, -1.5, 1.3, 0.7]],
+	[[0.10, Vector3(-0.32, 0.26, -0.26), 1.2, 0.4, 0.9, -0.2, 0.65], [0.16, Vector3(0.08, 0.08, -0.56), 0.2, 0.0, 1.3, 0.8, 0.1], [0.24, Vector3(0.52, -0.10, -0.24), -0.9, -0.2, 1.5, 1.2, -0.5], [0.32, Vector3(0.54, -0.16, -0.18), -1.0, -0.2, 1.5, 1.3, -0.55]],
+	[[0.10, Vector3(0.22, 0.58, -0.06), 0.0, 0.7, -0.1, -0.7, -0.25], [0.16, Vector3(0.10, 0.16, -0.58), 0.1, 0.0, 0.0, 0.7, 0.1], [0.24, Vector3(-0.02, -0.30, -0.42), 0.2, -0.4, 0.0, 1.0, 0.3], [0.32, Vector3(-0.04, -0.36, -0.36), 0.2, -0.4, 0.0, 1.1, 0.3]],
+]
+## La posa del fendente, da miscelare con quella a riposo: [mano, giro, alzo, rollio, polso, busto, peso].
+func _cut_at(t: float) -> Array:
+	var K: Array = CUTS[cut]
+	var a: Array = K[0]
+	var b: Array = K[0]
+	var k := 0.0
+	for i in 3:
+		if t > K[i][0]: a = K[i]; b = K[i + 1]; k = clampf((t - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+	var o := []
+	for i in range(1, 7): o.append(lerp(a[i], b[i], k))
+	o.append(smoothstep(0.0, K[0][0], t) * (1.0 - smoothstep(K[3][0], ViewModel.CUT_END, t)))
+	return o
 var lunge := 0.0                   ## zombie: braccia da tese (0) ad alzate (1), pronte a calare
 static var _scenes := {}
 static var _cloth: StandardMaterial3D
@@ -235,14 +254,18 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		_turn(_b["Torso"], Quaternion(side.normalized(), -lean * 0.4))
 		# le braccia pendono comunque dritte
 		for s: String in ["_L", "_R"]: _turn(_b["UpperArm" + s], Quaternion(side.normalized(), bent))
+	var C: Array = _cut_at(swing) if swing >= 0.0 and gun == "machete" else []
+	if not C.is_empty():      # il busto carica e accompagna
+		var up := (_to.basis * Vector3.UP).normalized()
+		_turn(_b["Abdomen"], Quaternion(up, C[5] * C[6] * 0.5))
+		_turn(_b["Torso"], Quaternion(up, C[5] * C[6] * 0.5))
 	_read()
 	var L := Vector3(0, sin(pitch), -cos(pitch))
 	var grip := Transform3D(Basis(Vector3.RIGHT, pitch), chest + L * (0.44 + bulge * 0.3) + Vector3(0.03, 0.10, 0))
-	if swing > 0.0 and gun == "machete":
-		var e := sin(PI * swing)
-		var cut := smoothstep(0.75, 0.35, swing)
-		grip.origin += Vector3(lerpf(0.30, -0.42, cut), lerpf(0.28, -0.12, cut), -0.10) * e
-		grip.basis = Basis(Vector3.UP, lerpf(-0.9, 1.1, cut) * e) * Basis(Vector3.RIGHT, -1.0 * e) * grip.basis
+	if gun == "machete": grip.origin += Vector3(0.12, -0.06, 0.04)      # a una mano, dal lato destro
+	if not C.is_empty():
+		var tb := Basis(Vector3.RIGHT, pitch) * Basis(Vector3.UP, C[1]) * Basis(Vector3.RIGHT, C[2]) * Basis(Vector3.BACK, C[3]) * Basis(Vector3.RIGHT, -C[4])
+		grip = Transform3D(Basis(grip.basis.get_rotation_quaternion().slerp(tb.get_rotation_quaternion(), C[6])), grip.origin.lerp(chest + Basis(Vector3.RIGHT, pitch) * (C[0] as Vector3), C[6]))
 	var t := {"a_L": Vector3.INF, "a_R": Vector3.INF, "l_L": Vector3.INF, "l_R": Vector3.INF}
 	match mode:
 		"climb":
@@ -270,6 +293,8 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		if gun == "shotgun": grip.origin = chest + L * (0.26 + bulge * 0.6) + Vector3(0.13 + bulge * 0.4, 0.05, 0)
 		t["a_R"] = grip.origin - L * 0.07 + Vector3(0.0, -0.02, 0)
 		if gun == "shotgun": t["a_L"] = grip.origin + L * 0.30 + Vector3(-0.02, -0.02, 0)
+		elif gun == "machete":      # la sinistra sta in guardia
+			if mode == "walk": t["a_L"] = chest + Vector3(-0.24, -0.10, -0.30)
 		elif mode == "walk": t["a_L"] = grip.origin - L * 0.06 + Vector3(-0.04, -0.04, 0)
 	if cane and gun == "" and mode == "walk":
 		# il bastone si alza, va avanti e si ripianta a ogni passo

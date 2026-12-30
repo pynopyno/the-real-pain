@@ -219,7 +219,7 @@ const ROCKS := 2.0                 ## tentativi per metro di raggio della hall
 # --- Colpo di martello ---
 const HAMMER_DAMAGE := 20.0
 const HAMMER_REACH := 2.5
-const BLOW_LAND := 0.11            ## secondi tra il clic e l'arrivo della lama
+const BLOW_LAND := 0.13            ## secondi tra il clic e l'arrivo della lama
 const BLOW_STOP := 0.075           ## quanto resta piantata nel bersaglio: e' cio' che fa sentire il colpo
 const RAIDER_STAGGER := 0.55       ## chi prende un colpo non spara per questo tempo
 const HAMMER_COOL := 0.55
@@ -388,6 +388,11 @@ const SCRAP := {
 	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
 const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+const CRIT := 0.05                 ## probabilita' di critico di un esploratore, prima di attributi e perk
+const CRIT_MULT := 1.75
+const XP_HIT := 0.1                ## esperienza per punto di danno
+const FED_TIME := 120.0            ## una razione: secondi a stomaco pieno
+const FED_STAMINA := 10.0
 const ARMOR := 60.0                ## punti di protezione di un set nuovo
 const ARMOR_SOAK := 0.75           ## quota dei colpi che va sulle protezioni
 const SACK_CLIMB := 1.35           ## arrampicarsi con una borsa in mano costa di piu'
@@ -399,6 +404,7 @@ const RARE := 0.12                 ## quota di mucchi con qualcosa di interessan
 const DIG := 1 << 40               ## indici della spazzatura scavata in Net.opened, vedi CaveWorld.digs
 ## Tutto si rompe (vedi Junk: al massimo due colpi), ma solo questa quota contiene qualcosa. I mucchi da frugare sempre. La sceglie l'host nella sandbox.
 const LOOTS := [0.12, 0.25, 0.5, 1.0]
+const PEBBLES := 22.0              ## gruppi di sassi sciolti per blocco di pavimento
 const STONES := 0.55               ## probabilita' di una pietra da lancio per blocco di pavimento
 const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
 const STATUES := Vector3(0.45, 0.2, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso

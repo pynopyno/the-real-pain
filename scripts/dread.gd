@@ -26,6 +26,7 @@ func _process(dt: float) -> void:
 	var rate := -3.0 if lit >= 1.0 else (-1.0 if lit > 0.5 else 0.45 + deep * 0.4)   # il buio e' la norma: sale piano
 	if mate: rate -= 1.0
 	if _fig and _seen > 0.0: rate += 7.0
+	if rate > 0.0: rate *= 1.0 - p.hero.v("fear")
 	p.fear = clampf(p.fear + rate * dt, deep * 22.0, 100.0)
 	game.hud.fear = p.fear / 100.0
 	_next -= dt * (1.0 + p.fear / 50.0)

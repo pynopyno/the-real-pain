@@ -3,7 +3,8 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0]}
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "reject": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": []}
+var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
 var ui: Control
 var layer := CanvasLayer.new()
 var _err := ""
@@ -25,6 +26,8 @@ func _ready() -> void:
 	if profile.kit.has("pistol") or not profile.kit.has("piton"): profile.kit = {}      # profilo di quando si partiva armati
 	for k in Bal.ITEMS:      # anche i profili vecchi ricevono gli oggetti nuovi
 		if not profile.kit.has(k): profile.kit[k] = Bal.ITEMS[k].kit
+	hero = Hero.new(profile.hero)
+	_bury()      # chi ha chiuso il gioco da morto
 	Bag.pockets = up("pockets")
 	layer.layer = 10
 	add_child(layer)
@@ -44,6 +47,96 @@ func _ready() -> void:
 		_dev = load("res://scripts/dev.gd").new()
 		_dev.main = self
 		add_child(_dev)
+
+# ------------------------------------------------------- l'esploratore
+
+func hero_down(dep: int) -> void:
+	if not hero.exists(): return
+	hero.d.down = true
+	hero.d.best = maxi(int(hero.d.best), dep)
+	save()
+
+func hero_up() -> void:
+	if hero.exists(): hero.d.down = false
+	save()
+
+func hero_back(dep: int) -> void:
+	if not hero.exists(): return
+	hero.d.best = maxi(int(hero.d.best), dep)
+	hero.d.runs = int(hero.d.runs) + 1
+	save()
+
+## Morto e non rianimato: abilita', perk e lui stesso sono persi. Crediti, schemi e migliorie restano al campo.
+func _bury() -> void:
+	if not hero.exists() or not hero.d.down: return
+	profile.graves.push_front({"name": hero.d.name, "job": hero.d.job, "lv": hero.total(), "deep": int(hero.d.best)})
+	profile.graves = profile.graves.slice(0, 5)
+	_set_hero({})
+
+func _set_hero(d: Dictionary) -> void:
+	profile.hero = d
+	hero = Hero.new(d)
+	save()
+
+## Senza un esploratore prima lo si crea, poi si continua.
+func _with_hero(f: Callable) -> void:
+	if hero.exists(): f.call()
+	else: _create(f)
+
+var _new := {"job": "guerriero", "extra": {}, "msg": ""}
+
+func _create(then: Callable) -> void:
+	var v := _page("Crea")
+	v.add_theme_constant_override("separation", 6)
+	_lab(v, "Nuovo esploratore", 54, Hud.BONE, true)
+	_lab(v, "Se muore e nessuno lo rianima, è perso con tutto ciò che ha imparato. Crediti, schemi e migliorie restano al campo.", 20, Color(Hud.BONE, 0.6))
+	var h := _row(v, 50)
+	var a := _col(h, 470)
+	a.add_theme_constant_override("separation", 8)
+	var nm := LineEdit.new()
+	nm.text = profile.name; nm.placeholder_text = "Come si chiama?"; nm.max_length = 18
+	nm.text_changed.connect(func(t): profile.name = t)
+	a.add_child(nm)
+	_lab(a, "Razza: Umano. Goblino, Troll e Uomo talpa arriveranno.", 20, Color(Hud.BONE, 0.6))
+	for k in Hero.JOBS:
+		var J: Dictionary = Hero.JOBS[k]
+		var b := _btn(a, J.name, func(): _new.job = k; _new.extra = {}; _create(then), 470)
+		if k == _new.job: b.add_theme_stylebox_override("normal", _sb(Color(0.45, 0.09, 0.06), Hud.BONE))
+	var J: Dictionary = Hero.JOBS[_new.job]
+	var tx := _lab(a, J.text, 22, Hud.YEL)
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_lab(a, "Perk iniziale: %s. %s." % [Hero.PERKS[J.perk][2], Hero.PERKS[J.perk][3]], 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
+	_btn(a, "Parti con lui", func(): _set_hero(Hero.create(profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome", _new.job, _new.extra)); _new.extra = {}; then.call(), 470)
+	_btn(a, "Indietro", func(): _lobby() if Net.active() else _to_menu(), 470)
+	var used := 0
+	for k in _new.extra: used += _new.extra[k]
+	var b := _col(h, 470)
+	b.add_theme_constant_override("separation", 2)
+	_lab(b, "Attributi", 30, Hud.BONE, true)
+	_lab(b, "Punti da distribuire: %d" % (Hero.FREE - used), 22, Hud.YEL if used < Hero.FREE else Color(Hud.BONE, 0.6))
+	for k in Hero.ATTR:
+		var r := _row(b, 6)
+		var ex := int(_new.extra.get(k, 0))
+		var n: int = Hero.BASE + int(J.at.get(k, 0)) + ex
+		var nl := _lab(r, Hero.ATTR[k][0])
+		nl.custom_minimum_size.x = 190
+		nl.tooltip_text = Hero.ATTR[k][1]
+		nl.mouse_filter = Control.MOUSE_FILTER_STOP
+		_btn(r, "−", func(): _new.extra[k] = ex - 1; _create(then), 44).disabled = ex <= 0
+		var q := _lab(r, str(n), 24, Hud.YEL if n > Hero.BASE else Hud.BONE); q.custom_minimum_size.x = 40; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_btn(r, "+", func(): _new.extra[k] = ex + 1; _create(then), 44).disabled = used >= Hero.FREE or n >= Hero.TOP
+	_lab(b, "Maestrie: " + ", ".join(J.m.keys().map(func(k): return "%s %d" % [Hero.MAST[k][0], J.m[k]])), 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
+	var c := _col(h, 300)
+	_figure(c, clampi(int(profile.reject), 0, Body.NAMES.size() - 1))
+	if not profile.graves.is_empty():
+		_lab(c, "Caduti", 26, Hud.BONE, true)
+		for g in profile.graves.slice(0, 4): _lab(c, "%s, %s, %d m" % [g.name, str(Hero.JOBS[g.job].name).to_lower(), int(g.deep)], 18, Hud.DIM)
+
+func _sheet() -> void:
+	var s := SheetUi.new()
+	s.main = self
+	ui.add_child(s)
+	s.toggle()
 
 # ------------------------------------------------------- crediti, migliorie, schemi
 
@@ -90,7 +183,7 @@ func save() -> void:
 
 func _inputs() -> void:
 	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "interact": KEY_E,
-		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sack": KEY_H, "melee": KEY_V, "reload": KEY_R,
+		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "melee": KEY_V, "reload": KEY_R,
 		"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "slot6": KEY_6, "slot7": KEY_7, "slot8": KEY_8, "slot9": KEY_9, "slot10": KEY_0}
 	for a in k:
 		InputMap.add_action(a)
@@ -232,6 +325,7 @@ var _servers: VBoxContainer
 
 func _to_menu() -> void:
 	_drop_game()
+	_bury()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Net.listen_servers(true)
 	var v := _page("Menu")
@@ -240,11 +334,17 @@ func _to_menu() -> void:
 	var sp := Control.new(); sp.custom_minimum_size.y = 24; v.add_child(sp)
 	var h := _row(v, 90)
 	var a := _col(h, 460)
-	_lab(a, "Nome dell'esploratore", 20, Color(Hud.BONE, 0.6))
-	var nm := LineEdit.new()
-	nm.text = profile.name; nm.placeholder_text = "Come ti chiami?"; nm.max_length = 18
-	nm.text_changed.connect(func(t): profile.name = t)
-	a.add_child(nm)
+	if hero.exists():
+		_lab(a, "%s, %s di livello %d" % [hero.d.name, str(Hero.JOBS[hero.d.job].name).to_lower(), hero.total()], 24, Hud.YEL)
+		var hr := _row(a, 14)
+		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 223)
+		var gone := _btn(hr, "Congeda", func(): pass, 223)
+		gone.pressed.connect(func():
+			if gone.text == "Congeda": gone.text = "Perderlo davvero?"
+			else: _set_hero({}); _to_menu())
+	else:
+		_lab(a, "Nessun esploratore al campo", 24, Color(Hud.BONE, 0.6))
+		_btn(a, "Crea un esploratore", func(): _create(_to_menu))
 	var cr := _row(a, 8)
 	for i in COLORS.size():
 		var b := Button.new()
@@ -259,13 +359,13 @@ func _to_menu() -> void:
 	var kin: Array = Body.WOMEN if bd in Body.WOMEN else Body.MEN
 	_btn(br, "Donna" if kin == Body.WOMEN else "Uomo", func(): profile.reject = (Body.MEN if kin == Body.WOMEN else Body.WOMEN)[0]; _to_menu())
 	_btn(br, "Reietto: " + Body.TITLES[bd], func(): profile.reject = kin[(kin.find(bd) + 1) % kin.size()]; _to_menu())
-	_btn(a, "Ospita una partita", _do_host)
+	_btn(a, "Ospita una partita", func(): _with_hero(_do_host))
 	var ip := LineEdit.new()
 	ip.placeholder_text = "IP Radmin dell'host, es. 26.12.34.56"
 	ip.text = profile.ip
-	ip.text_submitted.connect(func(_t): _do_join(ip.text))
+	ip.text_submitted.connect(func(t): _with_hero(func(): _do_join(t)))
 	a.add_child(ip)
-	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): _do_join(ip.text)).disabled = _joining
+	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
 	var er := _row(a, 14)
 	_btn(er, "Novità", func(): _news(News.since("")), 223)
 	_btn(er, "Esci", func(): save(); get_tree().quit(), 223)
@@ -347,12 +447,13 @@ func _fill_servers() -> void:
 		var s: Dictionary = Net.servers[ip]
 		if Time.get_ticks_msec() - s.t < 6000:
 			n += 1
-			_btn(_servers, "%s   (%d)   %s" % [s.name, s.n, ip], func(): _do_join(ip))
+			_btn(_servers, "%s   (%d)   %s" % [s.name, s.n, ip], func(): _with_hero(func(): _do_join(ip)))
 	if n == 0:
 		_lab(_servers, "Nessuna, per ora. L'IP funziona sempre.", 20, Color(Hud.BONE, 0.4))
 
 func _ident() -> void:
 	Net.my_name = profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome"
+	if hero.exists(): Net.my_name = hero.d.name
 	Net.my_body = clampi(int(profile.reject), 0, Body.NAMES.size() - 1)
 	Net.my_color = COLORS[clampi(int(profile.color), 0, COLORS.size() - 1)]
 	save()
@@ -381,6 +482,9 @@ func _kit_list(mine: bool) -> Array:
 		var n := int(profile.kit.get(k, 0)) if mine else int(Bal.ITEMS[k].kit)
 		if n > 0: l.append({"k": k, "n": n})
 	if mine:
+		if hero.exists():
+			var J: Dictionary = Hero.JOBS[hero.d.job].kit
+			for k in J: l.append({"k": k, "n": J[k]})
 		var st: Dictionary = Bal.STOCKS[up("stock")]
 		for k in st: l.append({"k": k, "n": st[k]})
 	return l
@@ -389,6 +493,7 @@ func kit_fits() -> bool:
 	return Bag.new(0).fill(_kit_list(true))
 
 func _lobby() -> void:
+	_bury()
 	Net.listen_servers(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _page("Lobby")
@@ -449,7 +554,14 @@ func _lobby() -> void:
 	var b := _col(h, 640)
 	_lab(b, "Equipaggiamento", 30, Hud.BONE, true)
 	b.add_theme_constant_override("separation", 1)
-	_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
+	if hero.exists():
+		var hr := _row(b, 14)
+		_lab(hr, "%s, %s di livello %d" % [hero.d.name, str(Hero.JOBS[hero.d.job].name).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 400
+		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 220)
+		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit), 20, Color(Hud.BONE, 0.6))
+	else:
+		_btn(b, "Crea un esploratore per la prossima spedizione", func(): _create(_new_ready))
+		_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
 	var kg := 4.0 + float(Bal.info(Bal.START_MELEE).kg)
 	for k in Bal.ITEMS:
 		var it: Dictionary = Bal.ITEMS[k]
@@ -467,6 +579,11 @@ func _lobby() -> void:
 	if pack.fill(_kit_list(true)): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
 	else: _lab(b, "Non entra tutto nelle tasche: togli qualcosa.", 20, Color(0.95, 0.35, 0.25))
 	_btn(b, "Officina: migliorie e schemi   (%d crediti)" % int(profile.credits), _workshop)
+
+func _new_ready() -> void:
+	_ident()
+	Net.rename(Net.my_name)
+	_lobby()
 
 ## Migliorie permanenti e schemi imparati. Ognuno ha i suoi.
 func _workshop() -> void:
@@ -533,10 +650,13 @@ func _drop_game() -> void:
 
 func _on_level() -> void:
 	_joining = false
+	_bury()      # chi non e' stato rianimato prima della botola
+	if Net.level == 1 and not hero.exists() and (_dev == null or _dev.a.is_empty()):      # l'host e' partito prima che ne creassi uno
+		_set_hero(Hero.create(Net.my_name, Hero.JOBS.keys()[randi() % Hero.JOBS.size()]))
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "armor": p.armor, "hp": p.hp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "armor": p.armor, "hp": p.hp, "fed": p.fed, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -552,8 +672,10 @@ func load_player(p: Player) -> void:
 		var ok := kit_cost() <= points() and kit_fits()
 		p.bag.fill(_kit_list(ok))
 		p.hand = Bal.HAND_ITEMS.find(Bal.START_MELEE)
+		p.hp = p.max_hp()
+		p.stamina = p.max_stamina()
 	else:
-		p.bag = carry.bag; p.sack = carry.sack; p.armor = carry.armor; p.hp = carry.hp; p.torch_fuel = carry.fuel
+		p.bag = carry.bag; p.sack = carry.sack; p.armor = carry.armor; p.hp = carry.hp; p.fed = carry.fed; p.torch_fuel = carry.fuel
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
 		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
 
@@ -597,6 +719,7 @@ func _toggle_pause() -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and game:
 		if game.hud.ui.visible: game.hud.ui.close()
+		elif game.hud.sheet.visible: game.hud.sheet.close()
 		else: _toggle_pause()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		perf_on = not perf_on

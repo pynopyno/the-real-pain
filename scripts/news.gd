@@ -6,11 +6,16 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.26", "notes": [
+		["+", "Crei un esploratore: cinque professioni e otto attributi."],
+		["+", "Otto maestrie: ogni 5 livelli scegli un perk su tre, tasto K."],
+		["+", "Una razione dà più stamina per due minuti."],
+		["+", "Machete più grande, tre fendenti. Molti più sassi in giro."],
+		["-", "Chi muore senza essere rianimato perde l'esploratore."],
+	]},
 	{"v": "0.25", "notes": [
-		["+", "Statue nelle sale grandi, da due metri fino a colossi alti quasi quanto la sala. Si scalano."],
-		["+", "Lumini ai piedi delle statue piu' grandi."],
+		["+", "Statue nelle sale grandi, fino a colossi da scalare."],
 		["+", "Rocce nuove: massi squadrati, frane ai piedi delle pareti."],
-		["+", "Terra in piano e roccia a strati in parete si distinguono."],
 	]},
 	{"v": "0.24", "notes": [
 		["+", "Si parte col machete. I colpi si sentono, e ogni mostro reagisce a lama e pallottole."],

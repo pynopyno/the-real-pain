@@ -85,9 +85,20 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Repo `pynopyno/the-real-pain`, account personale. Non usare altre organizzazioni o repo.
 - Ogni release: tag `v0.NN`, file `TheRealPain.zip` (exe e LEGGIMI.md alla radice) e `TheRealPain-Launcher.exe`.
 
+## Esploratore e maestrie (0.26, dal concept del committente)
+- `scripts/hero.gd` (`Hero`): dati puri e regole. `ATTR` 8 attributi, `MAST` 8 maestrie, `JOBS` 5 professioni, `PERKS`, `CAPS`. Tutto si somma in effetti con nome, letti con `hero.v("climb_cost")`; senza esploratore vale 0 e il gioco e' quello di prima (cosi' girano le prove: `dev.gd` mette un `Hero` vuoto senza toccare quello salvato).
+- Vive in `profile.hero`, **in rete non viaggia**: chi colpisce manda gia' il danno finale (`Player.power`). La vita nello stato e' in percentuale.
+- `Player.learn(maestria, esperienza)`; ogni 5 livelli una scelta di 3 carte (`pend`), al 50 epica garantita, si puo' bandire. Boost +50% per punto iniziale, massimo +200%.
+- `scripts/sheet_ui.gd`: scheda (tasto K, o pulsante nel menu e al campo), disegnata a mano come `BagUi`.
+- **Morte (decisione del committente):** muore l'esploratore (livelli, perk, bottino); crediti, schemi e Officina restano. Rianimato in tempo, resta. `d.down` si salva alla morte, `Main._bury()` lo seppellisce al campo, nel menu, a inizio livello e all'avvio.
+- **Partenza (decisione del committente):** machete a tutti piu' l'arma o gli attrezzi della professione (`JOBS.kit`); il veterano ha la pistola.
+- **Tappe ancora da fare, d'accordo col committente:** inventario ed equipaggiamento (vestiario, cintura, slot, ninnoli), bisogni e cucina (fame, sete, freddo, caldo, moodle), campo base e quest (magazzino, mercante, storia), magia (mana, sciamano, rune), altre razze (goblino, troll, uomo talpa). Prova: `esploratore` (`--foto=1` con finestra).
+- **Fendenti:** pose in `ViewModel.CUTS` (prima persona) e `Body.CUTS` (da fuori), tre in sequenza, scia in `_sweep`. La terza posa cade a `BLOW_LAND`. Foto: `foto_swing`.
+- **Sassi:** `Bal.PEBBLES`, modelli `cob*`, senza urto. Un masso `rock*` ha 240 vertici, un sasso 60-75: non usare i massi per i sassi piccoli.
+
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24 e la 0.25 no.
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25 e la 0.26 no.
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.

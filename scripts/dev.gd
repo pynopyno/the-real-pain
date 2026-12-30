@@ -17,6 +17,7 @@ func _ready():
 			Net.start_expedition(int(a.get("seed", "1000")))
 	elif a.has("join"): main._do_join(a.join)
 	if a.has("script"):
+		main.hero = Hero.new()      # le prove partono neutre; quello salvato nel profilo non si tocca
 		var s = load(a.script).new(); s.main = main; s.dev = self; add_child(s)
 func shot(n):
 	await RenderingServer.frame_post_draw

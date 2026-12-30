@@ -55,6 +55,7 @@ func _ready() -> void:
 		for i in 3: _bake("pebble%d" % i, _lump(0.10, 0.075, 5, 21 + i))
 		_bake("tuft", _tuft())
 		for i in ROCKS: _bake("rock%d" % i, _chisel(40 + i))
+		for i in 6: _bake("cob%d" % i, _lump(1.0, 0.8, 5 if i < 3 else 4, 60 + i))      # sassi: un quarto dei triangoli di un masso
 		Junk.bake()
 	if _bugs == null: _bugs = _swarm()
 
@@ -584,7 +585,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 		if n[i].y > 0.6 and n[i].y < 0.93: foot.append(i)
 	if foot.size() < 5: return out
 	var road := g.trail_of(k) + g.trail_of(k + Vector3i.UP)
-	for t in mini(8, 2 + foot.size() / 14):
+	for t in mini(12, 3 + foot.size() / 9):
 		var i := foot[rng.randi() % foot.size()]
 		var p := v[i]
 		var big := rng.randf_range(0.28, 0.8)
@@ -888,6 +889,19 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 		if not q.is_empty():
 			out.digs[z].pos = q[0]
 			out.plant.append(["pebble%d" % (rng.randi() % 3), Color(0.46, 0.44, 0.40), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * 1.5), q[0]), z])
+	# sassi sciolti di ogni misura, a gruppi: bassi e senza urto, non fermano nessuno. RNG a parte
+	var sr := RandomNumberGenerator.new()
+	sr.seed = hash([g.seed_v, g.level, k, "sassi"])
+	for j in roundi(Bal.PEBBLES * wide):
+		var i := floors[sr.randi() % floors.size()]
+		var top := lerpf(0.10, 0.36, pow(sr.randf(), 1.8))      # pochi grossi, molti piccoli
+		for t in sr.randi_range(3, 7):
+			var q := gr.at(v[i] + Vector3(sr.randfn(0.0, 0.55), 0, sr.randfn(0.0, 0.55)))
+			if q.is_empty() or g.statue_near(org + q[0], 0.4): continue
+			var r := top * (1.0 if t == 0 else sr.randf_range(0.25, 0.7))
+			var tone := sr.randf_range(0.50, 1.0)
+			var b: Basis = _upright(q[1], sr.randf() * TAU) * Basis.from_scale(Vector3(sr.randf_range(0.8, 1.3), sr.randf_range(0.55, 0.95), sr.randf_range(0.8, 1.3)) * r)
+			out.plant.append(["cob%d" % (sr.randi() % 3 + (0 if t == 0 else 3)), Color(c[i].r * tone, c[i].g * tone, c[i].b * tone), Transform3D(b, q[0]), -1])
 	# aiuole luminose, rare e piccole
 	if floors.size() > 20 and rng.randf() < Bal.GLADES:
 		var q := gr.at(v[pick.call()])

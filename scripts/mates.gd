@@ -254,6 +254,7 @@ func _fight(b: Dictionary, dt: float) -> void:
 	if not armed:
 		if b.gun > 0.0 or d > Bal.HAMMER_REACH + 0.3: return
 		b.gun = randf_range(0.8, 1.2)
+		Net.send_effect("swing", [b.id, eye, randf_range(0.9, 1.1), randi() % 3])
 		Net.send_effect("blow", [_kind(b.foe), b.foe.id, q, v.normalized(), 0.8])
 		enemies._on_struck(_kind(b.foe), b.foe.id, Bal.MELEE.machete.dmg, eye)
 		return

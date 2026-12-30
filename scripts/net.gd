@@ -24,7 +24,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 23
+const VERSION := 24
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -117,6 +117,17 @@ func leave() -> void:
 
 func _new_player(n: String, c: Color, b: int) -> Dictionary:
 	return {"name": n, "color": c, "body": clampi(b, 0, Body.NAMES.size() - 1), "status": "lobby", "ready": false, "loot": 0, "depth": 0.0}
+
+## Nuovo esploratore creato mentre si e' gia' al campo.
+func rename(n: String) -> void:
+	if active(): _rename_req.rpc_id(1, n)
+
+@rpc("any_peer", "call_local", "reliable")
+func _rename_req(n: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not players.has(id): return
+	players[id].name = n.left(18)
+	_push()
 
 @rpc("any_peer", "reliable")
 func _hello(n: String, c: Color, b: int, v: int) -> void:

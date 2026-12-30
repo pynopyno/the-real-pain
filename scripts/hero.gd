@@ -1,0 +1,231 @@
+class_name Hero
+extends RefCounted
+## L'esploratore: professione, attributi, maestrie e perk (concept, 0.26). I dati stanno in `d`, che e' profile.hero:
+## {name, job, at {attributo: punti}, m {maestria: [livello, esperienza]}, perks [id], ban [id], pend [{m, ep, cards}], down, best, runs}
+## Con `d` vuoto (nessun esploratore, o prove) tutto vale come prima: attributi a BASE, niente esperienza.
+## Vive solo sul PC di chi gioca: in rete non viaggia nulla, il danno mandato all'host e' gia' quello finale.
+
+const BASE := 5
+const FREE := 3                ## punti da distribuire alla creazione
+const TOP := 12                ## massimo di un attributo alla creazione
+const STEP := 5                ## una scelta di carte ogni tanti livelli
+const BIG := 50                ## a questi livelli una carta epica e' garantita
+const BOOST := 0.5             ## esperienza in piu' per ogni punto iniziale nella maestria...
+const BOOST_MAX := 2.0         ## ...fino a +200%
+
+## Attributi: [nome, cosa fa, {effetto: quanto per punto oltre BASE}]
+const ATTR := {
+	"forza": ["Forza", "Danno in mischia, peso trasportabile", {"melee_dmg": 0.05, "carry": 0.06}],
+	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
+	"costituzione": ["Costituzione", "Vita, stamina, resistenza ai colpi e al veleno", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06}],
+	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
+	"intelletto": ["Intelletto", "Impari più in fretta, sprechi meno costruendo", {"xp": 0.04, "save": 0.02}],
+	"spirito": ["Spirito", "Cure ricevute, riposo, sangue freddo", {"heal": 0.05, "rest": 0.08, "fear": 0.06}],
+	"carisma": ["Carisma", "Fortuna: carte rare e bottino", {"rare": 0.04, "luck": 0.02}],
+	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, recuperi, soccorso", {"interact": 0.06}],
+}
+## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
+const MAST := {
+	"melee": ["Armi in mischia", "colpendo i mostri con le lame", {"melee_dmg": 0.01}],
+	"fuoco": ["Armi da fuoco", "sparando ai mostri", {"gun_dmg": 0.01}],
+	"medicina": ["Medicina", "curandoti e rianimando", {"heal": 0.01}],
+	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
+	"mining": ["Mining", "rompendo ciò che trovi in terra", {"dig_luck": 0.005}],
+	"cucina": ["Cucina", "cucinando e mangiando", {"food": 0.02}],
+	"alchimia": ["Alchimia", "con siero e melma", {"slime": 0.01}],
+	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.004}],
+}
+## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre al machete, che hanno tutti).
+const JOBS := {
+	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
+	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
+	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Parte con una lama svelta.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 3}, "perk": "bivacco", "kit": {"blade": 1}},
+	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende e un siero.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1}},
+	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
+}
+const RARITY := ["Comune", "Raro", "Epico"]
+const RAR_COL := [Color(0.72, 0.70, 0.64), Color(0.35, 0.62, 0.95), Color(0.80, 0.42, 0.95)]
+## Perk: maestria, rarita', effetti. Ognuno si prende una volta sola.
+const PERKS := {
+	"filo": ["melee", 0, "Filo tenuto bene", "+12% danno in mischia", {"melee_dmg": 0.12}],
+	"polso": ["melee", 0, "Polso sciolto", "+10% velocità d'attacco", {"atk_speed": 0.10}],
+	"pelle": ["melee", 0, "Pelle dura", "-10% danni subiti dai mostri", {"tough": 0.10}],
+	"vitale": ["melee", 1, "Punti vitali", "+10% probabilità di critico in mischia e a distanza", {"crit": 0.10}],
+	"slancio": ["melee", 1, "Slancio", "Ogni colpo a segno ridà 4 di stamina", {"hit_sta": 4.0}],
+	"sete": ["melee", 2, "Sete di sangue", "Ogni colpo a segno in mischia ridà 2 di vita", {"hit_hp": 2.0}],
+	"carnefice": ["melee", 2, "Carnefice", "+30% danno in mischia", {"melee_dmg": 0.30}],
+	"canna": ["fuoco", 0, "Canna pulita", "+10% danno delle armi da fuoco", {"gun_dmg": 0.10}],
+	"mano": ["fuoco", 0, "Mano lesta", "+25% velocità di ricarica", {"reload": 0.25}],
+	"freddo": ["fuoco", 0, "Sangue freddo", "Mira più stretta del 25%", {"aim": 0.25}],
+	"testa": ["fuoco", 1, "Alla testa", "+35% danno alla testa", {"head": 0.35}],
+	"spalla": ["fuoco", 1, "Spalla ferma", "Rinculo ridotto del 40%", {"recoil": 0.40}],
+	"falco": ["fuoco", 2, "Occhio di falco", "+25% danno delle armi da fuoco e +10% critici", {"gun_dmg": 0.25, "crit": 0.10}],
+	"bende": ["medicina", 0, "Bende strette", "+20% alle cure ricevute", {"heal": 0.20}],
+	"mani": ["medicina", 0, "Mani ferme", "Curi te stesso il 40% più in fretta", {"heal_speed": 0.40}],
+	"antidoto": ["medicina", 0, "Antidoto", "Veleno dimezzato", {"venom": 0.50}],
+	"soccorso": ["medicina", 1, "Pronto soccorso", "Rianimi in metà tempo", {"revive": 1.0}],
+	"robusto": ["medicina", 1, "Fisico robusto", "+15 alla vita massima", {"hp": 15.0}],
+	"rigenera": ["medicina", 2, "Rigenerazione", "La vita risale piano da sola, fino a metà", {"regen": 0.25}],
+	"occhio": ["foraging", 0, "Occhio attento", "+10% di trovare materiale in più", {"luck": 0.10}],
+	"bivacco": ["foraging", 0, "Bivaccatore", "Riposi al doppio della velocità e recuperi vita", {"rest": 1.0, "rest_hp": 1.2}],
+	"passo": ["foraging", 0, "Passo leggero", "+4% velocità a piedi", {"speed": 0.04}],
+	"gatto": ["foraging", 1, "Come un gatto", "-30% danni da caduta", {"fall": 0.30}],
+	"ragno": ["foraging", 1, "Dita di ragno", "+10% velocità di scalata", {"climb_speed": 0.10}],
+	"fiuto": ["foraging", 2, "Fiuto", "+30% di trovare materiale in più", {"luck": 0.30}],
+	"braccia": ["mining", 0, "Braccia forti", "+15% peso trasportabile", {"carry": 0.15}],
+	"setaccio": ["mining", 0, "Setaccio", "+12% di ricavare qualcosa dalla spazzatura", {"dig_luck": 0.12}],
+	"presa": ["mining", 0, "Presa salda", "Scalare costa il 10% in meno", {"climb_cost": 0.10}],
+	"colpo": ["mining", 1, "Un colpo solo", "Rompi qualunque oggetto con un colpo", {"dig": 1.0}],
+	"polmoni": ["mining", 1, "Polmoni di miniera", "+15 alla stamina massima", {"stamina": 15.0}],
+	"minatore": ["mining", 2, "Nato in miniera", "Scalare costa il 20% in meno, +10 alla vita", {"climb_cost": 0.20, "hp": 10.0}],
+	"porzioni": ["cucina", 0, "Porzioni abbondanti", "Mangiare toglie il 40% di fatica in più", {"food": 0.40}],
+	"piatto": ["cucina", 0, "Piatto caldo", "Mangiare ridà altri 15 di vita", {"food_hp": 15.0}],
+	"dispensa": ["cucina", 0, "Dispensa", "Il pasto fa effetto per un minuto in più", {"food_time": 60.0}],
+	"spezie": ["cucina", 1, "Spezie", "A stomaco pieno: +8% velocità a piedi e in parete", {"food_speed": 0.08}],
+	"banchetto": ["cucina", 2, "Banchetto", "A stomaco pieno: +25% danni", {"food_dmg": 0.25}],
+	"densa": ["alchimia", 0, "Melma densa", "Lanciare melma ne consuma il 30% in meno", {"slime": 0.30}],
+	"coltura": ["alchimia", 0, "Coltura viva", "La borsa di melma si riempie al doppio della velocità", {"slime_regen": 1.0}],
+	"calma": ["alchimia", 0, "Calmante", "La paura cresce il 30% più piano", {"fear": 0.30}],
+	"siero": ["alchimia", 1, "Siero concentrato", "Il siero ridà altri 40 di vita", {"serum": 40.0}],
+	"mutazione": ["alchimia", 2, "Mutazione", "+25 vita, +15 stamina", {"hp": 25.0, "stamina": 15.0}],
+	"misura": ["crafting", 0, "Prendi le misure", "+10% di risparmiare un materiale costruendo", {"save": 0.10}],
+	"attrezzi": ["crafting", 0, "Attrezzi in ordine", "+15% velocità di ogni gesto", {"interact": 0.15}],
+	"fionda": ["crafting", 0, "Braccio da lancio", "+30% danno delle pietre", {"throw": 0.30}],
+	"manuale": ["crafting", 1, "Manuale consunto", "+20% esperienza in ogni maestria", {"xp": 0.20}],
+	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
+}
+## Limiti: nessun effetto deve poter azzerare un costo.
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6}
+
+var d := {}
+var _v := {}
+
+func _init(data := {}) -> void:
+	d = data
+	refresh()
+
+func exists() -> bool:
+	return d.has("job") and JOBS.has(d.job)
+
+static func create(name: String, job: String, extra := {}) -> Dictionary:
+	var at := {}
+	for k in ATTR: at[k] = BASE + int(JOBS[job].at.get(k, 0)) + int(extra.get(k, 0))
+	var m := {}
+	for k in MAST: m[k] = [int(JOBS[job].m.get(k, 0)), 0.0]
+	return {"name": name, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0}
+
+## Somma tutti gli effetti. Da richiamare quando cambiano attributi, livelli o perk.
+func refresh() -> void:
+	_v = {}
+	if not exists(): return
+	for k in ATTR: _sum(ATTR[k][2], at(k) - BASE)
+	for k in MAST: _sum(MAST[k][2], level(k))
+	for id in d.perks:
+		if PERKS.has(id): _sum(PERKS[id][4], 1.0)
+	for k in CAPS:
+		if _v.has(k): _v[k] = minf(_v[k], CAPS[k])
+
+func _sum(what: Dictionary, n: float) -> void:
+	for k in what: _v[k] = _v.get(k, 0.0) + what[k] * n
+
+## Quanto vale un effetto, 0 se non c'e'.
+func v(k: String) -> float:
+	return _v.get(k, 0.0)
+
+func at(k: String) -> int:
+	return int(d.at.get(k, BASE)) if exists() else BASE
+
+func level(m: String) -> int:
+	return int(d.m[m][0]) if exists() and d.m.has(m) else 0
+
+## Livello dell'esploratore: la somma di quanto ha imparato.
+func total() -> int:
+	var n := 0
+	for k in MAST: n += level(k)
+	return n
+
+static func need(lv: int) -> float:
+	return 10.0 + 2.0 * lv
+
+func boost(m: String) -> float:
+	return minf(BOOST_MAX, BOOST * int(JOBS[d.job].m.get(m, 0))) if exists() else 0.0
+
+## Quota verso il livello dopo.
+func part(m: String) -> float:
+	return clampf(float(d.m[m][1]) / need(level(m)), 0.0, 1.0) if exists() else 0.0
+
+## Esperienza. Restituisce quanti livelli si sono guadagnati.
+func gain(m: String, xp: float) -> int:
+	if not exists() or xp <= 0.0 or d.down: return 0
+	var e: Array = d.m[m]
+	e[1] = float(e[1]) + xp * (1.0 + boost(m) + v("xp"))
+	var up := 0
+	while e[1] >= need(int(e[0])):
+		e[1] -= need(int(e[0]))
+		e[0] = int(e[0]) + 1
+		up += 1
+		if int(e[0]) % STEP == 0: d.pend.append({"m": m, "ep": int(e[0]) % BIG == 0, "cards": []})
+	if up > 0: refresh()
+	return up
+
+## Le tre carte della prima scelta in attesa. Una volta pescate restano quelle, anche chiudendo la scheda.
+func cards() -> Array:
+	if not exists() or d.pend.is_empty(): return []
+	var P: Dictionary = d.pend[0]
+	while P.cards.size() < 3: P.cards.append(_draw(P))
+	return P.cards
+
+func _draw(P: Dictionary) -> String:
+	var r := randf()
+	var luck := v("rare")
+	var want := 2 if r < 0.05 + luck * 0.4 else (1 if r < 0.30 + luck else 0)
+	if P.ep and not P.cards.any(func(c): return rarity(c) == 2): want = 2
+	for q: int in [want, 1, 0, 2]:
+		var pool := PERKS.keys().filter(func(id): return PERKS[id][0] == P.m and PERKS[id][1] == q and not id in d.perks and not id in d.ban and not id in P.cards)
+		# una comune su tre e' un punto di attributo; finiti i perk restano solo quelli
+		if q == 0 and (pool.is_empty() or randf() < 0.34): break
+		if not pool.is_empty(): return pool[randi() % pool.size()]
+		if q == 2 and P.ep: break      # epiche finite: tre punti di attributo
+	var left := ATTR.keys().filter(func(k): return not ("+" + k) in P.cards and not ("*" + k) in P.cards)
+	return ("*" if want == 2 else "+") + left[randi() % left.size()]
+
+## "+forza" vale un punto, "*forza" (epica) tre; il resto sono perk.
+static func rarity(c: String) -> int:
+	return 0 if c[0] == "+" else (2 if c[0] == "*" else int(PERKS[c][1]))
+
+static func title(c: String) -> String:
+	return ATTR[c.substr(1)][0] if c[0] in "+*" else PERKS[c][2]
+
+static func text(c: String) -> String:
+	return "+%d %s. %s." % [3 if c[0] == "*" else 1, ATTR[c.substr(1)][0], ATTR[c.substr(1)][1]] if c[0] in "+*" else PERKS[c][3] + "."
+
+func pick(i: int) -> void:
+	var c: String = cards()[i]
+	if c[0] in "+*": d.at[c.substr(1)] = at(c.substr(1)) + (3 if c[0] == "*" else 1)
+	else: d.perks.append(c)
+	d.pend.pop_front()
+	refresh()
+
+## Non esce piu', e al suo posto se ne pesca un'altra. I punti di attributo non si bandiscono.
+func can_ban(i: int) -> bool:
+	return not cards()[i][0] in "+*"
+
+func ban(i: int) -> void:
+	if not can_ban(i): return
+	var P: Dictionary = d.pend[0]
+	d.ban.append(P.cards[i])
+	var keep: Array = P.cards.duplicate()
+	keep.remove_at(i)
+	P.cards = keep
+	P.cards.insert(i, _draw(P))
+
+## Righe della scheda: [nome, valore].
+func sheet() -> Array:
+	var pc := func(k: String, s := "+"): return "%s%d%%" % [s, roundi(v(k) * 100.0)]
+	return [
+		["Vita massima", str(int(100 + v("hp")))], ["Stamina massima", str(int(100 + v("stamina")))], ["Peso trasportabile", "%d kg" % int(Bal.CARRY_LIMIT * (1.0 + v("carry")))],
+		["Danno in mischia", pc.call("melee_dmg")], ["Danno a distanza", pc.call("gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],
+		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
+		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
+		["Costo della scalata", pc.call("climb_cost", "-")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Fortuna", pc.call("luck")],
+	]

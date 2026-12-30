@@ -44,6 +44,11 @@ func _ready() -> void:
 	ui.hud = self
 	ui.game = game
 	add_child(ui)
+	sheet.main = game.main
+	sheet.game = game
+	add_child(sheet)
+
+var sheet := SheetUi.new()
 
 func intro() -> void:
 	_intro = 6.5
@@ -64,6 +69,9 @@ func _process(dt: float) -> void:
 		_msgs[i][1] -= dt
 		if _msgs[i][1] <= 0.0: _msgs.remove_at(i)
 	if Input.is_action_just_pressed("bag") and (ui.visible or game.input_ok() or DisplayServer.get_name() == "headless"): ui.toggle()
+	if Input.is_action_just_pressed("sheet") and (sheet.visible or ui.visible or game.input_ok()):
+		ui.close()
+		sheet.toggle()
 	var p := game.player
 	var ok := p != null and p.alive
 	var m: ShaderMaterial = _post.material
@@ -100,7 +108,7 @@ func _draw_hud() -> void:
 		_t(Vector2(S.x * 0.5, S.y * 0.30), ("Sandbox, livello %d" if Net.sandbox else "Livello %d") % Net.level, 84, Color(BONE, a), f_t, C)
 		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "%s   ·   uscita a %d m" % [CaveGen.BIOME_NAME[game.gen.biome_at(0)], int(game.gen.depth)], 25, Color(BONE, a * 0.8), f_b, C)
 	var y := S.y - 190.0
-	for i in range(-1 if ui.visible else _msgs.size() - 1, -1, -1):
+	for i in range(-1 if ui.visible or sheet.visible else _msgs.size() - 1, -1, -1):
 		_t(Vector2(S.x * 0.5, y), _msgs[i][0], 24, Color(BONE, clampf(_msgs[i][1], 0, 1)), f_b, C)
 		y -= 30
 	_gauge(S)
@@ -116,7 +124,7 @@ func _draw_hud() -> void:
 	_bars(S, p)
 	_hands(S, p)
 	_fallen(S)
-	if not ui.visible: _center(S, p)
+	if not ui.visible and not sheet.visible: _center(S, p)
 
 ## Nome e vita del boss, quando e' sveglio e vicino.
 func _boss(S: Vector2) -> void:
@@ -147,10 +155,10 @@ func _bars(S: Vector2, p: Player) -> void:
 	var w := 300.0
 	var y := S.y - 96.0
 	_c.draw_rect(Rect2(x, y, w, 26), INK)
-	_c.draw_rect(Rect2(x, y, w * p.hp / 100.0, 26), RED)
+	_c.draw_rect(Rect2(x, y, w * p.hp / p.max_hp(), 26), RED)
 	if p.venom > 0.0:      # la parte che il veleno si portera' via
 		var lost := minf(p.venom, p.hp)
-		_c.draw_rect(Rect2(x + w * (p.hp - lost) / 100.0, y, w * lost / 100.0, 26), Color(0.42, 0.62, 0.16))
+		_c.draw_rect(Rect2(x + w * (p.hp - lost) / p.max_hp(), y, w * lost / p.max_hp(), 26), Color(0.42, 0.62, 0.16))
 	_t(Vector2(x + 8, y + 20), "Avvelenato" if p.venom > 0.0 else "Vita", 20, BONE, f_h)
 	if p.armor > 0.0:
 		_c.draw_rect(Rect2(x, y - 14, w, 10), INK)
@@ -158,8 +166,8 @@ func _bars(S: Vector2, p: Player) -> void:
 	y += 32
 	_c.draw_rect(Rect2(x, y, w, 26), INK)
 	var low := p.stamina < 20.0 and fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.2
-	_c.draw_rect(Rect2(x, y, w * p.stamina / 100.0, 26), Color.WHITE if low else YEL)
-	var mx := p.max_stamina() / 100.0
+	_c.draw_rect(Rect2(x, y, w * p.stamina / p.top_stamina(), 26), Color.WHITE if low else YEL)
+	var mx := p.max_stamina() / p.top_stamina()
 	if mx < 0.995:   # parte bloccata dalla fatica
 		var r := Rect2(x + w * mx, y, w * (1.0 - mx), 26)
 		_c.draw_rect(r, Color(0.16, 0.13, 0.10, 0.95))
@@ -169,7 +177,8 @@ func _bars(S: Vector2, p: Player) -> void:
 			hx += 8
 	_t(Vector2(x + 8, y + 20), "Stamina", 20, Color(0.10, 0.07, 0.03) if p.stamina > 26 else BONE, f_h)
 	var kg := p.weight()
-	_t(Vector2(x + w + 12, y + 20), "%d / %d kg" % [int(kg), int(Bal.CARRY_LIMIT)], 20, RED if kg > 60 else DIM)
+	_t(Vector2(x + w + 12, y + 20), "%d / %d kg" % [int(kg), int(p.carry_limit())], 20, RED if kg > p.carry_limit() * 0.6 else DIM)
+	if p.fed > 0.0: _t(Vector2(x, S.y - 118), "A stomaco pieno  %d:%02d" % [int(p.fed) / 60, int(p.fed) % 60], 20, SLIME)
 
 func _hands(S: Vector2, p: Player) -> void:
 	var b := 74.0
@@ -440,4 +449,8 @@ func _team(_S: Vector2) -> void:
 			_c.draw_rect(Rect2(nx, y - 11, 70, 7), INK)
 			_c.draw_rect(Rect2(nx, y - 11, 70 * Net.states[id][6] / 100.0, 7), RED)
 		y += 30
+	if game.player and game.player.alive and not game.main.hero.d.get("pend", []).is_empty():      # freccia gialla: c'e' una carta da scegliere
+		_c.draw_colored_polygon(PackedVector2Array([Vector2(46, y - 14), Vector2(56, y - 1), Vector2(50, y - 1), Vector2(50, y + 8), Vector2(42, y + 8), Vector2(42, y - 1), Vector2(36, y - 1)]), YEL)
+		_t(Vector2(66, y + 6), "Perk disponibile!  [K]", 22, YEL, f_h)
+		y += 34
 	if rdy > 0: _t(Vector2(36, y + 6), "Alla botola: %d / %d" % [rdy, alive], 22, YEL, f_h)

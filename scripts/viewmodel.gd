@@ -96,15 +96,17 @@ static func machete(p: Node3D, steel: Material, grip: Material) -> void:
 	part(p, box(Vector3(0.034, 0.012, 0.06)), steel, Vector3(0, 0.07, -0.004))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prof := [[0.07, 0.016, -0.020], [0.24, 0.018, -0.034], [0.37, 0.020, -0.052], [0.44, 0.004, -0.036], [0.47, -0.016, -0.020]]      # y, dorso, filo
+	# y, dorso, dove comincia il filo, filo
+	var prof := [[0.07, 0.020, -0.010, -0.024], [0.27, 0.023, -0.018, -0.042], [0.46, 0.028, -0.036, -0.074], [0.58, 0.026, -0.044, -0.086], [0.655, 0.006, -0.036, -0.066], [0.70, -0.022, -0.030, -0.036]]
 	for i in prof.size() - 1:
 		var a: Array = prof[i]
 		var b: Array = prof[i + 1]
 		for s: float in [1.0, -1.0]:
-			var q := [Vector3(0.004 * s, a[0], a[1]), Vector3(0, a[0], a[2]), Vector3(0, b[0], b[2]), Vector3(0.004 * s, b[0], b[1])]
-			for j: int in ([0, 1, 2, 0, 2, 3] if s > 0.0 else [0, 2, 1, 0, 3, 2]): st.add_vertex(q[j])
+			var w := 0.005 * s
+			for q: Array in [[Vector3(w, a[0], a[1]), Vector3(w, a[0], a[2]), Vector3(w, b[0], b[2]), Vector3(w, b[0], b[1])], [Vector3(w, a[0], a[2]), Vector3(0, a[0], a[3]), Vector3(0, b[0], b[3]), Vector3(w, b[0], b[2])]]:
+				for j: int in ([0, 1, 2, 0, 2, 3] if s > 0.0 else [0, 2, 1, 0, 3, 2]): st.add_vertex(q[j])
 		for j: int in [0, 1, 2, 2, 1, 3]:
-			st.add_vertex([Vector3(-0.004, a[0], a[1]), Vector3(0.004, a[0], a[1]), Vector3(-0.004, b[0], b[1]), Vector3(0.004, b[0], b[1])][j])
+			st.add_vertex([Vector3(-0.005, a[0], a[1]), Vector3(0.005, a[0], a[1]), Vector3(-0.005, b[0], b[1]), Vector3(0.005, b[0], b[1])][j])
 	st.generate_normals()
 	var m := StandardMaterial3D.new()
 	m = steel.duplicate()
@@ -153,6 +155,19 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		i.set_surface_override_material(k, mt)
 	return i
 
+## Allunga la manica all'indietro: nei fendenti ampi se ne vedrebbe la fine.
+static func _longer(m: Mesh) -> ArrayMesh:
+	var o := ArrayMesh.new()
+	var z0 := m.get_aabb().end.z * 0.6
+	for k in m.get_surface_count():
+		var a := m.surface_get_arrays(k)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			if v[i].z > z0: v[i].z = z0 + (v[i].z - z0) * 5.0
+		a[Mesh.ARRAY_VERTEX] = v
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return o
+
 func _ready() -> void:
 	scale = Vector3.ONE * 0.42   # piccolo e vicino: non entra mai nella roccia
 	add_child(right); add_child(left)
@@ -160,11 +175,24 @@ func _ready() -> void:
 	left.position = Vector3(-0.36, -0.32, -0.55)
 	for k in ["presa", "larga", "sotto"]:
 		_fist[k] = hand(Net.my_body, k)
+		if k == "presa":
+			var mats := range(_fist[k].mesh.get_surface_count()).map(func(i): return _fist[k].get_surface_override_material(i))
+			_fist[k].mesh = _longer(_fist[k].mesh)
+			for i in mats.size(): _fist[k].set_surface_override_material(i, mats[i])
 		right.add_child(_fist[k])
 	var gl := hand(Net.my_body, "sotto", true)
 	gl.basis = UNDER_L * Basis.from_scale(Vector3(-1, 1, 1))
 	left.add_child(gl)
 	_hold("")
+	_trail = MeshInstance3D.new()
+	_trail.mesh = ImmediateMesh.new()
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tm.vertex_color_use_as_albedo = true
+	_trail.material_override = tm
+	add_child(_trail)
 	var wood := mat(Color(0.33, 0.2, 0.1))
 	var steel := mat(Color(0.4, 0.4, 0.43), 0.4, Color.BLACK, 0.8)
 	var n := Node3D.new()  # martello + picchetto
@@ -289,11 +317,76 @@ func swap() -> void:
 	_swap = 1.0
 
 func strike() -> void:
-	_swing = 1.0
 	_stick = 0.0
-	side = -side
+	if not player.item() in SLASHERS:
+		_swing = 1.0
+		return
+	_from = _now if _cut_t >= 0.0 else REST
+	_combo = (_combo + 1) % CUTS.size() if Time.get_ticks_msec() - _last < 1300 else 0
+	_last = Time.get_ticks_msec()
+	_cut_t = 0.0
+	side = [1.0, -1.0, 0.0][_combo]
 
-var side := 1.0            ## da che parte va il fendente: si alterna
+## Fendenti in sequenza: da destra, di rovescio, dall'alto. Ogni posa e' [secondi, mano, giro, alzo, rollio, polso]:
+## la mano gira attorno alla spalla e il polso butta avanti la lama. La lama arriva a Bal.BLOW_LAND (terza posa).
+const SLASHERS := ["machete", "blade", "club"]
+const REST := [0.0, Vector3(0.30, -0.30, -0.55), 0.45, 0.0, 0.0, 0.0]      # un po' girata: si vede il piatto della lama
+const CUTS := [
+	[[0.075, Vector3(0.46, -0.04, -0.50), -0.25, 0.35, -0.9, -0.25], [Bal.BLOW_LAND, Vector3(0.14, -0.24, -0.66), 0.30, 0.25, -0.85, 0.40], [0.21, Vector3(-0.30, -0.36, -0.58), 0.95, 0.15, -1.6, 1.3], [0.29, Vector3(-0.38, -0.40, -0.50), 1.05, 0.12, -1.6, 1.5]],
+	[[0.075, Vector3(-0.22, -0.08, -0.50), 0.9, 0.30, 1.0, -0.15], [Bal.BLOW_LAND, Vector3(0.08, -0.24, -0.66), 0.35, 0.25, 0.75, 0.40], [0.21, Vector3(0.42, -0.34, -0.62), -0.35, 0.15, 1.45, 1.9], [0.29, Vector3(0.46, -0.40, -0.58), -0.5, 0.12, 1.45, 2.05]],
+	[[0.085, Vector3(0.26, 0.08, -0.44), 0.10, 0.65, -0.2, -0.75], [Bal.BLOW_LAND, Vector3(0.14, -0.10, -0.70), 0.18, 0.15, -0.12, 0.75], [0.21, Vector3(0.04, -0.38, -0.66), 0.35, 0.05, 0.1, 1.2], [0.30, Vector3(0.02, -0.46, -0.62), 0.35, 0.05, 0.1, 1.35]],
+]
+const CUT_END := 0.52
+var _cut_t := -1.0         ## secondi dall'inizio del fendente, -1 = fermo
+var _combo := 0
+var _last := -99999
+var _from: Array = REST
+var _now: Array = REST
+var _trail: MeshInstance3D
+
+static func _mix(a: Array, b: Array, k: float) -> Array:
+	var o := [0.0]
+	for i in range(1, 6): o.append(lerp(a[i], b[i], k))
+	return o
+
+## La posa del fendente n all'istante t, partendo da from e tornando a riposo.
+static func cut_pose(n: int, t: float, from: Array) -> Array:
+	var K: Array = CUTS[n]
+	if t < K[0][0]: return _mix(from, K[0], ease(t / K[0][0], 0.5))      # carica
+	if t < K[1][0]: return _mix(K[0], K[1], pow((t - K[0][0]) / (K[1][0] - K[0][0]), 1.35))      # parte e accelera
+	if t < K[2][0]: return _mix(K[1], K[2], (t - K[1][0]) / (K[2][0] - K[1][0]))
+	if t < K[3][0]: return _mix(K[2], K[3], ease((t - K[2][0]) / (K[3][0] - K[2][0]), 0.5))      # si spegne
+	return _mix(K[3], REST, smoothstep(K[3][0], CUT_END, t))
+
+static func _hand_tr(k: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, k[2]) * Basis(Vector3.RIGHT, k[3]) * Basis(Vector3.BACK, k[4]), k[1])
+
+## L'arma ruotata nel pugno.
+static func _wrist(a: float) -> Transform3D:
+	var c := Vector3(0, 0.02, -0.05)
+	return Transform3D(Basis(Vector3.RIGHT, -a), c) * Transform3D(Basis.IDENTITY, -c)
+
+## Scia: il ventaglio che la lama ha appena percorso, sempre piu' tenue verso la coda.
+func _sweep() -> void:
+	var im: ImmediateMesh = _trail.mesh
+	im.clear_surfaces()
+	var t1 := minf(_cut_t, CUTS[_combo][3][0])
+	var t0 := maxf(_cut_t - 0.075, CUTS[_combo][0][0])
+	_trail.visible = _cut_t >= 0.0 and t1 - t0 > 0.004
+	if not _trail.visible: return
+	var glow := 0.30 if player.torch_on else 0.07
+	var tip := Vector3(0, 0.66, 0) if _shown == "machete" else Vector3(0, 0.44, 0)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 13:
+		var k := i / 12.0
+		var tr := _hand_tr(cut_pose(_combo, lerpf(t0, t1, k), _from)) * _wrist(cut_pose(_combo, lerpf(t0, t1, k), _from)[5]) * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.02, -0.045))
+		im.surface_set_color(Color(0.80, 0.84, 0.90, glow * k * k))
+		im.surface_add_vertex(tr * tip)
+		im.surface_set_color(Color(0.80, 0.84, 0.90, 0.0))
+		im.surface_add_vertex(tr * (tip * 0.45))
+	im.surface_end()
+
+var side := 1.0            ## da che parte va il fendente: 1 verso sinistra, -1 verso destra, 0 dall'alto
 var _stick := 0.0
 ## La lama ha preso qualcosa: resta ferma un istante.
 func land(stop: float) -> void:
@@ -305,14 +398,12 @@ func recoil(force := 1.0) -> void:
 	_flash = 1.0
 
 func _process(dt: float) -> void:
-	var slash := _shown in ["machete", "blade"]
 	if _stick > 0.0: _stick -= dt
-	else: _swing = maxf(0.0, _swing - dt * (3.0 if slash else 4.5))
-	# fendente: carica da una parte, taglia di traverso, torna
-	var s := 1.0 - _swing if slash else 0.0
-	var env := smoothstep(0.0, 0.2, s) * (1.0 - smoothstep(0.6, 1.0, s))
-	var arc := (1.0 - 2.0 * smoothstep(0.2, 0.5, s)) * env * side
-	var jab := sin(_swing * PI) if not slash else 0.0
+	else:
+		_swing = maxf(0.0, _swing - dt * 4.5)
+		if _cut_t >= 0.0: _cut_t += dt
+	if _cut_t > CUT_END or not player.item() in SLASHERS: _cut_t = -1.0
+	var jab := sin(_swing * PI)
 	_swap = maxf(0.0, _swap - dt * 4.0)
 	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or player.hang()
 	_lamp.light_energy = ((player._torch.light_energy / Bal.TORCH_ENERGY * 0.11 if player.torch_on else 0.0) + 0.012 + _flash * 0.5) * (4.0 if player.mode == Player.M.CLIMB else 1.0)
@@ -332,15 +423,20 @@ func _process(dt: float) -> void:
 	var pump := player.gun() == "shotgun" and not climbing
 	var ly := -0.33 if pump else (-0.36 if player.sack and not climbing else -0.85)
 	_sack.visible = player.sack != null
-	right.position = right.position.lerp(Vector3(0.30 + arc * 0.14 + env * 0.02, ry - _swap * 0.25 + sin(t * 8.0) * mv - env * 0.11, -0.55 - jab * 0.14 + env * 0.05), 1.0 - exp(-dt * (40.0 if env > 0.0 else 14.0)))
+	right.position = right.position.lerp(Vector3(0.30, ry - _swap * 0.25 + sin(t * 8.0) * mv, -0.55 - jab * 0.14), 1.0 - exp(-dt * 14.0))
 	_kick = maxf(0.0, _kick - dt * 6.0)
 	var rl := 0.0
 	var g := player.gun()
 	if g != "" and player.reloading > 0.0: rl = sin(PI * clampf(player.reloading / Bal.WEAPONS[g].reload, 0.0, 1.0))
 	right.position.z += _kick * _kick * 0.075 * _force
-	right.rotation.y = -arc * 0.6
-	right.rotation.x = -jab * 0.8 - env * 0.5 + _kick * _kick * 0.38 * _force - rl * 0.5
-	right.rotation.z = rl * 0.35 - side * env * 0.35
+	right.rotation.y = REST[2] if _shown in SLASHERS else 0.0
+	right.rotation.x = -jab * 0.8 + _kick * _kick * 0.38 * _force - rl * 0.5
+	right.rotation.z = rl * 0.35
+	if _items.has(_shown) and _shown in SLASHERS:
+		_now = cut_pose(_combo, _cut_t, _from) if _cut_t >= 0.0 else REST
+		if _cut_t >= 0.0: right.transform = _hand_tr(_now)
+		_items[_shown].transform = _wrist(_now[5])
+	_sweep()
 	if g == "shotgun": _items.shotgun.get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
 	var lp := Vector3(-0.36, ly + cos(t * 8.0) * mv, -0.55)
 	if pump: lp = right.transform * (_items.shotgun.transform * (_items.shotgun.get_node("pump").position as Vector3))      # segue il carrello

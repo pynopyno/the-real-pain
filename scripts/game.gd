@@ -657,6 +657,8 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		else: _shatter(D, {"heap": 26, "grass": 10}.get(D.kind, 16))
 		if c.by == Net.me() and player and player.alive:
 			var it := dig_loot(D)
+			if it.is_empty() and not D.kind in ["stone", "grass"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
+			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else 2.0)
 			if it.is_empty(): return
 			_pop(D.pos, it)
 			hud.say("%s: %s" % [D.name, Bal.list(it)] if D.kind != "stone" else "Pietre: %d" % (player.count("stone") + 1))
@@ -665,6 +667,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 	if i >= Bal.HEAP:
 		if c.by == Net.me() and player and player.alive:
 			var it := heap_loot(i - Bal.HEAP)
+			_forage(it, 6.0)
 			hud.say("Trovi: " + Bal.list(it))
 			for k in it: player.add_item(k, it[k])
 		return
@@ -681,8 +684,16 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		else:
 			for k in ["metal", "parts", "powder"]:
 				if randf() < 0.45: it[k] = randi_range(1, 2)
+		_forage(it, 12.0)
 		hud.say("Trovi: " + Bal.list(it))
 		for k in it: player.add_item(k, it[k])
+
+## Chi fruga impara, e con un po' di fortuna trova un pezzo in piu'.
+func _forage(it: Dictionary, xp: float) -> void:
+	player.learn("foraging", xp)
+	if randf() < player.hero.v("luck"):
+		var k: String = Bal.JUNK.keys()[randi() % Bal.JUNK.size()]
+		it[k] = it.get(k, 0) + 1
 
 func _open_vis(i: int) -> void:
 	var l := _cache_nodes[i].get_node_or_null("lid")
@@ -725,7 +736,8 @@ func _on_effect(kind: String, d: Array) -> void:
 			Sfx.at("throw", d[0], -4.0, 1.15)
 		"swing":
 			Sfx.at("swing", d[1], -3.0, d[2])
-			if _avatars.has(d[0]): _avatars[d[0]].swing()
+			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0)
+			elif enemies.mates.vis.has(d[0]): enemies.mates.vis[d[0]].swing(d[3] if d.size() > 3 else 0)
 		"chip":
 			var D: Dictionary = world.dig(d[0])
 			if not D.is_empty():
@@ -766,7 +778,7 @@ func _update_rocks(dt: float) -> void:
 			var f: Dictionary = enemies.trace(a, dir, len)
 			if not f.is_empty():
 				Net.send_effect("blow", [f.kind, f.id, f.pos, dir, 0.8])
-				Net.strike(f.kind, f.id, Bal.STONE_DAMAGE * (1.5 if f.head else 1.0), a)
+				Net.strike(f.kind, f.id, Bal.STONE_DAMAGE * (1.5 if f.head else 1.0) * (player.power("throw") if player else 1.0), a)
 				if player: player.hit_t = 0.18; player.hit_head = f.head
 				n = f.pos
 				end = true
@@ -944,6 +956,7 @@ func teleport_home() -> void:
 	hud.final = "SEI TORNATO"
 	hud.final_sub = "Porti in superficie %d crediti di bottino da %d m." % [player.loot_value(), depth_now()]
 	main.bank(player.loot_value(), depth_now())
+	main.hero_back(depth_now())
 	Net.leave_cave("out", player.loot_value(), depth_now())
 	_spectate()
 
@@ -952,7 +965,7 @@ var _lost := false      ## sono morto con lo zaino in spalla
 func on_death(why: String) -> void:
 	var d := depth_now()
 	hud.final = "SEI MORTO"
-	hud.final_sub = "%s, a %d m. Un compagno può raggiungerti e rianimarti." % [(why if why != "" else "ferite").capitalize(), d]
+	hud.final_sub = "%s, a %d m. %s" % [(why if why != "" else "ferite").capitalize(), d, "Se nessuno ti rianima, %s è perso per sempre." % main.hero.d.name if main.hero.exists() else "Un compagno può raggiungerti e rianimarti."]
 	Sfx.play("sting", 2.0)
 	# le tasche restano addosso al corpo, zaino e borsa cadono e chiunque puo' prenderli
 	var pk: Bag = player.bag.split() if player.bag.is_pack() else null
@@ -962,6 +975,7 @@ func on_death(why: String) -> void:
 	player.sack = null
 	Net.place("body", {"pos": gen.drop(player.global_position + Vector3.UP * 0.5, 120.0), "color": Net.my_color, "look": Net.my_body, "name": Net.my_name, "yaw": player.yaw, "from": player.global_position})
 	main.bank(0, d)
+	main.hero_down(d)
 	Net.leave_cave("dead", 0, d)
 	_spectate()
 
@@ -978,6 +992,7 @@ func _spectate() -> void:
 func _on_revived(pos: Vector3, bags: Dictionary, by: String) -> void:
 	if player == null or player.alive: return
 	player.rise(pos, bags)
+	main.hero_up()
 	hud.final = ""
 	hud.flash = 0.5
 	hud.say("%s ti ha rianimato." % by if bags.has(0) or not _lost else "%s ti ha rianimato. Il tuo zaino l'ha preso qualcuno: fattelo ridare." % by)

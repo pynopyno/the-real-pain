@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.25
+# The Real Pain, prototipo 0.26
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -37,9 +37,17 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 | F | accendi o spegni la torcia al petto |
 | T (tieni) | teletrasporto alla base |
 | H | posa a terra la borsa che hai in mano |
+| K | scheda dell'esploratore e carte |
 | Tab, Esc | zaino, costruzione e comandi; pausa |
 
 **Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
+
+## Il tuo esploratore (K)
+- Prima di partire lo crei: nome, una di cinque **professioni** (guerriero, veterano, bardo, medico, cuoco) e 3 punti da distribuire fra otto attributi. Ognuna parte col machete e con qualcosa di suo.
+- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, usare la melma, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
+- Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
+- **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
+- Mangiare una razione da' due minuti "a stomaco pieno": piu' stamina.
 
 ## Zaino e costruzione (Tab)
 Il gioco non si ferma mentre lo zaino e' aperto.

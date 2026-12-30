@@ -8,7 +8,7 @@ const H := 760.0
 const ZONES := [Color(0.20, 0.42, 0.24, 0.55), Color(0.17, 0.30, 0.47, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55), Color(0.55, 0.32, 0.10, 0.55)]
 const GRID := Vector2(620, 100)       ## casella (0, 0) dello zaino
 const SACK := Vector2(1105, 100)
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1, 2  armi      Q  picchetti      3  machete", "Q (tieni)  picchetti, corda, scala, piccozza, rampino", "G  accessori: melma, pietre, schiuma (tieni: scegli)", "4 piccozza   5 corda   6 scala   7 razione", "8 benda   9 schiuma   0 lampada", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1, 2  armi      Q  picchetti      3  machete", "Q (tieni)  picchetti, corda, scala, piccozza, rampino", "G  accessori: melma, pietre, schiuma (tieni: scegli)", "4 piccozza   5 corda   6 scala   7 razione", "8 benda   9 schiuma   0 lampada", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 
 var hud: Hud
 var game: Game
@@ -105,6 +105,10 @@ func _turn() -> void:
 func _press(quick: bool) -> void:
 	if Rect2(28, 24, 200, 44).has_point(_m): help = false; return
 	if Rect2(240, 24, 160, 44).has_point(_m): help = true; return
+	if Rect2(W - 190, 20, 170, 44).has_point(_m):
+		close()
+		hud.sheet.toggle()
+		return
 	if not help:
 		for i in Bal.RECIPES.size():
 			if _row(i).has_point(_m): p().craft(i); return
@@ -167,6 +171,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.025, 0.022, 0.022, 0.95))
 	_txt(Vector2(28, 56), "Costruisci", 34, Hud.BONE if not help else Hud.DIM, hud.f_t)
 	_txt(Vector2(250, 56), "Comandi", 34, Hud.BONE if help else Hud.DIM, hud.f_t)
+	_txt(Vector2(W - 180, 54), "Scheda  [K]", 26, Hud.YEL if Rect2(W - 190, 20, 170, 44).has_point(_m) or not pl.hero.d.get("pend", []).is_empty() else Hud.DIM, hud.f_h)
 	if help:
 		for i in HELP.size(): _txt(Vector2(28, 112 + i * 34), HELP[i], 21)
 	else:
@@ -179,7 +184,7 @@ func _draw() -> void:
 		_txt(SACK + Vector2(0, -44), "Borsa in mano", 30, Hud.BONE, hud.f_t)
 		_grid(pl.sack, SACK)
 	var kg := pl.weight()
-	_txt(Vector2(GRID.x, 520), "%d/%d Kg" % [ceili(kg), int(Bal.CARRY_LIMIT)], 28, Hud.RED, hud.f_h)
+	_txt(Vector2(GRID.x, 520), "%d/%d Kg" % [ceili(kg), int(pl.carry_limit())], 28, Hud.RED, hud.f_h)
 	_txt(Vector2(GRID.x + 150, 518), "Bottino %d crediti" % pl.loot_value(), 21, Hud.YEL)
 	if not hud._msgs.is_empty(): _txt(Vector2(GRID.x, H - 24), hud._msgs[-1][0], 20, Hud.BONE)
 	if not _drag.is_empty():

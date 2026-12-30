@@ -127,8 +127,42 @@ func _ready() -> void:
 func chest() -> Vector3:
 	return global_position + Vector3.UP * (cap.height * 0.62)
 
+## L'esploratore che sta giocando: attributi, maestrie, perk.
+var hero: Hero:
+	get: return game.main.hero
+
+## A stomaco pieno, secondi rimasti.
+var fed := 0.0
+
+func max_hp() -> float:
+	return 100.0 + hero.v("hp")
+
+func top_stamina() -> float:
+	return 100.0 + hero.v("stamina") + (Bal.FED_STAMINA if fed > 0.0 else 0.0)
+
 func max_stamina() -> float:
-	return clampf(100.0 - fatigue - maxf(0.0, 60.0 - hp) * 0.35, 20.0, 100.0)
+	return clampf(top_stamina() - fatigue - maxf(0.0, 60.0 - hp) * 0.35, 20.0, top_stamina())
+
+func carry_limit() -> float:
+	return Bal.CARRY_LIMIT * (1.0 + hero.v("carry"))
+
+## Esperienza in una maestria, con l'avviso se si sale di livello.
+func learn(m: String, xp: float) -> void:
+	var had: int = hero.d.get("pend", []).size()
+	if hero.gain(m, xp) == 0: return
+	game.main.save()
+	game.hud.say("%s: livello %d." % [Hero.MAST[m][0], hero.level(m)])
+	if hero.d.pend.size() > had:
+		game.hud.say("Perk disponibile! Apri la scheda con [K] quando sei al sicuro.")
+		Sfx.play("piton_ok", 0.0, 1.6)
+
+## Danno finale di un mio colpo: critico, stomaco pieno. what: "melee_dmg", "gun_dmg", "throw".
+func power(what: String) -> float:
+	var k := 1.0 + hero.v(what) + (hero.v("food_dmg") if fed > 0.0 else 0.0)
+	return k * (Bal.CRIT_MULT if hero.exists() and randf() < Bal.CRIT + hero.v("crit") else 1.0)
+
+func heal(v: float) -> void:
+	hp = minf(max_hp(), hp + v * (1.0 + hero.v("heal")))
 
 func weight() -> float:
 	var w := 4.0
@@ -137,7 +171,7 @@ func weight() -> float:
 	return w
 
 func load_f() -> float:
-	return weight() / Bal.CARRY_LIMIT
+	return weight() / carry_limit()
 
 func loot_value() -> int:
 	return bag.value() + (sack.value() if sack else 0)
@@ -183,18 +217,26 @@ func craft(i: int) -> void:
 	if not can_craft(i):
 		Sfx.play("empty", -10.0)
 		return
+	var xp := 0.0
 	for k in r.need:
-		var left := bag.remove(k, r.need[k])
+		var n: int = r.need[k]
+		xp += n * 2.0
+		if n > 1 and randf() < hero.v("save"):      # un pezzo avanza
+			n -= 1
+			game.hud.say("Hai risparmiato un pezzo: %s." % Bal.info(k).name)
+		var left := bag.remove(k, n)
 		if left > 0: sack.remove(k, left)
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
 	if r.out == "pack": bag.grow(bag.kind + 1)
 	else: add_item(r.out, r.get("n", 1))
+	learn("cucina" if r.out == "ration" else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp * (2.5 if r.out in ["ration", "serum"] else 1.0))
 
 ## Smonta un pezzo della pila.
 func scrap(b: Bag, s: Dictionary) -> void:
 	if not Bal.SCRAP.has(s.k): return
 	_one(b, s)
 	for k in Bal.SCRAP[s.k]: add_item(k, Bal.SCRAP[s.k][k])
+	learn("crafting", 1.5)
 	Sfx.play("rope", -6.0, 1.5)
 
 func _one(b: Bag, s: Dictionary) -> void:
@@ -294,7 +336,7 @@ var venom := 0.0               ## vita che il veleno deve ancora togliere
 func poison(v: float) -> void:
 	if not alive or _safe > 0.0: return
 	if venom <= 0.0: game.hud.say("Avvelenato! Una benda o il siero fermano il veleno.")
-	venom = minf(Bal.VENOM_MAX, venom + v)
+	venom = minf(Bal.VENOM_MAX, venom + v * (1.0 - hero.v("venom")))
 
 ## Rianimato da un compagno, dove giaceva il corpo.
 func rise(pos: Vector3, bags: Dictionary) -> void:
@@ -334,6 +376,7 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> vo
 	if mode == M.WALK: velocity += away * push
 	hammer = {}
 	spend(12.0 if drop else 6.0)
+	v *= 1.0 - hero.v("tough")
 	var soak := minf(armor, v * Bal.ARMOR_SOAK)
 	armor -= soak
 	if soak > 0.0 and armor <= 0.0:
@@ -461,7 +504,7 @@ func _process(dt: float) -> void:
 	_torch.global_transform = Transform3D(_beam, at)
 	_torch.light_energy = Bal.TORCH_ENERGY * flicker(Time.get_ticks_msec() * 0.001, 0.0, torch_fuel / torch_max) if torch_on else 0.0
 	_torch.visible = torch_on
-	slime = minf(100.0, slime + Bal.SLIME_REGEN * dt)
+	slime = minf(100.0, slime + Bal.SLIME_REGEN * (1.0 + hero.v("slime_regen")) * dt)
 	_tgt -= dt
 	if _tgt <= 0.0 or not bot.is_empty():
 		_tgt = 0.08
@@ -481,10 +524,13 @@ func _vitals(dt: float) -> void:
 		elif hanging:
 			stamina += Bal.STAMINA_REGEN_HANG * dt
 	if sitting:
-		var r := minf(Bal.REST_RATE * dt, minf(fatigue, rest_left()))
+		var r := minf(Bal.REST_RATE * (1.0 + hero.v("rest")) * dt, minf(fatigue, rest_left()))
+		if hero.v("rest_hp") > 0.0: hp = minf(max_hp(), hp + hero.v("rest_hp") * dt)
 		fatigue -= r
 		_rested[_rest_id] = _rested.get(_rest_id, 0.0) + r
 		fear = maxf(0.0, fear - 4.0 * dt)
+	fed = maxf(0.0, fed - dt)
+	if hero.v("regen") > 0.0 and venom <= 0.0 and hp < max_hp() * 0.5: hp += hero.v("regen") * dt
 	stamina = clampf(stamina, 0.0, max_stamina())
 	if venom > 0.0:
 		var v := minf(venom, Bal.VENOM_RATE * dt)
@@ -551,7 +597,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
 			spend(Bal.SPRINT_COST * (1.0 + load_f()) * dt)
-		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1))
+		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
 		if load_f() > 1.0:
 			sp *= 0.4
 		if flow == Vector3.ZERO:
@@ -630,11 +676,11 @@ func _walk(iv: Vector2, dt: float) -> void:
 		if imp > 3.0:
 			Sfx.at("step0", global_position, clampf(-10.0 + imp, -8.0, 6.0), 0.7)
 		if imp > Bal.FALL_SAFE_SPEED:
-			damage((imp - Bal.FALL_SAFE_SPEED) * Bal.FALL_DAMAGE, "caduta")
+			damage((imp - Bal.FALL_SAFE_SPEED) * Bal.FALL_DAMAGE * (1.0 - hero.v("fall")), "caduta")
 	elif get_slide_collision_count() > 0 and not ground:
 		var lost := (before - velocity).length()
 		if lost > Bal.FALL_SAFE_SPEED + 1.0:
-			damage((lost - Bal.FALL_SAFE_SPEED - 1.0) * Bal.FALL_DAMAGE * 0.8, "schiantato contro la parete")
+			damage((lost - Bal.FALL_SAFE_SPEED - 1.0) * Bal.FALL_DAMAGE * 0.8 * (1.0 - hero.v("fall")), "schiantato contro la parete")
 	# strisciare su una parete ripida frena, invece di partire come sul ghiaccio
 	if is_on_wall_only() and not hang() and get_wall_normal().y > 0.3: velocity *= exp(-dt * Bal.SCREE_DRAG)
 
@@ -753,7 +799,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 	var over := clampf(-wall_n.y / 0.8, 0.0, 1.0)
 	var slab := clampf(wall_n.y / 0.7, 0.0, 1.0)
 	var k: float = Bal.ROCK_COST[rock] * lerpf(1.0, Bal.CLIMB_OVERHANG_MULT, over) * lerpf(1.0, 0.5, slab)
-	k *= 1.0 + load_f() * Bal.CLIMB_WEIGHT_MULT
+	k *= (1.0 + load_f() * Bal.CLIMB_WEIGHT_MULT) * (1.0 - hero.v("climb_cost"))
 	if sack: k *= Bal.SACK_CLIMB
 	moving = mv.length()
 	# col cordino teso si riposa anche in parete
@@ -762,7 +808,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		stamina += Bal.STAMINA_REGEN_HANG * 0.6 * dt
 	elif _brake <= 0.0 and not pick:      # la frenata ha gia' il suo costo, con la piccozza non si fatica
 		spend(lerpf(Bal.CLIMB_COST_HANG, Bal.CLIMB_COST_MOVE * (Bal.CLIMB_COST_DOWN if iv.y < 0 else 1.0), moving) * k * dt)
-	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * lerpf(1.0, 0.65, clampf(load_f(), 0, 1))
+	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * lerpf(1.0, 0.65, clampf(load_f(), 0, 1)) * (1.0 + hero.v("climb_speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
 	# mano dopo mano: tirata, presa, tirata. In media la velocita' e' la stessa
 	sp *= 1.0 - Bal.CLIMB_PULSE + Bal.CLIMB_PULSE * absf(sin(_climb_step * PI)) * PI * 0.5
 	if _pick_t > 0.0: sp = 4.2
@@ -1170,13 +1216,14 @@ func _actions(dt: float) -> void:
 	if key("teleport") and is_on_floor():
 		want = "teleport"; need = 4.0
 	elif key("interact") and target.get("type", "") == "body" and (is_on_floor() or hang() or water.x > 0.0):
-		want = "revive"; need = Bal.REVIVE_TIME
+		want = "revive"; need = Bal.REVIVE_TIME / (1.0 + hero.v("revive"))
 	elif tapped("recover") and target.get("type", "") == "rope" and not target.take:
 		game.hud.say("La corda si toglie solo da dove è legata.")
 	elif key("recover") and target.get("take", false):
 		want = "recover"; need = 1.4
 	elif key("use") and hammer.is_empty() and item() in ["ration", "bandage", "serum"] and count(item()) > 0 and (is_on_floor() or hang()):
-		want = item(); need = 2.5
+		want = item(); need = 2.5 / (1.0 + hero.v("heal_speed") * float(item() != "ration"))
+	if want in ["revive", "recover", "ration", "bandage", "serum"]: need /= 1.0 + hero.v("interact")
 	if want != hold.what:
 		hold = {"what": want, "t": 0.0, "need": need, "id": target.get("id", 0)}
 		if want == "teleport":
@@ -1261,7 +1308,9 @@ func _select(i: int) -> void:
 func _hold_done(w: String) -> void:
 	match w:
 		"teleport": game.teleport_home()
-		"revive": Net.revive(target.id)
+		"revive":
+			Net.revive(target.id)
+			learn("medicina", 30.0)
 		"recover":
 			var what: int = target.get("take_id", target.id)
 			if tie.get("id", 0) == what:
@@ -1269,17 +1318,22 @@ func _hold_done(w: String) -> void:
 			Net.take(what)
 		"ration":
 			bag.remove("ration")
-			fatigue = maxf(0.0, fatigue - 28.0)
-			hp = minf(100.0, hp + 6.0)
+			fatigue = maxf(0.0, fatigue - 28.0 * (1.0 + hero.v("food")))
+			heal(6.0 + hero.v("food_hp"))
+			fed = Bal.FED_TIME + hero.v("food_time")
+			learn("cucina", 5.0)
 			Sfx.play("pickup", -8.0, 0.7)
 		"bandage":
 			bag.remove("bandage")
-			hp = minf(100.0, hp + 38.0)
+			if hp < max_hp() - 5.0 or venom > 0.0: learn("medicina", 9.0)
+			heal(38.0)
 			venom = 0.0
 			Sfx.play("rope", -8.0, 1.4)
 		"serum":
 			bag.remove("serum")
-			hp = minf(100.0, hp + 60.0)
+			heal(60.0 + hero.v("serum"))
+			learn("medicina", 6.0)
+			learn("alchimia", 6.0)
 			venom = 0.0
 			fatigue = 0.0
 			fear = 0.0
@@ -1319,6 +1373,7 @@ func _interact() -> void:
 		"pool":
 			if game.draw_pool(target.id):
 				slime = 100.0
+				learn("alchimia", 5.0)
 				_vm.strike()
 				Sfx.at("splat", chest(), -4.0, 0.7)
 				game.hud.say("Borsa di melma piena.")
@@ -1511,7 +1566,7 @@ func _reload(g: String) -> void:
 	if count(W.ammo) <= 0:
 		if mags[g] <= 0: game.hud.say("Munizioni finite.")
 		return
-	reloading = W.reload
+	reloading = W.reload / (1.0 + hero.v("reload"))
 	Sfx.play("reload", -8.0, randf_range(0.95, 1.05))
 
 static func falloff(W: Dictionary, d: float) -> float:
@@ -1519,7 +1574,7 @@ static func falloff(W: Dictionary, d: float) -> float:
 
 ## Mezza apertura del cono dei colpi adesso, in radianti. Il mirino disegna proprio questa.
 func spread(W: Dictionary) -> float:
-	return W.spread + W.loose * minf(aim_open + _bloom, Bal.AIM_MAX)
+	return (W.spread + W.loose * minf(aim_open + _bloom, Bal.AIM_MAX)) * (1.0 - hero.v("aim"))
 
 func _steady(dt: float) -> void:
 	var to := 0.0
@@ -1552,16 +1607,18 @@ func _fire(W: Dictionary, g: String) -> void:
 		blood.append(f.pos)
 		var k := "%s%d" % [f.kind, f.id]
 		if not hits.has(k): hits[k] = {"kind": f.kind, "id": f.id, "dmg": 0.0, "head": false, "pos": f.pos}
-		hits[k].dmg += W.dmg * falloff(W, f.dist) * (W.head if f.head else 1.0)
+		hits[k].dmg += W.dmg * falloff(W, f.dist) * (W.head * (1.0 + hero.v("head")) if f.head else 1.0)
 		if f.head: hits[k].head = true
 	for k in hits:
+		hits[k].dmg *= power("gun_dmg")
+		learn("fuoco", minf(hits[k].dmg, 90.0) * Bal.XP_HIT)
 		Net.strike(hits[k].kind, hits[k].id, hits[k].dmg, o)
 		hit_t = 0.18
 		hit_head = hits[k].head
 		felt.append([hits[k].kind, hits[k].id, hits[k].pos, -b.z, clampf(hits[k].dmg / 45.0, 0.4, 1.4)])
 	Net.send_effect("shot", [o + (-b.z * 0.7 + b.x * 0.16 - b.y * 0.14), ends, g, Net.me(), blood, felt])
 	_vm.recoil(1.0 if g == "pistol" else 1.6)
-	var up: float = W.kick * randf_range(0.85, 1.15)
+	var up: float = W.kick * randf_range(0.85, 1.15) * (1.0 - hero.v("recoil"))
 	pitch = clampf(pitch + up * Bal.RECOIL_KEEP, -1.5, 1.5)
 	_rc_to += Vector2(up * (1.0 - Bal.RECOIL_KEEP), randf_range(-0.35, 0.35) * W.kick)
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
@@ -1584,12 +1641,12 @@ func _blow() -> void:
 	var M_: Dictionary = Bal.MELEE.get(mk, {"dmg": Bal.HAMMER_DAMAGE, "cool": Bal.HAMMER_COOL})
 	_select(Bal.HAND_ITEMS.find(mk))
 	hammer = {}
-	_blow_t = M_.cool
+	_blow_t = M_.cool / (1.0 + hero.v("atk_speed"))
 	spend(Bal.HAMMER_STAMINA)
 	_vm.strike()
 	game.enemies.shots.cut()
 	_swing = {"t": Bal.BLOW_LAND, "mk": mk, "dmg": M_.dmg}
-	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 1.0)])
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 1.0), _vm._combo])
 
 var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
 
@@ -1617,6 +1674,10 @@ func _impact() -> void:
 			shake = maxf(shake, 0.22)
 			Net.send_effect("clank", [o + d * t, gen.normal(o + d * t)])
 		return
+	dmg *= power("melee_dmg")
+	learn("melee", minf(dmg, 90.0) * Bal.XP_HIT)
+	stamina = minf(max_stamina(), stamina + hero.v("hit_sta"))
+	hp = minf(max_hp(), hp + hero.v("hit_hp"))
 	# il colpo si sente: la lama si ferma un istante nella carne, la vista segue il fendente
 	_vm.land(Bal.BLOW_STOP)
 	shake = maxf(shake, 0.42)
@@ -1635,12 +1696,13 @@ func _dig(id: int) -> void:
 	if Net.opened.has(id): return
 	var D: Dictionary = game.world.dig(id)
 	if D.is_empty(): return
-	_dug[id] = _dug.get(id, 0) + 1
+	_dug[id] = _dug.get(id, 0) + 1 + int(hero.v("dig"))
 	shake = maxf(shake, 0.26)
 	_rc_to += Vector2(-0.010, _vm.side * 0.016)
 	if _dug[id] < D.hp:
 		Net.send_effect("chip", [id, float(_dug[id]) / D.hp])      # il cumulo cala a ogni colpo, per tutti
 		return
+	if not D.kind in ["stone", "grass"]: learn("mining", 2.0 + D.hp)
 	if target.type == "heap": Net.open_cache(Bal.HEAP + target.id)       # non si perde cio' che c'era da frugare
 	Net.open_cache(id)
 	for x in game.world.grass_near(D.pos, 0.9): Net.open_cache(x)      # il fendente falcia anche l'erba accanto
@@ -1685,13 +1747,15 @@ func _hammer(dt: float, use: bool) -> void:
 		hammer = {}
 
 func _throw_slime() -> void:
-	if slime < Bal.SLIME_COST:
+	var cost := Bal.SLIME_COST * (1.0 - hero.v("slime"))
+	if slime < cost:
 		game.hud.say("La borsa di melma è quasi vuota.")
 		return
-	slime -= Bal.SLIME_COST
+	slime -= cost
+	learn("alchimia", 0.6)
 	var d := -cam.global_basis.z
 	Net.send_effect("slime", [cam.global_position + d * 0.4, d * 15.0 + Vector3.UP * 2.0 + velocity * 0.6, Net.me()])
 	_vm.strike()
 
 func state() -> Array:
-	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp, tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null]
+	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null]
