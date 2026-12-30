@@ -34,7 +34,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 | `game.gd` | oggetti piazzati, mira, nube, luci, spettatore |
 | `net.gd` (autoload) | ENet porta 7777, annuncio LAN 7778, tutti gli RPC e lo stato condiviso |
 | `enemies.gd` | ragni, vermi, tane, linea di tiro (`trace`), spari visti da tutti |
-| `outline.gd` | contorno grigio di cio' che si puo' prendere, da vicino (stencil 7, mesh saldata) |
+| `outline.gd` | contorno grigio di cio' che si puo' prendere, da vicino, e dei picchetti piantati (ambra, fino a `PITON` metri, 0.45) (stencil 7, mesh saldata) |
 | `zombies.gd` | zombie: a piedi, solo da vicino |
 | `bosses.gd` | i tre boss |
 | `critters.gd` | bestiole, veleno, asino al bivacco |

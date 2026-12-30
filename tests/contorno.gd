@@ -36,5 +36,16 @@ func _ready():
 		else: Net.open_cache(id)
 		await w(0.5); ok(kind + " vuoto: niente contorno", not O.shown.has(key)); await snap(kind + "_vuoto")
 	await put(G.start_pos + Vector3.UP * 0.3); await w(0.3); var f = p.global_position; Net.drop_items(f + Vector3(1.9, -0.0, 0), {"cloth": 1}); await w(0.6); ok("oggetto a terra", O.shown.keys().any(func(k): return k[0] == "o"), [Net.objs.values().map(func(x): return [x.kind, x.data.get("pos")]), p.chest(), p.alive, O.shown.keys()])
+	# picchetti: sottile, da piu' lontano, tolto con lui
+	var hit = {}; var eye = p.cam.global_position
+	for k in 64:      # pareti, soffitto, e se manca altro il pavimento un po' piu' in la'
+		var h = p.ray(eye, eye + Vector3(cos(k * TAU / 16), [0.05, 0.35, 0.7, -0.4][k / 16], sin(k * TAU / 16)) * 7.0)
+		if not h.is_empty() and h.position.distance_to(eye) > 2.6 and h.position.distance_to(eye) < 6.0: hit = h; break
+	ok("roccia per il picchetto", not hit.is_empty()); Net.place("piton", {"pos": hit.position, "n": hit.normal, "q": 1.0}); await aim(hit.position + hit.normal * 0.1); await w(1.2)
+	var pk = Net.objs.keys().filter(func(i): return Net.objs[i].kind == "piton")[-1]; var ps = O.shown.get("o%d" % pk, {})
+	ok("picchetto col contorno oltre i 2 metri", not ps.is_empty() and ps.n.mesh != null and ps.glow > 0.35 and ps.n.get_instance_shader_parameter("tint") == Outline.AMBER, [ps, hit.position.distance_to(eye)]); await snap("picchetto")
+	await aim(hit.position + Vector3.UP * 1.5); await w(0.5); ok("non mirato piu' tenue", ps.glow <= Outline.FAINT + 0.01, ps.glow); Net.take(pk); await w(0.5); ok("tolto: niente contorno", not O.shown.has("o%d" % pk), Net.objs.has(pk))
+	Net.place("piton", {"pos": hit.position, "n": hit.normal, "q": 1.0}); await w(0.5)
+	if dev.a.has("dove"): await put(G.drop(hit.position + hit.normal * 1.9 + Vector3.UP * 0.2) + Vector3.UP * 0.1); await w(0.6); await aim(hit.position + Vector3.UP * 0.7); await w(0.8); await snap("picchetto_vicino")
 	await put(G.halls[0].pos if G.halls[0].pos.distance_to(f) > 20 else G.halls[1].pos); await w(0.5); ok("lontano non resta niente di prima", O.shown.values().all(func(s): return s.pos.distance_to(p.chest()) < Outline.FAR + 0.5)); ok("nessuno scatto", slow < 8000, slow)
 	print("FALLITI ", fails); get_tree().quit()

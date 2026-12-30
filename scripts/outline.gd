@@ -1,12 +1,15 @@
 class_name Outline
 extends Node
-## Contorno grigio attorno a cio' che si puo' frugare, scavare o raccogliere, solo da vicino.
+## Contorno grigio attorno a cio' che si puo' frugare, scavare o raccogliere, solo da vicino, e ai picchetti piantati.
 ## Ogni cosa diventa una mesh unica con le normali raccordate: un passaggio segna la sagoma, l'altro la disegna gonfiata.
 
 const JUNK := 0.55        ## i rifiuti sono dappertutto: segno piu' leggero
 const FAR := 2.3          ## metri a cui comincia a vedersi
 const NEAR := 2.0         ## e a cui e' pieno
 const DIM := 0.40
+const PITON := 8.0        ## i picchetti piantati si vedono da piu' lontano, per ritrovare la via, color ambra: il grigio sulla roccia chiara si perde (0.45)
+const AMBER := Color(0.95, 0.58, 0.20)
+const FAINT := 0.60       ## quanto si vede senza guardarlo
 const AIMED := 0.80       ## quella che si sta guardando a portata di mano
 
 var game: Game
@@ -46,7 +49,7 @@ func _process(dt: float) -> void:
 	for k in shown:
 		var s: Dictionary = shown[k]
 		if not is_instance_valid(s.n): continue
-		var to: float = AIMED if k == aim else DIM * (1.0 - smoothstep(NEAR, FAR, _dist(o, s.pos)))
+		var to: float = AIMED if k == aim else FAINT * (1.0 - smoothstep(PITON - 1.5, PITON, o.distance_to(s.pos))) if s.piton else DIM * (1.0 - smoothstep(NEAR, FAR, _dist(o, s.pos)))
 		if k[0] == "d": to *= JUNK
 		s.glow = move_toward(s.glow, to, dt * 3.0)
 		s.n.set_instance_shader_parameter("glow", s.glow)
@@ -54,7 +57,7 @@ func _process(dt: float) -> void:
 static func _aimed(t: Dictionary) -> String:
 	match t.get("type", ""):
 		"cache": return "c%d" % t.id
-		"drop", "bag", "pot": return "o%d" % t.id
+		"drop", "bag", "pot", "piton": return "o%d" % t.id
 		"heap", "dig": return "d%d" % t.dig
 		"stone", "herb": return "d%d" % t.id
 	return ""
@@ -74,6 +77,8 @@ func near(o: Vector3) -> Dictionary:
 		var ob: Dictionary = Net.objs[id]
 		if ob.kind in ["drop", "bag", "pot"] and game._nodes.has(id) and _dist(o, ob.data.pos) < FAR:
 			out["o%d" % id] = {"node": game._nodes[id], "pos": ob.data.pos, "part": 0.0}
+		elif ob.kind == "piton" and game._nodes.has(id) and o.distance_to(ob.data.pos) < PITON:
+			out["o%d" % id] = {"node": game._nodes[id], "pos": ob.data.pos, "part": 0.0, "piton": true}
 	var c := CaveGen.cell(o)
 	for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2):
 		var k := c + Vector3i(x, y, z)
@@ -95,7 +100,8 @@ func _make(k: String, w: Dictionary) -> void:
 	WorkerThreadPool.add_task(func(): _done.call_deferred(nid, hull(tri if list.is_empty() else faces(list))))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.node.add_child(n)
-	shown[k] = {"n": n, "pos": w.pos, "part": w.part, "glow": 0.0}
+	if w.has("piton"): n.set_instance_shader_parameter("tint", AMBER)
+	shown[k] = {"n": n, "pos": w.pos, "part": w.part, "glow": 0.0, "piton": w.has("piton")}
 
 static func _done(id: int, arr: Array) -> void:
 	var n := instance_from_id(id) as MeshInstance3D

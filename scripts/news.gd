@@ -6,6 +6,9 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.45", "notes": [
+		["+", "I picchetti piantati hanno un contorno ambra, fino a 8 metri."],
+	]},
 	{"v": "0.44", "notes": [
 		["+", "Le rune si caricano tenendo premuto: quando la barra è piena, lascia."],
 		["+", "Col bastone in mano: un clic colpisce, tenuto premuto lancia la runa."],

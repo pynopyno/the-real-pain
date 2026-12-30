@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.44
+# The Real Pain, prototipo 0.45
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -61,7 +61,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | K | scheda dell'esploratore e carte |
 | Tab, Esc | zaino, costruzione e comandi; pausa |
 
-**Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
+**Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce. I **picchetti piantati** ne hanno uno color ambra che si vede fino a 8 metri.
 
 ## Il tuo esploratore (K)
 - Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco). Non ci sono punti da distribuire: stessa razza e professione partono uguali, poi si cresce solo giocando. Ognuna parte con qualcosa di suo.
