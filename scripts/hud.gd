@@ -137,6 +137,7 @@ func _draw_hud() -> void:
 	_bars(S, p)
 	_hands(S, p)
 	_fallen(S)
+	_tremors(S, p)
 	if not ui.visible and not sheet.visible: _center(S, p)
 
 ## Nome e vita del boss, quando e' sveglio e vicino.
@@ -148,6 +149,28 @@ func _boss(S: Vector2) -> void:
 	_t(Vector2(S.x * 0.5, 64), b.name, 34, BONE, f_t, HORIZONTAL_ALIGNMENT_CENTER)
 	_c.draw_rect(Rect2(o, Vector2(w, 12)), INK)
 	_c.draw_rect(Rect2(o, Vector2(w * b.hp, 12)), OCHRE if b.stun else BLOOD.lightened(0.10))
+
+## L'uomo talpa sente i passi nella roccia: cerchi che pulsano dove sono i mostri, solo da fermo e coi piedi (o le mani) sulla pietra.
+var _still := 0.0
+var _felt := []
+func _tremors(S: Vector2, p: Player) -> void:
+	var r := p.hero.v("sense")
+	if r <= 0.0: return
+	var now := p.moving < 0.2 and (p.is_on_floor() or p.mode == Player.M.CLIMB)
+	_still = clampf(_still + get_process_delta_time() * (0.9 if now else -4.0), 0.0, 1.0)
+	if _still <= 0.0: return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	if Engine.get_process_frames() % 10 == 0 or _felt.is_empty(): _felt = game.magic.near(p.chest(), r)
+	for f in _felt:
+		if cam.is_position_behind(f.pos): continue
+		var q := cam.unproject_position(f.pos) * S / get_viewport().get_visible_rect().size
+		var far: float = p.chest().distance_to(f.pos) / r
+		var beat := fmod(Time.get_ticks_msec() * 0.0009 + far * 1.7, 1.0)
+		for k: float in [0.0, 0.5]:      # due onde sfalsate: una si vede sempre
+			var b := fmod(beat + k, 1.0)
+			_c.draw_arc(q, lerpf(5.0, 38.0 - far * 18.0, b), 0, TAU, 24, Color(YEL, (1.0 - b) * _still * (1.0 - far * 0.55)), 3.0)
+		_c.draw_circle(q, 3.5, Color(YEL, 0.8 * _still))
 
 ## Dove giacciono i compagni da rianimare, anche attraverso la roccia.
 func _fallen(S: Vector2) -> void:

@@ -88,6 +88,14 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Prove senza toccare il profilo vero
 - Ogni copia del progetto usata per le prove deve avere un altro `config/name` in `project.godot` (es. "TRP Rete"): con "The Real Pain" le prove scrivono nel `profilo.json` di chi gioca su questo PC.
 
+## Razze (0.31, dal concept)
+- `Hero.RACES`: dono, pregi, pesi, effetti (`fx`, si sommano come gli attributi; anche negativi), occhi, statura, pelle. La razza sta in `profile.hero.race`; chi non ce l'ha e' umano. L'ordine delle razze non si cambia: il numero viaggia in rete.
+- **La capsula che urta la roccia e' uguale per tutti**: una razza non deve mai restare bloccata dove un'altra passa. Cambiano solo occhi e aspetto.
+- In rete un numero solo: indice del corpo = Reietto + `Body.KIN` * razza (`Body.look_of`, `kin_of`, `fix`). L'host legge la razza con `Net.race(id)` (serve per la furtivita' del goblino, in `zombies.gd`).
+- Corpi: i cinque Reietti con pelle ricolorata (`race.gdshader`), scala e pezzi aggiunti alle ossa (`Body._features`). Nessun modello nuovo.
+- Abilita': `quiet`, `raw`, `regrow`, `firm`, `sense` (`Hud._tremors`), `dark` (luce ambiente in `Game`).
+- Prove: `tests/razze.gd` (`--foto=1` con finestra: ra_*), `tests/rete_razze.gd` (due processi).
+
 ## Magia (0.30, dal concept)
 - `magic.gd` (`Magic`, in `game.magic`): lancio, braci in volo, lumi, altari, segni delle rune (`GLYPH`, usati da icona, pietra in mano e altare). Numeri in `Bal.RUNES` e accanto. Mana, piuma e scorza stanno in `Player` (`_arcane`).
 - Rune e bastone sono oggetti normali (`THINGS`, `HAND_ITEMS`), le rune non si consumano. Ventaglio `rune`, tasto B.
@@ -139,7 +147,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -293,7 +301,7 @@ Da chiedere: le voragini sono troppe o troppo dure? 30 caselle bastano? I materi
 - Potenziamenti che restano tra una missione e l'altra, poi le classi.
 
 ### 4. Più avanti
-Razze (goblino, troll, uomo talpa), punti luce, scudo e parata.
+Punti luce, scudo e parata.
 
 ## Domande ancora senza risposta
 1. Chi è morto deve poter tornare al livello successivo?

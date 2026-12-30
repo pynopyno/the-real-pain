@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.30
+# The Real Pain, prototipo 0.31
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -44,10 +44,17 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 **Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
 
 ## Il tuo esploratore (K)
-- Prima di partire lo crei: nome, una di cinque **professioni** (guerriero, veterano, bardo, medico, cuoco) e 3 punti da distribuire fra otto attributi. Ognuna parte col machete e con qualcosa di suo.
+- Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco) e 3 punti da distribuire fra otto attributi. Ognuna parte col machete e con qualcosa di suo.
 - Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, usare la melma, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
+
+## Razze
+Si scelgono creando l'esploratore, insieme alla professione.
+- **Umano:** un punto attributo in piu' e +10% esperienza. Nessun peso.
+- **Goblino:** gli zombie lo notano da meta' distanza. Svelto, fortunato, digerisce la carne cruda. -20 vita, porta meno, si spaventa facilmente.
+- **Troll:** le ferite si chiudono da sole e i colpi non lo staccano dalla parete. +40 vita, piu' forte. Scalare gli costa il 25% in piu', ha piu' fame e sete, patisce il caldo.
+- **Uomo talpa:** da fermo sente i mostri entro 22 m, anche oltre la roccia (cerchi che pulsano). Vede meglio al buio, rompe tutto con un colpo. Miope: spara peggio.
 
 ## Equipaggiamento e slot rapidi (Tab)
 - **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.

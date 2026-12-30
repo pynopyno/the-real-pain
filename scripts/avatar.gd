@@ -69,7 +69,7 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_tag.pixel_size = 0.0035
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.modulate = Color(0.9, 0.86, 0.78, 0.7)
-	_tag.position.y = 2.0
+	_tag.position.y = 2.0 * maxf(1.0, _man.size)
 	_tag.visibility_range_end = 25.0
 	add_child(_tag)
 

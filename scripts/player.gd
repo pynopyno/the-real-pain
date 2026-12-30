@@ -431,15 +431,17 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 ## Colpito da una creatura: danno, spinta e, se drop, presa persa. Corda e cordino tengono comunque.
 func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> void:
 	var away := (chest() - from).normalized()
-	if mode == M.CLIMB and drop:
+	var firm := hero.v("firm") > 0.0      # il troll non si stacca
+	if firm: push *= 0.4
+	if mode == M.CLIMB and drop and not firm:
 		mode = M.WALK
 		_no_grab = 0.35
 		_fix_len()
-	if mode == M.LADDER and drop:
+	if mode == M.LADDER and drop and not firm:
 		mode = M.WALK
 	if mode == M.WALK: velocity += away * push
 	hammer = {}
-	spend(12.0 if drop else 6.0)
+	spend(12.0 if drop and not firm else 6.0)
 	v *= 1.0 - hero.v("tough")
 	var held := minf(ward, v)
 	ward -= held
@@ -534,7 +536,7 @@ func _inside(c: Vector3) -> bool:
 func _process(dt: float) -> void:
 	if not alive:
 		return
-	var h := 1.62
+	var h: float = hero.race().eye
 	if crouched: h = 0.95
 	if sitting: h = 1.12
 	if mode == M.CLIMB: h = 1.5
@@ -606,6 +608,7 @@ func _vitals(dt: float) -> void:
 		if fed <= 0.0: digest({}, "", 0.0)
 	_needs(dt)
 	if hero.v("regen") > 0.0 and venom <= 0.0 and hp < max_hp() * 0.5: hp += hero.v("regen") * dt
+	if hero.v("regrow") > 0.0 and venom <= 0.0 and hunger > 0.0 and hp < max_hp(): hp = minf(max_hp(), hp + hero.v("regrow") * dt)
 	stamina = clampf(stamina, 0.0, max_stamina())
 	if venom > 0.0:
 		var v := minf(venom, Bal.VENOM_RATE * dt)
@@ -681,7 +684,7 @@ func consume(k: String) -> void:
 	thirst = minf(100.0, thirst + F.get("drink", 0.0))
 	if temp < 0.0: temp = minf(0.0, temp + F.get("warm", 0.0))
 	fatigue = maxf(0.0, fatigue - F.get("rest", 0.0) * more)
-	if F.has("venom"): poison(F.venom)
+	if F.has("venom") and hero.v("raw") <= 0.0: poison(F.venom)
 	if F.has("time"):
 		var fx := {}
 		for e in F.fx: fx[e] = F.fx[e] * more

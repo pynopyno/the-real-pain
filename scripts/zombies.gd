@@ -110,7 +110,7 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		for t in tg:
 			var d: float = eye.distance_to(t[1])
 			# al buio ti notano solo da vicino, la torcia accesa ti tradisce
-			if d < (bd if z.mood == HUNT else minf(bd, Bal.ZED_SIGHT.y if t[2] else Bal.ZED_SIGHT.x)) and enemies.raiders.sees(eye, t[1]):
+			if d < (bd if z.mood == HUNT else minf(bd, (Bal.ZED_SIGHT.y if t[2] else Bal.ZED_SIGHT.x) * (1.0 - Net.race(t[0]).fx.get("quiet", 0.0)))) and enemies.raiders.sees(eye, t[1]):
 				bd = d; z.who = t[0]; z.see = true
 		if z.see:
 			if z.mood == IDLE: Net.send_effect("moan", [z.id])

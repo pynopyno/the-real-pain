@@ -45,6 +45,17 @@ const JOBS := {
 	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende e un siero.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1}},
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
 }
+## Razze (concept, 0.31): sempre un dono, un'abilita' unica e un peso. "fx" si somma agli attributi; "body" serve anche agli altri
+## (numero della razza in Body, statura, pelle), "eye" e' l'altezza degli occhi. Il corpo che urta la roccia e' uguale per tutti.
+const RACES := {
+	"umano": {"name": "Umano", "gift": "Adattabile: un punto attributo in più, +10% esperienza.", "good": "", "bad": "Nessun dono, nessun peso.", "free": 1, "fx": {"xp": 0.10}, "eye": 1.62, "size": 1.0},
+	"goblino": {"name": "Goblino", "gift": "Furtivo: gli zombie lo notano da metà distanza.", "good": "Svelto a piedi e in parete, fortunato, veleno dimezzato, digerisce la carne cruda.", "bad": "-20 vita, porta il 20% in meno, si spaventa facilmente.",
+		"fx": {"quiet": 0.5, "raw": 1.0, "speed": 0.06, "climb_speed": 0.10, "luck": 0.10, "venom": 0.50, "hp": -20.0, "carry": -0.20, "fear": -0.40}, "eye": 1.42, "size": 0.84, "hide": Color(0.62, 0.56, 0.20)},
+	"troll": {"name": "Troll", "gift": "Carne viva: le ferite si chiudono da sole. I colpi non lo staccano dalla parete.", "good": "+40 vita, +15% in mischia, porta il 30% in più, sente poco il freddo.", "bad": "Scalare gli costa il 25% in più, ha più fame e sete, patisce il caldo.",
+		"fx": {"regrow": 0.30, "firm": 1.0, "hp": 40.0, "melee_dmg": 0.15, "carry": 0.30, "cold": 0.40, "speed": -0.05, "climb_cost": -0.25, "need": -0.50, "heat": -0.50}, "eye": 1.66, "size": 1.13, "hide": Color(0.27, 0.36, 0.32)},
+	"talpa": {"name": "Uomo talpa", "gift": "Sente la terra: da fermo avverte i mostri entro 22 m, anche oltre la roccia.", "good": "Vede meglio al buio, rompe tutto con un colpo, scalare gli costa il 10% in meno, non teme quasi nulla.", "bad": "Miopia: -15% danno a distanza e mira più larga.",
+		"fx": {"sense": 22.0, "dark": 0.9, "dig": 1.0, "dig_luck": 0.15, "climb_cost": 0.10, "fear": 0.60, "cold": 0.20, "gun_dmg": -0.15, "aim": -0.35}, "eye": 1.52, "size": 0.93, "hide": Color(0.50, 0.27, 0.20)},
+}
 const RARITY := ["Comune", "Raro", "Epico"]
 const RAR_COL := [Color(0.66, 0.62, 0.56), Color(0.44, 0.80, 0.55), Color(0.80, 0.54, 0.28)]
 ## Perk: maestria, rarita', effetti. Ognuno si prende una volta sola.
@@ -121,17 +132,29 @@ func _init(data := {}) -> void:
 func exists() -> bool:
 	return d.has("job") and JOBS.has(d.job)
 
-static func create(name: String, job: String, extra := {}) -> Dictionary:
+## Dati della razza; gli esploratori di prima sono umani.
+func race() -> Dictionary:
+	return RACES.get(d.get("race", "umano"), RACES.umano)
+
+## La razza numero i, come viaggia in rete dentro l'indice del corpo.
+static func race_at(i: int) -> Dictionary:
+	return RACES.values()[clampi(i, 0, RACES.size() - 1)]
+
+static func points(what: String) -> int:
+	return FREE + int(RACES[what].get("free", 0))
+
+static func create(name: String, job: String, extra := {}, kin := "umano") -> Dictionary:
 	var at := {}
 	for k in ATTR: at[k] = BASE + int(JOBS[job].at.get(k, 0)) + int(extra.get(k, 0))
 	var m := {}
 	for k in MAST: m[k] = [int(JOBS[job].m.get(k, 0)), 0.0]
-	return {"name": name, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0}
+	return {"name": name, "race": kin, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0}
 
 ## Somma tutti gli effetti. Da richiamare quando cambiano attributi, livelli o perk.
 func refresh() -> void:
 	_v = {}
 	if not exists(): return
+	_sum(race().fx, 1.0)
 	for k in ATTR: _sum(ATTR[k][2], at(k) - BASE)
 	for k in MAST: _sum(MAST[k][2], level(k))
 	for id in d.perks:
@@ -249,7 +272,9 @@ func ban(i: int) -> void:
 
 ## Righe della scheda: [nome, valore].
 func sheet() -> Array:
-	var pc := func(k: String, s := "+"): return "%s%d%%" % [s, roundi(v(k) * 100.0)]
+	var pc := func(k: String, s := "+"):
+		var n := roundi(v(k) * 100.0)
+		return "%s%d%%" % [s if n >= 0 else ("-" if s == "+" else "+"), absi(n)]
 	return [
 		["Vita massima", str(int(100 + v("hp")))], ["Stamina massima", str(int(100 + v("stamina")))], ["Peso trasportabile", "%d kg" % int(Bal.CARRY_LIMIT * (1.0 + v("carry")))],
 		["Danno in mischia", pc.call("melee_dmg")], ["Danno a distanza", pc.call("gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],

@@ -144,6 +144,8 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		for c in root.get_children():
 			if c is MeshInstance3D: _meshes[str(c.name)] = c.mesh
 		root.free()
+	var kin := Body.kin_of(look)
+	look = Body.look_of(look)
 	var own := "m%ds_%s" % [look, pose]
 	var i := MeshInstance3D.new()
 	i.mesh = _meshes[own if is_left and _meshes.has(own) else "m%d_%s" % [look, pose]]
@@ -152,7 +154,7 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		mt.vertex_color_use_as_albedo = true
 		var src := i.mesh.surface_get_material(k)
 		if src and src.resource_name == "Tinta": mt.albedo_color = Net.my_color.darkened(0.2)
-		i.set_surface_override_material(k, mt)
+		i.set_surface_override_material(k, Body.pelt(kin, 0.62) if kin > 0 and not (src and src.resource_name == "Tinta") else mt)
 	return i
 
 ## Allunga la manica all'indietro: nei fendenti ampi se ne vedrebbe la fine.

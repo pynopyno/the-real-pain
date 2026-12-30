@@ -98,6 +98,7 @@ func _ready() -> void:
 		var f := gen.path[1] - gen.path[0]
 		player.yaw = atan2(-f.x, -f.z)
 		main.load_player(player)
+		_env.ambient_light_energy = Bal.AMBIENT * (1.0 + player.hero.v("dark"))
 		world.start(gen, player.global_position)
 		await world.ready_around
 		await get_tree().physics_frame

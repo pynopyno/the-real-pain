@@ -24,12 +24,12 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 27
+const VERSION := 28
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
 var my_color := Color(0.75, 0.12, 0.08)
-var my_body := 0          ## indice in Body.NAMES
+var my_body := 0          ## indice in Body.NAMES + Body.KIN * razza
 var players := {}        ## id -> {name, color, status, ready, loot, depth}
 var states := {}         ## id -> ultimo pacchetto di stato
 var running := false
@@ -116,17 +116,22 @@ func leave() -> void:
 	players_changed.emit()
 
 func _new_player(n: String, c: Color, b: int) -> Dictionary:
-	return {"name": n, "color": c, "body": clampi(b, 0, Body.NAMES.size() - 1), "status": "lobby", "ready": false, "loot": 0, "depth": 0.0}
+	return {"name": n, "color": c, "body": Body.fix(b), "status": "lobby", "ready": false, "loot": 0, "depth": 0.0}
 
 ## Nuovo esploratore creato mentre si e' gia' al campo.
-func rename(n: String) -> void:
-	if active(): _rename_req.rpc_id(1, n)
+func rename(n: String, b: int) -> void:
+	if active(): _rename_req.rpc_id(1, n, b)
+
+## Razza di un giocatore; chi non c'e' (bot, nemici) e' umano.
+func race(id: int) -> Dictionary:
+	return Hero.race_at(Body.kin_of(players[id].body) if players.has(id) else 0)
 
 @rpc("any_peer", "call_local", "reliable")
-func _rename_req(n: String) -> void:
+func _rename_req(n: String, b: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or not players.has(id): return
 	players[id].name = n.left(18)
+	players[id].body = Body.fix(b)
 	_push()
 
 @rpc("any_peer", "reliable")

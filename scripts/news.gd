@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.31", "notes": [
+		["+", "Quattro razze: umano, goblino, troll e uomo talpa. Si scelgono creando l'esploratore."],
+		["+", "Goblino furtivo con gli zombie; al troll le ferite si chiudono da sole."],
+		["+", "Uomo talpa: da fermo sente i mostri oltre la roccia."],
+		["-", "Ogni razza ha i suoi pesi: leggili prima di partire."],
+	]},
 	{"v": "0.30", "notes": [
 		["+", "Magia: sei rune che si lanciano col mana. Tasto B, tenuto premuto per scegliere."],
 		["+", "Sciamano: professione nuova, con bastone e runa della brace."],

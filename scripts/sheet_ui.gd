@@ -93,10 +93,11 @@ func _draw() -> void:
 		_txt(Vector2(28, 56), "Nessun esploratore", 38, Hud.BONE, f_t)
 		return
 	_txt(Vector2(28, 58), str(h.d.name), 40, Hud.BONE, f_t)
-	_txt(Vector2(28, 88), "Umano, %s   ·   livello %d" % [str(Hero.JOBS[h.d.job].name).to_lower(), h.total()], 21, Hud.YEL)
+	_txt(Vector2(28, 88), "%s, %s   ·   livello %d" % [h.race().name, str(Hero.JOBS[h.d.job].name).to_lower(), h.total()], 21, Hud.YEL)
 	if not h.cards().is_empty():
 		_cards(h)
 		return
+	_txt(Vector2(690, 88), h.race().gift, 18, Color(Hud.BONE, 0.8))
 	_end(W - 24, 52, "Chiudi  [K]" if game else "Chiudi", 24, Hud.BONE if Rect2(W - 170, 20, 150, 44).has_point(_m) else Hud.DIM, f_h)
 	_txt(Vector2(28, 138), "Attributi", 30, Hud.BONE, f_t)
 	var y := 170.0
