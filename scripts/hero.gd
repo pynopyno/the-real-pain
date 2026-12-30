@@ -223,7 +223,6 @@ func drug(fx: Dictionary) -> void:
 
 ## Quale maestria allena chi costruisce questa cosa.
 static func craft_of(k: String) -> String:
-	if Bal.FOOD.has(k): return "cucina"
 	if Bal.POTIONS.has(k) or k in ["serum", "acid"]: return "alchimia"
 	return "medicina" if k == "bandage" else "crafting"
 

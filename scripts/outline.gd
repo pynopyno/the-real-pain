@@ -54,7 +54,7 @@ func _process(dt: float) -> void:
 static func _aimed(t: Dictionary) -> String:
 	match t.get("type", ""):
 		"cache": return "c%d" % t.id
-		"drop", "bag": return "o%d" % t.id
+		"drop", "bag", "pot": return "o%d" % t.id
 		"heap", "dig": return "d%d" % t.dig
 		"stone", "herb": return "d%d" % t.id
 	return ""
@@ -72,7 +72,7 @@ func near(o: Vector3) -> Dictionary:
 			out["c%d" % i] = {"node": game._cache_nodes[i], "pos": g.caches[i].pos, "part": 0.0}
 	for id in Net.objs:
 		var ob: Dictionary = Net.objs[id]
-		if ob.kind in ["drop", "bag"] and game._nodes.has(id) and _dist(o, ob.data.pos) < FAR:
+		if ob.kind in ["drop", "bag", "pot"] and game._nodes.has(id) and _dist(o, ob.data.pos) < FAR:
 			out["o%d" % id] = {"node": game._nodes[id], "pos": ob.data.pos, "part": 0.0}
 	var c := CaveGen.cell(o)
 	for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2):

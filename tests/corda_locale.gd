@@ -26,7 +26,7 @@ func _ready():
 	Net.place("piton", {"pos": q + Vector3(0.5, 8.0, 0), "n": Vector3.LEFT, "q": 1.0}); await w(0.3); var pid = Net.objs.keys().filter(func(i): return Net.objs[i].kind == "piton")[-1]; Net.place("rope", {"piton": pid}); await w(0.6); var rid = Net.rope_on(pid); ok("corda appesa", rid != 0 and g.rope_paths.has(rid))
 	await aim(q + Vector3(0.38, 1.4, 0)); await w(0.2); if p.target.get("type", "") != "rope": p.yaw = -PI / 2; p.pitch = 0.0; await w(0.2)
 	ok("corda mirata", p.target.get("type", "") == "rope", p.target); await tap("interact"); await w(0.4); ok("agganciato stando a terra", p.tie.get("kind", "") == "rope" and p.is_on_floor(), p.tie.get("kind", ""))
-	p.pitch = 0.0; p.stamina = 100; p.bot = {"fwd": true}; await w(2.5); var up = p.global_position.y - q.y; ok("avanti e si sale, senza saltare", up > 2.2 and p.hang(), up); await pic("corda_su")
+	p.pitch = 0.6; p.stamina = 100; p.bot = {"fwd": true}; await w(2.5); var up = p.global_position.y - q.y; ok("guardando in su, avanti e si sale senza saltare", up > 2.2 and p.hang(), up); await pic("corda_su")
 	p.bot = {"x": 1}; await w(1.0); ok("fermi si resta appesi", p.hang() and p.global_position.y - q.y > up - 0.6, p.global_position.y - q.y)
 	p.stamina = 100; p.bot = {"back": true}; await w(3.0); ok("indietro e si scende fino a terra", p.is_on_floor()); p.bot = {"x": 1}; await w(0.4); var a = p.global_position
 	p.pitch = 0.0; p.bot = {"fwd": true}; await w(0.8); ok("appena scesi, avanti cammina", p.is_on_floor() and p.global_position.distance_to(a) > 0.8, p.global_position.distance_to(a))

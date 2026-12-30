@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.42", "notes": [
+		["+", "Al fuoco cucini ciò che vuoi, in pentola o padella."],
+		["-", "Le pozioni vogliono un liquido: riempi le ampolle alle pozze."],
+		["+", "In corda ti spingi dove guardi, anche da fermo."],
+		["+", "Boss certo, se lo scegli al campo. Pompa micidiale da vicino."],
+	]},
 	{"v": "0.41", "notes": [
 		["-", "Classi più diverse: chi non è pratico ha mira larga e poco mana."],
 		["-", "Rune di cura e scorza una volta al minuto; il machete si consuma."],

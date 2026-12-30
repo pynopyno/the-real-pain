@@ -74,8 +74,7 @@ var _mantle := {}
 var _right_wall := Vector3.RIGHT
 var _exit_axis := Vector3.ZERO
 var _exit_key := 0.
-var _swing_axis := Vector3.ZERO
-var _swing_key := 0.
+var _rope_climb := false      ## [W] sta salendo: si guarda in su
 
 ## Riferimento solidale alla roccia. Sul soffitto trasporta l'asse
 ## della parete precedente invece di ricavarlo dal movimento della testa.
@@ -184,6 +183,7 @@ var hero: Hero:
 
 ## A stomaco pieno, secondi rimasti.
 var fed := 0.0                 ## secondi che restano del pasto cucinato
+var meal_d := -1.0             ## che piatto e' (Cook)
 var meal := ""                 ## quale, e con che effetti
 var meal_fx := {}
 var hunger := 100.0            ## 100 sazio, 0 a digiuno
@@ -249,6 +249,7 @@ func have(k: String) -> int:
 
 ## Nello zaino, poi nella borsa; cio' che non entra finisce a terra.
 func add_item(k: String, n: int, d := -1.0) -> void:
+	if d < 0.0 and Cook.ING.has(k): d = float(hero.level("foraging"))      # l'ingrediente vale quanto l'occhio di chi lo trova
 	n = bag.add(k, n, d)
 	if n > 0 and sack: n = sack.add(k, n, d)
 	if n > 0 and bag.sort(): n = bag.add(k, n, d)      # prima di lasciarlo a terra prova a riordinare
@@ -299,6 +300,7 @@ func craft(i: int) -> void:
 			game.hud.say("Risparmiato 1", k)
 		var left := bag.remove(k, n)
 		if left > 0: sack.remove(k, left)
+		if k.begins_with("l_") and not Bal.vialed(r.out): add_item("vial", r.need[k])
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
 	if r.out == "pack": bag.grow(bag.kind + 1)
 	else: add_item(r.out, r.get("n", 1) + int(Bal.POTIONS.has(r.out) and randf() < hero.v("twin")))
@@ -366,12 +368,18 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 				else:
 					_one(b, s)
 					equip(to, s.k, s.d)
+			elif s.k in ["pot", "pan"]:
+				if can_cook():
+					ui.close()
+					game.hud.cook.open(s.k)
+				else: game.hud.say("Serve un fuoco vicino", "fire", true)
 			elif s.k in Bal.HAND_ITEMS:
 				if not is_same(b, bag):      # dalla borsa alla cintura
 					b.st = b.st.filter(func(x): return not is_same(x, s))
 					s.n = bag.add(s.k, s.n, s.d)
 					if s.n > 0: b.st.append(s)
 				if count(s.k) > 0:
+					bag.lead(s)      # fra piu' piatti, proprio questo
 					_select(Bal.HAND_ITEMS.find(s.k))
 					ui.close()
 				else: game.hud.say("Fai posto", "pack", true)
@@ -480,6 +488,7 @@ func drink(k: String) -> void:
 	if P.has("mana"): mana = minf(top_mana(), mana + P.mana * more)
 	if P.has("stamina"): stamina = max_stamina()
 	learn("alchimia", 6.0)
+	add_item("vial", 1)
 	if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())
 	Sfx.play("splat", -14.0, 1.6)
 
@@ -991,9 +1000,16 @@ func fill_flask() -> void:
 ## Mangia o beve una cosa gia' in mano.
 func consume(k: String) -> void:
 	var F: Dictionary = Bal.FOOD[k]
+	var what := -1.0
 	if k == "flask":
 		if sips() <= 0: return
 		sip(1)
+	elif k == "dish":
+		var s := bag.first(k)
+		if s.is_empty(): return
+		what = s.d
+		F = Cook.food(what)
+		_one(bag, s)
 	else: bag.remove(k)
 	var more := (1.0 + hero.v("food")) * hero.skill("food")
 	hunger = minf(100.0, hunger + F.get("food", 0.0) * more)
@@ -1004,11 +1020,13 @@ func consume(k: String) -> void:
 	if F.has("time"):
 		var fx := {}
 		for e in F.fx: fx[e] = F.fx[e] * more
+		meal_d = what
 		digest(fx, k, (F.time + hero.v("food_time")) * (1.0 + hero.v("buff")))
 		heal(F.get("hp", 0.0) + hero.v("food_hp"))
 		learn("cucina", 5.0)
+		add_item("bowl", 1)
 	if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())      # finito: torna la lama
-	Sfx.play("pickup" if k != "flask" and k != "tea" else "splat", -8.0 if k != "flask" and k != "tea" else -14.0, 0.7 if k != "flask" and k != "tea" else 1.6)
+	Sfx.play("pickup" if k != "flask" else "splat", -8.0 if k != "flask" else -14.0, 0.7 if k != "flask" else 1.6)
 
 func drink_here() -> void:
 	if have("flask") > 0: fill_flask()
@@ -1151,7 +1169,6 @@ func _walk(iv: Vector2, dt: float) -> void:
 			return
 	_lift -= dt
 	if ground: _climb_from_floor(iv)
-	elif hang() and iv.y < 0.0: _rope_up = false
 	_apply_tie(dt)
 	var before := velocity
 	_air_speed = -velocity.y
@@ -1649,8 +1666,6 @@ func untie() -> void:
 
 func _reset_line() -> void:
 	line_motion.idle()
-	_swing_key=0.
-	_swing_axis=Vector3.ZERO
 	_line_step = false
 	_end_cue = false
 	_taut = false
@@ -1689,8 +1704,7 @@ func grab_rope(id: int, s: float) -> void:
 	if mode != M.CLIMB:
 		velocity *= 0.4
 	_fix_len()
-	_rope_up = mode == M.WALK and is_on_floor()
-	if _rope_up: game.hud.say("[W] Sali", "rope")
+	if mode == M.WALK and is_on_floor(): game.hud.say("Guarda in su e [W] per salire", "rope")
 	Sfx.at("rope", chest(), -4.0)
 
 func _fix_len() -> void:
@@ -1725,7 +1739,6 @@ func _wrap_to(c: Vector3) -> void:
 	tie.piv = p
 
 var _lift := 0.0           ## mi sto staccando da terra lungo la corda
-var _rope_up := false      ## agganciato stando a terra: avanti vuol dire salire
 
 ## Da terra, con la corda che scende da sopra: avanti la scala, senza bisogno di saltare o di una parete.
 ## Chi e' appena sceso invece cammina via; per risalire guarda in su.
@@ -1734,7 +1747,7 @@ func _climb_from_floor(iv: Vector2) -> void:
 	var to: Vector3 = tie.piv[tie.piv.size() - 1] - chest()
 	var flat := Vector2(to.x, to.z).length()
 	if to.length() < 2.4 or to.y < flat * 1.2: return
-	if pitch < (-0.6 if _rope_up else 0.35): return
+	if not looks_up(): return
 	_lift = 0.35
 	tie.len = to.length() - 0.03
 	velocity = Vector3(0, .66, 0)
@@ -1747,12 +1760,16 @@ func _rope_move(iv: Vector2, _wish: Vector3, dt: float) -> void:
 	var burden := load_f()
 	var fast := key("sprint")
 	var piv:PackedVector3Array = tie.piv
-	if _swing_key!=iv.x or _swing_axis==Vector3.ZERO:
-		_swing_key=iv.x
-		_swing_axis=Basis(Vector3.UP,yaw).x
-	var right:=_swing_axis
+	# Regola del committente: W sale solo guardando in su, altrimenti spinge in avanti. S scende sempre. A e D ai lati.
+	var out := chest()-piv[-1]
+	_rope_climb = iv.y > 0. and looks_up()
+	var look := Basis(Vector3.UP,yaw)
+	var push := look.x*iv.x - look.z*(maxf(iv.y,0.) if not _rope_climb else 0.)
+	var right := push.normalized() if push.length() > .05 else look.x
+	if not _rope_climb: iv.y = minf(iv.y,0.)
+	iv.x = 1. if push.length() > .05 else 0.
 	tie.len = line_motion.drive(dt,iv,fast,tie.kind=="cord",burden,tie.len,lim,stamina>.5)
-	velocity = line_motion.swing(dt,chest()-piv[-1],velocity,right.normalized(),wallc,fast)
+	velocity = line_motion.swing(dt,out,velocity,right,wallc,fast)
 	velocity.y -= Bal.GRAVITY*dt
 	if line_motion.feed < 0.:
 		var effort := -line_motion.feed / (Bal.ROPE_UP*lerpf(1.,.5,clampf(burden,0.,1.))*(.6 if tie.kind=="cord" else 1.))
@@ -1765,6 +1782,9 @@ func _rope_move(iv: Vector2, _wish: Vector3, dt: float) -> void:
 				line_motion.idle()
 				velocity.y = minf(velocity.y,.5)
 	if tie.len < lim-.28: _end_cue = false
+
+## Si guarda abbastanza in su da salire con [W]. Chi sta gia' salendo puo' abbassare un po' lo sguardo.
+func looks_up() -> bool: return pitch > (Bal.ROPE_LOOK - 0.15 if _rope_climb else Bal.ROPE_LOOK)
 
 func sliding() -> bool:
 	return hang() and line_motion.rate > .06
@@ -2176,6 +2196,9 @@ func _interact() -> void:
 			sitting = true
 			_rest_id = target.id
 			Sfx.play("rope", -14.0, 0.7)
+			if can_cook(): game.hud.cook.open()
+		"pot": game.liquids.serve(target.id)
+		"liquid": game.liquids.dip(target.id)
 		"stone", "herb":
 			Net.open_cache(target.id)
 		"shop": game.main.camp_ui.cave(target.id)
@@ -2222,6 +2245,18 @@ func _use() -> void:
 				bag.remove("ladder")
 				Net.place("ladder", {"a": g.a, "b": g.b})
 				Sfx.at("ladder", g.a, 0.0)
+		"potful", "panful":
+			var s := bag.first(item())
+			if s.is_empty(): return
+			var o := cam.global_position
+			var h := ray(o, o - cam.global_basis.z * 3.0)
+			var q: Vector3 = h.position + h.normal * 0.2 if not h.is_empty() else o - cam.global_basis.z * 1.2
+			var d: float = s.d
+			var k: String = s.k
+			_one(bag, s)
+			Net.place("pot", {"pos": gen.drop(q, 60.0) + Vector3.UP * 0.02, "k": k, "d": d})
+			if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())
+			Sfx.play("ladder", -14.0, 0.8)
 		"slime": _throw_slime()
 		"stone": _throw_stone()
 		"r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark": game.magic.cast(self, item())

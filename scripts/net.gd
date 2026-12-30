@@ -16,7 +16,7 @@ signal got_bag(a: Array)
 signal message(text: String)
 signal expedition_ended(summary: Array)
 signal servers_changed
-signal granted(it: String, n: int, d: int)
+signal granted(it: String, n: int, d: float)
 signal revived(pos: Vector3, bags: Dictionary, by: String)
 signal foes(a: PackedFloat32Array)
 signal foe_struck(kind: String, id: int, dmg: float, from: Vector3)
@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 37
+const VERSION := 38
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -44,6 +44,7 @@ var hope: Callable       ## solo host: vero se un bot sta andando a rialzare qua
 var mob := 1.0           ## difficolta' scelta dall'host (Bal.MOBS)
 var swarm := 1.0         ## quanti mostri ci sono davvero: difficolta', giocatori e livelli. Lo calcola l'host
 var cloud := 1           ## ritmo della nube (Bal.CLOUDS), lo decide l'host
+var boss := false        ## boss garantito, oltre i tre quarti della discesa: lo decide l'host
 var loot := 1            ## quota di oggetti che contengono qualcosa (Bal.LOOTS), la decide l'host
 var seed_v := 0
 var objs := {}           ## id -> {kind, data}
@@ -162,7 +163,7 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
 		swarm = count_foes()      # da adesso ne arrivano di piu'
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, borghi, limite_borghi)
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, boss, borghi, limite_borghi)
 	_push()
 	_say.rpc("man|" + n.left(18) + " si è unito")
 
@@ -172,9 +173,10 @@ func _refuse(r: String) -> void:
 	failed.emit(r)
 
 @rpc("authority", "reliable")
-func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, dens: Vector4i, tetto: int) -> void:
+func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int) -> void:
 	borghi = dens
 	limite_borghi = tetto
+	boss = bs
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	players = pl; seed_v = s; level = l; _elapsed = e; objs = o; opened = op; lit = li
@@ -234,12 +236,13 @@ func _begin(s: int, l: int) -> void:
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
 	_push()
-	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, count_foes(), cloud, loot, borghi, limite_borghi)
+	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, count_foes(), cloud, loot, boss, borghi, limite_borghi)
 
 @rpc("authority", "call_local", "reliable")
-func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, dens: Vector4i, tetto: int) -> void:
+func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int) -> void:
 	borghi = dens
 	limite_borghi = tetto
+	boss = bs
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	seed_v = s; level = l; _elapsed = 0.0
@@ -351,7 +354,7 @@ func place(kind: String, data: Dictionary) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _place_req(kind: String, data: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not multiplayer.is_server() or not (kind in ["piton", "rope", "ladder", "slime", "drop", "foam", "lamp", "fire", "bag", "hook", "body"]):
+	if not multiplayer.is_server() or not (kind in ["piton", "rope", "ladder", "slime", "drop", "foam", "lamp", "fire", "bag", "hook", "body", "pot"]):
 		return
 	if kind == "rope":
 		if not objs.has(data.piton) or rope_on(data.piton) != 0:
@@ -443,15 +446,37 @@ func _take_req(id: int) -> void:
 	if k == "drop":
 		for it in data.items:
 			_grant.rpc_id(who, it, data.items[it], data.get("dur", {}).get(it, -1))
+	elif k == "pot": _grant.rpc_id(who, data.k, 1, data.d)
 	else:
 		_grant.rpc_id(who, k, 1)
+
+## Una porzione dalla pentola a terra. Chi chiede ha gia' dato la sua ciotola: se la pentola e' finita gli torna.
+func serve(id: int) -> void:
+	_serve_req.rpc_id(1, id)
+
+@rpc("any_peer", "call_local", "reliable")
+func _serve_req(id: int) -> void:
+	if not multiplayer.is_server(): return
+	var who := multiplayer.get_remote_sender_id()
+	var left := Cook.portions(objs[id].data.d) if objs.has(id) and objs[id].kind == "pot" else 0
+	if left <= 0:
+		_grant.rpc_id(who, "bowl", 1)
+		return
+	var data: Dictionary = objs[id].data.duplicate()
+	_grant.rpc_id(who, "dish", 1, Cook.leave(data.d, 1))
+	data.d = Cook.leave(data.d, left - 1)
+	if left == 1:
+		data.k = Cook.EMPTY[data.k]
+		data.d = -1.0
+	_remove.rpc(id, "serve")
+	_add.rpc(id, "pot", data)
 
 @rpc("authority", "call_local", "reliable")
 func _note(t: String) -> void:
 	message.emit(t)
 
 @rpc("authority", "call_local", "reliable")
-func _grant(it: String, n: int, d := -1) -> void:
+func _grant(it: String, n: int, d := -1.0) -> void:
 	granted.emit(it, n, d)
 
 @rpc("authority", "call_local", "reliable")

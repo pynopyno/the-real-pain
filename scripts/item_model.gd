@@ -292,6 +292,38 @@ static func _bowl(p: Node3D, food: Color, r := 0.085) -> void:
 	_put(p, _lathe([Vector2(r * 0.45, 0), Vector2(r * 0.85, r * 0.35), Vector2(r, r * 0.8), Vector2(r * 0.9, r * 0.8), Vector2(r * 0.86, r * 0.62)], 9), WOOD)
 	_put(p, _lathe([Vector2(r * 0.7, r * 0.5), Vector2(r * 0.88, r * 0.70)], 9), food)
 
+## Pentola con due manici, piena o vuota.
+static func _pot(p: Node3D, full: bool) -> void:
+	_put(p, _lathe([Vector2(0.10, 0), Vector2(0.135, 0.025), Vector2(0.142, 0.15), Vector2(0.150, 0.158), Vector2(0.132, 0.158), Vector2(0.126, 0.03), Vector2(0.002, 0.014)], 9), STEEL.darkened(0.35), Vector3.ZERO, Vector3.ZERO, 0.6)
+	if not full: _put(p, _lathe([Vector2(0.126, 0.028), Vector2(0.129, 0.060), Vector2(0.002, 0.061)], 9), Color(0.012, 0.012, 0.012))
+	for s: float in [-1.0, 1.0]: _put(p, _horn([Vector3(s * 0.142, 0.125, -0.045), Vector3(s * 0.185, 0.130, -0.030), Vector3(s * 0.185, 0.130, 0.030), Vector3(s * 0.142, 0.125, 0.045)], 0.009, 0.009, 5), IRON, Vector3.ZERO, Vector3.ZERO, 0.6)
+	if full: _food(p, 0.126, 0.128)
+
+## Padella col manico lungo.
+static func _pan(p: Node3D, full: bool) -> void:
+	_put(p, _lathe([Vector2(0.105, 0), Vector2(0.140, 0.040), Vector2(0.146, 0.044), Vector2(0.134, 0.044), Vector2(0.102, 0.010), Vector2(0.002, 0.008)], 10), IRON.darkened(0.2), Vector3(-0.08, 0, 0), Vector3.ZERO, 0.6)
+	if not full: _put(p, _lathe([Vector2(0.101, 0.008), Vector2(0.110, 0.018), Vector2(0.002, 0.019)], 10), Color(0.012, 0.012, 0.012), Vector3(-0.08, 0, 0))
+	_box(p, Vector3(0.06, 0.012, 0.030), STEEL.darkened(0.2), Vector3(0.080, 0.036, 0), Vector3(0, 0, 0.10), 0.6)
+	_put(p, _horn([Vector3(0.10, 0.038, 0), Vector3(0.18, 0.050, 0), Vector3(0.27, 0.056, 0)], 0.014, 0.012, 6), WOOD)
+	if full: _food(_sub(p, Vector3(-0.08, 0, 0)), 0.120, 0.030)
+
+## Il cibo in superficie, largo r all'altezza y.
+static func _food(p: Node3D, r: float, y: float) -> void:
+	_put(p, _lathe([Vector2(r, y - 0.012), Vector2(r, y), Vector2(0.002, y + 0.004)], 9), Color(0.09, 0.04, 0.016))
+	for i in 9:
+		var a := i * 2.4
+		_put(p, _lump(0.028, 0.017, 0.024, i + 30, 5), [Color(0.26, 0.10, 0.05), Color(0.46, 0.27, 0.10), Color(0.15, 0.24, 0.08)][i % 3], Vector3(cos(a), 0, sin(a)) * r * (0.22 + 0.075 * i) + Vector3.UP * (y + 0.006))
+
+## Fiaschetta da un quarto: vetro spesso, tappo di legno, spago al collo.
+static func _flacon(p: Node3D, c: Color, full: float) -> void:
+	var glass := Color(0.40, 0.46, 0.44)
+	if full > 0.0: _put(p, _lathe([Vector2(0.040, 0), Vector2(0.056, 0.014), Vector2(0.056, 0.078), Vector2(0.050, 0.086)], 8), c, Vector3.ZERO, Vector3.ZERO, 0.25, 0.30)
+	else: _put(p, _lathe([Vector2(0.040, 0), Vector2(0.056, 0.014), Vector2(0.056, 0.078), Vector2(0.050, 0.086)], 8), glass.darkened(0.25), Vector3.ZERO, Vector3.ZERO, 0.3)
+	_put(p, _lathe([Vector2(0.050, 0.086), Vector2(0.022, 0.112), Vector2(0.020, 0.138), Vector2(0.026, 0.142)], 8), glass, Vector3.ZERO, Vector3.ZERO, 0.3)
+	_put(p, _lathe([Vector2(0.0225, 0.116), Vector2(0.0245, 0.126)], 8), HIDE)
+	_put(p, _lathe([Vector2(0.017, 0.140), Vector2(0.020, 0.166), Vector2(0.002, 0.168)], 7), WOOD)
+	for i in 3: _box(p, Vector3(0.022, 0.004, 0.002), glass.lightened(0.35), Vector3(0.0, 0.026 + i * 0.019, 0.0565))      # le tacche
+
 ## Ampolla: `prof` la forma del vetro, il liquido e' il vetro stesso, che luce appena.
 static func _vial(p: Node3D, prof: Array, c: Color, neck: float, top: float, cork := WOOD) -> void:
 	_put(p, _lathe(prof, 7), c.darkened(0.25), Vector3.ZERO, Vector3.ZERO, 0.25, 0.35)
@@ -464,31 +496,38 @@ static func _draw(p: Node3D, k: String) -> bool:
 			_put(p, _slab([Vector2(-0.09, -0.04), Vector2(-0.02, -0.075), Vector2(0.08, -0.05), Vector2(0.105, 0.02), Vector2(0.04, 0.07), Vector2(-0.07, 0.05)], 0.045, 0.012), c.darkened(0.15), Vector3(0, 0.03, 0), LAY)
 			_put(p, _slab([Vector2(-0.10, -0.045), Vector2(-0.02, -0.083), Vector2(0.088, -0.056), Vector2(0.115, 0.02), Vector2(0.045, 0.078), Vector2(-0.078, 0.056)], 0.018), BONE.darkened(0.1), Vector3(0, 0.022, 0), LAY)
 			_put(p, _lathe([Vector2(0.016, 0), Vector2(0.016, 0.008)], 6), BONE, Vector3(0.05, 0.056, 0.0))
-		"roast":
-			_put(p, _lump(0.095, 0.062, 0.07, 3, 8, 0.12), Color(0.36, 0.17, 0.08), Vector3(0, 0.06, 0))
-			_put(p, _horn([Vector3(0.07, 0.06, 0), Vector3(0.14, 0.055, 0), Vector3(0.18, 0.05, 0.005)], 0.012, 0.011, 6), BONE)
-			for s: float in [-1.0, 1.0]: _put(p, _lump(0.017, 0.015, 0.016, 2, 5), BONE, Vector3(0.188, 0.05, s * 0.012))
-			for i in 3: _box(p, Vector3(0.008, 0.006, 0.10), BLACK, Vector3(-0.045 + i * 0.04, 0.118 - absf(i - 1) * 0.006, 0), Vector3(0, 0.35, 0))
-		"grill", "skewer":
-			var g := k == "grill"
-			_stick(p, 0.36, 0.006, WOOD.lightened(0.1), Vector3(0, 0.03, 0), 0.0)
-			for i in 5:
-				var z := -0.11 + i * 0.045
-				if g: _put(p, _horn([Vector3(-0.055, 0.0, z), Vector3(-0.02, 0.045, z + 0.01), Vector3(0.025, 0.045, z), Vector3(0.065, 0.004, z + 0.015)], 0.014, 0.004, 5), c.darkened(0.25))
-				elif i % 2: _put(p, _lathe([Vector2(0.012, 0), Vector2(0.032, 0.012), Vector2(0.006, 0.035)], 7), Color(0.60, 0.46, 0.30), Vector3(0, 0.03, z - 0.012), Vector3(PI / 2, 0, 0))
-				else: _put(p, _lump(0.032, 0.028, 0.022, i + 2, 6), Color(0.38, 0.18, 0.09), Vector3(0, 0.03, z))
-		"soup":
-			_bowl(p, c.darkened(0.1))
-			for i in 3: _put(p, _lathe([Vector2(0.006, 0), Vector2(0.020, 0.008), Vector2(0.004, 0.018)], 6), Color(0.66, 0.54, 0.38), Vector3(cos(i * 2.1) * 0.035, 0.056, sin(i * 2.1) * 0.035), Vector3(0.3, i, 0.2))
-		"stew":
-			_bowl(p, c.darkened(0.2), 0.10)
-			for i in 4: _put(p, _lump(0.022, 0.016, 0.020, i + 20, 5), [Color(0.36, 0.17, 0.09), Color(0.62, 0.42, 0.20)][i % 2], Vector3(cos(i * 1.6) * 0.042, 0.070, sin(i * 1.6) * 0.042))
+		"moss":
+			for i in 7:
+				var a := i * 2.4
+				_put(p, _horn([Vector3(cos(a) * 0.012, 0, sin(a) * 0.012), Vector3(cos(a) * 0.035, 0.05, sin(a) * 0.035), Vector3(cos(a) * 0.075, 0.075 - (i % 3) * 0.012, sin(a) * 0.075)], 0.011, 0.003, 5), c.darkened(0.12 * (i % 3)))
+				_put(p, _lump(0.024, 0.016, 0.022, i, 5), c.darkened(0.08 * (i % 3)), Vector3(cos(a) * 0.072, 0.074 - (i % 3) * 0.012, sin(a) * 0.072))
+			_put(p, _lump(0.032, 0.014, 0.030, 9, 6), BARK, Vector3(0, 0.010, 0))
+		"pot": _pot(p, false)
+		"potful": _pot(p, true)
+		"pan": _pan(p, false)
+		"panful": _pan(p, true)
+		"bowl":
+			_put(p, _lathe([Vector2(0.045, 0), Vector2(0.082, 0.034), Vector2(0.098, 0.078), Vector2(0.088, 0.078), Vector2(0.070, 0.036), Vector2(0.002, 0.020)], 9), WOOD)
+			_put(p, _lathe([Vector2(0.066, 0.030), Vector2(0.076, 0.050), Vector2(0.002, 0.051)], 9), WOOD.darkened(0.80))
+		"dish":
+			_bowl(p, Color(0.13, 0.065, 0.03), 0.10)
+			for i in 5: _put(p, _lump(0.022, 0.016, 0.020, i + 20, 5), [Color(0.26, 0.10, 0.05), Color(0.46, 0.27, 0.10), Color(0.15, 0.24, 0.08)][i % 3], Vector3(cos(i * 1.26) * 0.044, 0.070, sin(i * 1.26) * 0.044))
 			_put(p, _horn([Vector3(0.02, 0.07, 0.03), Vector3(0.08, 0.12, 0.05), Vector3(0.13, 0.165, 0.065)], 0.009, 0.007, 5, 0.6), WOOD.lightened(0.15))
-		"tea":
-			_put(p, _lathe([Vector2(0.036, 0), Vector2(0.048, 0.02), Vector2(0.050, 0.085), Vector2(0.043, 0.085), Vector2(0.042, 0.072)], 9), Color(0.44, 0.30, 0.20))
-			_put(p, _lathe([Vector2(0.040, 0.06), Vector2(0.043, 0.075)], 9), c.darkened(0.25))
-			_put(p, _horn([Vector3(0.045, 0.072, 0), Vector3(0.082, 0.065, 0), Vector3(0.082, 0.032, 0), Vector3(0.045, 0.022, 0)], 0.008, 0.008, 5), Color(0.44, 0.30, 0.20))
-			_put(p, _slab([Vector2(0, -0.012), Vector2(0.03, -0.016), Vector2(0.05, 0), Vector2(0.03, 0.014), Vector2(0, 0.01)], 0.003), Color(0.30, 0.46, 0.26), Vector3(-0.02, 0.078, 0), LAY)
+		"vial": _flacon(p, c, 0.0)
+		"l_piss":      # ognuna ha il suo segno: tappo di cera, straccio, etichetta, foglia
+			_flacon(p, c, 1.0)
+			_put(p, _lump(0.026, 0.016, 0.026, 3, 6), GOLD.darkened(0.2), Vector3(0, 0.166, 0))
+		"l_blood":
+			_flacon(p, c, 1.0)
+			_put(p, _lathe([Vector2(0.026, 0.106), Vector2(0.034, 0.112), Vector2(0.030, 0.130), Vector2(0.024, 0.134)], 8), WINE)
+			_put(p, _slab([Vector2(-0.010, 0), Vector2(0.012, 0), Vector2(0.020, -0.065), Vector2(0.004, -0.052), Vector2(-0.012, -0.070)], 0.005), WINE, Vector3(0.012, 0.112, 0.050), Vector3(-0.15, 0, 0))
+		"l_oil":
+			_flacon(p, c, 1.0)
+			_put(p, _lathe([Vector2(0.0575, 0.030), Vector2(0.0575, 0.066)], 8), RAG)
+			_box(p, Vector3(0.018, 0.018, 0.004), BLACK, Vector3(0, 0.048, 0.0575))
+		"l_sap":
+			_flacon(p, c, 1.0)
+			for s: float in [-1.0, 1.0]: _put(p, _slab([Vector2(0, -0.010), Vector2(0.03, -0.018), Vector2(0.060, 0), Vector2(0.03, 0.016), Vector2(0, 0.008)], 0.004), Color(0.16, 0.34, 0.14), Vector3(s * 0.016, 0.120, 0.012), Vector3(-0.5, 0 if s > 0.0 else PI, s * 0.5))
 		"fungus":
 			for i in 3:
 				var h: float = [0.09, 0.065, 0.045][i]

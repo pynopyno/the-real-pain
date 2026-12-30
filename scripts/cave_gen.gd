@@ -651,6 +651,7 @@ func statue_near(p: Vector3, m: float) -> bool:
 var piles := PackedVector3Array()
 var altars := PackedVector3Array()     ## altari runici
 var pools := PackedVector3Array()      ## pozze di melma
+var liquids: Array[Dictionary] = []    ## pozze di liquidi: {pos, k, full: quarti}
 func _scatter() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "mucchi"])
@@ -708,6 +709,37 @@ func _scatter() -> void:
 			for o in braziers: ok = ok and o.distance_to(q) > 3.0
 			for c in caches: ok = ok and c.pos.distance_to(q) > 3.0
 			if ok: altars.append(q)
+	# liquidi: urina, sangue, olio, linfa. Stanno al suolo e non hanno corpo
+	g.seed = hash([seed_v, level, "liquidi"])
+	at.clear()
+	for h in halls:
+		for i in int(Bal.PUDDLES.x) + int(g.randf() < fmod(Bal.PUDDLES.x, 1.0)): at.append(h.pos + _dir(g.randf() * TAU) * h.r * g.randf_range(0.25, 0.85))
+	for r in rooms:
+		if g.randf() < Bal.PUDDLES.y: at.append(r.pos + _dir(g.randf() * TAU) * r.r * g.randf_range(0.2, 0.7))
+	for l in links:
+		if g.randf() < Bal.PUDDLES.z: at.append(l.pts[g.randi_range(1, l.pts.size() - 2)] if l.pts.size() > 2 else l.pts[0])
+	var tot := 0.0
+	for k in Bal.LIQUIDS: tot += Bal.LIQUIDS[k]
+	for p in at:
+		var x := g.randf() * tot
+		var full := g.randi_range(2, 4)
+		if sdf(p) > -0.6: continue
+		var q := drop(p, 34.0)
+		if home_near(q, 1.5): continue
+		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.88 or water_at(q).x > 0.05 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
+		var ok := q.distance_to(start_pos) > 8.0 and q.distance_to(exit_pos) > 5.0
+		for o in liquids: ok = ok and o.pos.distance_to(q) > 12.0
+		for o in pools: ok = ok and o.distance_to(q) > 4.0
+		for o in altars: ok = ok and o.distance_to(q) > 3.0
+		for o in piles: ok = ok and o.distance_to(q) > 2.5
+		for o in braziers: ok = ok and o.distance_to(q) > 2.5
+		for c in caches: ok = ok and c.pos.distance_to(q) > 2.5
+		if not ok: continue
+		for k in Bal.LIQUIDS:
+			x -= Bal.LIQUIDS[k]
+			if x <= 0.0:
+				liquids.append({"pos": q, "k": k, "full": full})
+				break
 
 # ---------------------------------------------------------------- struttura
 # Il livello e' una rete: grandi hall su fasce di profondita', unite da collegamenti.

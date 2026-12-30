@@ -475,16 +475,19 @@ static func plate(k: String) -> Node3D:
 ## Cibi, borraccia e fascina: ciotole, spiedi e pezzi crudi nel palmo.
 func _foods(wood: Material, steel: Material) -> void:
 	var at := Vector3(-0.01, 0.05, -0.07)
-	for k: String in ["soup", "stew", "tea", "roast", "grill", "skewer", "meat", "leg", "fungus", "root", "flask", "fire"]:
+	for k: String in ["dish", "potful", "panful", "moss"]:      # gli stessi modelli che stanno in terra
+		var big := Node3D.new()
+		var it := ItemModel.make(k)
+		it.position = at + (Vector3(0.05, -0.02, -0.08) if k == "potful" else Vector3(0, -0.01, -0.02))
+		it.scale = Vector3.ONE * {"dish": 0.72, "moss": 0.8}.get(k, 0.85)
+		if k == "panful": it.rotation.y = -PI / 2
+		if k == "panful": it.position += Vector3(0.02, 0.0, -0.20)
+		big.add_child(it)
+		_items[k] = big
+	for k: String in ["meat", "leg", "fungus", "root", "flask", "fire"]:
 		var n := Node3D.new()
 		var m := mat(Bal.THINGS[k].get("col", Color(0.24, 0.30, 0.26)), 0.8)
 		match k:
-			"soup", "stew", "tea":
-				part(n, cyl(0.062, 0.036, 0.05), wood, at)
-				part(n, cyl(0.054, 0.054, 0.006), m, at + Vector3(0, 0.024, 0))
-			"roast", "grill", "skewer":
-				part(n, cyl(0.005, 0.005, 0.30), wood, at + Vector3(0, 0.05, -0.02), Vector3(-0.5, 0, 0))
-				for i in 3: part(n, box(Vector3(0.05, 0.045, 0.04) if k != "grill" else Vector3(0.022, 0.05, 0.022)), m, at + Vector3(0, 0.09 + i * 0.045, -0.04 - i * 0.025), Vector3(-0.5, i * 0.8, 0))
 			"flask":
 				part(n, box(Vector3(0.085, 0.12, 0.05)), m, at + Vector3(0, 0.03, 0)); part(n, cyl(0.014, 0.014, 0.03), steel, at + Vector3(0, 0.10, 0))
 			"fire":
@@ -503,7 +506,7 @@ func _own_layer(n: Node) -> void:
 	for c in n.get_children(): _own_layer(c)
 
 func _hold(k: String) -> void:
-	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic"] or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
+	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic", "potful", "panful"] or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
 	var h: Node3D = _fist[d[0]]
 	h.position = d[1]

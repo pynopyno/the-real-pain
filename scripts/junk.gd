@@ -56,7 +56,7 @@ const KINDS := {
 	"bucket": ["Secchio di plastica", "plastic", 1, 0.2, {"rubber": 1}, [Color(0.08, 0.26, 0.50), Color(0.58, 0.10, 0.06), Color(0.10, 0.36, 0.20), Color(0.60, 0.46, 0.08)], [
 		["c", Vector3(0.15, 0.11, 0.26), Vector3(0, 0.13, 0), Vector3.ZERO, T], ["c", Vector3(0.165, 0.165, 0.025), Vector3(0, 0.255, 0), Vector3.ZERO, T], ["c", Vector3(0.135, 0.135, 0.008), Vector3(0, 0.268, 0), Vector3.ZERO, DARK],
 		["b", Vector3(0.012, 0.012, 0.20), Vector3(0.16, 0.17, 0), Vector3(35, 0, 0), STEEL]]],
-	"basin": ["Bacinella", "plastic", 1, 0.26, {"rubber": 1}, [Color(0.55, 0.26, 0.38), Color(0.20, 0.42, 0.46), Color(0.56, 0.54, 0.48)], [
+	"basin": ["Bacinella", "plastic", 1, 0.26, {"rubber": 2, "vial": 1}, [Color(0.55, 0.26, 0.38), Color(0.20, 0.42, 0.46), Color(0.56, 0.54, 0.48)], [
 		["c", Vector3(0.24, 0.17, 0.13), Vector3(0, 0.065, 0), Vector3.ZERO, T], ["c", Vector3(0.255, 0.255, 0.02), Vector3(0, 0.13, 0), Vector3.ZERO, T], ["c", Vector3(0.215, 0.215, 0.006), Vector3(0, 0.142, 0), Vector3.ZERO, DARK]]],
 	"suitcase": ["Valigia", "soft", 2, 0.32, {"cloth": 4, "clothes": 2, "bandage": 1}, [Color(0.28, 0.15, 0.07), Color(0.14, 0.18, 0.24), Color(0.30, 0.08, 0.08)], [
 		["b", Vector3(0.52, 0.15, 0.36), Vector3(0, 0.075, 0), Vector3.ZERO, T], ["b", Vector3(0.53, 0.012, 0.37), Vector3(0, 0.085, 0), Vector3.ZERO, DARK], ["b", Vector3(0.04, 0.156, 0.366), Vector3(0.15, 0.075, 0), Vector3.ZERO, PALE],
@@ -64,7 +64,7 @@ const KINDS := {
 	"radio": ["Radio", "plastic", 1, 0.22, {"parts": 4, "battery": 1}, [Color(0.10, 0.10, 0.11), Color(0.46, 0.09, 0.06), Color(0.42, 0.40, 0.34)], [
 		["b", Vector3(0.36, 0.20, 0.11), Vector3(0, 0.10, 0), Vector3.ZERO, T], ["c", Vector3(0.065, 0.065, 0.02), Vector3(-0.10, 0.09, 0.056), Vector3(90, 0, 0), STEEL], ["c", Vector3(0.065, 0.065, 0.02), Vector3(0.10, 0.09, 0.056), Vector3(90, 0, 0), STEEL],
 		["b", Vector3(0.18, 0.03, 0.01), Vector3(0, 0.172, 0.057), Vector3.ZERO, PALE], ["b", Vector3(0.24, 0.02, 0.03), Vector3(0, 0.245, 0), Vector3.ZERO, DARK], ["b", Vector3(0.008, 0.26, 0.008), Vector3(0.15, 0.32, -0.03), Vector3(0, 0, -24), STEEL]]],
-	"pot": ["Pentola", "metal", 1, 0.22, {"metal": 1}, [Color(0.36, 0.37, 0.38), Color(0.40, 0.12, 0.08), Color(0.10, 0.10, 0.11)], [
+	"pot": ["Pentola", "metal", 1, 0.22, {"metal": 3, "pot": 2, "pan": 2}, [Color(0.36, 0.37, 0.38), Color(0.40, 0.12, 0.08), Color(0.10, 0.10, 0.11)], [
 		["c", Vector3(0.15, 0.14, 0.15), Vector3(0, 0.075, 0), Vector3.ZERO, T], ["c", Vector3(0.158, 0.158, 0.012), Vector3(0, 0.15, 0), Vector3.ZERO, STEEL], ["c", Vector3(0.135, 0.135, 0.006), Vector3(0, 0.157, 0), Vector3.ZERO, DARK], ["b", Vector3(0.20, 0.018, 0.03), Vector3(0.24, 0.12, 0), Vector3(0, 0, 6), DARK]]],
 	"boot": ["Scarpone", "soft", 1, 0.18, {"rubber": 3, "cloth": 2}, [Color(0.18, 0.11, 0.06), Color(0.08, 0.08, 0.09), Color(0.24, 0.24, 0.14)], [
 		["b", Vector3(0.10, 0.03, 0.29), Vector3(0, 0.015, 0), Vector3.ZERO, DARK], ["b", Vector3(0.095, 0.075, 0.26), Vector3(0, 0.065, 0.01), Vector3.ZERO, T], ["b", Vector3(0.095, 0.16, 0.12), Vector3(0, 0.17, -0.07), Vector3.ZERO, T],

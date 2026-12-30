@@ -130,8 +130,8 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `Game.climate(p)` da' il freddo o il caldo del posto: bioma per `Bal.CLIMATE`, piu' forte in fondo e nei livelli dopo. L'ordine dei biomi cambia col seme: si puo' partire dal ghiaccio.
 - `Game.fire_far(p)` = distanza dal fuoco acceso piu' vicino (bivacco, `Net.lit`, `fires`). `FIRE_R` scalda, `COOK_R` cucina.
 - Falo' da campo: oggetto di rete "fire", come la lampada (sta anche in `lamps`: luce e ragni lontani), dura `FIRE_LIFE`.
-- Piatti: ricette normali con `out` in `Bal.FOOD`; `_sheet()` li mette nella scheda Cucina e `can_craft` chiede il fuoco. "water" in una ricetta sono sorsi (`sips()`, uso `d` della borraccia).
-- Pasto in corso: `digest(fx, nome, secondi)` → `Hero.eat(fx)`. Uno solo per volta. Un piatto nuovo va aggiunto a `THINGS`, `RECIPES`, `FOOD`, `HAND_ITEMS`, icona in `hud._icon`, modello in `viewmodel._foods`.
+- Piatti: dalla 0.42 composizione libera, vedi "Cucina e liquidi". "water" in una ricetta sono sorsi (`sips()`, uso `d` della borraccia).
+- Pasto in corso: `digest(fx, nome, secondi)` → `Hero.eat(fx)`. Uno solo per volta.
 - Funghi e radici: `digs` di tipo "shroom" e "root" (`Junk.PICK`: si raccolgono con E, non si rompono), con un RNG a parte.
 - Prove: `tests/bisogni.gd` (`--foto=1` con finestra: bi_*), `tests/rete_bisogni.gd` (due processi).
 
@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene); la 0.41 no (37: erba bassa da tagliare, numeri nuovi).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene); la 0.41 no (37: erba bassa da tagliare, numeri nuovi), la 0.42 no (38: piatti, pozze, pentola a terra, boss garantito).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -260,13 +260,24 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Esploratori nemici:** armi in `Bal.RAIDER_ARMS`, ordine nei pacchetti `Raiders.ARMS`. Colpi e ricarica (`_spend`), riparo (`_cover`), bende (`_mend_self`), frecce come `hex` di tipo 2 (decide chi le riceve). Sciamani: frana, scorza, cure anche a se'. Gli zombie restano senza armi. Prova `svegli` (parti `strade`, `lotta`).
 
 ## Corda elastica e pendolo (0.41, da Codex, voluto dal committente)
-- `rope_motion.gd`: molla solo in trazione, slancio e freno con A/D (mai da fermi, e' voluto), suono. `Player._rope_move`/`_apply_tie` la usano; a terra e in parete il vincolo resta rigido. `wall_axis`: destra e sinistra in parete sono relative alla roccia.
+- `rope_motion.gd`: molla solo in trazione, slancio e freno, suono. **Dalla 0.42 (richiesta del committente)** si spinge dove si guarda anche da fermi: `kick` e' il colpo di reni (si esaurisce), `pumping` cresce solo a tempo. W sale solo guardando in su (`Player.looks_up`, `Bal.ROPE_LOOK`), altrimenti spinge in avanti; S scende sempre: regola del committente. Prova `dondolo`. `Player._rope_move`/`_apply_tie` la usano; a terra e in parete il vincolo resta rigido. `wall_axis`: destra e sinistra in parete sono relative alla roccia.
 - Spazio contro la parete: `Player.shove`, all'indietro lungo lo sguardo, da appesi e dalla presa senza tasti di direzione (richiesta del committente). Prova `spinta`.
 - `pendolo.gd/.tscn`: cinque scene dal pulsante "Prova corda" del menu, senza spedizione.
 - Prove: `verifica_elasticita` (`-s`), `verifica_parete.tscn`, `corda_locale` (`--fixed-fps 60 --quit-after 6000`), `verifica_menu_corda` (in finestra).
 
 ## Riquadro sugli oggetti (0.41, richiesta del committente)
 - `tip.gd` (`Tip`): scheda accanto al mouse con peso, numeri, effetti, "Serve per", cosa da' smontato e tasti. `Tip.on(controllo, chiedi)`; la usano `BagUi`, `CampUi`, `PackView`, `SheetUi`. Numeri e ricette si leggono da `Bal`: un oggetto nuovo compare da solo, basta che abbia `text`, `fx` o una ricetta. Prova `riquadro`.
+
+## Cucina e liquidi (0.42, dal concept)
+- `cook.gd`: ingredienti (`ING`, **ordine nei salvataggi: solo in fondo**) e piatti. Un piatto e' "potful", "panful" o "dish" con la composizione nel numero `d` della pila (41 bit). `modern()` converte i piatti fissi di prima.
+- `cook_ui.gd`: menu del fuoco, disposto come nel disegno del committente. Niente lascia la borsa finche' non si cuoce. Va anche al campo, col deposito.
+- `d` di un ingrediente = livello di foraging di chi l'ha trovato; unendo pile si fa la media (`Bag.blend`).
+- `liquids.gd`: pozze da `CaveGen.liquids`; i quarti presi sono indici di `Net.opened` da `Bal.LIQ`. Pentola a terra: oggetto di rete "pot", porzioni date dall'host (`Net.serve`).
+- Prove: `cucina` (`--foto=1` con finestra: cu_*), `rete_cucina` (due processi).
+
+## Boss garantito e pompa (0.42, richieste del committente)
+- `Net.boss` (profilo "boss", tasto al campo): `Bosses.deep_lair`, solo oltre `BOSS_DEEP` della discesa; nei livelli corti nessuna altra hall ci arriva e usa quella della botola. Prove: `boss --certo=1`, `tane --certo=1`.
+- Pompa: danno pieno entro 4 m, quasi niente oltre 15. Quella dei razziatori ha `RAIDER_PUMP`, per non raddoppiare il danno a noi.
 
 ## Aspetto rifatto con Codex (0.41, voluto dal committente)
 - Arriva da una copia di Codex: corpi e mani (`assets/corpi`, `strumenti/crea_*.py`), materiali in `assets/strati` (`patina.gd`, `patina.gdshaderinc`), roccia con sfumature e rilievo, passo e colpi dei ragni (`spider_*.gd`), reazioni degli zombie (`zed_reaction.gd`), alone della torcia.

@@ -58,11 +58,15 @@ func _ready() -> void:
 	ui.hud = self
 	ui.game = game
 	add_child(ui)
+	cook.hud = self
+	cook.game = game
+	add_child(cook)
 	sheet.main = game.main
 	sheet.game = game
 	add_child(sheet)
 
 var sheet := SheetUi.new()
+var cook := CookUi.new()      ## menu del fuoco
 
 func intro() -> void:
 	_intro = 6.5
@@ -129,7 +133,9 @@ func _loot(S: Vector2) -> void:
 func _slash(c: Vector2, col: Color, r := 15.0) -> void:
 	for s: float in [-1.0, 1.0]: _c.draw_line(c + Vector2(-r, -r * s), c + Vector2(r, r * s), col, 3.5)
 
+var _cook_t := 0.0
 func _process(dt: float) -> void:
+	_cook_t = _cook_t + dt if cook.visible else 0.0
 	for r in _got: r.t -= dt
 	_got = _got.filter(func(r): return r.t > 0.0)
 	flash = maxf(0.0, flash - dt * 0.5)
@@ -138,7 +144,8 @@ func _process(dt: float) -> void:
 	for i in range(_msgs.size() - 1, -1, -1):
 		_msgs[i][1] -= dt
 		if _msgs[i][1] <= 0.0: _msgs.remove_at(i)
-	if Input.is_action_just_pressed("bag") and (ui.visible or game.input_ok() or DisplayServer.get_name() == "headless"): ui.toggle()
+	if cook.visible and (Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("interact") and _cook_t > 0.3): cook.close()
+	elif Input.is_action_just_pressed("bag") and (ui.visible or game.input_ok() or DisplayServer.get_name() == "headless"): ui.toggle()
 	if Input.is_action_just_pressed("sheet") and (sheet.visible or ui.visible or game.input_ok()):
 		ui.close()
 		sheet.toggle()
@@ -207,7 +214,7 @@ func _draw_hud() -> void:
 	_hands(S, p)
 	_fallen(S)
 	_tremors(S, p)
-	if not ui.visible and not sheet.visible: _center(S, p)
+	if not ui.visible and not sheet.visible and not cook.visible: _center(S, p)
 
 ## Nome e vita del boss, quando e' sveglio e vicino.
 func _boss(S: Vector2) -> void:
@@ -357,7 +364,8 @@ func _hands(S: Vector2, p: Player) -> void:
 		cnt = "%d/%d" % [in_it, p.count(W.ammo)] if W.mag > 0 else str(in_it)
 		if in_it == 0: col = RED
 	elif it == "flask": cnt = str(p.sips())
-	elif p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
+	elif Bal.info(it).has("uses") and p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
+	elif Cook.FULL.values().has(it): cnt = "%d/4" % Cook.portions(p.bag.first(it).get("d", -1.0))
 	if it == "fist": cnt = ""
 	if it == "slime": cnt = "%d%%" % int(p.slime)
 	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -503,22 +511,17 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			B.call(Vector2(-9, -8), Vector2(18, 25)); B.call(Vector2(-4, -17), Vector2(8, 6))
 		"water", "thirsty":
 			o.draw_polyline(PackedVector2Array([c + Vector2(0, -17) * sc, c + Vector2(10, 4) * sc, c + Vector2(6, 13) * sc, c + Vector2(-6, 13) * sc, c + Vector2(-10, 4) * sc, c + Vector2(0, -17) * sc]), col, 3 * sc)
-		"hungry", "soup", "stew", "tea":
+		"hungry", "bowl", "dish", "pot", "pan", "potful", "panful":
 			o.draw_arc(c + Vector2(0, -1) * sc, 14 * sc, 0, PI, 14, col, 4 * sc); L.call(Vector2(-18, -1), Vector2(18, -1), 4)
-			if k != "hungry":
-				for i in (1 if k == "tea" else (2 if k == "soup" else 3)): L.call(Vector2(-7 + i * 7, -7), Vector2(-4 + i * 7, -17), 3)
+			if k in ["dish", "potful", "panful"]:
+				for i in 3: L.call(Vector2(-7 + i * 7, -7), Vector2(-4 + i * 7, -17), 3)
 		"cold":
 			for i in 3: L.call(Vector2.UP.rotated(i * PI / 3) * 16, Vector2.DOWN.rotated(i * PI / 3) * 16, 3)
 		"hot", "fire":
 			o.draw_colored_polygon(PackedVector2Array([c + Vector2(1, -18) * sc, c + Vector2(10, -1) * sc, c + Vector2(6, 11) * sc, c + Vector2(-6, 11) * sc, c + Vector2(-10, 0) * sc, c + Vector2(-4, -5) * sc]), col)
 			if k == "fire": L.call(Vector2(-15, 17), Vector2(15, 12), 4); L.call(Vector2(-15, 12), Vector2(15, 17), 4)
-		"roast":
-			L.call(Vector2(-19, 13), Vector2(18, -13), 3); A.call(Vector2(0, 0), 7, 12)
-		"grill", "leg":
-			for i in (2 if k == "grill" else 1): L.call(Vector2(-15, 10 - i * 8), Vector2(-1, -9 - i * 5), 5); L.call(Vector2(-1, -9 - i * 5), Vector2(15, 13 - i * 8), 3)
-		"skewer":
-			L.call(Vector2(-19, 15), Vector2(19, -15), 2)
-			for i in 3: o.draw_circle(c + Vector2(-10 + i * 10, 8 - i * 8) * sc, 6 * sc, col)
+		"leg":
+			for i in 1: L.call(Vector2(-15, 10 - i * 8), Vector2(-1, -9 - i * 5), 5); L.call(Vector2(-1, -9 - i * 5), Vector2(15, 13 - i * 8), 3)
 		"fungus":
 			o.draw_arc(c + Vector2(0, 0), 11 * sc, PI, TAU, 12, col, 9 * sc); L.call(Vector2(0, 0), Vector2(0, 16), 7)
 		"root":
@@ -533,7 +536,7 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			L.call(Vector2(-7, 4), Vector2(7, 4), 5)
 		"powder":
 			for i in 4: B.call(Vector2(-15 + i * 4, 10 - i * 6), Vector2(30 - i * 8, 5))
-		"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew":      # ampolla, col suo segno dentro
+		"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "vial", "l_piss", "l_blood", "l_oil", "l_sap":      # ampolla, col suo segno dentro
 			L.call(Vector2(-6, -18), Vector2(6, -18), 4)
 			for s in [-1, 1]:
 				L.call(Vector2(s * 4, -17), Vector2(s * 4, -8), 3); L.call(Vector2(s * 4, -8), Vector2(s * 14, 6), 3); L.call(Vector2(s * 14, 6), Vector2(s * 10, 18), 3)
@@ -822,12 +825,12 @@ func _center(S: Vector2, p: Player) -> void:
 	if p.hold.what != "" and p.hold.t > 0.0:
 		_c.draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * p.hold.t / p.hold.need, 40, BONE, 5)
 		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
-		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Studi…" if p.hold.what in ["odd_brew", "odd_relic"] else "Bevi…" if p.hold.what in ["flask", "tea"] or Bal.POTIONS.has(p.hold.what) else "Mangi…"), 22, BONE, f_b, C)
+		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Studi…" if p.hold.what in ["odd_brew", "odd_relic"] else "Bevi…" if p.hold.what in ["flask"] or Bal.POTIONS.has(p.hold.what) else "Mangi…"), 22, BONE, f_b, C)
 	elif p.hammer.is_empty():
 		if ghost_text != "":
 			_t(c + Vector2(0, 44), ghost_text, 22, BONE, f_b, C)
 		elif not p.target.is_empty() and not p.target.get("mute", false):      # cio' che si rompe a vuoto non lo dice
-			var ic: String = AIMED.get(p.target.type, "")
+			var ic: String = p.target.get("icon", AIMED.get(p.target.type, ""))
 			var tone := BONE
 			if p.target.type == "drop" and Net.objs.has(p.target.id) and not Net.objs[p.target.id].data.items.is_empty():
 				ic = Net.objs[p.target.id].data.items.keys()[0]
@@ -845,12 +848,12 @@ func _center(S: Vector2, p: Player) -> void:
 		var out: float = p.tie_used() + p.tie.piv[p.tie.piv.size() - 1].distance_to(p.chest())
 		info = ("Corda  %d / %d m" if p.tie.kind == "rope" else "Cordino  %d / %d m") % [mini(int(ceil(out)),int(p.tie.max)), int(p.tie.max)]
 		if p.hang() and out>p.tie.max+.105: info += "  +%d cm" % roundi((out-p.tie.max)*100.)
-		if p.hang(): info += "      [W/S] sali, scendi   [Shift+S] veloce   [A/D] slancio o freno   [Spazio] spinta   [Z] sgancia"
+		if p.hang(): info += "      %s   [Shift+S] veloce   [A/D] dondola   [Spazio] spinta   [Z] sgancia" % ("[W] sali   [S] scendi" if p.looks_up() else "[W] avanti, guarda su per salire   [S] scendi")
 	if p.mode == Player.M.CLIMB:
 		info = Bal.ROCK_NAME[p.rock] + ("      " + info if info != "" else "")
 		if p.rock == 2: info += "      Muoviti o cede!"
 	if p.sitting:
-		info = ("Al fuoco: ti scaldi e la fatica cala.  [Tab] cucina" if p.can_cook() else "Riposi: la fatica cala") if p.rest_left() > 0.0 and p.fatigue > 0.0 else "Più di così non recuperi qui"
+		info = ("Al fuoco: ti scaldi e la fatica cala.  [Tab] zaino" if p.can_cook() else "Riposi: la fatica cala") if p.rest_left() > 0.0 and p.fatigue > 0.0 else "Più di così non recuperi qui"
 		info += "      [Spazio] alzati"
 	if info != "":
 		_t(Vector2(S.x * 0.5, y), info, 21, RED if p.mode == Player.M.CLIMB and p.rock >= 2 else BONE, f_b, C)

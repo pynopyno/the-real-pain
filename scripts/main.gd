@@ -3,7 +3,7 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "boss": 0, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
 	"stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
 var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
 var camp: Camp                 ## deposito, mercante, contratti
@@ -25,6 +25,9 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
 		if d is Dictionary:
 			for k in d: profile[k] = d[k]
+			for s: Array in profile.stash:      # i piatti di una volta
+				var now := Cook.modern(s[0], float(s[2]))
+				s[0] = now[0]; s[2] = now[1]
 	profile.erase("kit")      # fino alla 0.36 la dotazione si sceglieva
 	hero = Hero.new(profile.hero)
 	camp = Camp.new(self)
@@ -643,9 +646,10 @@ func _lobby() -> void:
 		var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
 		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Net.count_foes(Bal.MOBS[mb]) * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size())).tooltip_text = "Più siete e più siete cresciuti, più mostri ci sono"
 		var two := _row(a, 10)
-		_btn(two, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), 235)
+		_btn(two, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), 150)
 		var lt := clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
-		_btn(two, "Materiali: %d%%" % roundi(Bal.LOOTS[lt] * 100.0), func(): _rule("loot", (lt + 1) % Bal.LOOTS.size()), 235).tooltip_text = "Quanti oggetti, rompendoli, danno qualcosa"
+		_btn(two, "Materiali: %d%%" % roundi(Bal.LOOTS[lt] * 100.0), func(): _rule("loot", (lt + 1) % Bal.LOOTS.size()), 165).tooltip_text = "Quanti oggetti, rompendoli, danno qualcosa"
+		_btn(two, "Boss: certo" if int(profile.boss) > 0 else "Boss: a sorte", func(): _rule("boss", 1 - int(profile.boss)), 145).tooltip_text = "Certo: un boss in ogni livello, anche nel primo, nell'ultimo quarto della discesa"
 	else:
 		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
 	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
@@ -726,6 +730,7 @@ func _go(sz: float) -> void:
 	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
 	Net.cloud = clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
 	Net.loot = clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
+	Net.boss = int(profile.boss) > 0
 	Net.borghi = Vector4i(int(profile.get("v_hall", Bal.BORGHI.x)), int(profile.get("v_gal", Bal.BORGHI.y)), int(profile.get("v_min", Bal.BORGHI.z)), int(profile.get("v_max", Bal.BORGHI.w)))
 	Net.limite_borghi = int(profile.get("v_limit", Bal.BORGHI_MAX))
 	Net.start_expedition(0, sz)
@@ -761,7 +766,7 @@ func _on_level() -> void:
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_d": p.meal_d, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -780,10 +785,10 @@ func load_player(p: Player) -> void:
 		var pk := packed()
 		p.bag = pk[0]
 		if hero.d.has("sack"): p.sack = Bag.from(hero.d.sack)
-		if hero.d.has("quick"): p.quicks = hero.d.quick.duplicate()
+		if hero.d.has("quick"): p.quicks = hero.d.quick.map(func(k): return "" if Cook.OLD.has(k) else k)
 		p.fill_flask()
 		p.fill_quick()
-		for s in pk[1]: p.toss.call_deferred(s.k, s.n)      # al bivacco, quando il livello c'e'
+		for s in pk[1]: p.toss.call_deferred(s.k, s.n, s.get("d", -1.0))      # al bivacco, quando il livello c'e'
 		var arms := Bal.QUICK.filter(func(k): return (Bal.MELEE.has(k) or Bal.WEAPONS.has(k)) and p.count(k) > 0)
 		p.hand = Bal.HAND_ITEMS.find(arms[0] if not arms.is_empty() else "fist")
 		p.hp = p.max_hp()
@@ -791,7 +796,7 @@ func load_player(p: Player) -> void:
 		p.mana = p.top_mana()
 	else:
 		p.mana = minf(p.top_mana(), carry.get("mana", 0.0) + p.top_mana() * 0.5)
-		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.digest(carry.meal_fx, carry.meal, carry.fed); p.hp = carry.hp; p.torch_fuel = carry.fuel
+		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.meal_d = carry.meal_d; p.digest(carry.meal_fx, carry.meal, carry.fed); p.hp = carry.hp; p.torch_fuel = carry.fuel
 		p.brews = carry.get("brews", {}); p._mix()
 		p.hunger = carry.hunger; p.thirst = minf(100.0, carry.thirst + 30.0); p.temp = carry.temp * 0.5; p.fill_flask()      # al bivacco c'e' da bere
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
@@ -837,7 +842,8 @@ func _toggle_pause() -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and game:
-		if game.hud.ui.visible: game.hud.ui.close()
+		if game.hud.cook.visible: game.hud.cook.close()
+		elif game.hud.ui.visible: game.hud.ui.close()
 		elif game.hud.sheet.visible: game.hud.sheet.close()
 		elif camp_ui.stall: camp_ui.leave()
 		else: _toggle_pause()

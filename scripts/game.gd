@@ -85,6 +85,8 @@ func _ready() -> void:
 	Net.message.connect(func(t): hud.say(t))
 	for id in Net.objs:
 		_on_add(id)
+	liquids.game = self
+	add_child(liquids)
 	segreti.game = self
 	add_child(segreti)
 	for i in Net.opened:
@@ -438,6 +440,12 @@ func _on_add(id: int) -> void:
 			lamps[id] = d.pos
 			fires[id] = d.pos
 			if not _loading: Sfx.at("splat", d.pos, -8.0, 0.5)
+		"pot":
+			n = Node3D.new()
+			n.position = d.pos
+			n.rotation.y = id * 1.7
+			n.add_child(ItemModel.make(d.k))
+			_unlaid[id] = true
 		"body":
 			n = Node3D.new()
 			n.position = d.pos
@@ -533,7 +541,7 @@ func _harden() -> void:
 		if is_instance_valid(b): b.collision_layer = 4
 		_soft.remove_at(i)
 
-func _on_granted(it: String, n: int, d: int) -> void:
+func _on_granted(it: String, n: int, d: float) -> void:
 	if player and player.alive:
 		hud.got({it: n})
 		player.add_item(it, n, d)
@@ -656,6 +664,8 @@ func heap_loot(i: int) -> Dictionary:
 				out[k] = out.get(k, 0) + g.randi_range(1, 2)
 				break
 	if g.randf() < 0.12: out["clothes"] = 1
+	if g.randf() < 0.22: out["vial"] = g.randi_range(1, 2)
+	if g.randf() < 0.15: out["bowl"] = 1
 	if g.randf() < Bal.RARE:
 		var k: String = ["oldpack", "foamcan", "L1", "L3", "exotic", "serum", "pick", "hook", "pistol", "shells", "r_light", "r_feather"][g.randi() % 12]
 		out[k] = {"exotic": 2, "shells": 8}.get(k, 1)
@@ -696,6 +706,7 @@ func _pop(at: Vector3, it: Dictionary) -> void:
 			m.queue_free())
 		j += 1
 
+var liquids := Liquids.new()
 var _drawn := {}      ## pozza -> quando ci ho attinto io
 func draw_pool(i: int) -> bool:
 	if not pool_ready(i): return false
@@ -717,6 +728,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			var it := dig_loot(D)
 			if it.is_empty() and not D.kind in ["stone", "grass", "moss"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
 			elif Bal.VEIN_KINDS.has(D.kind) and randf() < player.hero.v("dig_luck") * 2.0: it[it.keys()[0]] += 1
+			elif D.kind == "moss" and randf() < Bal.MOSS: it = {"moss": 1}
 			elif D.kind in ["grass", "moss"] and randf() < Bal.FIBER: it = {"fiber": 1}
 			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else (5.0 if D.kind in Junk.PICK else 2.0))
 			if it.is_empty(): return
@@ -726,6 +738,9 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		return
 	if Segreti.mine(i):
 		segreti.open(i, c.by)
+		return
+	if i >= Bal.LIQ:
+		liquids.taken(i - Bal.LIQ, c.by)
 		return
 	if i >= Bal.ALTAR:
 		magic.open(i - Bal.ALTAR, c.by)
@@ -1045,6 +1060,9 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 				var s: float = test.call(ob.data.pos + Vector3.UP * 0.2, 0.7, 2.8, 0.0)
 				if s < bs:
 					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else "[E] Prendi in mano"}
+	var lq := liquids.aim(p, o, test, bs, best)
+	bs = lq[0]
+	best = lq[1]
 	for i in gen.caches.size():
 		if Net.opened.has(i) or absf(gen.caches[i].pos.y - o.y) > 5.0 or gen.caches[i].has("vault") and segreti.shut(gen.caches[i].vault):
 			continue
@@ -1098,7 +1116,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		if p.is_on_floor() and not p.sitting and absf(rp.y - p.global_position.y) < 1.6 and rp.distance_to(p.global_position) < 2.6:
 			var s: float = test.call(rp + Vector3.UP * 0.3, 1.9, 3.0, 0.35)
 			if s < bs:
-				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e riprendi fiato" + ("    [Tab] Cucina" if i == 0 else "")}
+				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e cucina" if i == 0 else "[E] Siediti e riprendi fiato"}
 	for i in bottega.spots.size():
 		if absf(bottega.spots[i].pos.y - o.y) > 5.0: continue
 		var s: float = test.call(bottega.spots[i].pos + Vector3.UP * 1.1, 0.6, 3.4, 0.0)
@@ -1108,7 +1126,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		if not p.is_on_floor() or p.sitting: continue
 		var s: float = test.call(fires[id] + Vector3.UP * 0.3, 0.9, 2.8, 0.2)
 		if s < bs:
-			bs = s; best = {"type": "rest", "id": -id, "name": "Falò", "text": "[E] Siediti e riprendi fiato    [Tab] Cucina"}
+			bs = s; best = {"type": "rest", "id": -id, "name": "Falò", "text": "[E] Siediti e cucina"}
 	var se: float = test.call(gen.exit_pos + Vector3.UP * 0.3, 1.7, 3.2, 0.2)
 	if se < bs:
 		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
@@ -1242,8 +1260,8 @@ func _process(dt: float) -> void:
 	Sfx.loop("amb_wind", 0.06 + open * 0.35)
 	_drip -= dt
 	if _drip <= 0.0:
-		_drip = randf_range(0.4, 3.2)
-		Sfx.at("drip%d" % (randi() % 3), fp + Vector3(randf_range(-14, 14), 4, randf_range(-14, 14)), -6.0, randf_range(0.8, 1.2))
+		_drip = randf_range(9.0, 28.0)
+		Sfx.at("drip%d" % (randi() % 3), fp + Vector3(randf_range(-14, 14), 4, randf_range(-14, 14)), -9.0, randf_range(0.8, 1.2))
 	# acqua: appena un sottofondo, solo da vicino, con volume e tono che vagano per non far sentire il giro
 	var wt := Time.get_ticks_msec() * 0.001
 	var wn := gen.water_near(fp)

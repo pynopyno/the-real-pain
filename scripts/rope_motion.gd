@@ -9,6 +9,7 @@ const END_K := 16.1
 const END_PROGRESS := 14.0
 const END_BRAKE := 1.68
 const END_RETURN := 7.6
+const START := 3.0      ## m/s² del colpo di reni da fermi
 var end_travel := false
 var rate := 0.0
 var feed := 0.0
@@ -16,6 +17,8 @@ var push := 0.0
 var pumping := 0.0
 var braking := 0.0
 var brake_only := false
+var axis := Vector3.ZERO      ## dove si spingeva un attimo fa
+var kick := 1.0              ## spinta di partenza rimasta: si spende tenendo il tasto, torna lasciandolo
 var distance := 0.0
 var grip := false
 var catch_speed := 0.0
@@ -34,6 +37,7 @@ func idle() -> void:
 	pumping = 0.
 	braking = 0.
 	brake_only = false
+	axis = Vector3.ZERO
 	distance = 0.
 	loaded = false
 	driven = false
@@ -72,22 +76,30 @@ func drive(dt:float, iv:Vector2, fast:bool, personal:bool, burden:float, length:
 func swing(dt:float, pos:Vector3, vel:Vector3, right:Vector3, wall:bool, sprint:bool) -> Vector3:
 	var n := pos.normalized()
 	var tangent := vel.slide(n)
-	# Il tasto seleziona il tempo, mai il vettore: la spinta è parallela
-	# alla velocità tangenziale esistente. Nessun avvio artificiale da fermo.
+	# La spinta va dove si guarda (0.42, richiesta del committente): `right` per `push` è la direzione chiesta.
+	var want := right*push
+	if want.dot(axis) < .5:      # tasto nuovo, o sguardo girato di molto
+		brake_only = false
+		if want != Vector3.ZERO: kick = maxf(kick,.7)
+		axis = want
+	var aim := want.slide(n).normalized()
 	var speed := tangent.length()
 	var direction := tangent.normalized()
-	var along := tangent.dot(right)*push
+	var along := tangent.dot(want)
 	# Un tasto usato per frenare non rilancia al giro successivo.
 	if along < -.12: brake_only = true
 	var alignment := smoothstep(.18,.80,absf(direction.dot(right)))
-	var phase := smoothstep(.13,.9,along)*alignment
+	var phase := smoothstep(.2,1.8,along)
 	var gain := 0. if brake_only else phase*(1.-smoothstep(5.5,8.5,speed))
 	pumping = minf(gain,lerpf(pumping,gain,1.-exp(-dt*9.)))
 	var oppose := smoothstep(.015,.42,-along)*alignment
 	braking = minf(oppose,lerpf(braking,oppose,1.-exp(-dt*14.)))
+	# Da fermi un colpo di reni: poco, e finisce. Il resto lo fa il tempo giusto.
+	var start := kick*(1.-smoothstep(.8,2.,along)) if push != 0. and not brake_only else 0.
+	kick = maxf(0.,kick-dt*2.2) if push != 0. else minf(1.,kick+dt*1.4)
 	var drag := (.62 if wall else .34)+.012*speed+2.6*clampf(-rate/UP,0.,1.)
 	drag += 2.15*braking
-	return vel + tangent*(exp(-dt*drag)-1.) + direction*pumping*dt*(4.4 if sprint else 3.65)
+	return vel + tangent*(exp(-dt*drag)-1.) + aim*dt*(pumping*(4.4 if sprint else 3.65)+start*START)
 
 ## Molla solo in trazione. Ogni sotto-passo segue la direzione pivot-petto.
 ## Velocità media al motore di collisione, velocità istantanea al passo successivo.

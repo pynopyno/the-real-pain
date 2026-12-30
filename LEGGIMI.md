@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.41
+# The Real Pain, prototipo 0.42
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -54,7 +54,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | Click con un'arma da mischia (o V) su cio' che sta in terra | lo rompi in uno o due colpi |
 | Z | sgancia corda o cordino |
 | X (tieni) | recupera picchetto, scala o corda. La corda solo da dove e' legata, mai dal basso |
-| Appeso: W/S, Shift+S, A/D, Spazio | sali e scendi, scivola, rinforza o frena il dondolio, spinta all'indietro, lungo la linea dello sguardo |
+| Appeso: W/S, Shift+S, A/D, Spazio | W sale se guardi in su, se no spinge in avanti; S scende; scivola; dondola di lato; spinta all'indietro, lungo la linea dello sguardo |
 | F | accendi o spegni la torcia al petto |
 | T (tieni) | teletrasporto alla base |
 | H | posa a terra la borsa che hai in mano |
@@ -123,7 +123,7 @@ Il mirino si apre in una croce chiara del colore della runa (rossa se hai preso 
 Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Da vicino scagliano una **frana**. Curano i compagni e li coprono di **scorza**, che assorbe i colpi. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
 
 ## Corda e pendolo
-La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** non ti fanno partire da fermo: lascia un bordo o spingiti con Spazio dalla parete (guardala di sbieco e parti di sbieco), poi premi verso il lato in cui stai andando per rinforzare, dall'altro per frenare. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Prova corda** nel menu.
+La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** ti spingono di lato rispetto a dove guardi, anche da fermo: il primo colpo e' piccolo, poi premi a tempo e il dondolio cresce. Premere contro il movimento frena. **W** guardando dritto spinge in avanti: se vai a destra, ti giri a destra e premi W, continui ad accelerare di la'. **W** sale solo se guardi verso l'alto; **S** scende sempre. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Prova corda** nel menu.
 
 ## A cosa serve?
 Passa il mouse su qualunque oggetto, nello zaino, nella borsa, addosso, al campo o dal mercante: si apre un riquadro con peso, danno, quanto regge ancora, cosa ci si costruisce e cosa se ne ricava smontandolo. Funziona anche su ricette, posti vuoti, caselle chiuse, bisogni e, nella scheda [K], su attributi, maestrie e perk.
@@ -134,8 +134,11 @@ La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, borraccia e gli
 ## Il mercante nella grotta
 Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in basso. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
 
+## Pozze di liquidi
+Nelle sale ci sono pozze di **urina**, **sangue**, **olio** e **linfa** luminosa, da due a quattro quarti ciascuna. Con un'**ampolla vuota** nello zaino premi **E**: ne riempi una e la pozza cala, per tutti. Servono per le pozioni, per la cucina (tranne l'urina) e per costruire: con l'urina si fa la polvere da sparo, con l'olio i falo' costano meno. Finito il liquido, l'ampolla torna vuota.
+
 ## Pozioni
-- Si preparano accanto a un fuoco con erbe, funghi, zampe e un sorso d'acqua: Tab, **Alchimia**. In mano, tieni premuto il clic per bere.
+- Si preparano accanto a un fuoco con radici, funghi, zampe e un'ampolla di liquido: Tab, **Alchimia**. Bevuta la pozione, l'ampolla vuota ti resta. In mano, tieni premuto il clic per bere.
 - **Vita**, **vigore** (fiato), **furia** (danni), **pietra** (resistenza), **occhio di gatto** (vista al buio), **luce** (mana). Diverse si sommano, due uguali no.
 - La **fiala d'acido** si lancia e brucia chi sta vicino.
 
@@ -170,19 +173,26 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Freddo e caldo:** il ghiaccio gela, le viscere bruciano, e piu' scendi peggio e'. L'acqua bagna: raffredda per quasi un minuto. Vestiti pesanti riparano dal freddo, bandana e pantaloni da lavoro dal caldo. La costituzione aiuta con tutto.
 - **Borraccia:** ne hai una, quattro sorsi. In mano, tieni premuto per bere; con **E** guardando l'acqua bevi e la riempi. Al bivacco si riempie da sola. Senza borraccia bevi dalle mani, e a volte ti avveleni.
 - **Fuoco:** bivacco, bracieri accesi e **falo' da campo** (3 legno e 1 stoffa, dura 4 minuti). Scalda, si siede con E e la vita torna piano.
-- **Cucina:** vicino a un fuoco, Tab e scheda "Cucina". Un pasto per volta: l'ultimo sostituisce quello di prima.
+- **Cucina:** **E** su un fuoco (o Tab, "Cucina", "Cucina al fuoco") apre il menu. Scegli **pentola** o **padella**, metti da due a sei ingredienti, premi la freccia: escono **quattro porzioni**. Gli ingredienti che non vanno bene per quel recipiente sono sbarrati.
+- **Il piatto somma i bonus** di cio' che ci metti. Ogni livello di Foraging di chi ha trovato l'ingrediente vale un 1% in piu'.
+- **Porzioni:** serve una **ciotola vuota** per ognuna. Una porzione sfama e da' il suo vantaggio per 5 minuti; la successiva sostituisce quella di prima. La ciotola ti resta.
+- **Pentola in giro:** clic sul risultato per prenderla in mano, clic per posarla a terra. Chiunque abbia una ciotola si serve con **E**; con **X** la riprendi.
+- Ciotole, padella, pentola e ampolle si costruiscono (Tab, "Cucina"), si trovano fra i rifiuti o si comprano.
 
-| Piatto | Servono | Vantaggio |
+| Ingrediente | Dove | Ogni pezzo aggiunge |
 |---|---|---|
-| Razione | 3 carne | +10 stamina, 2 minuti |
-| Carne arrosto | 2 carne | +15% danno in mischia, 5 minuti |
-| Zampe alla brace | 2 zampe di ragno | +8% critici, -30% veleno |
-| Spiedino misto | carne, zampa, fungo | +6% velocita', +10% velocita' d'attacco |
-| Zuppa di funghi | 3 funghi, 1 sorso | +15% velocita' di scalata |
-| Stufato | 2 carne, fungo, radice, 1 sorso | +20 vita, +15 stamina |
-| Infuso di radici | 2 radici, 1 sorso | +30% cure ricevute, -20% paura |
+| Carne | pentola, padella | +4 vita massima |
+| Fungo | pentola, padella | vita che torna piano |
+| Muschio | pentola, padella | +3% velocita' di scalata |
+| Zampa di ragno | padella | +2% critici |
+| Olio | padella | +2,5% velocita' d'attacco |
+| Radice | pentola | +5 stamina |
+| Sorso d'acqua | pentola | -4% fame e sete |
+| Sangue | pentola | +3% danno in mischia |
+| Linfa | pentola | il mana torna 5% piu' in fretta |
 
-- **Ingredienti:** funghi color terra e radici si raccolgono con E, la carne viene dalle bestie, le zampe a volte dai ragni.
+- **Razione:** sfama e riposa, senza vantaggi. Si trova o si compra, non si cucina.
+- **Ingredienti:** funghi color terra e radici si raccolgono con E, il muschio viene a volte dall'erba bassa tagliata, la carne viene dalle bestie, le zampe a volte dai ragni.
 
 ## Zaino e costruzione (Tab)
 Il gioco non si ferma mentre lo zaino e' aperto.
@@ -201,7 +211,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 ## Crediti, schemi e boss
 - **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' scorte alla partenza, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
 - **Schemi:** piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
-- **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
+- **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche al primo livello, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
   - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.
   - **Il Verme Antico:** quando la roccia trema, spostati. Si puo' colpire solo mentre e' fuori.
@@ -230,7 +240,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 1. Pianta un picchetto sul bordo: click, poi tre martellate quando il cursore passa al centro. Ogni colpo lascia un segno: chiaro al centro, giallo quasi, rosso fuori. Sulla roccia friabile il centro e' piu' stretto.
 2. Corda in mano, mira il picchetto, click.
 3. **E** sulla corda, cammina oltre il bordo, **S** per calarti.
-4. Per risalire da terra: **E** sulla corda, poi avanti. Se sei appena sceso, avanti ti fa camminare: guarda in su per risalire.
+4. Per risalire da terra: **E** sulla corda, guarda in su e vai avanti. Guardando dritto cammini.
 5. In fondo, **X** sulla corda per tirarla giù. Il picchetto resta su, la corda è di nuovo tua.
 
 ## Voragini
@@ -270,7 +280,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Altri esploratori**, con la torcia fredda, gli occhi color petrolio, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Usano pistola, pompa, **arco**, **balestra** o bastone runico: chi ha l'arco si ferma mezzo secondo a mirare, e la freccia si puo' schivare o parare con lo scudo. Hanno colpi contati: per ricaricare e per **fasciarsi** si mettono al riparo, e un colpo in quel momento li interrompe. Se uno ti vede avvisa gli altri. Se muoiono lasciano lo zaino, con le bende che non hanno usato.
 - Zombie ed esploratori nemici trovano la strada attorno agli ostacoli e saltano giu' da sporgenze fino a 6 metri; si issano su gradoni fino a 1,7.
 - **Mira:** il mirino mostra dove finiscono davvero i colpi. Si allarga se cammini, corri, salti o spari a raffica; da fermo e accovacciato si stringe. Le armi hanno un po' di rinculo.
-- La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. Rende entro una decina di metri.
+- La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. A bruciapelo e' l'arma piu' forte: danno pieno entro 4 metri, oltre 15 quasi niente.
 - Munizioni: casse, cadaveri, zaini, oppure si costruiscono.
 
 ## Modificare il gioco

@@ -27,5 +27,5 @@ func _ready():
 	p = g.player; p._safe = 1e6; p.bot = {"x": 1}; ok("C vede la corda", await until(func(): return not g.rope_paths.is_empty(), 60)); var id = g.rope_paths.keys()[0]; var at = g.rope_paths[id]
 	var k = 0; while k < at.size() - 1 and at[k].y > at[0].y - 5.0: k += 1
 	p.global_position = at[k] + Net.objs[Net.objs[id].data.piton].data.n * 0.7 - Vector3.UP * 1.0; p.velocity = Vector3.ZERO; await get_tree().physics_frame; p.velocity = Vector3.ZERO; p.grab_rope(id, 5.0); await w(2.0)
-	ok("C una corda sola", lines() == 1 and p.tie.get("id", 0) == id and not g._nodes[id].visible, [lines(), p.tie]); p.bot = {"x": 1, "fwd": true}; await w(1.0); ok("C anche salendo", lines() == 1, lines()); p.bot = {"x": 1}
+	ok("C una corda sola", lines() == 1 and p.tie.get("id", 0) == id and not g._nodes[id].visible, [lines(), p.tie]); p.pitch = 0.6; p.bot = {"x": 1, "fwd": true}; await w(1.0); ok("C anche salendo", lines() == 1, lines()); p.bot = {"x": 1}
 	print("C FALLITI ", fails); await w(4); get_tree().quit()

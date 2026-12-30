@@ -25,6 +25,7 @@ const SPOT := {"head": "Caschi, cappucci, maschere.", "body": "Giacche e protezi
 	"feet": "Scarponi e ramponi.", "acc": "Ninnoli e reperti: ognuno dà un piccolo vantaggio, i doppioni non valgono.", "gun": "Lenti, canne, molle: valgono per ogni arma a distanza.", "blade": "Fili, contrappesi, fasciature: valgono per ogni arma da mischia."}
 const NEEDS := [["Sazietà", "Sotto un terzo la stamina cala. Mangia: il cibo cotto dà anche un vantaggio per qualche minuto."], ["Idratazione", "Sotto un terzo riprendi fiato più piano. Bevi dalla borraccia, si riempie dove c'è acqua."], ["Pasto", "Il vantaggio dell'ultima cosa mangiata, e quanto dura ancora."]]
 const PACK := Rect2(577, 392, 72, 66)
+const FIRE := Rect2(28, 268, 430, 54)          ## scheda Cucina: apre il menu del fuoco
 
 var hud: Hud
 var game: Game
@@ -49,7 +50,6 @@ func toggle() -> void:
 	if visible: close()
 	elif p() and p().alive and not game.loading():
 		visible = true
-		if p().sitting and p().can_cook(): tab = 2
 		game.menu_open = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Sfx.play("rope", -14.0, 1.3)
@@ -159,6 +159,12 @@ func _press(quick: bool) -> void:
 			else: help = i == 2; deeds = false
 			return
 	if not help and not deeds:
+		if tab == 2 and FIRE.has_point(_m):
+			if p().can_cook():
+				close()
+				hud.cook.open()
+			else: hud.say("Serve un fuoco vicino", "fire", true)
+			return
 		for i in 5:
 			if _tab(i).has_point(_m): tab = i; return
 		for i in Bal.RECIPES.size():
@@ -265,7 +271,7 @@ func _shown(i: int) -> bool:
 
 ## In quale scheda sta una ricetta.
 static func _sheet(k: String) -> int:
-	if Bal.FOOD.has(k): return 2
+	if k in ["pot", "pan", "bowl", "vial"]: return 2
 	if k == "pickaxe": return 0
 	if k == "serum" or Bal.hot(k): return 3
 	if k in Bal.HAND_ITEMS and (Bal.WEAPONS.has(k) or Bal.MELEE.has(k)) or k in ["bullets", "shells", "foamcan", "arrow"] or Bal.info(k).get("wear", "") in ["gun", "blade"]: return 4
@@ -302,7 +308,12 @@ func _draw() -> void:
 			_txt(_tab(i).position + Vector2(10, 21), ["Attrezzi", "Vestiti", "Cucina", "Alchimia", "Armi"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
 		for i in Bal.RECIPES.size():
 			if _shown(i): _recipe(i, pl)
-		if tab in [2, 3]: _txt(Vector2(28, 392 if tab == 2 else 430), ("Il fuoco è acceso: si cucina." if tab == 2 else "Il fuoco è acceso: si distilla.") if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
+		if tab in [2, 3]: _txt(Vector2(28, 350 if tab == 2 else 430), ("Pentola o padella, sei ingredienti, quattro porzioni." if tab == 2 else "Il fuoco è acceso: si distilla.") if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
+		if tab == 2:
+			draw_rect(FIRE, Hud.BLOOD if pl.can_cook() else Hud.ROW)
+			if FIRE.has_point(_m): draw_rect(FIRE, Hud.OCHRE, false, 2.0)
+			hud._icon("fire", FIRE.position + Vector2(32, 27), Color(Hud.YEL, 1.0 if pl.can_cook() else 0.35), self, 0.9)
+			_txt(FIRE.position + Vector2(64, 35), "Cucina al fuoco" if pl.can_cook() else "Serve un fuoco vicino", 24, Hud.BONE if pl.can_cook() else Hud.DIM, hud.f_h)
 	_worn(pl)
 	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
 	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
@@ -359,7 +370,7 @@ func _needs(pl: Player) -> void:
 	draw_rect(Rect2(o.x + 86 + minf(x, 0.0), y + 20, absf(x), 8), Hud.PETROL.lightened(0.2) if x < 0.0 else Hud.BLOOD.lightened(0.15))
 	draw_line(Vector2(o.x + 86, y + 17), Vector2(o.x + 86, y + 31), Color(Hud.BONE, 0.6), 2.0)
 	if pl.fed > 0.0:
-		_txt(Vector2(o.x, y + 56), Bal.info(pl.meal).name, 18, Hud.SLIME, hud.f_h)
+		_txt(Vector2(o.x, y + 78), Cook.name_of(pl.meal, pl.meal_d), 16, Hud.SLIME)
 		_end(o.x + 172, y + 56, "%d:%02d" % [int(pl.fed) / 60, int(pl.fed) % 60], 18, Hud.SLIME, hud.f_h)
 
 ## Cosa c'e' sotto il mouse, o cosa si puo' fare.
@@ -391,7 +402,8 @@ func _ask() -> Dictionary:
 		if I.has("wear"): acts.append("[Clic destro] indossa")
 		elif s.k in Bal.HAND_ITEMS: acts.append("[Clic destro] in mano    [1…%d] slot rapido" % pl.gear.quick())
 		elif I.has("use"): acts.append("[Clic destro] %s" % I.use)
-		if Bal.SCRAP.has(s.k): acts.append("[X] smonta")
+		if s.k in ["pot", "pan"]: acts.append("[Clic destro] cucina, vicino a un fuoco")
+		if Bal.SCRAP.has(s.k): acts.append("[X] svuota" if s.k.begins_with("l_") or Cook.EMPTY.has(s.k) else "[X] smonta")
 		return {"k": s.k, "n": s.n, "d": s.d, "own": pl.have, "acts": acts}
 	if at != "":
 		if pl.gear.on.has(at): return {"k": pl.gear.on[at].k, "d": pl.gear.on[at].d, "own": pl.have, "acts": ["[Clic destro] toglilo"]}
@@ -406,6 +418,7 @@ func _ask() -> Dictionary:
 			if not game.main.knows(r.out): return {"title": r.get("name", Bal.info(r.out).name if r.out != "pack" else "Zaino"), "text": "Non sai ancora costruirlo: serve lo schema. Si trova strada facendo o si compra dal mercante."}
 			return {"k": r.out, "n": r.get("n", 1), "need": r.need, "own": pl.have, "acts": ["[Clic] costruisci"] if pl.can_craft(i) else []}
 	for i in 3:
+		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and i == 2 and pl.fed > 0.0: return {"title": Cook.name_of(pl.meal, pl.meal_d), "text": "\n".join(Cook.bonus(pl.meal_fx)) + "\nUn altro piatto lo sostituisce."}
 		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and (i < 2 or pl.fed > 0.0): return {"title": NEEDS[i][0], "text": NEEDS[i][1]}
 	if Rect2(LEFT + 400, BAR, 66, 26).has_point(_m): return {"title": "Peso", "text": "Più ti avvicini al limite, più cammini e scali piano. Il limite cresce con la Forza."}
 	var c := _cell(_m, GRID)
@@ -506,4 +519,5 @@ func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	hud._icon(s.k, r.get_center(), Color(col, a), self, 0.72 if maxi(z.x, z.y) == 1 else (1.4 if mini(z.x, z.y) > 1 else 0.95))
 	if Camp.asked(s.k): Hud.quest(self, r, a)
 	if s.n > 1 or I.get("stack", 1) > 1: _end(r.end.x - 4, r.end.y - 4, str(s.n), 16, Color(Hud.BONE, a), hud.f_h)
+	if Cook.FULL.values().has(s.k): for i in Cook.PORTIONS: draw_rect(Rect2(r.position + Vector2(5 + i * 19, r.size.y - 9), Vector2(16, 5)), Color(Hud.YEL if i < Cook.portions(s.d) else Color(Hud.BONE, 0.2), a))
 	if s.d > 0 and I.has("uses"): draw_rect(Rect2(r.position + Vector2(3, r.size.y - 5), Vector2((r.size.x - 6) * s.d / float(I.uses), 3)), Hud.YEL)

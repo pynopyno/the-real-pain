@@ -58,6 +58,16 @@ func _head(v: Node, title: String, here: String) -> void:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
+## Il menu del fuoco, con cio' che sta nel deposito.
+func fire() -> void:
+	var k := CookUi.new()
+	k.camp = c
+	k.done = func():
+		k.queue_free()
+		_go.call_deferred("stash")
+	m.layer.add_child(k)
+	k.open()
+
 func _foot(v: Node) -> void:
 	_info = m._lab(v, msg if msg != "" else " ", 22, Hud.YEL)
 	_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS      # una scheda lunga non allarga la pagina
@@ -140,6 +150,7 @@ func stash() -> void:
 	var tr: HBoxContainer = m._row(d, 6)
 	for i in 4: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia"][i], func(): tab = i; _do(func(): return "", "stash"), 103).disabled = tab == i
 	var r := _list(d, "banco%d" % tab, 430, 484)
+	if tab == 2: m._btn(r, "Accendi il fuoco e cucina", fire, 424)
 	for i in Bal.RECIPES.size():
 		var R := c.recipe(i)
 		if BagUi._sheet(Bal.RECIPES[i].out) != tab: continue
@@ -281,7 +292,7 @@ func _take(p: Player, k: String, n: int) -> String:
 	m.profile.credits = int(m.profile.credits) - x
 	var say := ""
 	if k == "schema": say = m.learn(randi())
-	else: p.add_item(k, n)
+	else: p.add_item(k, n, 0.0 if Cook.ING.has(k) else -1.0)      # comprato, non trovato
 	m.save()
 	return say
 

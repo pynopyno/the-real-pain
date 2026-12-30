@@ -44,5 +44,6 @@ func _ready():
 		for id in Net.objs.keys():
 			if Net.objs[id].kind == "drop" and Net.objs[id].data.items.has("meat"): Net.take(id)
 		await w(0.3); got += Bal.PET_MEAT[k]
-	ok("carne raccolta", p.count("meat") == got, p.count("meat")); var r0 = p.count("ration"); var i = Bal.RECIPES.find_custom(func(r): return r.out == "ration"); g.fires[-1] = p.global_position; ok("razione possibile", p.can_craft(i)); p.craft(i); ok("razione fatta", p.count("ration") == r0 + 1 and p.count("meat") == got - 3); g.fires.erase(-1)
+	ok("carne raccolta", p.count("meat") == got, p.count("meat")); g.fires[-1] = p.global_position; p.add_item("pan", 1); var U = g.hud.cook; U.open(); for z in 3: U.add("meat")
+	U.boil(); await w(3.5); ok("carne in padella", p.count("panful") == 1 and p.count("meat") == got - 3); U.close(); g.fires.erase(-1)
 	print("FALLITI ", fails); get_tree().quit()

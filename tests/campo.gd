@@ -28,7 +28,7 @@ func _ready():
 	n0 = total(); var ro = c.bag().count("rope"); main.profile = JSON.parse_string(JSON.stringify(P)); P = main.profile; main.hero = Hero.new(P.hero); ok("salvato e riletto", total() == n0 and c.bag().count("rope") == ro); c.put("metal", 1); ok("e si usa ancora", c.count("metal") == 9)
 	# banco
 	P.stash = []; ok("senza materiali non si fa", not c.can_make(rec("boots"))); c.put("cloth", 8); c.put("rubber", 5); c.put("root", 2); c.make(rec("boots")); ok("stivali", c.count("boots") == 1 and c.count("cloth") == 6 and c.count("rubber") == 2)
-	c.make(rec("tea")); ok("infuso: l'acqua al campo c'e'", c.count("tea") == 1 and c.count("root") == 0); c.make(rec("pack")); ok("zaino", c.count("oldpack") == 1 and c.count("cloth") == 0); ok("gli schemi servono anche qui", not c.can_make(rec("hook")))
+	c.put("vial", 1); c.put("meat", 1); c.make(rec("p_vigor")); ok("pozione: l'acqua al campo c'e'", c.count("p_vigor") >= 1 and c.count("root") == 0 and c.count("vial") == 0); c.make(rec("pack")); ok("zaino", c.count("oldpack") == 1 and c.count("cloth") == 0); ok("gli schemi servono anche qui", not c.can_make(rec("hook")))
 	# mercante
 	ok("senza crediti no", c.buy("metal", 3) != "" and c.count("metal") == 0); P.credits = 2000; var c0 = P.credits; c.buy("metal", 3); ok("comprato", c.count("metal") == 3 and P.credits == c0 - c.cost("metal", 3))
 	var o = c.offers(); ok("cinque arrivi diversi, stabili", o.size() == 5 and o == c.offers(), o); var oi = o.find_custom(func(k): return k != "schema"); c.buy_offer(oi); c0 = P.credits; c.buy_offer(oi); ok("uno solo di ciascuno", P.credits == c0 and c._sold() == [oi])

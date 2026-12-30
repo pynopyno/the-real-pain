@@ -57,11 +57,9 @@ func _initialize():
 	var dt:=1./60.
 	var best:=0.
 	m.drive(dt,Vector2.RIGHT,false,true,.2,5.,8.,true)
-	check(m.swing(dt,Vector3.DOWN*5.,Vector3.ZERO,Vector3.RIGHT,false,false)==Vector3.ZERO,"nessuna spinta da fermo")
-	for j in range(1,3):
-		var v0:Vector3=[Vector3(-3,0,0),Vector3(0,0,4),Vector3(0,-4,0)][j]
-		var free:=Line.new()
-		check(m.swing(dt,Vector3.DOWN*5.,v0,Vector3.RIGHT,false,false).is_equal_approx(free.swing(dt,Vector3.DOWN*5.,v0,Vector3.RIGHT,false,false)),"nessuna sterzata")
+	var first:=m.swing(dt,Vector3.DOWN*5.,Vector3.ZERO,Vector3.RIGHT,false,false)
+	check(first.x>0. and first.x<.06 and absf(first.y)+absf(first.z)<.0001,"da fermi un colpetto verso dove si guarda")
+	push_from_rest()
 	var opposing := Vector3.LEFT*3.
 	var slower:=m.swing(dt,Vector3.DOWN*5.,opposing,Vector3.RIGHT,false,false)
 	check(slower.x<0. and slower.length()<Line.new().swing(dt,Vector3.DOWN*5.,opposing,Vector3.RIGHT,false,false).length(),"freno senza inversione")
@@ -70,7 +68,7 @@ func _initialize():
 	var diagonal:=Vector3(2.,0.,3.)
 	for i in 12: m.swing(dt,Vector3.DOWN*5.,diagonal,Vector3.RIGHT,false,false)
 	var boost:=m.swing(dt,Vector3.DOWN*5.,diagonal,Vector3.RIGHT,false,false)
-	check(boost.cross(diagonal).length()<.0001 and boost.length()>diagonal.length(),"stesso piano")
+	check(boost.x>diagonal.x and boost.length()>diagonal.length() and absf(boost.y)<.0001,"spinta verso lo sguardo")
 	m.idle()
 	for i in 300:
 		var iv:=Vector2(-1. if v.x<=0. else 1.,0.)
@@ -81,6 +79,7 @@ func _initialize():
 		if i%15==0 and i<=270: print(i," XY ",Vector2(x.x,x.y)," V ",Vector2(v.x,v.y))
 		best=maxf(best,v.x)
 	check(best>4.5,"spinta")
+	print("migliore ",best)
 	m.idle()
 	m.solve(dt,Vector3.DOWN*8.,Vector3.DOWN*13.,8.,8.,.3)
 	check(m.catch_speed>12.,"strappo singolo")
@@ -92,6 +91,26 @@ func _initialize():
 	quit(bad)
 
 
+
+## Da fermi: tenere il tasto da' poco, premerlo a tempo fa crescere il dondolio; girando lo sguardo cambia piano.
+func push_from_rest():
+	var dt:=1./60.
+	for mode in 3:
+		var m:=Line.new(); var x:=Vector3.DOWN*5.06; var v:=Vector3.ZERO; var top:=0.; var first:=0.; var side:=0.
+		for i in 900:
+			var key:=1. if mode==0 else (-1. if v.x<-.05 else 1.)
+			var dir:=Vector3.RIGHT
+			if mode==2: key=1.; dir=Vector3.RIGHT if i<40 else Vector3.BACK
+			m.drive(dt,Vector2(key,0),false,true,.2,5.,8.,true)
+			v=m.swing(dt,x,v,dir,false,false)
+			x+=m.solve(dt,x,v+Vector3.DOWN*11.*dt,5.,5.,.2)*dt
+			v=m.end_velocity
+			top=maxf(top,absf(x.x)); side=maxf(side,x.z)
+			if i<100: first=maxf(first,absf(x.x))
+		print("spinta ",["tenuta","a tempo","girando"][mode]," prima ",snappedf(first,.01)," massima ",snappedf(top,.01)," di lato ",snappedf(side,.01))
+		if mode==0: check(first>.3 and top<1.8,"tenere il tasto da' poco")
+		if mode==1: check(top>2.5,"a tempo cresce")
+		if mode==2: check(side>.18,"girando si va dove si guarda")
 
 func coast(brake:bool)->float:
 	var x:=Vector3.DOWN*5.06

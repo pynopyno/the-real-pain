@@ -399,8 +399,8 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 			_spend(m, randf_range(1.3, 2.2) if m.wpn == "pistol" else randf_range(2.2, 3.2))
 			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
 			_bang(m, eye, q, hit)
-			if hit and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], _power(W, d) * Bal.RAIDER_DAMAGE)
-			elif hit: Net.hit_player(T[0], "bullet", _power(W, d) * Bal.RAIDER_DAMAGE, eye)
+			if hit and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0))
+			elif hit: Net.hit_player(T[0], "bullet", _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0), eye)
 	elif m.pos.distance_to(g.nest.pos) > 40.0:
 		goal = g.nest.pos; sp = Bal.RAIDER_WALK
 	elif _mend_self(m, NONE, eye, dt): sp = 0.0      # a cose fatte si rimette in sesto

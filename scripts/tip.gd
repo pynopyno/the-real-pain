@@ -108,7 +108,7 @@ func _body() -> float:
 	if _draws:
 		draw_rect(Rect2(PAD, y, 54, 54), Hud.ROW)
 		Hud.draw_icon(self, k, Vector2(PAD + 27, y + 27), I.get("col", Hud.BONE), 0.95)
-	var nm: String = I.name + ("  ×%d" % n if n > 1 else "")
+	var nm: String = (I.name if pack else Cook.name_of(k, d)) + ("  ×%d" % n if n > 1 else "")
 	var sz := 23
 	while sz > 16 and f_h.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > WIDE - PAD * 2.0 - 66.0: sz -= 1
 	_str(Vector2(PAD + 66, y + 21), nm, sz, Hud.BONE, f_h)
@@ -128,6 +128,21 @@ func _body() -> float:
 			draw_rect(Rect2(PAD, y + 4, 200 * clampf(d / most, 0.0, 1.0), 8), Hud.RED if d < most * 0.25 else Hud.YEL)
 		_str(Vector2(PAD + 212, y + 15), "%d/%d %s" % [ceili(d), int(most), "sorsi" if k == "flask" else ("danni" if k in ["armor", "buckler", "shield"] else "colpi")], 16, Hud.BONE, f_b)
 		y += 24.0
+	var cooked := Cook.EMPTY.has(k) and d > 0.0
+	if cooked:      # il piatto: porzioni, bonus sommati, cosa c'e' dentro
+		var F := Cook.food(d)
+		var me: Hero = Camp._here.main.hero if Camp._here != null and is_instance_valid(Camp._here.main) else Hero.new({})
+		var more: float = (1.0 + me.v("food")) * me.skill("food")
+		var bits := []
+		if k != "dish": bits.append("%d porzioni su 4" % Cook.portions(d) if Cook.portions(d) > 1 else "l'ultima porzione")
+		if F.food > 0.0: bits.append("sazia %d" % roundi(F.food * more))
+		if F.drink > 0.0: bits.append("disseta %d" % roundi(F.drink))
+		y = _para(y, ", ".join(bits).left(1).to_upper() + ", ".join(bits).substr(1) + ".", 18, Hud.BONE)
+		y = _para(y, "Per 5 minuti: " + ", ".join(Cook.bonus(F.fx, more)) + ".", 18, Hud.SLIME)
+		var n2 := Cook.tally(Cook.list(d))
+		y = _icons(y, "Dentro", n2.keys().map(func(q): return [q, "×%d" % n2[q], Hud.BONE]))
+	elif not pack and Cook.ING.has(k):
+		y = _para(y, "In %s: %s%s." % [" e ".join(Cook.ING[k].in.map(func(q): return {"pot": "pentola", "pan": "padella"}[q])), ", ".join(Cook.bonus(Cook.ING[k].fx, 1.0 + maxf(d, 0.0) / 100.0)), " (+%d%% foraging)" % roundi(d) if d >= 0.5 else ""], 18, Hud.SLIME)
 	var facts := numbers(k)
 	if not facts.is_empty():
 		var x := PAD
@@ -140,7 +155,7 @@ func _body() -> float:
 			_str(Vector2(x + w - f_h.get_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, y + 16), f[1], 18, Hud.BONE, f_h)
 			x += w + 20.0
 		y += 28.0
-	var fx := "" if pack else Gear.tell(k)
+	var fx := "" if pack or k == "dish" else Gear.tell(k)
 	if fx != "": y = _para(y, fx.left(1).to_upper() + fx.substr(1) + ".", 18, Hud.SLIME)
 	y = _para(y, I.get("text", ""), 18, Color(Hud.BONE, 0.85))
 	var own: Callable = shown.get("own", Callable())
@@ -153,7 +168,7 @@ func _body() -> float:
 			return [q, "%s %d/%d" % [Bal.info(q).name, have, shown.need[q]], Hud.SLIME if have >= int(shown.need[q]) else Hud.RED]))
 	elif not pack:
 		y = _icons(y, "Serve per", _makes(k))
-		if Bal.SCRAP.has(k): y = _icons(y, "Smontato dà", Bal.SCRAP[k].keys().map(func(q): return [q, "×%d" % Bal.SCRAP[k][q], Hud.BONE]))
+		if Bal.SCRAP.has(k): y = _icons(y, "Svuotato dà" if Cook.EMPTY.has(k) or k.begins_with("l_") else "Smontato dà", Bal.SCRAP[k].keys().map(func(q): return [q, "×%d" % Bal.SCRAP[k][q], Hud.BONE]))
 	for a: String in shown.get("acts", []):
 		if a == "": continue
 		_str(Vector2(PAD, y + 16), a, 17, Hud.YEL, f_b)

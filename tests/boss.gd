@@ -3,12 +3,13 @@ extends "res://tests/meccaniche.gd"
 var fx = {}
 func note(k, _d): fx[k] = fx.get(k, 0) + 1
 func _ready():
-	await get_tree().process_frame; var kind = int(dev.a.get("parte", "0")); Bosses.force = kind; main._do_host(); Net.start_expedition(int(dev.a.get("seed","1001")), 0.5); g = main.game
+	await get_tree().process_frame; var kind = int(dev.a.get("parte", "0")); Bosses.force = kind; Net.boss = dev.a.has("certo"); main._do_host(); Net.start_expedition(int(dev.a.get("seed","1001")), float(dev.a.get("taglia", "0.5"))); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; var G = g.gen; var E = g.enemies; var B = E.bosses; E.director.set_physics_process(false); E.raiders.groups.clear(); E.zombies.men.clear(); await w(1)
 	main.profile.know = []; main.profile.trophies = [0, 0, 0]
 	ok("ha una tana", E.lair > 0 and not B.b.is_empty(), [E.lair, B.b.get("kind", -1)]); var H = G.halls[E.lair]
-	ok("lontano da partenza e botola", H.pos.distance_to(G.start_pos) > 30 and E.lair < G.halls.size() - 1); ok("niente tane nella sua hall", E.nests.all(func(n): return n.hall != E.lair))
+	ok("lontano da partenza e botola", H.pos.distance_to(G.start_pos) > 30 and (E.lair < G.halls.size() - 1 or Net.boss)); if Net.boss: ok("oltre i tre quarti", H.pos.y / G.halls[-1].pos.y >= Bal.BOSS_DEEP, H.pos.y / G.halls[-1].pos.y)
+	ok("niente tane nella sua hall", E.nests.all(func(n): return n.hall != E.lair))
 	E.nests.clear(); E.sims.clear(); E.zones.clear(); kind = B.b.kind; ok("dorme", B.b.st == 0)
 	var at = null
 	for i in 80:

@@ -24,7 +24,9 @@ var _near := false
 static var _stone: SphereMesh
 
 ## Hall del boss, uguale su ogni PC, o -1. Mai partenza, arrivo o hall con un bivacco; meglio se nella stessa fascia ce n'e' un'altra.
+## Con l'opzione dell'host (`Net.boss`) c'e' sempre, anche al primo livello, e solo oltre i tre quarti della discesa.
 static func lair_of(g: CaveGen) -> int:
+	if Net.boss: return deep_lair(g)
 	if g.level == 1 and not Net.sandbox: return -1
 	var last: int = g.halls[-1].band
 	var out := -1
@@ -35,6 +37,19 @@ static func lair_of(g: CaveGen) -> int:
 		if g.rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
 		var twin: bool = range(g.halls.size()).any(func(j): return j != i and g.halls[j].band == H.band)
 		var s: float = H.r + H.band * 1.5 + (8.0 if twin else 0.0) - (12.0 if H.lake else 0.0)
+		if s > best: best = s; out = i
+	return out
+
+static func deep_lair(g: CaveGen) -> int:
+	var end := g.halls.size() - 1
+	var top: float = g.halls[0].pos.y
+	var out := end      # nei livelli corti solo la sala della botola e' abbastanza in fondo: aspetta li'
+	var best := -1e9
+	for i in range(1, end):
+		var H: Dictionary = g.halls[i]
+		if (top - H.pos.y) / (top - g.halls[end].pos.y) < Bal.BOSS_DEEP or H.r < 8.0: continue
+		if g.rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
+		var s: float = H.r - (12.0 if H.lake else 0.0)
 		if s > best: best = s; out = i
 	return out
 

@@ -88,6 +88,7 @@ const ROCK_NAME := ["Roccia solida", "Roccia bagnata", "Roccia friabile", "Ghiac
 # --- Picchetti, corde, scale ---
 const CORD_LENGTH := 8.0           ## cordino personale
 const ROPE_LENGTH := 40.0
+const ROPE_LOOK := 0.35            ## radianti: in corda [W] sale solo guardando piu' in su di cosi'
 const ROPE_UP := 1.5
 const ROPE_DOWN := 2.6
 const ROPE_DOWN_FAST := 6.0
@@ -186,7 +187,7 @@ const AIM_GREEN := 0.035           ## radianti in piu' per chi non ha mai sparat
 const RECOIL_KEEP := 0.25          ## quota del rinculo che resta: il resto torna giu' da solo
 const WEAPONS := {
 	"pistol": {"ammo": "bullets", "mag": 8, "pellets": 1, "dmg": 25.0, "head": 2.0, "spread": 0.006, "cool": 0.28, "reload": 1.3, "full": 30.0, "far": 80.0, "min": 0.6, "range": 110.0, "kick": 0.034, "loose": 0.022, "bloom": 0.45},
-	"shotgun": {"ammo": "shells", "mag": 5, "pellets": 9, "dmg": 9.0, "head": 1.5, "spread": 0.075, "cool": 0.85, "reload": 0.5, "full": 6.0, "far": 24.0, "min": 0.2, "range": 45.0, "kick": 0.085, "loose": 0.024, "bloom": 0.7},
+	"shotgun": {"ammo": "shells", "mag": 5, "pellets": 9, "dmg": 15.0, "head": 1.5, "spread": 0.085, "cool": 0.85, "reload": 0.5, "full": 4.0, "far": 15.0, "min": 0.08, "range": 45.0, "kick": 0.085, "loose": 0.024, "bloom": 0.7},
 	"foam": {"ammo": "foamcan", "mag": 8, "pellets": 0, "dmg": 0.0, "head": 1.0, "spread": 0.0, "cool": 0.35, "reload": 1.8, "full": 1.0, "far": 2.0, "min": 1.0, "range": 16.0, "kick": 0.008, "loose": 0.0, "bloom": 0.0, "can": true},      ## una bombola = 8 grumi
 	# archi e balestre (0.38): "speed" = freccia che vola davvero, "fall" = quanto cade, "pull" = secondi per tendere
 	"bow": {"ammo": "arrow", "mag": 0, "pellets": 1, "dmg": 78.0, "head": 2.0, "spread": 0.003, "cool": 0.3, "reload": 0.0, "range": 120.0, "kick": 0.010, "loose": 0.020, "bloom": 0.15, "speed": 54.0, "fall": 7.0, "pull": 0.75},
@@ -207,6 +208,7 @@ const RAIDER_HP := 100.0
 const RAIDER_WAKE := 85.0          ## metri: qui comincia la loro sparatoria coi mutanti
 const RAIDER_NEAR := 15.0          ## fin qui sono "vicini"
 const RAIDER_HIT := Vector2(0.50, 0.25)     ## precisione: vicino, lontano
+const RAIDER_PUMP := 0.6            ## la loro pompa: da vicino toglie quanto prima della 0.42, non di piu'
 const RAIDER_DAMAGE := 0.5         ## quota del danno delle nostre armi
 ## Sciamani fra i razziatori (0.38): lanciano incantesimi che si schivano, e curano i compagni
 const SHAMAN := 0.22               ## quota, dalla seconda fascia di sale
@@ -360,6 +362,7 @@ const SCHEMA_PAID := 60            ## crediti se li sai gia' tutti
 
 # --- Boss: uno per livello dal secondo in poi (sempre in sandbox), in una hall che si puo' aggirare ---
 const BOSS_NAMES := ["La Matriarca", "Il Colosso", "Il Verme Antico"]
+const BOSS_DEEP := 0.75            ## boss garantito dall'host: solo oltre questa quota della discesa
 const BOSS_HP := [700.0, 850.0, 600.0]
 const BOSS_MORE := 0.6             ## vita in piu' per ogni altro giocatore; un bot conta la meta'
 const BOSS_LEASH := 30.0           ## metri oltre la hall: piu' lontano non segue
@@ -406,7 +409,7 @@ const THINGS := {
 	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "uses": 90, "text": "Per i mostri e per tutto ciò che trovi in terra. Regge una novantina di colpi."},
 	"pickaxe": {"name": "Piccone", "kg": 2.2, "size": Vector2i(2, 2), "uses": 60, "text": "Rompe le vene di minerale nella roccia. Regge 60 colpi. Come arma è lento."},
 	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
-	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
+	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Devastante entro 4 metri, oltre 15 fa poco. Vuole due mani libere."},
 	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mischia fa poco male."},
 	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
 	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
@@ -459,12 +462,19 @@ const THINGS := {
 	"fungus": {"name": "Fungo di grotta", "kg": 0.1, "stack": 6, "col": Color(0.70, 0.52, 0.34)},
 	"root": {"name": "Radice amara", "kg": 0.1, "stack": 6, "col": Color(0.42, 0.60, 0.44)},
 	"leg": {"name": "Zampa di ragno", "kg": 0.2, "stack": 6, "col": Color(0.52, 0.30, 0.25)},
-	"roast": {"name": "Carne arrosto", "kg": 0.4, "stack": 3, "col": Color(0.66, 0.36, 0.24)},
-	"soup": {"name": "Zuppa di funghi", "kg": 0.5, "stack": 2, "col": Color(0.70, 0.52, 0.34)},
-	"stew": {"name": "Stufato", "kg": 0.6, "stack": 2, "col": Color(0.60, 0.32, 0.20)},
-	"grill": {"name": "Zampe alla brace", "kg": 0.4, "stack": 3, "col": Color(0.60, 0.34, 0.26)},
-	"skewer": {"name": "Spiedino misto", "kg": 0.4, "stack": 3, "col": Color(0.68, 0.44, 0.26)},
-	"tea": {"name": "Infuso di radici", "kg": 0.4, "stack": 2, "col": Color(0.36, 0.62, 0.46)},
+	# cucina e liquidi (0.42): cosa c'e' in una pentola piena o in una porzione lo dice `d`, vedi Cook
+	"moss": {"name": "Muschio dolce", "kg": 0.05, "stack": 6, "col": Color(0.36, 0.55, 0.30), "text": "Sta nell'erba bassa, ogni tanto."},
+	"pot": {"name": "Pentola", "kg": 1.8, "size": Vector2i(2, 2), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per zuppe, stufati e infusi."},
+	"pan": {"name": "Padella", "kg": 1.2, "size": Vector2i(2, 1), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per arrosti e saltati."},
+	"potful": {"name": "Pentola piena", "kg": 3.4, "size": Vector2i(2, 2), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
+	"panful": {"name": "Padella piena", "kg": 2.4, "size": Vector2i(2, 1), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
+	"bowl": {"name": "Ciotola vuota", "kg": 0.2, "stack": 4, "col": Color(0.58, 0.40, 0.23), "text": "Contiene una porzione, un quarto di pentola o padella. Dopo aver mangiato resta."},
+	"dish": {"name": "Porzione", "kg": 0.5, "col": Color(0.70, 0.52, 0.34), "text": "Tieni premuto per mangiarla. Vale solo l'ultimo piatto mangiato."},
+	"vial": {"name": "Ampolla vuota", "kg": 0.1, "stack": 4, "col": Color(0.56, 0.62, 0.62), "text": "Raccoglie un quarto di pozza. Serve anche per distillare."},
+	"l_piss": {"name": "Ampolla di urina", "kg": 0.3, "stack": 4, "col": Color(0.70, 0.56, 0.24), "text": "Se ne cava salnitro."},
+	"l_blood": {"name": "Ampolla di sangue", "kg": 0.3, "stack": 4, "col": Color(0.46, 0.14, 0.12), "text": "Non chiederti di chi."},
+	"l_oil": {"name": "Ampolla d'olio", "kg": 0.3, "stack": 4, "col": Color(0.36, 0.27, 0.13), "text": "Per la padella, per il fuoco, per le lame."},
+	"l_sap": {"name": "Ampolla di linfa", "kg": 0.3, "stack": 4, "col": Color(0.19, 0.69, 0.38), "text": "La perdono i funghi. Luccica."},
 	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.72, 0.62, 0.52), "text": "Da smontare."},
 	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
 	# da indossare: wear = posto (Gear.SLOTS), fx = effetti con i nomi di Hero, quick = slot rapidi in piu'
@@ -567,39 +577,35 @@ const RECIPES := [
 	{"out": "boots", "need": {"cloth": 2, "rubber": 3}},
 	{"out": "crampons", "need": {"metal": 4, "rubber": 2}},
 	{"out": "charm", "need": {"exotic": 1, "metal": 1}},
-	# cucina: serve un fuoco vicino. "water" sono sorsi della borraccia
-	{"out": "ration", "need": {"meat": 3}},
-	{"out": "roast", "need": {"meat": 2}},
-	{"out": "grill", "need": {"leg": 2}},
-	{"out": "skewer", "need": {"meat": 1, "leg": 1, "fungus": 1}},
-	{"out": "soup", "need": {"fungus": 3, "water": 1}},
-	{"out": "stew", "need": {"meat": 2, "fungus": 1, "root": 1, "water": 1}},
-	{"out": "tea", "need": {"root": 2, "water": 1}},
-	# alchimia: anche qui serve un fuoco
-	{"out": "p_life", "need": {"fungus": 2, "root": 1, "water": 1}},
-	{"out": "p_vigor", "need": {"root": 2, "meat": 1, "water": 1}},
-	{"out": "p_fury", "need": {"leg": 2, "powder": 1, "water": 1}},
-	{"out": "p_stone", "need": {"fungus": 1, "metal": 2, "water": 1}},
-	{"out": "p_sight", "need": {"fungus": 1, "leg": 1, "water": 1}},
-	{"out": "p_mana", "need": {"root": 1, "exotic": 1, "water": 1}},
-	{"out": "acid", "need": {"leg": 1, "rubber": 1, "powder": 1, "water": 1}},
+	# da cucina e da alchimista. "water" sono sorsi della borraccia; i piatti si compongono al fuoco (Cook, CookUi)
+	{"out": "bowl", "n": 2, "need": {"wood": 1}},
+	{"out": "pan", "need": {"metal": 2, "wood": 1}},
+	{"out": "pot", "need": {"metal": 4}},
+	{"out": "vial", "n": 2, "need": {"rubber": 1}},
+	# coi liquidi delle pozze: l'ampolla resta, se cio' che si fa non e' a sua volta un'ampolla
+	{"out": "fire", "n": 2, "need": {"wood": 2, "l_oil": 1}},
+	{"out": "powder", "n": 3, "need": {"l_piss": 1, "wood": 1}},
+	# alchimia: serve un fuoco vicino
+	{"out": "p_life", "need": {"fungus": 2, "root": 1, "l_blood": 1}},
+	{"out": "p_vigor", "need": {"root": 2, "meat": 1, "water": 1, "vial": 1}},
+	{"out": "p_fury", "need": {"leg": 2, "powder": 1, "l_oil": 1}},
+	{"out": "p_stone", "need": {"fungus": 1, "metal": 2, "l_piss": 1}},
+	{"out": "p_sight", "need": {"fungus": 1, "leg": 1, "l_sap": 1}},
+	{"out": "p_mana", "need": {"root": 1, "exotic": 1, "l_sap": 1}},
+	{"out": "acid", "need": {"leg": 1, "powder": 1, "l_piss": 1}},
 	{"out": "lute", "need": {"wood": 4, "metal": 1, "cloth": 1}},
 ]
 ## Cio' che si mangia o si beve. food, drink, warm: punti ridati; hp vita, rest fatica tolta, venom veleno preso.
 ## time e fx: pasto cucinato, che per quei secondi da' gli effetti (nomi di Hero). Uno solo per volta: l'ultimo sostituisce.
 const FOOD := {
-	"ration": {"food": 45.0, "rest": 28.0, "hp": 6.0, "time": 120.0, "fx": {"stamina": 10.0}},
-	"roast": {"food": 40.0, "warm": 25.0, "rest": 15.0, "hp": 5.0, "time": 300.0, "fx": {"melee_dmg": 0.15}},
-	"grill": {"food": 30.0, "warm": 25.0, "rest": 10.0, "hp": 5.0, "time": 300.0, "fx": {"crit": 0.08, "venom": 0.30}},
-	"skewer": {"food": 40.0, "warm": 25.0, "rest": 15.0, "hp": 5.0, "time": 300.0, "fx": {"speed": 0.06, "atk_speed": 0.10}},
-	"soup": {"food": 25.0, "drink": 25.0, "warm": 50.0, "rest": 15.0, "hp": 8.0, "time": 300.0, "fx": {"climb_speed": 0.15}},
-	"stew": {"food": 65.0, "drink": 20.0, "warm": 50.0, "rest": 30.0, "hp": 20.0, "time": 300.0, "fx": {"hp": 20.0, "stamina": 15.0}},
-	"tea": {"drink": 45.0, "warm": 50.0, "rest": 10.0, "time": 300.0, "fx": {"heal": 0.30, "fear": 0.20}},
+	"ration": {"food": 45.0, "rest": 28.0},
+	"dish": {"time": 300.0},      # il resto lo dice Cook.food(d)
 	"flask": {"drink": 30.0},
 	"meat": {"food": 12.0, "venom": 10.0},
 	"leg": {"food": 8.0, "venom": 10.0},
 	"fungus": {"food": 8.0},
 	"root": {"food": 5.0, "drink": 6.0},
+	"moss": {"food": 3.0, "drink": 3.0},
 }
 ## Pozioni: hp, stamina e mana ridati subito; time e fx: effetti a tempo. Diverse si sommano, due uguali no.
 const POTIONS := {
@@ -654,6 +660,7 @@ const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "bandana", "helmet", 
 const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "charm"]
 ## Smontare: cosa si ricava.
 const SCRAP := {
+	"pot": {"metal": 2}, "pan": {"metal": 1}, "l_piss": {"vial": 1}, "l_blood": {"vial": 1}, "l_oil": {"vial": 1}, "l_sap": {"vial": 1}, "dish": {"bowl": 1}, "potful": {"pot": 1}, "panful": {"pan": 1},
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 2}, "maul": {"wood": 1, "metal": 3}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "pickaxe": {"metal": 1, "wood": 1}, "machete": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
@@ -726,6 +733,12 @@ const HOMES := Vector3(0.4, 0.28, 0.75)       ## case: probabilita' per hall, pe
 const FRONTS := Vector2(0.45, 0.14)            ## facciate scolpite in parete: probabilita' per hall, per sala alta
 const STATUES := Vector3(0.6, 0.3, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
 const POOLS := Vector2(0.5, 0.12)  ## pozze di melma: per hall, per sala
+## Pozze di liquidi (concept, 0.42): fino a quattro quarti, un'ampolla vuota ne prende uno. Quanto spesso capita ciascuno.
+const LIQUIDS := {"l_piss": 3.0, "l_blood": 2.5, "l_oil": 2.5, "l_sap": 2.0}
+const LIQUID_NAME := {"l_piss": "Pozza di urina", "l_blood": "Pozza di sangue", "l_oil": "Pozza d'olio", "l_sap": "Pozza di linfa"}
+const PUDDLES := Vector3(0.9, 0.18, 0.05)      ## tentativi per hall, per sala, per galleria
+const LIQ := 700000                ## indici in Net.opened: quattro per pozza, uno per ogni quarto preso
+const MOSS := 0.12                 ## quanta erba bassa lascia muschio da mangiare
 const POOL_WAIT := 90.0            ## secondi prima di poter riattingere alla stessa pozza
 const STONE_SPEED := 19.0
 const STONE_DAMAGE := 26.0
@@ -737,8 +750,8 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
-	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
-	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist"]
+	"flask", "fire", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist", "moss", "dish", "potful", "panful"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
@@ -747,7 +760,9 @@ const QUICK := ["machete", "club", "blade", "axe", "maul", "spear", "staff", "pi
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Si prepara solo accanto a un fuoco.
-static func hot(k: String) -> bool: return FOOD.has(k) or POTIONS.has(k) or k == "acid"
+static func hot(k: String) -> bool: return POTIONS.has(k) or k == "acid"
+## Occupa un'ampolla: chi la prepara con un liquido non se la vede tornare.
+static func vialed(k: String) -> bool: return hot(k)
 ## Si lancia o si canta: col clic non e' un colpo in mischia.
 static func cast(k: String) -> bool: return RUNES.has(k) or SONGS.has(k) or k == "acid"
 

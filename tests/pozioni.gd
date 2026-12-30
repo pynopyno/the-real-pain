@@ -35,8 +35,8 @@ func _ready():
 	await w(0.3); ok("gli effetti finiscono", p.brews.is_empty() and is_equal_approx(p.hero.v("tough"), t0) and is_equal_approx(g._env.ambient_light_energy, a0))
 	# preparare
 	var at = func(k): for i in Bal.RECIPES.size(): if Bal.RECIPES[i].out == k: return i
-	for x in [["fungus", 6], ["root", 4]]: p.add_item(x[0], x[1])
-	p.fill_flask(); p.global_position = G.rests[0].pos + Vector3(0, 0.4, 1.4); await w(0.4); var had = p.count("p_life"); ok("accanto al fuoco si distilla", p.can_craft(at.call("p_life"))); p.craft(at.call("p_life")); ok("pozione fatta", p.count("p_life") >= had + 1 and p.sips() < 4, p.sips())
+	for x in [["fungus", 6], ["root", 4], ["l_blood", 1]]: p.add_item(x[0], x[1])
+	p.fill_flask(); p.global_position = G.rests[0].pos + Vector3(0, 0.4, 1.4); await w(0.4); var had = p.count("p_life"); ok("accanto al fuoco si distilla", p.can_craft(at.call("p_life"))); p.craft(at.call("p_life")); ok("pozione fatta", p.count("p_life") >= had + 1 and p.count("l_blood") == 0, p.count("l_blood"))
 	if foto: g.hud.ui.toggle(); g.hud.ui.tab = 3; await w(0.4); await pic("alchimia"); g.hud.ui.close()
 	# studiare
 	p.bag = Bag.new(5); for k in ["odd_relic", "odd_brew"]: p.add_item(k, 1)

@@ -7,7 +7,7 @@ func _ready():
 		while g.loading(): await get_tree().process_frame
 		p = g.player; quiet(); while Net.players.size() < 2: await get_tree().process_frame
 		ok("H vede il falo' dell'ospite", await until(func(): return g.fires.size() == 1 and things("fire").size() == 1, 40))
-		p.global_position = g.fires.values()[0] + Vector3(1.2, 0.2, 0); p.bag.grow(2); p.add_item("meat", 2); ok("H ci cucina", p.can_cook()); var i = Bal.RECIPES.find_custom(func(r): return r.out == "roast"); p.craft(i); ok("H arrosto", p.count("roast") == 1)
+		p.global_position = g.fires.values()[0] + Vector3(1.2, 0.2, 0); p.bag.grow(2); p.add_item("meat", 2); ok("H ci cucina", p.can_cook()); p.add_item("pan", 1); p.add_item("bowl", 1); var U = g.hud.cook; U.open(); U.add("meat"); U.add("meat"); U.boil(); await w(3.5); ok("H arrosto", p.count("panful") == 1 and U.portion() and p.count("dish") == 1); U.close()
 		Net.drop_items(p.global_position + Vector3(4, 0, 0), {"leg": 2}); await w(3.0)
 		Net.objs[things("fire")[0]].data.t0 -= Bal.FIRE_LIFE + 5; ok("H si spegne", await until(func(): return g.fires.is_empty())); print("H FALLITI ", fails); await w(3); get_tree().quit(); return
 	await get_tree().create_timer(1.0).timeout; main.hero = Hero.new({}); main._do_join("127.0.0.1")

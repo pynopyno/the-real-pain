@@ -9,7 +9,7 @@ const BOARD := 5                   ## contratti nuovi a ogni spedizione conclusa
 const SELL := 0.25                 ## quota del prezzo che il mercante paga per la roba; i tesori li paga per intero
 const PRICE := {
 	"metal": 8, "cloth": 7, "wood": 7, "rubber": 9, "parts": 11, "powder": 9, "exotic": 90, "fiber": 3, "bullets": 1, "shells": 3, "foamcan": 60,
-	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "roast": 22, "soup": 26, "stew": 40, "grill": 20, "skewer": 28, "tea": 24,
+	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "moss": 6, "pot": 60, "pan": 45, "bowl": 5, "vial": 6, "l_piss": 14, "l_blood": 16, "l_oil": 18, "l_sap": 22,
 	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "machete": 60, "pickaxe": 55, "club": 40, "blade": 45,
 	"pistol": 160, "shotgun": 260, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
@@ -19,12 +19,12 @@ const PRICE := {
 	"m_scope": 110, "m_barrel": 170, "m_spring": 90, "m_grip": 220, "m_edge": 150, "m_weight": 120, "m_wrap": 110, "m_glyph": 220, "odd_brew": 40, "odd_relic": 160,
 	"ring": 240, "idol": 240, "claw": 240, "shell": 240, "horn": 240, "seed": 240, "nail": 200, "mask": 200,
 }
-const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["arrow", 8], ["flask", 1]]
+const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["arrow", 8], ["flask", 1], ["vial", 2], ["bowl", 2], ["pan", 1], ["pot", 1]]
 const OFFERS := 5
 const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "machete", "pickaxe", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
 	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "lute", "odd_relic", "bow", "crossbow", "axe", "maul", "spear", "veil", "m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
-const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "clothes"]
+const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "moss", "l_piss", "l_blood", "l_oil", "l_sap", "clothes"]
 
 ## Cosa si chiede: nome al singolare e al plurale.
 const PREY := {"spider": ["ragno", "ragni"], "zombie": ["zombie", "zombie"], "raider": ["razziatore", "razziatori"], "critter": ["bestia", "bestie"], "boss": ["boss", "boss"]}
@@ -87,6 +87,7 @@ func put(k: String, n: int, d := -1.0, force := false) -> int:
 	for s in P().stash:
 		if n > 0 and s[0] == k and most > 1:
 			var m := mini(n, most - int(s[1]))
+			if m > 0: s[2] = Bag.blend(k, float(s[2]), int(s[1]), d, m)
 			s[1] = int(s[1]) + m; n -= m
 	while n > 0 and (force or not full()):
 		var m := mini(n, most)
@@ -209,6 +210,7 @@ func make(i: int) -> void:
 	for k in r.need:
 		xp += r.need[k] * 2.0
 		if k != "water": take(k, r.need[k])
+		if k.begins_with("l_") and not Bal.vialed(r.out): put("vial", r.need[k], -1.0, true)
 	put(r.out, r.get("n", 1) + int(Bal.POTIONS.has(r.out) and randf() < main.hero.v("twin")), -1.0, true)
 	main.hero.gain(Hero.craft_of(r.out), xp)
 	main.save()

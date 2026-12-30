@@ -16,7 +16,7 @@ const STEPS := [
 const MAX_PACK := 5
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
-const HANGS := ["pistol", "shotgun", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask"]
+const HANGS := ["pistol", "shotgun", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
 static var pockets := 0            ## tasche in piu', dalle migliorie di chi gioca su questo PC: tre caselle ciascuna, sopra le altre
 
 var kind := 1
@@ -139,6 +139,7 @@ func add(k: String, n: int, d := -1.0) -> int:
 		if n <= 0: return 0
 		if s.k == k and most > 1:
 			var m := mini(n, most - s.n)
+			if m > 0: s.d = blend(k, s.d, s.n, d, m)
 			s.n += m; n -= m
 	while n > 0:
 		var p := _place(k)
@@ -147,6 +148,24 @@ func add(k: String, n: int, d := -1.0) -> int:
 		st.append({"k": k, "n": m, "x": p[0], "y": p[1], "r": p[2], "d": d})
 		n -= m
 	return 0
+
+## Ingredienti di mani diverse nella stessa pila: d e' il foraging di chi li ha trovati, e si fa la media.
+static func blend(k: String, a: float, na: int, b: float, nb: int) -> float:
+	return (maxf(a, 0.0) * na + maxf(b, 0.0) * nb) / (na + nb) if Cook.ING.has(k) else a
+
+## La prima pila di k, {} se non c'e'. E' quella che si ha in mano.
+func first(k: String) -> Dictionary:
+	for s in st:
+		if s.k == k: return s
+	return {}
+
+## Porta una pila davanti alle altre uguali.
+func lead(s: Dictionary) -> void:
+	for i in st.size():
+		if is_same(st[i], s):
+			st.remove_at(i)
+			st.push_front(s)
+			return
 
 ## Armi e attrezzi vanno prima alla cintura, i ninnoli negli ampliamenti.
 func _place(k: String) -> Array:
@@ -231,5 +250,6 @@ static func from(a: Array) -> Bag:
 	var b := Bag.new(int(a[0]))
 	for i in range(1, a.size()):
 		var s: Array = a[i]
-		b.st.append({"k": s[0], "n": int(s[1]), "x": int(s[2]), "y": int(s[3]), "r": s[4], "d": s[5]})      # dal profilo salvato i numeri tornano con la virgola
+		var now := Cook.modern(s[0], float(s[5]))
+		b.st.append({"k": now[0], "n": int(s[1]), "x": int(s[2]), "y": int(s[3]), "r": s[4], "d": now[1]})      # dal profilo salvato i numeri tornano con la virgola
 	return b

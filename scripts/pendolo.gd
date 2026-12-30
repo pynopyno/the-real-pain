@@ -287,7 +287,10 @@ func scene(id:int):
 		a.velocity=Vector3.ZERO
 func rope_step(p:Pilot,iv:Vector2,sprint:bool,dt:float):
 	p.bot={"sprint":sprint,"x":1}
+	var was:=p.pitch
+	p.pitch=.6 if iv.y>0. else 0.      # qui si guarda di fianco: il tasto basta
 	p._rope_move(iv,Vector3.ZERO,dt)
+	p.pitch=was
 	p._apply_tie(dt)
 	p.move_and_slide()
 	p._finish_line()
