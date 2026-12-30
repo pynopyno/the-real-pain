@@ -27,6 +27,7 @@ func _ready() -> void:
 		cs.position.y = Homes.DOOR.y * 0.5
 		b.add_child(cs)
 		var slab := ViewModel.mat(Color(0.20, 0.17, 0.14), 0.95)
+		Patina.surface(slab,Patina.OAK)
 		var iron := ViewModel.mat(Color(0.26, 0.15, 0.08), 0.6, Color.BLACK, 0.5)
 		ViewModel.part(b, ViewModel.box(Vector3(Homes.DOOR.x, Homes.DOOR.y, 0.12)), slab, Vector3(0, Homes.DOOR.y * 0.5, 0))
 		for s: float in [-1.0, 1.0]:      # uguale dai due lati

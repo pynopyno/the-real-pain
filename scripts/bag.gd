@@ -177,6 +177,7 @@ func remove(k: String, n := 1) -> int:
 func wear(k: String) -> bool:
 	for i in st.size():
 		if st[i].k == k:
+			if st[i].d <= 0: st[i].d = int(Bal.info(k).get("uses", 1))      # trovata quando ancora non si consumava
 			st[i].d -= 1
 			if st[i].d > 0: return false
 			st.remove_at(i)

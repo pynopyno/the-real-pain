@@ -33,7 +33,7 @@ func _ready():
 			if not main.kit_fits(): ok("dotazione %s %s" % [k, j], false)
 		var h = Hero.new(Hero.create("Prova", "cuoco", k)); ok(k + ": effetti e testi", R.fx.keys().all(func(e): return is_equal_approx(h.v(e) - Hero.new(Hero.create("P", "cuoco")).v(e) + (0.15 if e == "xp" and k == "umano" else 0.0), R.fx[e]) or Hero.CAPS.has(e)) and R.gift != "" and R.bad != "")
 	ok("esploratore di prima: umano", Hero.new({"job": "cuoco", "at": {}, "m": {}, "perks": []}).race().name == "Umano"); ok("l'umano impara prima", is_equal_approx(Hero.RACES.umano.fx.xp, 0.15))
-	var t = Hero.new(Hero.create("P", "bardo", "troll")).sheet(); ok("i pesi si leggono giusti", t[12][1] == "+25%" or t[12][1] == "+23%", t[12]); 
+	var t = Hero.new(Hero.create("P", "bardo", "troll")).sheet(); ok("i pesi si leggono giusti", t[12][0] == "Costo della scalata" and t[12][1] == "+%d%%" % roundi(-Hero.new(Hero.create("P", "bardo", "troll")).v("climb_cost") * 100.0) and t[12][1] != "+0%", t[12]); 
 	ok("un corpo per razza, nello stesso ordine", Body.NAMES.size() == Hero.RACES.size() and range(4).all(func(i): return Body.fix(i) == i))
 	ok("indici strani", Body.fix(999) == 3 and Body.fix(-5) == 0)
 	if foto:
@@ -45,7 +45,7 @@ func _ready():
 		Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 		while g.loading(): await get_tree().process_frame
 		p = g.player; p.bot = {"x": 1}; g.hud._intro = 0.0; var E = g.enemies; E.director.set_physics_process(false); E.nests.clear(); E.sims.clear(); E.zones.clear(); E.zombies.men.clear(); E.raiders.groups.clear(); E.critters.all.clear(); await w(1.2)
-		ok(k + ": occhi e vita", absf(p._eye - Hero.RACES[k].eye) < 0.02 and p.hp == p.max_hp() and p.hp == 118 + Hero.RACES[k].fx.get("hp", 0.0), [p._eye, p.hp]); if foto: p.torch_on = true; await w(0.5); await pic("mano_" + k)
+		ok(k + ": occhi e vita", absf(p._eye - Hero.RACES[k].eye) < 0.02 and p.hp == p.max_hp() and p.hp == 124 + Hero.RACES[k].fx.get("hp", 0.0), [p._eye, p.hp]); if foto: p.torch_on = true; await w(0.5); await pic("mano_" + k)
 		match k:
 			"goblino":
 				p.consume("meat") if p.count("meat") > 0 else p.add_item("meat", 1); p.consume("meat"); ok("carne cruda senza veleno", p.venom == 0.0); p.poison(10); ok("veleno piu' che dimezzato", p.venom > 2.0 and p.venom <= 5.0, p.venom); p.venom = 0

@@ -34,18 +34,21 @@ var _tasks: Array[int] = []
 func _ready() -> void:
 	rock_mat = ShaderMaterial.new()
 	rock_mat.shader = load("res://shaders/rock.gdshader")
-	rock_mat.set_shader_parameter("tex", load("res://assets/tex/rock.png"))
+	rock_mat.set_shader_parameter("strata", preload("res://assets/strati/pietra.res"))
+	rock_mat.set_shader_parameter("relief", preload("res://assets/strati/rilievo.res"))
 	statue_mat = rock_mat.duplicate()
 	statue_mat.set_shader_parameter("ground", 0.0)
 	statue_mat.set_shader_parameter("dark", 1.0)
 	prop_mat = ShaderMaterial.new()
 	prop_mat.shader = load("res://shaders/prop.gdshader")
+	Patina.bank(prop_mat)
+	prop_mat.set_shader_parameter("rock",preload("res://assets/strati/pietra.res"))
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://shaders/water.gdshader")
 	water_mat.set_shader_parameter("tex", load("res://assets/tex/rock.png"))
 	if PD.is_empty():
-		_bake("spike", _lathe([0.5, 0.34, 0.3, 0.17, 0.02], 1.0, 6))
-		_bake("cap", _lathe([0.05, 0.05, 0.4, 0.30, 0.02], 1.0, 7))
+		_bake("spike", _lathe([.50,.42,.335,.325,.28,.198,.155,.091,.014], 1., 14,.024))
+		_bake("cap", _lathe([.05,.05,.083,.4,.37,.31,.214,.02], 1.,16,.021))
 		_bake("bone", _lathe([0.07, 0.035, 0.035, 0.08, 0.02], 1.0, 5))
 		_bake("twig", _lathe([0.022, 0.014, 0.008], 0.42, 4))
 		_bake("stem", _lathe([0.012, 0.008], 0.31, 4))
@@ -53,16 +56,18 @@ func _ready() -> void:
 		_bake("rag", ViewModel.box(Vector3(0.17, 0.14, 0.012)))
 		_bake("leaves", _lump(0.24, 0.20, 6, 11))
 		_bake("moss", _lump(0.28, 0.07, 6, 5))
-		for i in 3: _bake("pebble%d" % i, _lump(0.10, 0.075, 5, 21 + i))
+		for i in 3: _bake("pebble%d" % i, _lump(0.10, 0.075, 7, 21 + i))
 		_bake("tuft", _tuft())
-		for i in ROCKS: _bake("rock%d" % i, _chisel(40 + i))
-		for i in 6: _bake("cob%d" % i, _lump(1.0, 0.8, 5 if i < 3 else 4, 60 + i))      # sassi: un quarto dei triangoli di un masso
+		for i in ROCKS:
+			_bake("rock%d" % i, _chisel(40 + i))
+			_bake("solid%d" % i, _chisel(40 + i, true))
+		for i in 6: _bake("cob%d" % i, _lump(1.0, 0.8, 8 if i < 3 else 7, 60 + i))      # sassi: un quarto dei triangoli di un masso
 		# suppellettili delle case (Homes)
-		_bake("jug", _lathe([0.07, 0.14, 0.17, 0.13, 0.055, 0.08, 0.01], 0.42, 7, 0.0))
-		_bake("bowl", _lathe([0.05, 0.10, 0.13, 0.02], 0.07, 7, 0.0))
-		_bake("basket", _lathe([0.13, 0.17, 0.18, 0.02], 0.24, 8, 0.0))
-		_bake("pot", _lathe([0.09, 0.19, 0.23, 0.20, 0.22, 0.03], 0.32, 8, 0.0))
-		_bake("stool", _lathe([0.20, 0.17, 0.18, 0.02], 0.38, 6, 0.015))
+		_bake("jug", _lathe([0.07, 0.14, 0.17, 0.13, 0.055, 0.08, 0.01], 0.42, 16, 0.0))
+		_bake("bowl", _lathe([0.05, 0.10, 0.13, 0.02], 0.07, 16, 0.0))
+		_bake("basket", _lathe([0.13, 0.17, 0.18, 0.02], 0.24, 14, 0.0))
+		_bake("pot", _lathe([0.09, 0.19, 0.23, 0.20, 0.22, 0.03], 0.32, 16, 0.0))
+		_bake("stool", _lathe([0.20, 0.17, 0.18, 0.02], 0.38, 12, 0.008))
 		for x: Array in [["beam", Vector3(0.10, 0.10, 0.5), 0.0], ["cloth", Vector3(0.46, 0.62, 0.015), -0.31], ["cord", Vector3(0.014, 1.0, 0.014), -0.5]]:
 			var bm := ArrayMesh.new()
 			var arr := ViewModel.box(x[1]).surface_get_arrays(0)
@@ -97,7 +102,7 @@ func _lump(r: float, h: float, seg: int, sd: int) -> ArrayMesh:
 		rings.append(a)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0)
 	for i in 2:
 		for j in seg:
 			var a: Vector3 = rings[i][j]; var b: Vector3 = rings[i][(j + 1) % seg]
@@ -115,7 +120,7 @@ func _lump(r: float, h: float, seg: int, sd: int) -> ArrayMesh:
 const ROCKS := 7
 
 ## Masso scheggiato: una sfera tagliata da piani a caso, a facce larghe. Raggio 1, un po' schiacciato.
-static func _chisel(sd: int) -> ArrayMesh:
+static func _chisel(sd: int, proxy := false) -> ArrayMesh:
 	var g := RandomNumberGenerator.new()
 	g.seed = sd
 	var cut := []
@@ -125,17 +130,19 @@ static func _chisel(sd: int) -> ArrayMesh:
 		cut.append([Vector3(cos(a) * sqrt(1.0 - z * z), z, sin(a) * sqrt(1.0 - z * z)), g.randf_range(0.55, 0.95)])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0)
 	var put := func(p: Vector3) -> Vector3:
 		var d := p.normalized()
 		var r := 1.15
 		for c in cut:
 			var k: float = d.dot(c[0])
 			if k > 0.05: r = minf(r, c[1] / k)
+		if not proxy:
+			r *= 1.0 + 0.035 * sin(11.0 * d.x + sd) * cos(13.0 * d.y + 4.0 * d.z)
 		return d * r * Vector3(1, 0.8, 1)
 	var m := SphereMesh.new()
-	m.radial_segments = 8
-	m.rings = 4
+	m.radial_segments = 8 if proxy else 16
+	m.rings = 4 if proxy else 9
 	var s := m.get_mesh_arrays()
 	for i: int in s[Mesh.ARRAY_INDEX]: st.add_vertex(put.call(s[Mesh.ARRAY_VERTEX][i]))
 	st.generate_normals()
@@ -286,7 +293,18 @@ func _process(delta: float) -> void:
 
 func _housed(i: int, drawn: Array, me: int) -> void:
 	if me != _gen_id or gen == null: return
-	homes[i] = Homes.node(gen.homes[i], drawn, statue_mat, prop_mat)
+	var h: Dictionary = gen.homes[i]
+	var wall := statue_mat.duplicate() as ShaderMaterial
+	# Coordinate dell'edificio per mantenere dritti i corsi anche nelle ali ruotate.
+	wall.set_shader_parameter("ground", -1.0)
+	wall.set_shader_parameter("cut", 0.06 if h.has("style") else 0.76 if h.seed % 3 else 0.34)
+	wall.set_shader_parameter("temple", h.get("style", "") == "tempio")
+	for vault in gen.vaults:
+		if vault.home == i:
+			wall.set_shader_parameter("seal", h.inv * (vault.pos - h.pos))
+			wall.set_shader_parameter("seal_axis", h.inv * Vector3(sin(vault.yaw),0,cos(vault.yaw)))
+			break
+	homes[i] = Homes.node(h, drawn, wall, prop_mat)
 	add_child(homes[i])
 
 func _scan() -> void:
@@ -427,6 +445,48 @@ static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: 
 		if edge and n.dot(nb) > 0.55: m = (m + (b[1] - v).dot(nb) / n.dot(nb)) * 0.5
 		verts[i] = v + n * clampf(m, -0.35, 0.18) - org
 
+## Spezza solo i lati lunghi. La soglia quantizzata dipende dai due estremi,
+## anche tra chunk. La correzione di curvatura resta sotto 4 cm e svanisce sul piano.
+static func _refine(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var cache := {}
+	var mids := [-1, -1, -1]
+	for j in range(0, idx.size(), 3):
+		var num := 0
+		var start := 0
+		for e in 3:
+			var a := idx[j + e]
+			var b := idx[j + (e + 1) % 3]
+			var key := mini(a,b) * 65536 + maxi(a,b)
+			if not cache.has(key):
+				var d := v[b] - v[a]
+				var m := -1
+				if roundi(d.length_squared() * 100.0) > 160:
+					m = v.size()
+					var normal := n[a].lerp(n[b], 0.5).normalized()
+					var h := clampf(d.dot(n[b] - n[a]) * 0.09, -0.038, 0.038)
+					v.append((v[a] + v[b]) * 0.5 + normal * h * (1.0 - smoothstep(0.35, 0.75, normal.y)))
+					n.append(normal)
+					c.append(c[a].lerp(c[b], 0.5))
+					uv.append(uv[a].lerp(uv[b], 0.5))
+				cache[key] = m
+			mids[e] = cache[key]
+			if mids[e] >= 0: num += 1
+		if num == 1: start = 0 if mids[0] >= 0 else (1 if mids[1] >= 0 else 2)
+		if num == 2: start = (mids.find(-1) + 1) % 3
+		var a := idx[j + start]
+		var b := idx[j + (start + 1) % 3]
+		var d := idx[j + (start + 2) % 3]
+		var x: int = mids[start]
+		var y: int = mids[(start + 1) % 3]
+		var z: int = mids[(start + 2) % 3]
+		match num:
+			0: out.append_array([a,b,d])
+			1: out.append_array([a,x,d, x,b,d])
+			2: out.append_array([a,x,d, x,b,y, x,y,d])
+			3: out.append_array([a,x,z, x,b,y, z,y,d, x,y,z])
+	return out
+
 ## Surface nets, poi spianata a facce (_facets). Senza cuciture tra blocchi.
 static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	var org := Vector3(k) * CaveGen.CELL
@@ -512,10 +572,8 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	# ogni triangolo ha i suoi vertici: normale piatta
 	var faces := PackedVector3Array()
 	var fn := PackedVector3Array()
-	var fc := PackedColorArray()
-	var mid := PackedFloat32Array()      # centro del triangolo: li' si calcola la luce, cosi' la faccia ha un tono solo
 	var tot := idx.size()
-	faces.resize(tot); fn.resize(tot); fc.resize(tot)
+	faces.resize(tot); fn.resize(tot)
 	for j in range(0, tot, 3):
 		var ia := idx[j]; var ib := idx[j + 1]; var ic := idx[j + 2]
 		var va := verts[ia]; var vb := verts[ib]; var vc := verts[ic]
@@ -524,27 +582,41 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		var nf := cr / area if area > 1e-5 else norms[ia]
 		faces[j] = va; faces[j + 1] = vb; faces[j + 2] = vc
 		fn[j] = nf; fn[j + 1] = nf; fn[j + 2] = nf
-		var tone := (cols[ia] + cols[ib] + cols[ic]) / 3.0      # una tinta per faccia: il muschio non sfuma
-		fc[j] = tone; fc[j + 1] = tone; fc[j + 2] = tone
 	# dettagli fusi in due sole mesh: roccia (con stalattiti) e oggetti
 	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
 	# pietre staccate ai piedi delle pareti: le piu' grosse sono solide, le altre solo da vedere
 	var loose := _scree(g, k, org, verts, norms, cols, pr)
+	# La fisica conserva la triangolazione originale e i proxy degli ostacoli.
 	for x in loose:
-		if x[3]: _merge(x[0], x[1], x[2], faces, fn, fc)
+		if x[3]:
+			var proxy: Array = PD[x[0].replace("rock", "solid")]
+			faces.append_array(x[1] * proxy[0])
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
-	for x in loose:
-		if not x[3]: _merge(x[0], x[1], x[2], faces, fn, fc)
+	var zones := PackedVector2Array()
+	var approaches := []
+	for town in g.borghi:
+		var center: Vector3 = town.centro
+		var end: Vector3 = town.innesto
+		if Geometry3D.get_closest_point_to_segment(org + Vector3.ONE*8, center, end).distance_to(org + Vector3.ONE*8) < 20.0 + town.raggio:
+			approaches.append(town)
+	for j in verts.size():
+		var p := org + verts[j]
+		var cut := 1.0 if g.home_near(p, 1.6) else 0.0
+		for town in approaches:
+			var near := Geometry3D.get_closest_point_to_segment(p, town.centro, town.innesto)
+			var dist := minf(near.distance_to(p) - 2.6, p.distance_to(town.centro) - town.raggio)
+			cut = maxf(cut, 1.0 - smoothstep(0.0, 2.3, dist))
+		zones.append(Vector2(cut, 0))
+	var indices := _refine(verts, norms, cols, zones, idx)
+	var offset := verts.size()
+	for x in loose: _merge(x[0], x[1], x[2], verts, norms, cols)
 	for j in pr.spike.size():
-		_merge("spike", pr.spike[j], pr.col[j], faces, fn, fc)
-	for j in range(tot, faces.size(), 3):
-		var nf := (faces[j + 2] - faces[j]).cross(faces[j + 1] - faces[j]).normalized()
-		fn[j] = nf; fn[j + 1] = nf; fn[j + 2] = nf
-	mid.resize(faces.size() * 3)
-	for j in range(0, faces.size(), 3):
-		var m := (faces[j] + faces[j + 1] + faces[j + 2]) / 3.0
-		for q in range(j * 3, j * 3 + 9, 3): mid[q] = m.x; mid[q + 1] = m.y; mid[q + 2] = m.z
+		_merge("spike", pr.spike[j], pr.col[j], verts, norms, cols)
+	for j in range(offset, verts.size()):
+		indices.append(j)
+		norms[j] = norms[j].normalized()
+		zones.append(Vector2(0, 1))
 	var pv := PackedVector3Array(); var pn := PackedVector3Array(); var pc := PackedColorArray()
 	var glow: Color = CaveGen.GLOW[g.epoch(org.y + 8.0)]
 	for t in pr.cap: _merge("cap", t, glow, pv, pn, pc)
@@ -561,10 +633,16 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		pc.append_array(jd[2][x[1]])
 		pr.digs[x[3]].v.append(Vector2i(from, pv.size()))
 		pr.digs[x[3]].tint = jd[2][x[1]][0]
+	var tags := PackedVector2Array()
+	tags.resize(pv.size())
 	for x in pr.plant:
 		var from := pv.size()
 		var pcol: Color = x[1]
 		_merge(x[0], x[2], Color(pcol, 0.0) if pcol.a == 1.0 else pcol, pv, pn, pc)      # alfa piena = colore scritto senza luce propria
+		var kind: String = x[0]
+		var tag := Vector2(1,0) if kind.begins_with("cob") or kind.begins_with("pebble") else Vector2(0, {"twig":1,"rag":4,"cap":5,"moss":9,"leaves":9,"tuft":9}.get(kind,0))
+		tags.resize(pv.size())
+		for j in range(from,pv.size()): tags[j]=tag
 		if x[3] >= 0: pr.digs[x[3]].v.append(Vector2i(from, pv.size()))
 	for x in pr.pool:
 		for i0 in 9:
@@ -590,16 +668,19 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		digs.append(D)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = faces
-	arr[Mesh.ARRAY_NORMAL] = fn
-	arr[Mesh.ARRAY_COLOR] = fc
-	arr[Mesh.ARRAY_CUSTOM0] = mid
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = zones
+	arr[Mesh.ARRAY_INDEX] = indices
 	var parr := []
 	if not pv.is_empty():
 		parr.resize(Mesh.ARRAY_MAX)
 		parr[Mesh.ARRAY_VERTEX] = pv
 		parr[Mesh.ARRAY_NORMAL] = pn
 		parr[Mesh.ARRAY_COLOR] = pc
+		tags.resize(pv.size())
+		parr[Mesh.ARRAY_TEX_UV] = tags
 	return {"empty": false, "mask": mask, "arr": arr, "parr": parr, "warr": _water(g, k, org), "shape": shape, "lights": pr.lights, "digs": digs, "bugs": pr.bugs}
 
 ## Nastro d'acqua dei fiumi che passano nel blocco, appoggiato sul pavimento vero.
@@ -948,10 +1029,12 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 				if q.is_empty(): continue
 				out.plant.append(["tuft", col.darkened(dk), Transform3D(Basis(Vector3.UP, a * 3.0) * Basis.from_scale(Vector3(1, sc, 1)), q[0] + Vector3.DOWN * 0.02), z])
 		else:
+			var z := _dig(out, k, "moss", p, 0.6)
+			out.digs[z].tint = MOSS
 			for t in rng.randi_range(2, 4):
 				var q := gr.at(p + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)))
 				var sc := Vector3(rng.randf_range(0.5, 1.3), rng.randf_range(0.5, 1.0), rng.randf_range(0.5, 1.3))
-				if not q.is_empty(): out.plant.append(["moss", MOSS.darkened(rng.randf() * 0.3), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(sc), q[0]), -1])
+				if not q.is_empty(): out.plant.append(["moss", MOSS.darkened(rng.randf() * 0.3), Transform3D(_upright(q[1], rng.randf() * TAU) * Basis.from_scale(sc), q[0]), z])
 	# sassolini del colore della roccia, a manciate
 	for j in int(5 * wide) + 1:
 		var i: int = pick.call()
@@ -1071,7 +1154,7 @@ func _attach(r: Dictionary) -> void:
 	root.collision_mask = 0
 	root.position = Vector3(k) * CaveGen.CELL
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r.arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r.arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = rock_mat
@@ -1147,7 +1230,7 @@ func dig(id: int) -> Dictionary:
 
 ## Ciuffi d'erba ancora in piedi attorno a un punto.
 func grass_near(p: Vector3, r: float) -> Array:
-	return digs.get(CaveGen.cell(p), []).filter(func(D): return D.kind == "grass" and not Net.opened.has(D.id) and D.pos.distance_to(p) < r).map(func(D): return D.id)
+	return digs.get(CaveGen.cell(p), []).filter(func(D): return D.kind in ["grass", "moss"] and not Net.opened.has(D.id) and D.pos.distance_to(p) < r).map(func(D): return D.id)
 
 ## Il cumulo che corrisponde a un mucchio da frugare, 0 se non c'e'.
 func pile_dig(i: int) -> int:

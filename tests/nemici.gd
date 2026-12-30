@@ -140,7 +140,7 @@ func _ready():
 		# un giocatore li uccide e lasciano lo zaino
 		var gr = null
 		for x in R.groups: if not x.men.is_empty(): gr = x
-		var m = gr.men[0]; E.director.set_process(false); var o0 = Net.objs.size(); gr.awake = true; await put(m.pos + Vector3.UP*0.3); Net.strike("raider", m.id, 50, p.chest()); await w(0.1); ok("se gli spari reagisce", gr.mood in [1, 2], gr.mood); Net.strike("raider", m.id, 60, p.chest()); await w(0.2); ok("muore e lascia lo zaino", not R.men.has(m.id) and Net.objs.size() > o0, [R.men.has(m.id), m.hp, o0, Net.objs.size()])
+		var m = gr.men[0]; E.director.set_process(false); var o0 = Net.objs.size(); gr.awake = true; await put(m.pos + Vector3.UP*0.3); Net.strike("raider", m.id, 50, p.chest()); await w(0.1); ok("se gli spari reagisce", gr.mood in [1, 2], gr.mood); m.hp = minf(m.hp, 50.0); m.ward = 0.0; Net.strike("raider", m.id, 60, p.chest()); await w(0.2); ok("muore e lascia lo zaino", not R.men.has(m.id) and Net.objs.size() > o0, [R.men.has(m.id), m.hp, o0, Net.objs.size()])
 	if part in ["", "incontri"]:
 		# le fasi da sole: un'ora per profondita', senza caverna
 		var D = E.director; var rate = []

@@ -4,6 +4,7 @@ extends Node3D
 ## Tane e zone infestate nascono dal seed con un RNG separato, quindi ogni PC le vede uguali senza inviarle.
 ## I ragni viaggiano a ~12 Hz, solo verso chi e' vicino. I vermi sono eventi: chi viene attaccato decide se ha schivato.
 
+const SpiderGait = preload("res://scripts/spider_gait.gd")
 const HZ := 1.0 / 20.0        ## passo della simulazione
 const HOVER := 0.32           ## distanza del corpo dalla roccia
 enum { HOME, STALK, ATTACK, FLEE }
@@ -21,7 +22,7 @@ var lair := -1                        ## hall del boss: niente tane ne' zombie
 var mates: Mates
 var shots: Shots
 var sims := {}                        ## id -> ragno (solo host)
-var _vis := {}                        ## id -> {n: nodo, p, up, t, walk, st}
+var _vis := {}                        ## id -> {n: nodo, p, up, t, gait, st}
 var _worms := []
 var _acc := 0.0
 var _send := 0.0
@@ -38,6 +39,7 @@ func _ready() -> void:
 	gen = game.gen
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/creature.gdshader")
+	Patina.bank(_mat)
 	if _spider == null:
 		_spider = _spider_mesh()
 		_worm = _worm_mesh()
@@ -257,6 +259,10 @@ func light_on(p: Vector3) -> Array:
 	return best
 
 func _physics_process(dt: float) -> void:
+	# La posa è locale anche sull'ospite. La simulazione della caccia resta dell'host.
+	for v: Dictionary in _vis.values():
+		if v.gait.pending and v.gait.near_ground:
+			v.gait.sample_floor(get_world_3d().direct_space_state)
 	if not Net.is_host() or not Net.running: return
 	_acc += dt
 	if _acc >= HZ * 0.5:
@@ -317,7 +323,7 @@ func _leap(s: Dictionary, goal: Vector3) -> bool:
 			best = p.distance_to(goal); to = p
 	if to == Vector3.INF: return false
 	s.leap = {"a": s.pos, "b": to, "t": 0.0, "len": maxf(0.35, s.pos.distance_to(to) / Bal.SPIDER_LEAP), "up": s.up, "n": gen.normal(to, 0.6)}
-	Net.send_effect("leap", [s.size, s.pos, to])
+	Net.send_effect("leap", [s.size, s.pos, to, s.id, s.leap.len])
 	s.stuck = 0.0
 	s.best = 1e9
 	return true
@@ -414,6 +420,7 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 			speed = 2.2
 		if bd < reach_of(s) and s.cool <= 0.0:
 			s.cool = Bal.SPIDER_COOL
+			Net.send_effect("spider_bite", [s.id, (T[1]-pos).normalized()])
 			if T[0] <= -Mates.BASE: mates.hurt(-T[0], Z.bite)
 			elif T[0] < 0: raiders.hurt(-T[0], Z.bite, 0)
 			else: Net.hit_player(T[0], "spider", Z.bite, pos)
@@ -491,7 +498,7 @@ func _escape(s: Dictionary, goal: Vector3) -> bool:
 		if p.distance_to(goal) < best: best = p.distance_to(goal); to = p
 	if to == Vector3.INF: return false
 	s.leap = {"a": s.pos, "b": to, "t": 0.0, "len": maxf(0.3, s.pos.distance_to(to) / Bal.SPIDER_LEAP), "up": s.up, "n": gen.normal(to, 0.6)}
-	Net.send_effect("leap", [s.size, s.pos, to])
+	Net.send_effect("leap", [s.size, s.pos, to, s.id, s.leap.len])
 	s.stuck = 0.0
 	s.best = 1e9
 	return true
@@ -533,7 +540,7 @@ func _shoot(s: Dictionary, T: Array, d: float, dt: float) -> bool:
 		var w := gen.march(o, dir, far)
 		if w >= 0.0: far = w
 		if web: Net.send_effect("web", [s.id, o, o + dir * far])
-		else: Net.send_effect("spit", [s.size, o, o + dir * far])
+		else: Net.send_effect("spit", [s.size, o, o + dir * far, s.id])
 		s.hold = Bal.WEB_TIME if web else 0.3
 		return true
 	if s.get("hold", 0.0) > 0.0:
@@ -746,11 +753,13 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 func _die(id: int, p: Vector3) -> void:
 	if not _vis.has(id): return
 	var n: MeshInstance3D = _vis[id].n
+	var rig=_vis[id].gait
 	_vis.erase(id)
 	n.set_instance_shader_parameter("rear", 0.0)
+	n.set_instance_shader_parameter("impulse",Vector4.ZERO)
 	n.set_instance_shader_parameter("hit", 0.0)
 	n.set_instance_shader_parameter("eyes", Color(0, 0, 0, 0))
-	_dead.append({"n": n, "t": 0.0, "to": gen.drop(p, 80.0) + Vector3.UP * 0.25, "v": 0.0})
+	_dead.append({"n": n, "t": 0.0, "to": gen.drop(p, 80.0) + Vector3.UP * 0.41*n.scale.x, "v": 0.0, "impact":-1.0, "rig":rig})
 	Sfx.at("scream", p, -8.0, 2.2)
 	Sfx.at("splat", p, 0.0, 0.8)
 
@@ -760,7 +769,14 @@ func _update_dead(dt: float) -> void:
 		c.t += dt
 		c.v += Bal.GRAVITY * dt
 		var n: MeshInstance3D = c.n
-		n.position = n.position.move_toward(c.to, c.v * dt)
+		if not c.has("rig"): n.position = n.position.move_toward(c.to, c.v * dt)      # i boss non hanno zampe da comporre
+		elif c.impact<0.0:
+			n.position = n.position.move_toward(c.to, c.v * dt)
+			if n.position.is_equal_approx(c.to):c.impact=0.0
+		else:c.impact+=dt
+		if c.has("rig") and c.impact<0.9:
+			var lift:=SpiderGait.Motion.corpse(n,c.rig.rest,c.t,c.impact,dt)
+			if c.impact>=0.0:n.position=c.to+Vector3.UP*lift*n.scale.x
 		var z := n.basis.z
 		z.y = 0.0
 		z = z.normalized() if z.length() > 0.05 else Vector3.FORWARD
@@ -845,7 +861,7 @@ func _on_foes(a: PackedFloat32Array) -> void:
 			m.scale = Vector3.ONE * Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale
 			add_child(m)
 			m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[int(a[k + 7]) / 100])
-			_vis[id] = {"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "walk": randf() * 6.0, "st": 0, "tell": 0.0, "hit": 0.0, "size": int(a[k + 7]) / 100, "scale": Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale}
+			_vis[id] = {"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": int(a[k + 7]) / 100, "scale": Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale}
 		var v: Dictionary = _vis[id]
 		if v.n.position.distance_to(p) > 8.0: v.n.position = p
 		v.p = p; v.up = up; v.st = int(a[k + 7]) % 100; v.t = 0.0
@@ -867,6 +883,8 @@ func _process(dt: float) -> void:
 		var up: Vector3 = v.up
 		var look: Vector3 = mv.normalized() if mv.length() > dt * 0.4 else v.fw
 		if pl and mv.length() <= dt * 0.4 and pl.global_position.distance_to(n.position) < 25.0: look = (pl.chest() - n.position).normalized()
+		if v.gait.motion.action==&"bite" and v.gait.motion.facing.length_squared()>0.01:
+			look=v.gait.motion.facing
 		v.fw = v.fw.lerp(look, 1.0 - exp(-dt * 7.0))
 		var z: Vector3 = v.fw - up * v.fw.dot(up)
 		if z.length() < 0.05: z = up.cross(Vector3(0.7, 0.1, 0.7))
@@ -879,13 +897,13 @@ func _process(dt: float) -> void:
 		if v.hit > 0.0:      # colpito: si ritrae, si schiaccia e le zampe tremano
 			v.hit = maxf(0.0, v.hit - dt * 2.3)
 			n.set_instance_shader_parameter("hit", v.hit)
-		v.walk += mv.length() * 4.4 / v.scale
-		n.set_instance_shader_parameter("walk", v.walk)
+		var ready:=1.0 if v.tell>0.0 else 0.0
 		if pl:
 			var d := n.position.distance_to(pl.chest())
 			close = minf(close, d)
 			if v.st % 10 == ATTACK and d < 16.0: hunting = true
-			n.set_instance_shader_parameter("rear", 1.0 if v.tell > 0.0 else (clampf((2.0 + v.scale * 1.5 - d) / 1.6, 0.0, 1.0) if v.st == ATTACK else 0.0))
+			if v.st==ATTACK: ready=maxf(ready,0.84*clampf((2.0+v.scale*1.5-d)/1.6,0.0,1.0))
+		v.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<324.0,ready)
 	if pl:
 		if close < 7.0 and not _told:
 			_told = true
@@ -934,18 +952,18 @@ func felt(h: Array) -> void:
 			if not _vis.has(id): return
 			var v: Dictionary = _vis[id]
 			v.hit = clampf(0.55 + force * 0.5, 0.0, 1.0) / (1.0 + v.size * 0.15)
-			v.n.position += dir * 0.22 * force / (1.0 + v.size)      # sbalzato, poi torna da solo dov'e' davvero
+			v.gait.receive_hit(v.n,h[2],dir,force/(1.0+v.size*0.19))
 			v.n.set_instance_shader_parameter("hit_dir", (v.n.basis.orthonormalized().inverse() * dir).normalized())
 			Sfx.at("scurry", v.n.position, -7.0, randf_range(1.7, 2.0))
 		"zombie":
 			if zombies.vis.has(id):
-				zombies.vis[id].flinch(dir, force)
+				zombies.vis[id].flinch(dir, force, h[2])
 				if randf() < 0.5: Sfx.at("growl", h[2], -8.0, randf_range(1.6, 2.0))
 		"raider":
 			if raiders.vis.has(id):
 				raiders.vis[id].flinch(dir, force)
 				if randf() < 0.6: Sfx.at("hurt", h[2], -4.0, randf_range(0.85, 1.1))
-		"boss": bosses.felt(dir, force)
+		"boss": bosses.felt(dir, force, h[2])
 		"critter": critters.felt(id, dir, force)
 		"worm":
 			for w in _worms:
@@ -965,17 +983,37 @@ func _on_effect(kind: String, d: Array) -> void:
 		"snd":
 			if String(d[0]).begins_with("hammer"): noise(d[1])
 		"shot": _shot(d)
-		"web": shots.web(d[0], d[1], d[2])
-		"spit": shots.spit(d[0], d[1], d[2])
-		"leap": shots.trail(d[0], d[1], d[2])
+		"spider_bite":
+			if d.size()==2 and d[1] is Vector3 and _vis.has(d[0]):
+				_vis[d[0]].gait.motion.bite(d[1])
+		"web","spit":
+			if kind=="web": shots.web(d[0],d[1],d[2])
+			else: shots.spit(d[0],d[1],d[2])
+			var shooter: int=d[0] if kind=="web" else (d[3] if d.size()>3 else -1)
+			if _vis.has(shooter):
+				var v:Dictionary=_vis[shooter]
+				v.tell=0.0
+				v.n.set_instance_shader_parameter("eyes",Bal.SPIDER_EYES[v.size])
+				v.gait.motion.fire(kind=="web")
+		"leap":
+			if d.size()>=5 and _vis.has(d[3]):
+				var duration:float=d[4]+0.085
+				_vis[d[3]].gait.motion.leap(duration,d[1].y-d[2].y)
+				shots.trail(d[0],d[1],d[2],duration,_vis[d[3]].n,d[3])
+			elif d.size()==3:shots.trail(d[0],d[1],d[2])
 		"spider_aim":
 			if _vis.has(d[0]):
 				_vis[d[0]].tell = Bal.SHOT_AIM + 0.15
 				Sfx.at("hatch", _vis[d[0]].n.position, -6.0, 1.7)
 		"raider_die": raiders.gone(d[0])
 		"hex_wind": raiders.glow(d[0], d[1])
-		"hex": shots.hex(d[0], d[1], d[2])
+		"hex": shots.hex(d[0], d[1], d[2], d[3] if d.size() > 3 else 0.0)
+		"landslide": shots.landslide(d[0], d[1])
+		"patch", "reload", "draw", "shell": raiders.sign_of(kind, d[0])
 		"mend": shots.mend(d[0], d[1])
+		"zed_swing":
+			if d.size()==2 and zombies.vis.has(d[0]) and d[1] is bool:
+				zombies.vis[d[0]].zed_strike(d[1])
 		"zombie_die":
 			zombies.moan(d[0], 5.0)
 			zombies.gone(d[0])
@@ -1136,30 +1174,60 @@ class Bake:
 
 static func _cone(r0: float, r1: float, h: float, seg := 5) -> CylinderMesh:
 	var c := CylinderMesh.new()
-	c.bottom_radius = r0; c.top_radius = r1; c.height = h; c.radial_segments = seg; c.rings = 1
+	c.bottom_radius = r0; c.top_radius = r1; c.height = h; c.radial_segments = seg+2; c.rings = 1
 	return c
 
 static func _ball(seg := 9) -> SphereMesh:
 	var s := SphereMesh.new()
-	s.radius = 0.5; s.height = 1.0; s.radial_segments = seg; s.rings = 5
+	s.radius = 0.5; s.height = 1.0; s.radial_segments = seg+4; s.rings = 7
 	return s
 
 ## Cilindro da a verso b.
 static func _bone(a: Vector3, b: Vector3) -> Transform3D:
 	return Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
 
-## Il muso guarda verso +Z.
+## Ogni segmento mantiene il riferimento originale per i bersagli IK.
+static func _link(k: Bake, a: Vector3, b: Vector3, ra: float, rb: float, col: Color, leg := -1., wa := 0., wb := 0., seg := 8) -> void:
+	var m := _cone(ra,rb,a.distance_to(b),seg)
+	m.rings = 0
+	k.add(m,_bone(a,b),col,leg,wa,wb)
+
+static func _shell(k: Bake, p: Vector3, size: Vector3, col: Color, leg := -1., w := 0., sides := 7, tilt := 0.) -> void:
+	var m := _ball(sides)
+	m.rings = maxi(4,sides / 2)
+	k.add(m,Transform3D(Basis(Vector3.RIGHT,tilt)*Basis.from_scale(size),p),col,leg,w,w)
+
+## Il muso guarda verso +Z. Scudo, suture, palpi e uncini sono solidali al capo.
 static func _spider_mesh() -> ArrayMesh:
 	var k := Bake.new()
-	var skin := Color(0.075, 0.055, 0.05, 0.0)
-	var pale := Color(0.26, 0.20, 0.17, 0.0)
-	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.62, 0.52, 0.80)), Vector3(0, 0.14, -0.48)), skin)
-	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.44, 0.32, 0.50)), Vector3(0, 0.06, 0.12)), Color(0.11, 0.08, 0.07, 0.0))
-	k.add(_ball(7), Transform3D(Basis.from_scale(Vector3(0.16, 0.10, 0.44)), Vector3(0, 0.37, -0.50)), pale)
+	var shell := Color(.087,.057,.044,0.)
+	var joint := Color(.033,.023,.021,0.)
+	var ochre := Color(.23,.129,.071,0.)
+	var horn := Color(.375,.276,.18,0.)
+	_shell(k,Vector3(0,.154,-.483),Vector3(.653,.558,.887),shell,-1.,0.,24,.21)
+	_shell(k,Vector3(0,.066,.094),Vector3(.487,.361,.596),joint,-1.,0.,18)
+	_shell(k,Vector3(0,.127,.107),Vector3(.463,.304,.514),shell,-1.,0.,18)
 	for s: float in [-1.0, 1.0]:
-		k.add(_cone(0.045, 0.004, 0.26), _bone(Vector3(0.08 * s, 0.02, 0.36), Vector3(0.05 * s, -0.20, 0.44)), pale)
-		for e: Array in [[0.05, 0.16, 0.345, 0.055], [0.12, 0.17, 0.30, 0.04], [0.16, 0.13, 0.26, 0.03]]:
-			k.add(_ball(6), Transform3D(Basis.from_scale(Vector3.ONE * e[3]), Vector3(e[0] * s, e[1], e[2])), Color(1, 1, 1, 1))
+		# Coppie di macchie a spina, immerse nello scudo dorsale.
+		for j in 5:
+			var z := -.74+.105*j
+			var y := .154+.279*sqrt(1.-pow((z+.483)/.444,2))-.206*(z+.483)
+			var span := .057+.034*sin(PI*j/4.)
+			_link(k,Vector3(.012*s,y-.005,z-.021),Vector3(span*s,y-.015,z+.035),.017,.009,ochre)
+		_shell(k,Vector3(.087*s,.069,.316),Vector3(.158,.198,.155),shell)
+		_shell(k,Vector3(.082*s,.01,.381),Vector3(.118,.15,.13),ochre,-2.,0.,10,-.44)
+		var jaw := Vector3(.087*s,-.028,.393)
+		var bend := Vector3(.097*s,-.120,.462)
+		_link(k,jaw,bend,.044,.024,horn,-2.)
+		_link(k,bend,Vector3(.04*s,-.195,.438),.025,.001,joint,-2.)
+		var claw := Vector3(.245*s,-.032,.379)
+		_link(k,Vector3(.128*s,.045,.243),claw,.047,.029,shell)
+		_shell(k,claw,Vector3(.069,.07,.092),ochre)
+		_link(k,claw,Vector3(.181*s,-.10,.509),.03,.004,shell)
+		for e: Array in [[.05,.159,.351,.054],[.113,.171,.302,.039],[.16,.13,.27,.030],[.088,.205,.251,.027]]:
+			var pos := Vector3(e[0]*s,e[1],e[2])
+			_shell(k,pos,Vector3.ONE*e[3]*1.57,joint)
+			_shell(k,pos+Vector3(.24*s,.39,.69)*e[3],Vector3.ONE*e[3],Color.WHITE)
 		for i in 4:
 			var a := lerpf(0.95, -0.95, i / 3.0)
 			var d := Vector3(cos(a) * s, 0, sin(a))
@@ -1167,27 +1235,45 @@ static func _spider_mesh() -> ArrayMesh:
 			var p1 := p0 + d * 0.52 + Vector3.UP * 0.42
 			var p2 := p0 + d * (1.12 if i in [0, 3] else 0.98) + Vector3.DOWN * 0.36
 			var leg := float(i * 2 + (0 if s > 0 else 1))
-			k.add(_cone(0.048, 0.034, p0.distance_to(p1)), _bone(p0, p1), skin, leg, 0.0, 0.5)
-			k.add(_cone(0.034, 0.008, p1.distance_to(p2)), _bone(p1, p2), pale, leg, 0.5, 1.0)
+			var hip := p0.lerp(p1,.22)
+			var cuff := p1.lerp(p2,.14)
+			var heel := p1.lerp(p2,.69) + d*.034
+			_shell(k,p0,Vector3(.13,.129,.122),joint,leg,0.)
+			_link(k,p0,hip,.064,.046,ochre,leg,0.,.11)
+			_link(k,hip,p1,.056,.031,shell,leg,.11,.49,11)
+			_shell(k,p1,Vector3.ONE*.091,joint,leg,.5)
+			_link(k,p1,cuff,.038,.045,ochre,leg,.51,.57)
+			_link(k,cuff,heel,.046,.021,shell,leg,.57,.845,10)
+			_shell(k,heel,Vector3.ONE*.054,ochre,leg,.845)
+			_link(k,heel,p2,.024,.0025,joint,leg,.845,1.)
+			for j in 3:
+				var f := .19+j*.19
+				var spur := cuff.lerp(heel,f)
+				_link(k,spur,spur+d*(.092-.013*j)+Vector3.UP*.027,.014,.0008,ochre,leg,.57+.275*f,.57+.275*f,4)
 	return k.mesh()
 
-## Verme lungo ~3 m, da y=0 (dentro la roccia) alla bocca.
+## Anelli carnosi, gola incavata e due corone sfalsate.
 static func _worm_mesh() -> ArrayMesh:
 	var k := Bake.new()
-	var r := 0.46
+	var deep := Color(.125,.038,.032,0.)
+	var muscle := Color(.32,.147,.122,0.)
 	for i in 11:
-		var r1 := lerpf(0.46, 0.30, (i + 1) / 11.0)
-		var y := i * 0.27
-		k.add(_cone(r, r1 * 1.12, 0.27, 9), Transform3D(Basis(), Vector3(0, y + 0.135, 0)), Color(0.36, 0.17, 0.15, 0.0) if i % 2 == 0 else Color(0.25, 0.11, 0.10, 0.0))
-		r = r1
-	k.add(_ball(), Transform3D(Basis.from_scale(Vector3(0.62, 0.26, 0.62)), Vector3(0, 2.97, 0)), Color(0.10, 0.01, 0.01, 0.0))
-	for i in 9:
-		var a := TAU * i / 9.0
-		var o := Vector3(cos(a), 0, sin(a))
-		k.add(_cone(0.055, 0.004, 0.42), _bone(o * 0.27 + Vector3.UP * 2.95, o * 0.15 + Vector3.UP * 3.34), Color(0.72, 0.64, 0.48, 0.0))
-	for i in 6:
-		var a := TAU * (i + 0.5) / 6.0
-		k.add(_ball(6), Transform3D(Basis.from_scale(Vector3.ONE * 0.075), Vector3(cos(a) * 0.34, 2.78, sin(a) * 0.34)), Color(1, 1, 1, 1))
+		var r := lerpf(.46,.3,i/11.)
+		var p := Vector3.UP*(i*.27)
+		_link(k,p,p+Vector3.UP*.083,r*.95,r*1.117,deep,-1.,0.,0.,22)
+		_shell(k,p+Vector3.UP*.142,Vector3(2.26*r,.342,2.26*r),muscle.darkened(.076*(i%3)),-1.,0.,20)
+	_shell(k,Vector3(0,2.971,0),Vector3(.616,.166,.616),deep.darkened(.71),-1.,0.,20)
+	for i in 24:
+		var a := TAU*i/24.
+		var o := Vector3(cos(a),0,sin(a))
+		var outer := i%2==0
+		var base := o*(.276 if outer else .176)+Vector3.UP*2.995
+		var mid := base+Vector3.UP*(.20 if outer else .13)-o*.026
+		var tip := mid+Vector3.UP*(.114+.029*sin(i) if outer else .068)-o*.084
+		if outer: _shell(k,base,Vector3(.155,.202,.155),muscle)
+		_link(k,base,mid,.05 if outer else .03,.023,Color(.42,.237,.15,0.))
+		_link(k,mid,tip,.023,.001,Color(.72,.64,.48,0.))
+		if i%4==0: _shell(k,o*.341+Vector3.UP*2.78,Vector3.ONE*.075,Color.WHITE)
 	return k.mesh()
 
 func _decor(m: ArrayMesh, at: Vector3, dist: float) -> void:

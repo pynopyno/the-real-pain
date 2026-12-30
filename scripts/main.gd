@@ -369,6 +369,15 @@ func _news(list: Array) -> void:
 
 var _servers: VBoxContainer
 
+func _practice_rope() -> void:
+	if _joining or game or not ui.visible: return
+	var demo := preload("res://scripts/pendolo.tscn").instantiate()
+	demo.set_meta("menu",true)
+	ui.hide()
+	demo.tree_exited.connect(func():
+		if is_instance_valid(ui) and game==null: ui.show())
+	add_child(demo)
+
 func _to_menu() -> void:
 	_drop_game()
 	_bury()
@@ -409,8 +418,9 @@ func _to_menu() -> void:
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
 	var er := _row(a, 14)
-	_btn(er, "Novità", func(): _news(News.since("")), 223)
-	_btn(er, "Esci", func(): save(); get_tree().quit(), 223)
+	_btn(er, "Novità", func(): _news(News.since("")), 118)
+	_btn(er, "Prova corda", _practice_rope, 193).disabled = _joining
+	_btn(er, "Esci", func(): save(); get_tree().quit(), 121)
 	if _err != "":
 		var l := _lab(a, _err, 22, Hud.RED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -440,6 +450,7 @@ func _idols() -> void:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color(0.30, 0.28, 0.24)
 	stone.roughness = 0.9
+	Patina.surface(stone,Patina.STONE,3.8)
 	for x: Array in [["angelo", 7.4, Vector3(5.6, -3.1, -9.6), -0.35], ["incappucciato", 4.6, Vector3(1.4, -3.1, -11.5), 0.1], ["monaci", 3.6, Vector3(7.6, -3.1, -7.6), -0.7], ["teschio", 3.0, Vector3(-6.6, -3.1, -8.6), 0.6]]:
 		var i := MeshInstance3D.new()
 		i.mesh = Statues.mesh_of(x[0], "clean")

@@ -7,7 +7,7 @@ func _ready():
 	main.profile.stash = [["cloth", 4, -1.0], ["wood", 5, -1.0], ["meat", 1, -1.0], ["L2", 1, -1.0]]; main._do_host(); await w(0.4)
 	for k in ["stash", "shop"]:
 		main.camp_ui.open(k); await w(0.3); var T = main.ui.find_children("*", "", true, false).filter(func(x): return x is CampUi.Tile and x.k == "cloth"); ok("casella: " + k, not T.is_empty())
-		T[0].mouse_entered.emit(); ok("lo dice anche a parole", main.camp_ui._info.text.contains("Chiesto da una missione"), main.camp_ui._info.text); if foto: await pic("moneta_" + k)
+		ok("lo dice anche il riquadro", T[0].get_children().any(func(x): return x is Tip and x.ask.call().k == "cloth")); if foto: await pic("moneta_" + k)
 	Net.cloud = 3; Net.start_expedition(1001, 0.4); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6; g.hud._intro = 0.0; for x in [g.enemies, g.enemies.director, g.enemies.zombies, g.enemies.raiders]: x.set_physics_process(false)

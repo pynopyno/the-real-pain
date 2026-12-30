@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.40
+# The Real Pain, prototipo 0.41
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -33,7 +33,7 @@ Quando raccogli qualcosa vedi a destra freccia, icona, nome e quantita'. In ross
 Se scalando trovi una sporgenza continua a salire: il personaggio si stacca, afferra il bordo e la scavalca, spendendo un po' di stamina. Funziona anche in discesa. Davanti a buchi e finestre si tira dritto, senza finirci dentro.
 
 ## Si parte quasi senza niente
-Parti a **mani nude**: due pugni bastano per i nemici piu' deboli, e a pugni si rompe la spazzatura per trovare oggetti. Chi ha una professione da combattimento porta la sua arma. Il **machete** si trova nelle casse o dal mercante. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
+Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci vuole il doppio dei colpi che con un'arma. Chi ha una professione da combattimento porta la sua arma. Il **machete** si trova nelle casse o dal mercante. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
 
 ## Comandi
 | Tasto | Azione |
@@ -54,7 +54,7 @@ Parti a **mani nude**: due pugni bastano per i nemici piu' deboli, e a pugni si 
 | Click con un'arma da mischia (o V) su cio' che sta in terra | lo rompi in uno o due colpi |
 | Z | sgancia corda o cordino |
 | X (tieni) | recupera picchetto, scala o corda. La corda solo da dove e' legata, mai dal basso |
-| Appeso: W/S, Shift+S, A/D, Spazio | sali e scendi, scivola, pendolo, spinta dalla parete |
+| Appeso: W/S, Shift+S, A/D, Spazio | sali e scendi, scivola, rinforza o frena il dondolio, spinta all'indietro, lungo la linea dello sguardo |
 | F | accendi o spegni la torcia al petto |
 | T (tieni) | teletrasporto alla base |
 | H | posa a terra la borsa che hai in mano |
@@ -64,8 +64,17 @@ Parti a **mani nude**: due pugni bastano per i nemici piu' deboli, e a pugni si 
 **Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
 
 ## Il tuo esploratore (K)
-- Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco). Non ci sono punti da distribuire: stessa razza e professione partono uguali, poi si cresce solo giocando. Ognuna parte col machete e con qualcosa di suo.
-- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, preparare pozioni, lanciare rune e cantare, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
+- Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco). Non ci sono punti da distribuire: stessa razza e professione partono uguali, poi si cresce solo giocando. Ognuna parte con qualcosa di suo.
+- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, preparare pozioni, lanciare rune e cantare, costruire. Quelle della professione partono piu' alte e crescono fino a tre volte piu' in fretta.
+- **La mano conta.** I primi livelli fanno la differenza piu' grande:
+
+| Maestria | Chi non l'ha mai usata | Chi e' molto esperto |
+|---|---|---|
+| Armi a distanza | mira larghissima, rinculo piu' che doppio, ricarica lenta | mira stretta, poco rinculo |
+| Armi in mischia | un quarto di danno in meno, colpi lenti | fino al 40% in piu', colpi svelti |
+| Rune | meta' effetto, il mana torna a un terzo della velocita' | una volta e mezza, mana svelto |
+| Medicina | bende deboli e lente | bende forti, soccorso svelto |
+| Cucina, Alchimia | pasti e pozioni deboli | piu' di un terzo in piu' |
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
 
@@ -105,13 +114,19 @@ Si scelgono creando l'esploratore, insieme alla professione.
 Certe pietre scure hanno noduli in vista: ferro (color ruggine), salnitro (chiaro), cristallo (verde, luminoso). Si aprono solo col **piccone**, in tre o quattro colpi: legno 2 e metallo 3, senza schema, dalla scheda degli attrezzi. Regge 60 colpi ed esce da solo quando colpisci una vena. Non e' la piccozza, che serve per scalare. La maestria Mining cresce solo cosi'.
 
 ## Fibra
-Tagliando l'erba alta, una volta su dieci esce una **fibra**. Due fibre fanno una stoffa: Tab, scheda degli attrezzi.
+Tagliando l'erba alta o i mucchietti bassi, circa una volta su sette esce una **fibra**. Due fibre fanno una stoffa: Tab, scheda degli attrezzi.
 
 ## Quando una magia va a segno
 Il mirino si apre in una croce chiara del colore della runa (rossa se hai preso la testa), senti un colpo secco e il mostro si copre di scintille. Se non succede niente di tutto questo, hai mancato.
 
 ## Sciamani
-Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Curano anche i compagni. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
+Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Da vicino scagliano una **frana**. Curano i compagni e li coprono di **scorza**, che assorbe i colpi. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
+
+## Corda e pendolo
+La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** non ti fanno partire da fermo: lascia un bordo o spingiti con Spazio dalla parete (guardala di sbieco e parti di sbieco), poi premi verso il lato in cui stai andando per rinforzare, dall'altro per frenare. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Prova corda** nel menu.
+
+## A cosa serve?
+Passa il mouse su qualunque oggetto, nello zaino, nella borsa, addosso, al campo o dal mercante: si apre un riquadro con peso, danno, quanto regge ancora, cosa ci si costruisce e cosa se ne ricava smontandolo. Funziona anche su ricette, posti vuoti, caselle chiuse, bisogni e, nella scheda [K], su attributi, maestrie e perk.
 
 ## Zaino di partenza
 La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
@@ -125,8 +140,8 @@ Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in bass
 - La **fiala d'acido** si lancia e brucia chi sta vicino.
 
 ## Canti
-- Chi ha un **liuto** sceglie il canto con **B** e lo canta col clic (14 mana). L'aura lo segue: aiuta lui e i compagni entro 14 metri per circa 45 secondi. Un canto alla volta.
-- **Marcia dei vivi**: passo e scalata. **Canto di rissa**: danni. **Ninna nanna**: ferite e paura.
+- Chi ha un **liuto** sceglie il canto con **B** e lo canta col clic (18 mana, 22 la ninna nanna). L'aura lo segue: aiuta lui e i compagni entro 14 metri per circa 45 secondi. Un canto alla volta.
+- **Marcia dei vivi**: passo e scalata. **Canto di rissa**: danni. **Ninna nanna**: paura, e le ferite si chiudono pian piano.
 - I primi due svegliano gli zombie entro 18 metri. Il **Bardo** parte col liuto; gli altri possono costruirlo. Intelletto, Spirito e la maestria nelle Rune li rendono piu' forti, il Carisma piu' lunghi.
 
 ## Oggetti da identificare
@@ -143,8 +158,9 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 
 ## Magia
 - Ogni **runa** e' una pietra che si tiene in mano e si lancia col click. Non si consuma: consuma **mana**.
-- **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (32) cura te e i compagni vicini. **Piuma** (26) toglie i danni da caduta per un po'. **Scorza** (28) assorbe i colpi.
-- Il mana torna dopo 5 secondi senza lanciare, e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare prima.
+- **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) toglie i danni da caduta per un po'. **Scorza** (36) assorbe i colpi.
+- Soffio e Scorza valgono per intero **una volta al minuto per persona**, chiunque li lanci: subito dopo fanno quasi niente. Per le ferite servono anche bende, pozioni e riposo.
+- Il mana torna dopo qualche secondo senza lanciare (piu' in fretta se sei pratico di Rune), e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare prima.
 - Il **bastone runico** rinforza le rune del 20% finche' lo porti. Si costruisce con legno e materiale esotico.
 - Gli **altari runici** nelle sale danno una runa a chi li tocca (E tenuto premuto) e riempiono il mana a chi e' vicino. Valgono una volta. Le rune le vende anche il mercante.
 - Lo **Sciamano** parte col bastone e la runa della brace.
@@ -229,7 +245,7 @@ Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrat
 Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
 - **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire la botola.
 - **Difficolta':** cambia quanti mostri ci sono. Facile 30% in meno, normale, difficile 30% in piu'. Vita e danni restano uguali.
-- **Gruppo:** ogni giocatore in piu' porta il 40% di mostri in piu', e i livelli degli esploratori ne aggiungono ancora (in media 2,5% a livello oltre il sesto, fino al doppio). Da soli all'inizio resta tutto com'era. In tutto non si supera il quadruplo. I bot non contano. Al campo l'host vede la percentuale finale.
+- **Gruppo:** ogni giocatore in piu' porta il 40% di mostri in piu', e i livelli degli esploratori ne aggiungono ancora (in media 2,5% a livello oltre l'undicesimo, fino al doppio). Da soli all'inizio resta tutto com'era. In tutto non si supera il quadruplo. I bot non contano. Al campo l'host vede la percentuale finale.
 
 ## Trovare la strada
 - E' quasi buio: i **funghetti color petrolio** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
@@ -250,8 +266,9 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - I ragni **saltano** da una parete all'altra e lasciano per un attimo una scia tenue: indica dove sono andati. Non ti saltano mai addosso: arrivano camminando.
 - **Vermi:** dove vedi buchi nella roccia, chi sta in parete li sveglia, e ancora di piu' martellate e spari. Quando la roccia si sbriciola, spostati subito.
 - **Arrivano ovunque**, anche nei tunnel e alle spalle, dalle pieghe del soffitto e del pavimento. A volte un minuto di silenzio, a volte in dieci. Piu' scendi, piu' sono. In parete e in corda ne arrivano molti meno, sulla via dei funghi blu di piu'.
-- **Zombie:** pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
-- **Altri esploratori**, con la torcia fredda, gli occhi color petrolio, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Se muoiono lasciano lo zaino.
+- **Zombie:** ti aspettano nelle sale, nelle case e nelle gallerie. Le orde escono dalle case o da gallerie che non hai ancora percorso, mai da dove sei appena passato. Pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
+- **Altri esploratori**, con la torcia fredda, gli occhi color petrolio, con gli stracci scuri e senza nome sopra la testa. Li senti sparare ai mutanti da lontano. Finiti i mostri possono attaccarti, inseguirti o scappare. Usano pistola, pompa, **arco**, **balestra** o bastone runico: chi ha l'arco si ferma mezzo secondo a mirare, e la freccia si puo' schivare o parare con lo scudo. Hanno colpi contati: per ricaricare e per **fasciarsi** si mettono al riparo, e un colpo in quel momento li interrompe. Se uno ti vede avvisa gli altri. Se muoiono lasciano lo zaino, con le bende che non hanno usato.
+- Zombie ed esploratori nemici trovano la strada attorno agli ostacoli e saltano giu' da sporgenze fino a 6 metri; si issano su gradoni fino a 1,7.
 - **Mira:** il mirino mostra dove finiscono davvero i colpi. Si allarga se cammini, corri, salti o spari a raffica; da fermo e accovacciato si stringe. Le armi hanno un po' di rinculo.
 - La pistola va bene da lontano, e si usa anche in parete, in corda e su una scala. La pompa vuole due mani: in parete e su una scala passi da solo alla pistola. Rende entro una decina di metri.
 - Munizioni: casse, cadaveri, zaini, oppure si costruiscono.

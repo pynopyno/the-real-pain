@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene); la 0.41 no (37: erba bassa da tagliare, numeri nuovi).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -243,6 +243,35 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `Enemies._packet` manda al massimo 38 corpi: i piu' vicini fra tutti, il boss sempre.
 - **Moneta delle missioni (richiesta del committente):** `Camp.asked(k)` dice se un contratto o la storia chiede l'oggetto; `Hud.coin` lo segna (mirino, raccolto, merce, ricette), `Hud.quest` evidenzia la casella di chi ce l'ha (zaino, equipaggiamento, deposito, vendita). Ogni nuova schermata con oggetti deve usarli. `Hud.COIN` non va usato per altro. Prova `moneta`.
 - Rete compatibile con la 0.39 (`Net.VERSION` resta 36).
+
+## Classi, cure e zombie (0.41, richieste del committente)
+- **Padronanza:** `Hero.SKILL` (effetto: maestria, valore a zero, valore da maestro) letto con `hero.skill("spread")`, si moltiplica per `hero.v`. Curva `grade()` con `LEARN`; senza esploratore vale 1. La scheda mostra i due insieme. Un effetto nuovo legato a una maestria passa da li'.
+- **Professioni** piu' lontane (anche punti negativi), somma +8 e 11 livelli per tutte (`Bal.FOES_FROM`): cambiandone una vanno tenute uguali. `Hero._retune` porta li' gli esploratori di prima, una volta sola (`d.tune`).
+- **Mira:** `Bal.AIM_GREEN` e' il tremore da inesperti anche da fermi.
+- **Cure runiche:** `Player.soothed` e `barked`: dopo un Soffio o una Scorza, per `RUNE_REST` secondi un altro vale quasi niente su quella persona, da chiunque arrivi. Il committente non vuole vita a tutti, spesso e in abbondanza: vale anche per ogni cura di gruppo futura.
+- **Machete** 27 danni, 90 colpi (si consuma anche scavando). A mani nude `_dig` conta mezzo colpo. Fibra anche dal muschio (`moss`).
+- **Orde di zombie:** `Director._den` propone una casa non visitata o una galleria mai percorsa (`_trod`), `_horde` fa camminare uno zombie finto fino al giocatore pochi passi per volta; solo se arriva, e nessuno vede il punto, nascono. Niente strada (le gallerie sono spezzate da salti di venti metri): `Zombies.rouse` sveglia chi aspettava li' attorno, non visto; se non c'e' nessuno, qualche ragno. Le pattuglie non arrivano piu' alle spalle; i ragni si', dalle pieghe. Prova `classi`.
+- `Net.VERSION` 37: la 0.40 non si collega (erba bassa scavabile, numeri nuovi).
+
+## Nemici svegli (0.41)
+- **`nav.gd` (`Nav`)**: strade a piedi per zombie ed esploratori nemici, solo host. Griglia di passi (`S` 0.8 m) scoperta quando serve con `Raiders.ground`, salti in basso fino a `LEAP`, gradoni fino a `HOIST`. Costa ~0,5 ms a casella: gira su **un filo suo**, dal gioco si usano solo `ask`/`check`/`take`. Mai nodi o `Net` la' dentro, mai `at`/`around` dal filo principale.
+- **Muoversi:** `Raiders.go(chi, meta, ...)`: dritto finche' ci si avvicina, dopo 0,6 s senza progressi chiede la strada e la segue. `_walk` da solo resta per passi laterali e spinte. Salti in `falling`.
+- **Nascite:** `Raiders.vet`, la prima volta che qualcuno e' vicino: da una sporgenza si scende, chi non puo' uscire viene tolto se non visto.
+- **Esploratori nemici:** armi in `Bal.RAIDER_ARMS`, ordine nei pacchetti `Raiders.ARMS`. Colpi e ricarica (`_spend`), riparo (`_cover`), bende (`_mend_self`), frecce come `hex` di tipo 2 (decide chi le riceve). Sciamani: frana, scorza, cure anche a se'. Gli zombie restano senza armi. Prova `svegli` (parti `strade`, `lotta`).
+
+## Corda elastica e pendolo (0.41, da Codex, voluto dal committente)
+- `rope_motion.gd`: molla solo in trazione, slancio e freno con A/D (mai da fermi, e' voluto), suono. `Player._rope_move`/`_apply_tie` la usano; a terra e in parete il vincolo resta rigido. `wall_axis`: destra e sinistra in parete sono relative alla roccia.
+- Spazio contro la parete: `Player.shove`, all'indietro lungo lo sguardo, da appesi e dalla presa senza tasti di direzione (richiesta del committente). Prova `spinta`.
+- `pendolo.gd/.tscn`: cinque scene dal pulsante "Prova corda" del menu, senza spedizione.
+- Prove: `verifica_elasticita` (`-s`), `verifica_parete.tscn`, `corda_locale` (`--fixed-fps 60 --quit-after 6000`), `verifica_menu_corda` (in finestra).
+
+## Riquadro sugli oggetti (0.41, richiesta del committente)
+- `tip.gd` (`Tip`): scheda accanto al mouse con peso, numeri, effetti, "Serve per", cosa da' smontato e tasti. `Tip.on(controllo, chiedi)`; la usano `BagUi`, `CampUi`, `PackView`, `SheetUi`. Numeri e ricette si leggono da `Bal`: un oggetto nuovo compare da solo, basta che abbia `text`, `fx` o una ricetta. Prova `riquadro`.
+
+## Aspetto rifatto con Codex (0.41, voluto dal committente)
+- Arriva da una copia di Codex: corpi e mani (`assets/corpi`, `strumenti/crea_*.py`), materiali in `assets/strati` (`patina.gd`, `patina.gdshaderinc`), roccia con sfumature e rilievo, passo e colpi dei ragni (`spider_*.gd`), reazioni degli zombie (`zed_reaction.gd`), alone della torcia.
+- La **collisione** della roccia resta quella di prima: solo la mesh visiva e' suddivisa (`_refine`), ed e' indicizzata (chi legge `r.arr` passi da `ARRAY_INDEX`).
+- Triplo dei triangoli, fluidita' pari sul PC di sviluppo (12 zombie in vista). Non provato su PC deboli.
 
 ## Oggetti a terra, fibra, magia a segno (0.39)
 - **Mai piu' scatole:** `scripts/item_model.gd` disegna ogni oggetto (`ItemModel.make`, `pile`). Un oggetto nuovo in `Bal` va aggiunto a `_draw`: la prova `modelli` ferma chi lo dimentica, e con `--foto=1` li mostra tutti.
@@ -339,7 +368,7 @@ Misure con rendering software a 960x540, vecchia versione contro "media": disegn
 - I ragni non inseguono per sempre. Alcuni tirano con la ragnatela (suono suo), altri sputano qualcosa di luminoso del colore degli occhi.
 - **Personaggi** (dic 2026): low-poly, uomo o donna. Stile voluto: quello del disegno, sottili e deformati almeno nell'abbigliamento (stracci, spigoli, schiena curva). Approvato TEST, fatti anche gli altri quattro.
 - **Bot** (dic 2026): stanno a distanza variabile e danno una mano. **Difficolta'** sul numero dei mostri: normale come prima, difficile +30%, facile in meno (-30%, scelta nostra).
-- **Roccia** (dic 2026): low-poly, facce nette, scura, texture poco densa. Luce minimale: poca sfumatura sulle facce. Provate linee chiare sugli spigoli (0.10): scartate dal committente, non servono.
+- **Roccia** (dic 2026; dalla 0.41 superficie rifatta con Codex, vedi sopra): low-poly, facce nette, scura, texture poco densa. Luce minimale: poca sfumatura sulle facce. Provate linee chiare sugli spigoli (0.10): scartate dal committente, non servono.
 - **Presa in caduta** (dic 2026): riesce sempre, si striscia rallentando in modo costante (`GRAB_BRAKE`) e costa fino a meta' della stamina. Niente danno.
 - Tasti: 1 e 2 le armi, **Q i picchetti**; lo sgancio e' passato a Z.
 - Presa in parete tollerante (`GRAB_REACH`, `GRIP_REACH`, `GRIP_GRACE`).

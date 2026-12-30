@@ -44,6 +44,10 @@ var _eye := 1.62
 # legame: {kind: "rope"/"cord", id, piv: PackedVector3Array, len, max}
 var tie := {}
 var _taut := false
+var line_motion := preload("res://scripts/rope_motion.gd").new()
+var _line_step := false
+var _release_time := 0.
+var _end_cue := false
 
 var wall_n := Vector3.BACK
 var rock := 0
@@ -67,6 +71,27 @@ var _snag_t := 0.0
 var _brake := 0.0             ## velocita' che resta da smaltire dopo essersi aggrappati cadendo
 var _brake_cost := 0.0        ## stamina al secondo, mentre si frena
 var _mantle := {}
+var _right_wall := Vector3.RIGHT
+var _exit_axis := Vector3.ZERO
+var _exit_key := 0.
+var _swing_axis := Vector3.ZERO
+var _swing_key := 0.
+
+## Riferimento solidale alla roccia. Sul soffitto trasporta l'asse
+## della parete precedente invece di ricavarlo dal movimento della testa.
+func wall_axis(normal:Vector3) -> Vector3:
+	var side := Vector3.UP.cross(normal)
+	if side.length_squared() < .12:
+		side = _right_wall.slide(normal)
+		if side.length_squared()<.001: side = Vector3.RIGHT.slide(normal)
+	_right_wall = side.normalized()
+	return _right_wall
+
+func _walk_basis(x:float) -> Basis:
+	if x==0. or x!=_exit_key: _exit_key=0.
+	if _exit_key!=0.:
+		return Basis(_exit_axis,Vector3.UP,_exit_axis.cross(Vector3.UP))
+	return Basis(Vector3.UP,yaw)
 var _lip := {}                ## sporgenza che si sta superando: vedi _try_lip
 var _no_lip := 0.0
 var in_hole := false          ## davanti alle mani c'e' una finestra o una buca stretta: si tira dritto
@@ -104,6 +129,7 @@ var hurt_fx := 0.0
 var _tgt := 0.0
 var bot := {}                  # input simulato nei test
 var _torch: SpotLight3D
+var _bounce: SpotLight3D
 var _beam := Basis()
 var _vm: ViewModel
 
@@ -132,6 +158,17 @@ func _ready() -> void:
 	torch_max = maxf(Bal.TORCH_MIN, gen.length_of(gen.path) * Bal.TORCH_PATH / Bal.TRAVEL_SPEED) * (1.0 + Bal.TORCH_STEP * game.main.up("torch"))
 	if torch_fuel < 0.0: torch_fuel = torch_max
 	cam.add_child(_torch)
+	# Luce diffusa attorno al fascio. Solo per la vista locale, senza toccare
+	# portata, consumo, rilevamento o luce degli altri esploratori.
+	_bounce=SpotLight3D.new()
+	_bounce.light_color=Color(.89,.92,.87)
+	_bounce.spot_angle=68.0
+	_bounce.spot_angle_attenuation=1.36
+	_bounce.spot_range=8.5
+	_bounce.light_cull_mask=1
+	_bounce.light_volumetric_fog_energy=.0
+	_bounce.light_energy=0.
+	_torch.add_child(_bounce)
 	_vm = ViewModel.new()
 	_vm.player = self
 	cam.add_child(_vm)
@@ -179,6 +216,7 @@ func learn(m: String, xp: float) -> void:
 ## Danno finale di un mio colpo: critico, stomaco pieno. what: "melee_dmg", "gun_dmg", "throw", "spell_dmg".
 func power(what: String) -> float:
 	var k := 1.0 + hero.v(what) + (hero.v("food_dmg") if fed > 0.0 else 0.0)
+	if Hero.SKILL.has(what): k *= hero.skill(what)
 	return k * (Bal.CRIT_MULT if hero.exists() and randf() < Bal.CRIT + hero.v("crit") + (hero.v("spell_crit") if what == "spell_dmg" else 0.0) else 1.0)
 
 func heal(v: float) -> void:
@@ -403,19 +441,27 @@ var _mana_wait := 0.0
 var feather := 0.0             ## secondi di caduta lenta (runa della piuma)
 var ward := 0.0                ## colpi che la scorza assorbe ancora
 var ward_t := 0.0
+var soothed := 0.0             ## secondi prima che un'altra cura runica valga per intero, da chiunque arrivi
+var barked := 0.0              ## idem per la scorza
 
-func top_mana() -> float: return Bal.MANA + hero.v("mana")
+## Quota di una runa di sostegno che attecchisce, se ne ho appena ricevuta una uguale.
+static func fresh(left: float) -> float:
+	return lerpf(1.0, Bal.RUNE_STALE, clampf(left / Bal.RUNE_REST, 0.0, 1.0))
+
+func top_mana() -> float: return maxf(10.0, Bal.MANA + hero.v("mana"))
 
 ## Il mana torna dopo qualche secondo senza lanciare, e molto prima seduti a riposare.
 func _arcane(dt: float) -> void:
 	_mana_wait -= dt
 	curse = maxf(0.0, curse - dt)
 	feather = maxf(0.0, feather - dt)
+	soothed = maxf(0.0, soothed - dt)
+	barked = maxf(0.0, barked - dt)
 	ward_t -= dt
 	_brew(dt)
 	if ward_t <= 0.0: ward = 0.0
 	if curse <= 0.0 and (_mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0):
-		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * (Bal.MANA_REST if sitting else 1.0) * dt
+		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * hero.skill("mana_regen") * (Bal.MANA_REST if sitting else 1.0) * dt
 	mana = clampf(mana, 0.0, top_mana())
 
 var brews := {}                ## pozioni in corso: {quale: {t, fx}}
@@ -424,7 +470,7 @@ var songs := {}                ## canti che sento: {quale: {s, t}}
 func drink(k: String) -> void:
 	var P: Dictionary = Bal.POTIONS[k]
 	if bag.remove(k) > 0: return
-	var more := 1.0 + hero.v("brew")
+	var more := (1.0 + hero.v("brew")) * hero.skill("brew")
 	if P.has("time"):
 		var fx := {}
 		for e in P.fx: fx[e] = P.fx[e] * more
@@ -496,7 +542,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	global_position = pos + Vector3.UP * 0.15
 	velocity = Vector3.ZERO
 	mode = M.WALK
-	wheel = {}; hammer = {}; tie = {}; target = {}; _mantle = {}; _ladder = {}
+	wheel = {}; hammer = {}; untie(); _release_time = 0.; _exit_key=0.; target = {}; _mantle = {}; _ladder = {}
 	hold = {"what": "", "t": 0.0, "need": 1.0}
 	reloading = 0.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
 	sitting = false
@@ -813,6 +859,8 @@ func _process(dt: float) -> void:
 	var grip := absf(sin(_climb_step * PI)) if mode == M.CLIMB else 0.0
 	var bob := (-absf(cos(_step * PI)) * 0.045 * _gait + grip * 0.05) * Bal.HEAD_BOB + _dip
 	var sway := (sin(_step * PI) * 0.022 * _gait) * Bal.HEAD_BOB
+	if hang():
+		bob += sin(line_motion.distance*TAU/.74)*.018*clampf(-line_motion.rate,0.,1.)*Bal.HEAD_BOB
 	cam.position = Vector3(randf_range(-1, 1) * s * 0.06, _eye + bob + randf_range(-1, 1) * s * 0.06, 0) + Basis(Vector3.UP, yaw) * Vector3(sway, 0, 0)
 	_lag = _lag.limit_length(0.9) * exp(-dt * 13.0)
 	cam.position += _lag
@@ -838,6 +886,7 @@ func _process(dt: float) -> void:
 	_torch.global_transform = Transform3D(_beam, at)
 	_torch.light_energy = Bal.TORCH_ENERGY * flicker(Time.get_ticks_msec() * 0.001, 0.0, torch_fuel / torch_max) if torch_on else 0.0
 	_torch.visible = torch_on
+	_bounce.light_energy=_torch.light_energy*.235
 	slime = minf(100.0, slime + Bal.SLIME_REGEN * (1.0 + hero.v("slime_regen")) * dt)
 	_tgt -= dt
 	if _tgt <= 0.0 or not bot.is_empty():
@@ -946,7 +995,7 @@ func consume(k: String) -> void:
 		if sips() <= 0: return
 		sip(1)
 	else: bag.remove(k)
-	var more := 1.0 + hero.v("food")
+	var more := (1.0 + hero.v("food")) * hero.skill("food")
 	hunger = minf(100.0, hunger + F.get("food", 0.0) * more)
 	thirst = minf(100.0, thirst + F.get("drink", 0.0))
 	if temp < 0.0: temp = minf(0.0, temp + F.get("warm", 0.0))
@@ -1001,7 +1050,8 @@ func _notice(dt: float) -> void:
 var _jumped := false            ## in aria per un salto, non per una caduta
 var _jump_buf := 0.0
 func _walk(iv: Vector2, dt: float) -> void:
-	var b := Basis(Vector3.UP, yaw)
+	_release_time = maxf(0.,_release_time-dt)
+	var b := _walk_basis(iv.x)
 	var wish := b * Vector3(iv.x, 0, -iv.y)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
@@ -1066,7 +1116,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 			# in aria si corregge la traiettoria, non si prende altra velocita' (prima cresceva senza limite)
 			var h := Vector3(velocity.x, 0, velocity.z)
 			var top := maxf(h.length(), Bal.WALK * 0.7)
-			h = (h + wish * Bal.AIR_PUSH * dt).limit_length(top) + flow * 2.0 * dt
+			h = (h + wish * Bal.AIR_PUSH * dt * (1.-.78*smoothstep(0.,.34,_release_time))).limit_length(top) + flow * 2.0 * dt
 			velocity.x = h.x; velocity.z = h.z
 			var k := 1.0
 			if _jumped:
@@ -1081,7 +1131,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		_jump_buf = 0.0
 		if hang():
 			if is_on_wall() or _near_wall():
-				velocity += gen.normal(chest(), 0.8) * 4.2 + Vector3.UP * 0.8
+				velocity += shove(gen.normal(chest(), 0.8)) * 4.2 + Vector3.UP * 0.8
 				Sfx.at("grab", chest(), -6.0)
 		elif stamina > 4.0:
 			velocity.y = Bal.JUMP * lerpf(1.0, 0.7, clampf(load_f(), 0, 1))
@@ -1107,6 +1157,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 	_air_speed = -velocity.y
 	var was := global_position
 	move_and_slide()
+	_finish_line()
 	_stair_t -= dt
 	if ground and before.y <= 0.1 and wish.length() > 0.1 and tie.is_empty() and water.x < Bal.SWIM_DEPTH:
 		var d := wish.normalized()
@@ -1129,6 +1180,14 @@ func _walk(iv: Vector2, dt: float) -> void:
 			damage((lost - Bal.FALL_SAFE_SPEED - 1.0) * Bal.FALL_DAMAGE * 0.8 * (1.0 - hero.v("fall")), "schiantato contro la parete")
 	# strisciare su una parete ripida frena, invece di partire come sul ghiaccio
 	if is_on_wall_only() and not hang() and get_wall_normal().y > 0.3: velocity *= exp(-dt * Bal.SCREE_DRAG)
+
+## Spinta con Spazio dalla roccia di normale n: all'indietro, lungo la linea dello sguardo. Di sbieco si parte di sbieco.
+func shove(n: Vector3) -> Vector3:
+	var d := Basis.from_euler(Vector3(pitch, yaw, 0)).z
+	if d.dot(n) <= 0.0: return n      # si guarda altrove: dritti via dalla parete
+	if absf(n.y) < 0.6 and absf(d.y) > 0.5: d = Basis(Vector3.UP, yaw).z * sqrt(0.75) + Vector3.UP * 0.5 * signf(d.y)      # guardando i piedi non si vola in alto
+	var off := d.dot(n)
+	return (d + n * (0.25 - off)).normalized() if off < 0.25 else d      # sempre un po' in fuori, mai a strisciare
 
 func _near_wall() -> bool:
 	return gen.sdf(chest()) > -0.9
@@ -1171,6 +1230,9 @@ func _try_grab() -> void:
 		Sfx.at("rocks", c, -6.0)
 	_crouch(false, 1.0)
 	wall_n = hit.normal
+	_exit_key = 0.
+	_right_wall = Basis(Vector3.UP,yaw).x
+	wall_axis(wall_n)
 	velocity = Vector3.ZERO
 	mode = M.CLIMB
 	_grip_pos = global_position
@@ -1244,14 +1306,8 @@ func _climb(iv: Vector2, dt: float) -> void:
 	if wall_n.y > 0.70:
 		mode = M.WALK
 		return
-	var up := Vector3.UP - wall_n * wall_n.y
-	if up.length() < 0.35:
-		var f := -cam.global_basis.z
-		up = f - wall_n * f.dot(wall_n)
-	up = up.normalized()
-	var right := (-wall_n).cross(up).normalized()
-	if right.dot(cam.global_basis.x) < -0.2:
-		right = -right
+	var right := wall_axis(wall_n)
+	var up := wall_n.cross(right).normalized()
 	rock = gen.rock_kind(hit.position)
 	var mv := up * iv.y + right * iv.x
 	if mv.length() > 1.0:
@@ -1310,8 +1366,13 @@ func _climb(iv: Vector2, dt: float) -> void:
 	var free := _snag > 0.25
 	velocity += -wall_n * clampf((d - (0.85 if free else 0.52)) * 8.0, -3.0, 4.0 + _brake * 0.4)
 	if free:
-		# dopo un po' prova anche di lato, una volta per parte
-		velocity += _snag_n * 1.6 + right * (1.2 if fmod(_snag_t, 2.4) < 1.2 else -1.2) * clampf(_snag_t - 0.6, 0.0, 1.0)
+		# La manovra di disincastro non deve contrastare un comando laterale.
+		var probe := _snag_n*1.6
+		if iv.x!=0.:
+			probe = probe.slide(right)+right*iv.x*.55
+		else:
+			probe += right*(1.2 if fmod(_snag_t,2.4)<1.2 else -1.2)*clampf(_snag_t-.6,0.,1.)
+		velocity += probe
 		_snag_t += dt
 	else: _snag_t = maxf(0.0, _snag_t - dt * 0.3)
 	_climb_step += moving * dt * 1.5
@@ -1337,10 +1398,9 @@ func _climb(iv: Vector2, dt: float) -> void:
 			mode = M.WALK
 			return
 	if tapped("jump") and stamina > Bal.CLIMB_LEAP_COST * 0.6:
-		var dir := mv if moving > 0.1 else wall_n
 		spend(Bal.CLIMB_LEAP_COST)
 		mode = M.WALK
-		velocity = dir * 5.2 + wall_n * (0.5 if moving > 0.1 else 2.5) + Vector3.UP * 1.0
+		velocity = (mv * 5.2 + wall_n * 0.5 if moving > 0.1 else shove(wall_n) * 7.7) + Vector3.UP * 1.0
 		Sfx.at("grab", c, -2.0, 0.8)
 		return
 	if stamina <= 0.0:
@@ -1479,7 +1539,7 @@ func _try_mantle() -> bool:
 	var f := -wall_n if mode == M.CLIMB else Basis(Vector3.UP, yaw) * Vector3.FORWARD
 	f.y = 0
 	if f.length() < 0.1:
-		f = Basis(Vector3.UP, yaw) * Vector3.FORWARD
+		f = Vector3.UP.cross(_right_wall) if mode==M.CLIMB else Basis(Vector3.UP,yaw)*Vector3.FORWARD
 	f = f.normalized()
 	for h: float in [2.15, 1.7, 1.25, 0.85]:
 		for fw: float in [0.75, 1.15]:
@@ -1502,7 +1562,7 @@ func _try_mantle() -> bool:
 			if mode == M.CLIMB and _slot(b, f): continue      # il davanzale di una finestra non e' una cengia
 			var mid := _mantle_way(b, -f)
 			if mid == Vector3.INF: continue
-			_mantle = {"a": global_position, "mid": mid, "b": b, "t": 0.0, "climb": mode == M.CLIMB}
+			_mantle = {"a": global_position, "mid": mid, "b": b, "t": 0.0, "climb": mode == M.CLIMB, "axis": f.cross(Vector3.UP).normalized(), "shift": 0.}
 			mode = M.MANTLE
 			velocity = Vector3.ZERO
 			hammer = {}
@@ -1533,17 +1593,39 @@ func _mantle_way(b: Vector3, out: Vector3) -> Vector3:
 		if free: return mid
 	return Vector3.INF
 
+## Verifica l'intero tragitto residuo e l'appoggio finale prima di spostare la presa.
+func _mantle_clear(current:Vector3,mid:Vector3,end:Vector3,t:float) -> bool:
+	var floor_hit := ray(end+Vector3.UP*.14,end+Vector3.DOWN*.18,5)
+	if floor_hit.is_empty() or floor_hit.normal.y<.68 or floor_hit.position.y>end.y+.01:return false
+	var path := [global_position,current]
+	if t<.6: path.append(mid)
+	path.append(end)
+	for i in range(1,path.size()):
+		var step:Vector3=path[i]-path[i-1]
+		if step.length_squared()<.000001:continue
+		if test_move(Transform3D(Basis.IDENTITY,path[i-1]),step):return false
+	return true
+
 func _do_mantle(dt: float) -> void:
 	_mantle.t += dt / 0.55
 	var t: float = minf(1.0, _mantle.t)
 	var a: Vector3 = _mantle.a
 	var b: Vector3 = _mantle.b
 	var mid: Vector3 = _mantle.mid
-	global_position = a.lerp(mid, t / 0.6) if t < 0.6 else mid.lerp(b, (t - 0.6) / 0.4)
+	var base := a.lerp(mid,t/.6) if t<.6 else mid.lerp(b,(t-.6)/.4)
 	cap.height = 1.0
 	col.position.y = 0.5
 	crouched = true
+	var axis:Vector3=_mantle.axis
+	var side:=float(key("right"))-float(key("left"))
+	if side!=0.:
+		var offset:float=_mantle.shift+side*.93*dt
+		var add:=axis*offset
+		if _mantle_clear(base+add,mid+add,b+add,t): _mantle.shift=offset
+	global_position=base+axis*float(_mantle.shift)
 	if t >= 1.0:
+		_exit_key=side
+		_exit_axis=axis
 		mode = M.WALK
 		velocity = Vector3.DOWN
 		_no_mantle = 0.6
@@ -1560,7 +1642,17 @@ func tie_used() -> float:
 	return s
 
 func untie() -> void:
+	# La velocità appartiene al corpo, anche senza vincolo.
+	_release_time = .34 if hang() else 0.
+	_reset_line()
 	tie = {}
+
+func _reset_line() -> void:
+	line_motion.idle()
+	_swing_key=0.
+	_swing_axis=Vector3.ZERO
+	_line_step = false
+	_end_cue = false
 	_taut = false
 
 func clip_cord(id: int) -> void:
@@ -1602,6 +1694,8 @@ func grab_rope(id: int, s: float) -> void:
 	Sfx.at("rope", chest(), -4.0)
 
 func _fix_len() -> void:
+	_reset_line()
+	_release_time = 0.
 	if tie.is_empty():
 		return
 	var p: PackedVector3Array = tie.piv
@@ -1643,70 +1737,85 @@ func _climb_from_floor(iv: Vector2) -> void:
 	if pitch < (-0.6 if _rope_up else 0.35): return
 	_lift = 0.35
 	tie.len = to.length() - 0.03
-	velocity = Vector3(0, 1.7, 0)
+	velocity = Vector3(0, .66, 0)
+	line_motion.rate = -.66
 
-func _rope_move(iv: Vector2, wish: Vector3, dt: float) -> void:
+func _rope_move(iv: Vector2, _wish: Vector3, dt: float) -> void:
 	var wallc := _near_wall()
-	velocity.y -= Bal.GRAVITY * dt
-	velocity *= 1.0 - (1.6 if wallc else 0.35) * dt
-	var side := cam.global_basis.x
-	side.y = 0
-	velocity += side.normalized() * iv.x * 5.5 * dt
-	if key("sprint") and iv.y == 0:
-		velocity += wish * 4.0 * dt
-	var lim: float = tie.max - tie_used()
-	if iv.y > 0 and stamina > 0.5:
-		var calm := exp(-2.2 * dt)      # chi si tira su stringe la corda e dondola meno
-		velocity.x *= calm
-		velocity.z *= calm
-		var sp := Bal.ROPE_UP * lerpf(1.0, 0.5, clampf(load_f(), 0, 1)) * (0.6 if tie.kind == "cord" else 1.0)
-		tie.len = maxf(1.0, tie.len - sp * dt)
-		if tie.len < 2.2:   # arrivato in cima: se sotto c'e' un appoggio, molla corda e atterra
-			var g := ray(chest(), chest() + Vector3.DOWN * (cap.height * 0.62 + 0.55), 5)
-			if not g.is_empty() and g.normal.y > 0.66:
-				tie.len += 1.2
-				velocity.y = minf(velocity.y, 0.5)
-		spend(Bal.ROPE_UP_COST * (1.0 + load_f()) * (0.7 if wallc else 1.25) * dt)
-		_climb_step += dt
-		if fmod(_climb_step, 0.8) < dt:
-			Sfx.at("rope", chest(), -14.0, randf_range(0.8, 1.0))
-	elif iv.y < 0:
-		var fast := key("sprint")
-		if tie.len >= lim - 0.02:
-			if fmod(Time.get_ticks_msec() * 0.001, 3.0) < dt:
-				game.hud.say("Finita", "rope", true)
-		tie.len = minf(lim, tie.len + (Bal.ROPE_DOWN_FAST if fast else Bal.ROPE_DOWN) * dt)
+	var used := tie_used()
+	var lim := maxf(.4,tie.max-used)
+	var burden := load_f()
+	var fast := key("sprint")
+	var piv:PackedVector3Array = tie.piv
+	if _swing_key!=iv.x or _swing_axis==Vector3.ZERO:
+		_swing_key=iv.x
+		_swing_axis=Basis(Vector3.UP,yaw).x
+	var right:=_swing_axis
+	tie.len = line_motion.drive(dt,iv,fast,tie.kind=="cord",burden,tie.len,lim,stamina>.5)
+	velocity = line_motion.swing(dt,chest()-piv[-1],velocity,right.normalized(),wallc,fast)
+	velocity.y -= Bal.GRAVITY*dt
+	if line_motion.feed < 0.:
+		var effort := -line_motion.feed / (Bal.ROPE_UP*lerpf(1.,.5,clampf(burden,0.,1.))*(.6 if tie.kind=="cord" else 1.))
+		spend(Bal.ROPE_UP_COST*(1.+burden)*(.7 if wallc else 1.25)*effort)
+		if line_motion.grip: Sfx.at("rope",chest(),-15.,.83+.18*absf(line_motion.rate))
+		if tie.len < 2.2:
+			var g := ray(chest(),chest()+Vector3.DOWN*(cap.height*.62+.55),5)
+			if not g.is_empty() and g.normal.y>.66:
+				tie.len = minf(lim,tie.len+1.2)
+				line_motion.idle()
+				velocity.y = minf(velocity.y,.5)
+	if tie.len < lim-.28: _end_cue = false
 
 func sliding() -> bool:
-	return hang() and tie.kind == "rope" and key("back") and key("sprint") and tie.len < tie.max - tie_used() - 0.1
+	return hang() and line_motion.rate > .06
+
+func line_sound() -> Vector2:
+	if not hang() or frozen: return Vector2(0.,1.)
+	return line_motion.sound()
 
 func _apply_tie(dt: float) -> void:
+	var held_last := _taut
 	_taut = false
-	if tie.is_empty():
-		return
+	_line_step = false
+	if tie.is_empty(): return
 	var p: PackedVector3Array = tie.piv
-	var a := p[p.size() - 1]
-	var to := chest() - a
+	var to := chest()-p[-1]
 	var dist := to.length()
-	var lim := maxf(0.4, tie.max - tie_used())
-	if (is_on_floor() and _lift <= 0.0) or mode == M.CLIMB:
-		tie.len = minf(lim, dist + 0.2)    # chi e' a terra o in parete si da' corda da solo
-	if dist < 0.01 or dist < tie.len - 0.12:
+	var lim := maxf(.4,tie.max-tie_used())
+	tie.len = minf(tie.len,lim)
+	if (is_on_floor() and _lift <= 0.) or mode == M.CLIMB:
+		_reset_line()
+		tie.len = minf(lim,dist+.2)
+		if mode==M.CLIMB: _taut = dist>lim-.4 or (moving<.1 and dist>=tie.len-.12)
+		# Vincolo statico mentre le mani o i piedi sono sulla roccia.
+		if dist>=tie.len:
+			var n:=to.normalized()
+			velocity-=n*(maxf(0.,velocity.dot(n))+minf((dist-tie.len)*9.,5.))
 		return
-	_taut = is_on_floor() == false
-	var dir := to / dist
-	var vr := velocity.dot(dir)
-	if mode == M.CLIMB:
-		_taut = dist > lim - 0.4 or (moving < 0.1 and p.size() > 0)
-	if dist < tie.len:
+	if dist < .01 or dist < tie.len-(.22 if held_last else .12):
+		line_motion.idle()
 		return
-	if vr > 0.0:
-		velocity -= dir * vr
-		if vr > 3.0:
-			_arrest(vr)
-			if tie.is_empty():
-				return
-	velocity -= dir * minf((dist - tie.len) * 9.0, 5.0)
+	_taut = not is_on_floor()
+	var incoming := velocity
+	velocity = line_motion.solve(dt,to,incoming,tie.len,tie_used()+tie.len,load_f())
+	_line_step = true
+	if line_motion.catch_speed>3.:
+		var n:=to.normalized()
+		var integrated:=velocity
+		velocity=incoming.slide(n)
+		_arrest(line_motion.catch_speed)
+		if tie.is_empty(): return
+		velocity=integrated
+	if not _end_cue and tie.len>=lim-.001 and line_motion.stretch>.01:
+		_end_cue = true
+		if line_motion.catch_speed <= 3.:
+			var intensity:=clampf(line_motion.axial/Bal.ROPE_DOWN_FAST,0.,1.)
+			Sfx.at("rope",chest(),-14.+intensity*9.,.91-.28*intensity)
+
+func _finish_line() -> void:
+	if not _line_step: return
+	if get_slide_collision_count()==0: velocity=line_motion.end_velocity
+	_line_step=false
 
 ## La corda ferma una caduta: strappo su corpo e picchetto.
 func _arrest(v: float) -> void:
@@ -1846,6 +1955,7 @@ func _actions(dt: float) -> void:
 	elif key("use") and hammer.is_empty() and (Bal.POTIONS.has(item()) or item() in ["odd_brew", "odd_relic"]) and count(item()) > 0 and (is_on_floor() or hang()):
 		want = item(); need = Bal.SIP if Bal.POTIONS.has(want) else Lore.time(self)
 	if want in ["revive", "recover", "bandage", "serum", "vault", "trap"] or Bal.FOOD.has(want) or Bal.POTIONS.has(want): need /= 1.0 + hero.v("interact")
+	if want in ["revive", "bandage", "serum"]: need /= hero.skill("care")
 	if want != hold.what:
 		hold = {"what": want, "t": 0.0, "need": need, "id": target.get("id", 0)}
 		if want == "teleport":
@@ -2016,13 +2126,13 @@ func _hold_done(w: String) -> void:
 		"bandage":
 			bag.remove("bandage")
 			if hp < max_hp() - 5.0 or venom + bleed > 0.0: learn("medicina", 9.0)
-			heal(38.0)
+			heal(38.0 * hero.skill("heal"))
 			venom = 0.0
 			bleed = 0.0
 			Sfx.play("rope", -8.0, 1.4)
 		"serum":
 			bag.remove("serum")
-			heal(60.0 + hero.v("serum"))
+			heal((60.0 + hero.v("serum")) * hero.skill("heal"))
 			learn("medicina", 6.0)
 			learn("alchimia", 6.0)
 			venom = 0.0
@@ -2266,7 +2376,7 @@ func _bow(dt: float, W: Dictionary, use: bool) -> void:
 	if down and not _pull_off and _gun_t <= 0.0:
 		if pull == 0.0: Sfx.play("rope", -10.0, 0.7)
 		sitting = false
-		pull = minf(1.0, pull + dt / W.pull * (1.0 + hero.v("reload")))
+		pull = minf(1.0, pull + dt / W.pull * reload_k())
 		if pull >= 1.0: spend(Bal.PULL_COST * dt)
 		if stamina <= 0.0:
 			pull = 0.0
@@ -2289,7 +2399,7 @@ func _shoot_arrow(W: Dictionary, g: String, k: float) -> void:
 	var dmg: float = W.dmg * lerpf(Bal.PULL_WEAK, 1.0, k) * power("gun_dmg")
 	Net.send_effect("arrow", [cam.global_position + d * 0.4, d * W.speed * lerpf(0.5, 1.0, k) + velocity * 0.3, Net.me(), dmg, g])
 	_vm.recoil(0.7 if g == "crossbow" else 0.35, false)
-	_rc_to += Vector2(W.kick * (1.0 - hero.v("recoil")), randf_range(-0.3, 0.3) * W.kick)
+	_rc_to += Vector2(W.kick * kick(), randf_range(-0.3, 0.3) * W.kick)
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
 	_draw_t = 0.8
 
@@ -2336,15 +2446,23 @@ func _reload(g: String) -> void:
 	if count(W.ammo) <= 0:
 		if mags[g] <= 0: game.hud.say("Finite", Bal.WEAPONS[g].ammo, true)
 		return
-	reloading = W.reload / (1.0 + hero.v("reload"))
+	reloading = W.reload / reload_k()
 	Sfx.play("reload", -8.0, randf_range(0.95, 1.05))
+
+func reload_k() -> float:
+	return (1.0 + hero.v("reload")) * hero.skill("reload")
 
 static func falloff(W: Dictionary, d: float) -> float:
 	return lerpf(1.0, W.min, clampf((d - W.full) / (W.far - W.full), 0.0, 1.0))
 
 ## Mezza apertura del cono dei colpi adesso, in radianti. Il mirino disegna proprio questa.
 func spread(W: Dictionary) -> float:
-	return (W.spread + W.loose * minf(aim_open + _bloom, Bal.AIM_MAX)) * (1.0 - hero.v("aim"))
+	if W.spread <= 0.0: return 0.0
+	var wild := Bal.AIM_GREEN * pow(1.0 - hero.grade("fuoco"), 2.0) if hero.exists() else 0.0      # la mano inesperta trema anche da fermi
+	return ((W.spread + W.loose * minf(aim_open + _bloom, Bal.AIM_MAX)) * hero.skill("spread") + wild) * (1.0 - hero.v("aim"))
+
+func kick() -> float:
+	return (1.0 - hero.v("recoil")) * hero.skill("kick")
 
 func _steady(dt: float) -> void:
 	var to := 0.0
@@ -2388,9 +2506,9 @@ func _fire(W: Dictionary, g: String) -> void:
 		felt.append([hits[k].kind, hits[k].id, hits[k].pos, -b.z, clampf(hits[k].dmg / 45.0, 0.4, 1.4)])
 	Net.send_effect("shot", [o + (-b.z * 0.7 + b.x * 0.16 - b.y * 0.14), ends, g, Net.me(), blood, felt])
 	_vm.recoil(1.0 if g == "pistol" else 1.6)
-	var up: float = W.kick * randf_range(0.85, 1.15) * (1.0 - hero.v("recoil"))
+	var up: float = W.kick * randf_range(0.85, 1.15) * kick()
 	pitch = clampf(pitch + up * Bal.RECOIL_KEEP, -1.5, 1.5)
-	_rc_to += Vector2(up * (1.0 - Bal.RECOIL_KEEP), randf_range(-0.35, 0.35) * W.kick)
+	_rc_to += Vector2(up * (1.0 - Bal.RECOIL_KEEP), randf_range(-0.35, 0.35) * W.kick * maxf(1.0, hero.skill("kick")))
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
 	shake = maxf(shake, 0.3 if g == "pistol" else 0.55)
 
@@ -2416,7 +2534,7 @@ func _blow() -> void:
 	if mode == M.CLIMB and two() and _draw_from < 0 and mk != item(): _draw_from = hand      # finito il colpo la si riprende
 	_select(Bal.HAND_ITEMS.find(mk))
 	hammer = {}
-	_blow_t = M_.cool / (1.0 + hero.v("atk_speed"))
+	_blow_t = M_.cool / (1.0 + hero.v("atk_speed")) / hero.skill("atk")
 	spend(cost)
 	_vm.strike()
 	game.enemies.shots.cut()
@@ -2442,8 +2560,8 @@ func _impact() -> void:
 			Net.send_effect("clank", [at, (o - at).normalized()])
 			game.hud.say("Serve il piccone", "pickaxe", true)
 			return
-		_dig(target.dig)
-		if mk == "pickaxe" and bag.wear(mk):
+		_dig(target.dig, mk)
+		if mk in ["pickaxe", "machete"] and bag.wear(mk):
 			game.hud.say("In pezzi", mk, true)
 			Sfx.play("snap", -2.0)
 		return
@@ -2500,11 +2618,12 @@ func vein() -> bool:
 
 var _dug := {}      ## cumulo -> colpi gia' dati
 
-func _dig(id: int) -> void:
+## A mani nude ci vuole il doppio. Chi rompe tutto con un colpo ("dig") ci riesce anche a pugni.
+func _dig(id: int, mk := "") -> void:
 	if Net.opened.has(id): return
 	var D: Dictionary = game.world.dig(id)
 	if D.is_empty(): return
-	_dug[id] = _dug.get(id, 0) + 1 + int(hero.v("dig"))
+	_dug[id] = _dug.get(id, 0.0) + (2.0 if hero.v("dig") > 0.0 else 0.5 if mk == "fist" else 1.0)
 	shake = maxf(shake, 0.26)
 	_rc_to += Vector2(-0.010, _vm.side * 0.016)
 	if _dug[id] < D.hp:

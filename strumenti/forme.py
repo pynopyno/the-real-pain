@@ -1,4 +1,4 @@
-"""Attrezzi per modellare personaggi a facce piatte sopra lo scheletro e le animazioni di strumenti/scheletro.glb.
+"""Attrezzi per modellare personaggi con profili raccordati sopra lo scheletro e le animazioni di strumenti/scheletro.glb.
 Il modello guarda +Z, la sua sinistra e' +X, braccia distese. Superfici: Corpo (colori nei vertici), Tinta (colore del
 giocatore), Luce (lampade), Fiala (liquido verde); Attrezzo e AttrezzoLuce fanno la mesh dell'oggetto in mano."""
 import json, math, random, struct
@@ -24,7 +24,7 @@ def cross(a, b): return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1
 def norm(a):
     l = math.sqrt(dot(a, a)); return mul(a, 1 / l) if l > 1e-9 else (0, 1, 0)
 def mix(a, b, t): return tuple(x + (y - x) * t for x, y in zip(a, b))
-def jit(p, k): return tuple(x + R.uniform(-k, k) for x in p)
+def jit(p, k): return tuple(x + R.uniform(-k, k)*.45 for x in p)
 
 def tri(a, b, c, w, col, surf='Corpo', var=.22, two=False):
     """a, b, c: punti; w: un peso {osso: quota} per tutti o una lista di tre."""
@@ -32,7 +32,7 @@ def tri(a, b, c, w, col, surf='Corpo', var=.22, two=False):
     n = cross(sub(b, a), sub(c, a))
     if dot(n, n) < 1e-14: return
     n = norm(n)
-    k = 1 + R.uniform(-var, var) + (.45 if R.random() < .05 and var > .1 else 0)      # qualche faccia piu' chiara, come consumata
+    k = 1 + R.uniform(-var, var)*.19
     cc = tuple(min(1, max(0, x * k)) for x in col)
     T[surf].append(((a, b, c), n, w, cc))
     if two: T[surf].append(((a, c, b), mul(n, -1), [w[0], w[2], w[1]], tuple(x * .55 for x in cc)))
@@ -63,22 +63,46 @@ def frame(d):
     d = norm(d); u = norm(cross((0, 1, 0) if abs(d[1]) < .9 else (0, 0, 1), d)); return u, cross(d, u)
 
 def tube(pts, rad, w, col, n=6, j=0., caps=(True, True), ph=0., **k):
+    # Trasporto parallelo del riferimento lungo il tubo, senza torsioni ai cambi di direzione.
+    n = max(6, int(n*1.65)) if n>3 else 5
     rs = []
     for i, p in enumerate(pts):
-        u, v = frame(sub(pts[min(i + 1, len(pts) - 1)], pts[max(i - 1, 0)])); r = rad[i] if isinstance(rad, list) else rad
+        d=norm(sub(pts[min(i + 1, len(pts) - 1)], pts[max(i - 1, 0)]))
+        if not i or abs(dot(u,d))>.98: u,v=frame(d)
+        else:
+            v=norm(cross(d,u)); u=cross(v,d)
+        r = rad[i] if isinstance(rad, list) else rad
         rs.append(ring(p, u, v, r, r, n, ph, j))
     loft(rs, w if isinstance(w, list) else [w] * len(pts), col, caps, **k)
 
-def box(c, sx, sy, sz, w, col, ax=None, j=0., taper=1., **k):
-    X, Y, Z = ax or ((1, 0, 0), (0, 1, 0), (0, 0, 1)); P = {}
-    for a in (-1, 1):
-        for b in (-1, 1):
-            for e in (-1, 1):
-                t = taper if b > 0 else 1.
-                P[a, b, e] = jit(add(c, add(add(mul(X, a*sx/2*t), mul(Y, b*sy/2)), mul(Z, e*sz/2*t))), j)
-    for f in (((-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)), ((1,-1,-1),(-1,-1,-1),(-1,1,-1),(1,1,-1)), ((1,-1,1),(1,-1,-1),(1,1,-1),(1,1,1)),
-              ((-1,-1,-1),(-1,-1,1),(-1,1,1),(-1,1,-1)), ((-1,1,1),(1,1,1),(1,1,-1),(-1,1,-1)), ((-1,-1,-1),(1,-1,-1),(1,-1,1),(-1,-1,1))):
-        quad(*[P[q] for q in f], w, col, **k)
+def blend_weights(a,b,k):
+    if a is None:return None
+    return {i:a.get(i,0)*(1-k)+b.get(i,0)*k for i in sorted(set(a)|set(b))}
+
+def oval(c,r,col,w=None,n=12,lat=7,axes=None,**kw):
+    u,v,z=axes or (X,Y,Z)
+    rs=[]
+    for j in range(lat+1):
+        a=(j/lat-.5)*math.pi
+        rs.append(ring(add(c,mul(v,r[1]*math.sin(a))),z,u,r[2]*math.cos(a),r[0]*math.cos(a),n))
+    loft(rs,[w]*len(rs),col,(False,False),**kw)
+
+def box(c,sx,sy,sz,w,col,ax=None,j=0.,taper=1.,**k):
+    # Smusso reale sui dodici spigoli, senza modificare gli ingombri di fibbie e placche.
+    u,v,z=ax or (X,Y,Z)
+    if dot(cross(u,v),z)<0:z=mul(z,-1)
+    r=min(sx,sy,sz)*.17
+    if r<.00028: r=min(sx,sy,sz)*.23
+    rs=[]
+    for y,inset in ((-sy*.5,r),(-sy*.5+r,0),(sy*.5-r,0),(sy*.5,r)):
+        row=[]; f=1.+(taper-1.)*(y/sy+.5)
+        for i in range(4):
+            for ang in [i*math.pi/2,(i+1)*math.pi/2]:
+                a=(1 if i in (0,3) else -1)*(sz*.5-r)+math.cos(ang)*(r-inset*.82)
+                b=(1 if i<2 else -1)*(sx*.5-r)+math.sin(ang)*(r-inset*.82)
+                row.append(jit(add(c,add(mul(v,y),add(mul(z,a*f),mul(u,b*f)))),min(j,r*.24)))
+        rs.append(row)
+    loft(rs,[w]*4,col,**k)
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 SP = [('Body', .87), ('Hips', .93), ('Abdomen', 1.05), ('Torso', 1.24), ('Chest', 1.40)]
@@ -90,7 +114,26 @@ def spine(y):
 def level(rows, n, col, ws=None, ph=None, j=.008, caps=(True, True), **k):
     """Pila di anelli orizzontali dal basso: (y, raggio x, raggio z, centro z[, centro x])."""
     ph = math.pi / 2 if ph is None else ph
-    # Z x X = Y: cosi' le facce guardano fuori
+    n = max(12, n*2)
+    if len(rows)>2:
+        ws=ws or [spine(r[0]) for r in rows]
+        # Sezioni intermedie a tangente limitata per spalle, abiti, stivali e zaini.
+        prof=[]; weights=[]; colors=[]
+        for i in range(len(rows)-1):
+            a,b=rows[i:i+2]
+            prof.append(a); weights.append(ws[i])
+            if isinstance(col,list): colors.append(col[i])
+            if b[0]-a[0]<.012:continue
+            u,v=rows[max(i-1,0)],rows[min(i+2,len(rows)-1)]
+            m=list(mix(a,b,.5))
+            for axis in range(1,len(m)):
+                span=abs(b[axis]-a[axis])
+                m[axis]+=max(-span*.15,min(span*.15,(a[axis]+b[axis]-u[axis]-v[axis])*.0625))
+            prof.append(m)
+            weights.append(blend_weights(ws[i],ws[i+1],.5))
+            if isinstance(col,list): colors.append(col[i])
+        rows=prof+[rows[-1]]; ws=weights+[ws[-1]]
+        if isinstance(col,list):col=colors
     loft([ring((r[4] if len(r) > 4 else 0, r[0], r[3]), Z, X, r[2], r[1], n, ph, j) for r in rows], ws or [spine(r[0]) for r in rows], col, caps, **k)
 
 def clip(c, h, r, w, col, yaw=0.):
@@ -142,19 +185,22 @@ def ap(s, x, y=1.432):      # punto lungo il braccio disteso
 def sleeve(s, xs, rs, col, n=7, j=.006, **k):
     S, U, E, Lw, Wr = armw(s); w = [{'Shoulder'+S: .6, 'Chest': .4} if x < .14 else U if x < .31 else E if x < .36 else Lw if x < .565 else Wr for x in xs]
     tube([ap(s, x) for x in xs], rs, w, col, n, j, **k)
-def forearm(s, skin=SKIN, k=1.): sleeve(s, [.305, .334, .37, .43, .50, .572], [r*k for r in (.023, .027, .025, .022, .018, .016)], skin, j=.002)
+def forearm(s, skin=SKIN, k=1.): sleeve(s, [.305, .334, .37, .43, .50, .572], [r*k for r in (.026, .030, .034, .030, .023, .018)], skin, j=.002)
 def wraps(s, n, col=BAND, x0=.405, r=.028):
     for k in range(n):
         x = x0 + k*.031; q = r - k*.0014; sleeve(s, [x, x+.012, x+.030], [q, q+.003, q-.0015], col, j=.0015, ph=k*.4)
 def hand(s, shut, skin=SKIN):
     S, U, E, Lw, Wr = armw(s)
     if not shut:
-        box(ap(s, .640, 1.430), .145, .024, .074, Wr, skin, j=.004)
+        oval((s*.639,1.43,.087),(.077,.018,.041),skin,Wr,14,7)
+        oval((s*.680,1.43,.087),(.035,.015,.045),skin,Wr)
+        oval((s*.621,1.427,.113),(.045,.019,.019),skin,Wr)
         for nm, z, l in (('Index', .117, .100), ('Middle', .096, .112), ('Ring', .075, .104), ('Pinky', .055, .080)):
             tube([(s*.700, 1.432, z), (s*(.722 + l*.45), 1.430, z+.003), (s*(.722 + l), 1.420, z+.002)], [.0115, .0100, .0055], [Wr, {nm+'2'+S: 1.}, {nm+'3'+S: 1.}], skin, 5, .001)
         tube([(s*.590, 1.424, .112), (s*.648, 1.410, .147), (s*.705, 1.398, .172)], [.014, .012, .006], [Wr, {'Thumb1'+S: 1.}, {'Thumb2'+S: 1.}], skin, 5)
     else:
-        box((s*.622, 1.430, .087), .105, .026, .072, Wr, skin, j=.003)
+        oval((s*.624,1.43,.087),(.062,.019,.041),skin,Wr)
+        oval((s*.663,1.433,.087),(.031,.017,.043),skin,Wr)
         for z, l in ((.117, 1.), (.097, 1.08), (.077, 1.02), (.058, .85)): tube([(s*.665, 1.436, z), (s*.708, 1.430, z), (s*.712, 1.398, z), (s*.678, 1.386 + (1-l)*.02, z)], [.0125, .0125, .0115, .0085], Wr, skin, 5, .001)
         tube([(s*.600, 1.420, .116), (s*.640, 1.398, .136), (s*.682, 1.388, .122)], [.014, .012, .008], Wr, skin, 5)
 
@@ -194,17 +240,34 @@ def skirt(y, a):
     t = min(.7, (.93 - y) * 2.2); l = min(1, max(0, .5 + .9*math.sin(a))); return {'Body': 1-t, 'UpperLeg.L': t*l + 1e-6, 'UpperLeg.R': t*(1-l) + 1e-6}
 def cape(prof, hem, col, N=16, drop=(0, .03, .10, .17), j=.022, w=skirt, a0=0., a1=360., left=0., var=.3):
     """Panno a giri (y, raggio x, raggio z, centro z) con orlo a punte lunghe diverse. a0..a1 in gradi: aperto se non e' un giro."""
+    # Pieghe continue su tutta la pezza, con orlo sfrangiato a gruppi.
+    N *= 3
+    var *= .34
+    expanded=[]
+    for prev,nxt in zip(prof,prof[1:]):
+        expanded.extend([prev,mix(prev,nxt,.5)])
+    prof=expanded+[prof[-1]]
     full = a1 - a0 >= 360; M = N if full else N + 1; an = [math.radians(a0 + (a1-a0)*i/N) for i in range(M)]
     P = lambda r, a, k=1.: (r[1]*k*math.sin(a), r[0], r[3] + r[2]*k*math.cos(a))
-    rows = [[jit(P(r, a), j if q > 1 else j*.4) for a in an] for q, r in enumerate(prof)]
+    def fold(r,a,q):
+        strength=.22+.78*q/(len(prof)-1)
+        f=.055*math.sin(9*a+.27*q)+.028*math.sin(5*a-.18*q)+.022*math.cos(13*a)
+        return jit(P(r,a,1+f*strength),j*.16*strength)
+    rows=[[fold(r,a,q) for a in an] for q,r in enumerate(prof)]
     for q in range(len(prof) - 1):
         for i in range(N):
             m = (i+1) % M; quad(rows[q][i], rows[q+1][i], rows[q+1][m], rows[q][m], [w(prof[q][0], an[i]), w(prof[q+1][0], an[i]), w(prof[q+1][0], an[m]), w(prof[q][0], an[m])], col, two=True, var=var)
-    L = prof[-1]; low = []
-    for i in range(M): r = (hem[0] - R.choice(drop) - left*max(0, math.sin(an[i])), *hem[1:]); low.append((P(r, an[i], R.uniform(.95, 1.10)), w(r[0], an[i])))
+    low=[]
+    for i,a in enumerate(an):
+        if i%3==0: depth=R.choice(drop)
+        y=hem[0]-depth*(.55 if i%3==0 else .92)-left*max(0,math.sin(a))+R.uniform(-.014,.014)
+        r=(y,*hem[1:])
+        low.append(fold(r,a,len(prof)))
     for i in range(N):
-        m = (i+1) % M; am = math.radians(a0 + (a1-a0)*(i+.5)/N); r = (hem[0] + R.uniform(.03, .08), *hem[1:]); mid = (P(r, am, R.uniform(.94, 1.04)), w(r[0], am)); ta, tb = (rows[-1][i], w(L[0], an[i])), (rows[-1][m], w(L[0], an[m]))
-        for t in ((ta, low[i], mid), (ta, mid, tb), (tb, mid, low[m])): tri(*[x[0] for x in t], [x[1] for x in t], col, two=True, var=var)
+        m=(i+1)%M
+        pts=[rows[-1][i],low[i],low[m],rows[-1][m]]
+        quad(*pts,[w(pt[1],an[k]) for pt,k in zip(pts,[i,i,m,m])],col,two=True,var=var)
+
 def coil(c, a, b, n, r=.0125, w=None, surf='Tinta', step=.011):
     for k in range(n):
         d = add(c, (k*step, -k*.008 + R.uniform(-.01, .01), R.uniform(-.012, .012))); p, q = a + R.uniform(0, .02), b + R.uniform(0, .03)
@@ -213,6 +276,25 @@ def back(y): return {'Chest': 1.} if y > 1.25 else {'Chest': .6, 'Torso': .4}
 def cyl(a, b, r, w, col, n=8, **k): tube([a, b], r, w, col, n, **k)
 
 # ---- scrittura: animazioni e scheletro sono quelli di partenza
+def indexed(faces):
+    # Un vertice per posizione, gruppo di normali e pesi, incluse le cuciture dei capi bifacciali.
+    groups={}; indices=[]; packed=[]
+    for tri_,normal,weights,color in faces:
+        for i,p in enumerate(tri_):
+            wt=weights[i]
+            key=(tuple(round(x,6) for x in p),tuple(sorted(wt.items())) if wt else None)
+            pool=groups.setdefault(key,[])
+            for j in pool:
+                ref=packed[j]
+                if dot(ref[4],normal)>.41 and max(abs(x-y) for x,y in zip(color,ref[5]))<.060:
+                    ref[1]=add(ref[1],normal);ref[2]=add(ref[2],color);ref[3]+=1
+                    break
+            else:
+                j=len(packed);pool.append(j);packed.append([p,normal,color,1,normal,color,wt])
+            indices.append((j,))
+    vertices=[(p,norm(n),tuple(round(x*255/count) for x in c)+(255,),wt) for p,n,c,count,_,__,wt in packed]
+    return vertices,indices
+
 def save(name):
     """Scrive assets/corpi/NAME.glb e svuota tutto per il prossimo."""
     global out, views, acc
@@ -228,13 +310,13 @@ def save(name):
         a.update(extra or {}); acc.append(a); return len(acc) - 1
     def prim(name, mat):
         P, Nn, C, JJ, WW = [], [], [], [], []
-        for p, n, w, c in T[name]:
-            for k in range(3):
-                P.append(p[k]); Nn.append(n); C.append(tuple(round(x * 255) for x in c) + (255,))
-                q = sorted(w[k].items(), key=lambda e: -e[1])[:4]; t = sum(e[1] for e in q); q += [(JN[0], 0)] * (4 - len(q))
+        vertices,ids=indexed(T[name])
+        for p,n,c,w in vertices:
+                P.append(p);Nn.append(n);C.append(c)
+                q = sorted(w.items(), key=lambda e: -e[1])[:4]; t = sum(e[1] for e in q); q += [(JN[0], 0)] * (4 - len(q))
                 JJ.append(tuple(IDX[e[0]] for e in q)); WW.append(tuple(e[1] / t for e in q))
         mm = {'min': [min(p[k] for p in P) for k in range(3)], 'max': [max(p[k] for p in P) for k in range(3)]}
-        return {'material': mat, 'indices': put([(i,) for i in range(len(P))], 5125, 'SCALAR'), 'attributes': {'POSITION': put(P, 5126, 'VEC3', mm), 'NORMAL': put(Nn, 5126, 'VEC3'),
+        return {'material': mat, 'indices': put(ids, 5125, 'SCALAR'), 'attributes': {'POSITION': put(P, 5126, 'VEC3', mm), 'NORMAL': put(Nn, 5126, 'VEC3'),
             'COLOR_0': put(C, 5121, 'VEC4', {'normalized': True}), 'JOINTS_0': put(JJ, 5121, 'VEC4'), 'WEIGHTS_0': put(WW, 5126, 'VEC4')}}
     body = [prim(n, k) for k, n in enumerate(('Corpo', 'Tinta', 'Luce', 'Fiala')) if T[n]]; tool = [prim(n, k) for n, k in (('Attrezzo', 0), ('AttrezzoLuce', 2)) if T[n]]
     times = {}

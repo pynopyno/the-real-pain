@@ -1,6 +1,6 @@
 class_name PackView
 extends Control
-## Lo zaino di partenza di un giocatore, disegnato al campo: solo da guardare. Il nome degli oggetti compare col mouse sopra.
+## Lo zaino di partenza di un giocatore, disegnato al campo: solo da guardare. Col mouse sopra si apre il riquadro (Tip).
 
 var bag: Bag
 var mine := false      ## il mio: ci si segna cio' che chiedono le mie missioni
@@ -11,6 +11,7 @@ func _init(b: Bag, room: Vector2) -> void:
 	bag = b
 	custom_minimum_size = room
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	Tip.on(self, _ask)
 	if bag.cells.is_empty(): return
 	var a := Vector2(INF, INF)
 	var e := -a
@@ -34,7 +35,8 @@ func _draw() -> void:
 		if mine and Camp.asked(s.k): Hud.quest(self, r)
 		if s.n > 1: draw_string(f, r.end - Vector2(_z * 2.0 + 3.0, 3.0), str(s.n), HORIZONTAL_ALIGNMENT_RIGHT, _z * 2.0, int(clampf(_z * 0.42, 11.0, 18.0)), Hud.BONE)
 
-func _get_tooltip(at: Vector2) -> String:
+func _ask() -> Dictionary:
+	var at := get_local_mouse_position()
 	for s in bag.st:
-		if Rect2(_o + Vector2(s.x, s.y) * _z, Vector2(Bag.size_of(s.k, s.r)) * _z).has_point(at): return Bal.info(s.k).name + ("  ×%d" % s.n if s.n > 1 else "")
-	return ""
+		if Rect2(_o + Vector2(s.x, s.y) * _z, Vector2(Bag.size_of(s.k, s.r)) * _z).has_point(at): return {"k": s.k, "n": s.n, "d": s.d}
+	return {}

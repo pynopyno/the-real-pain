@@ -430,6 +430,8 @@ static func quest(o: CanvasItem, r: Rect2, a := 1.0) -> void:
 
 static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.0) -> void:
 	if ItemIcon.paint(o, k, c, col, sc): return
+	var tone:=col.get_luminance()
+	col=col.lerp(Color(tone*1.04,tone,tone*.94,col.a),.22)
 	if k == "fist":      # un pugno chiuso
 		for i in 4: o.draw_rect(Rect2(c + Vector2(-14 + i * 7, -9) * sc, Vector2(6, 10) * sc), col)
 		o.draw_rect(Rect2(c + Vector2(-14, 2) * sc, Vector2(27, 10) * sc), col)
@@ -800,7 +802,7 @@ func _center(S: Vector2, p: Player) -> void:
 				_c.draw_arc(c, 20.0, -PI / 2, -PI / 2 + TAU * p.pull, 32, YEL if p.pull >= 1.0 else Color(BONE, 0.7), 3.0)
 			if p.reloading > 0.0:
 				_icon(Bal.WEAPONS[g].ammo, c + Vector2(0, 78), DIM, null, 0.6)
-				_c.draw_arc(c + Vector2(0, 78), 24.0, -PI / 2, -PI / 2 + TAU * (1.0 - clampf(p.reloading * (1.0 + p.hero.v("reload")) / Bal.WEAPONS[g].reload, 0.0, 1.0)), 30, BONE, 3.0)
+				_c.draw_arc(c + Vector2(0, 78), 24.0, -PI / 2, -PI / 2 + TAU * (1.0 - clampf(p.reloading * p.reload_k() / Bal.WEAPONS[g].reload, 0.0, 1.0)), 30, BONE, 3.0)
 		_c.draw_circle(c, 2.2, Color(BONE, 0.8))
 		if p.guarding:      # due archi ai lati del mirino
 			for a: float in [0.0, PI]: _c.draw_arc(c, 22.0, a - 0.6, a + 0.6, 12, Color(BONE if p.shield() != "" else DIM, 0.7), 2.5)
@@ -841,8 +843,9 @@ func _center(S: Vector2, p: Player) -> void:
 	var info := ""
 	if not p.tie.is_empty():
 		var out: float = p.tie_used() + p.tie.piv[p.tie.piv.size() - 1].distance_to(p.chest())
-		info = ("Corda  %d / %d m" if p.tie.kind == "rope" else "Cordino  %d / %d m") % [int(ceil(out)), int(p.tie.max)]
-		if p.hang(): info += "      [W/S] sali, scendi   [Shift+S] veloce   [A/D] pendolo   [Spazio] spinta   [Z] sgancia" if p.tie.kind == "rope" else "      Appeso: riprendi fiato   [Z] sgancia"
+		info = ("Corda  %d / %d m" if p.tie.kind == "rope" else "Cordino  %d / %d m") % [mini(int(ceil(out)),int(p.tie.max)), int(p.tie.max)]
+		if p.hang() and out>p.tie.max+.105: info += "  +%d cm" % roundi((out-p.tie.max)*100.)
+		if p.hang(): info += "      [W/S] sali, scendi   [Shift+S] veloce   [A/D] slancio o freno   [Spazio] spinta   [Z] sgancia"
 	if p.mode == Player.M.CLIMB:
 		info = Bal.ROCK_NAME[p.rock] + ("      " + info if info != "" else "")
 		if p.rock == 2: info += "      Muoviti o cede!"

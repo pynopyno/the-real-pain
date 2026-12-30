@@ -712,12 +712,12 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		world.clear_dig(i)
 		if D.kind == "stone": Sfx.at("break_stone", D.pos, -12.0, 1.8)
 		elif D.kind in Junk.PICK: Sfx.at("break_leaf", D.pos, -10.0, 1.3)
-		else: _shatter(D, {"heap": 26, "grass": 10}.get(D.kind, 16))
+		else: _shatter(D, {"heap": 26, "grass": 10, "moss": 6}.get(D.kind, 16))
 		if c.by == Net.me() and player and player.alive:
 			var it := dig_loot(D)
-			if it.is_empty() and not D.kind in ["stone", "grass"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
+			if it.is_empty() and not D.kind in ["stone", "grass", "moss"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
 			elif Bal.VEIN_KINDS.has(D.kind) and randf() < player.hero.v("dig_luck") * 2.0: it[it.keys()[0]] += 1
-			elif D.kind == "grass" and randf() < Bal.FIBER: it = {"fiber": 1}
+			elif D.kind in ["grass", "moss"] and randf() < Bal.FIBER: it = {"fiber": 1}
 			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else (5.0 if D.kind in Junk.PICK else 2.0))
 			if it.is_empty(): return
 			_pop(D.pos, it)
@@ -1250,7 +1250,8 @@ func _process(dt: float) -> void:
 	Sfx.loop("water", wn * wn * 0.09 * (0.8 + 0.2 * sin(wt * 0.37) * sin(wt * 0.113)), 1.0 + 0.05 * sin(wt * 0.071) + 0.03 * sin(wt * 0.19))
 	var pl := player if player and player.alive else null
 	Sfx.loop("fall_wind", clampf((pl._air_speed - 7.0) / 14.0, 0.0, 1.0) if pl and pl.mode == Player.M.WALK and not pl.is_on_floor() else 0.0)
-	Sfx.loop("slide", 0.35 if pl and pl.sliding() else 0.0)
+	var friction := pl.line_sound() if pl else Vector2(0.,1.)
+	Sfx.loop("slide",friction.x,friction.y)
 	Sfx.loop("breath", clampf(1.0 - pl.stamina / 35.0, 0.0, 1.0) * 0.5 if pl else 0.0, 1.05)
 	Sfx.loop("heart", clampf(maxf((pl.fear - 45.0) / 55.0, (40.0 - pl.hp) / 40.0), 0.0, 1.0) * 0.8 if pl else 0.0, 1.0 + (pl.fear * 0.004 if pl else 0.0))
 

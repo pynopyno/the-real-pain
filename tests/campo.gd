@@ -48,7 +48,7 @@ func _ready():
 	if dev.a.has("foto"):
 		for x in [["metal", 14], ["cloth", 9], ["coat", 1], ["tooth", 1], ["L1", 1], ["L4", 1], ["L0", 3], ["meat", 5], ["fungus", 4], ["pistol", 1], ["serum", 2], ["boots", 1], ["soup", 2], ["hook", 1]]: c.put(x[0], x[1], -1, true)
 		P.credits = 640; main._do_host(); await w(0.4); await dev.shot("ca_campo"); var U = main.camp_ui
-		U.open("stash"); await w(0.4); U._info.text = U._tell("coat"); await dev.shot("ca_deposito"); U.tab = 2; U.open("stash"); await w(0.3); await dev.shot("ca_cucina"); U.open("shop"); await w(0.4); await dev.shot("ca_mercante"); U.open("jobs"); await w(0.4); await dev.shot("ca_contratti"); U.open("work"); await w(0.4); await dev.shot("ca_officina")
+		U.open("stash"); await w(0.4); await dev.shot("ca_deposito"); U.tab = 2; U.open("stash"); await w(0.3); await dev.shot("ca_cucina"); U.open("shop"); await w(0.4); await dev.shot("ca_mercante"); U.open("jobs"); await w(0.4); await dev.shot("ca_contratti"); U.open("work"); await w(0.4); await dev.shot("ca_officina")
 	else: main._do_host(); await w(0.2)
 	for k in ["stash", "shop", "jobs", "work"]:
 		main.camp_ui.open(k); await get_tree().process_frame; await get_tree().process_frame; var hi = main.ui.get_child(1).get_child(0).get_combined_minimum_size(); ok("sta nello schermo: " + k, hi.x <= 1420 and hi.y <= 800 and main.ui.name != "Lobby", hi)

@@ -40,9 +40,13 @@ func _ready():
 		var t0 = Time.get_ticks_usec(); var r = CaveWorld.build(G, k); var dt = Time.get_ticks_usec() - t0
 		if r.empty: continue
 		tt += dt; worst = maxi(worst, dt); blocks += 1; if not r.parr.is_empty(): vert = maxi(vert, r.parr[0].size())
-		var gr = CaveWorld.Ground.new(r.arr[0], r.arr[1])
+		var fv = PackedVector3Array(); var fn = PackedVector3Array(); var ix = r.arr[Mesh.ARRAY_INDEX]
+		for j in range(0, ix.size(), 3):
+			var a = r.arr[0][ix[j]]; var b = r.arr[0][ix[j + 1]]; var c = r.arr[0][ix[j + 2]]; var nn = (c - a).cross(b - a).normalized()
+			fv.append_array([a, b, c]); fn.append_array([nn, nn, nn])
+		var gr = CaveWorld.Ground.new(fv, fn)
 		for D in r.digs:
-			if D.kind in ["heap", "grass", "bush", "stone"]: continue
+			if D.kind in ["heap", "grass", "moss", "bush", "stone"]: continue
 			all += 1; lk += int(D.loot); var hi = 0.0
 			for t in D.v: for x in r.parr[0].slice(t.x, t.y): var s = gr.at(x, 0.5); hi = maxf(hi, s[0].y - x.y if not s.is_empty() else 0.0)
 			pieces += 1; if hi > 0.13: deep += 1; print("    ", D.kind, " ", hi)
@@ -53,5 +57,5 @@ func _ready():
 			for y in 2: for q in G.trail_of(k + Vector3i(0, y, 0)): var e = l[0] + off - q; best = minf(best, Vector2(e.x, e.z).length())
 			if best < 1.2: mid += 1
 	print("  blocchi %d, %.1f ms l'uno, peggiore %.0f, vertici max %d" % [blocks, tt / 1000.0 / maxi(blocks, 1), worst / 1000.0, vert]); ok("oggetti mai dentro la roccia", deep <= pieces * 0.02, [deep, pieces]); ok("quota di materiali", absf(float(lk) / maxi(all, 1) - 0.25) < maxf(0.06, 3.0 * sqrt(0.1875 / maxi(all, 1))), [lk, all]); ok("funghi ai lati, non sulla linea", caps > 0 and mid == 0, [mid, caps])
-	Net.loot = 3; var full = true; for D in W.digs.values().reduce(func(a, b): return a + b, []): full = full and (Junk.lucky(G, D.id, D.kind) or D.kind == "grass" or D.kind == "heap" and D.pile >= 0)
+	Net.loot = 3; var full = true; for D in W.digs.values().reduce(func(a, b): return a + b, []): full = full and (Junk.lucky(G, D.id, D.kind) or D.kind in ["grass", "moss"] or D.kind == "heap" and D.pile >= 0)
 	ok("con 'dappertutto' danno tutti", full); print("FALLITI ", fails); get_tree().quit()

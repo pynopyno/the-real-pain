@@ -122,10 +122,14 @@ static func cost(p: Player, k: String) -> float:
 
 ## Potenza senza critico, per cure e scorze.
 static func might(p: Player) -> float:
-	return (1.0 + p.hero.v("spell_dmg")) * (Bal.STAFF if p.have("staff") > 0 else 1.0)
+	return (1.0 + p.hero.v("spell_dmg")) * p.hero.skill("spell_dmg") * (Bal.STAFF if p.have("staff") > 0 else 1.0)
+
+## Cure e scorze crescono piu' piano dei danni: un maestro non deve tenere in vita tutti da solo.
+static func balm(p: Player) -> float:
+	return pow(might(p), 0.6)
 
 static func lasting(p: Player) -> float:
-	return 1.0 + p.hero.v("last") + p.hero.v("buff")
+	return (1.0 + p.hero.v("last") + p.hero.v("buff")) * p.hero.skill("last")
 
 func cast(p: Player, k: String) -> void:
 	if p.count(k) <= 0 or p._blow_t > 0.0 or p.mode == Player.M.MANTLE: return
@@ -136,7 +140,7 @@ func cast(p: Player, k: String) -> void:
 		p._blow_t = 0.3
 		return
 	if randf() >= p.hero.v("free"): p.mana -= cost(p, k)
-	p._mana_wait = Bal.MANA_WAIT
+	p._mana_wait = Bal.MANA_WAIT * p.hero.skill("mana_wait")
 	p._blow_t = R.cool
 	p._vm.strike()
 	var o := p.cam.global_position
@@ -156,9 +160,9 @@ func cast(p: Player, k: String) -> void:
 		"r_light":
 			var t := game.gen.march(o, d, R.r)
 			Net.send_effect("r_light", [o + d * 0.6, o + d * maxf((t if t >= 0.0 else R.r) - 0.7, 0.3), Net.me(), R.time * lasting(p)])
-		"r_heal": Net.send_effect("r_heal", [p.chest(), R.hp * might(p), Net.me()])
+		"r_heal": Net.send_effect("r_heal", [p.chest(), R.hp * balm(p), Net.me()])
 		"r_feather": Net.send_effect("r_feather", [p.chest(), R.time * lasting(p), Net.me()])
-		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * might(p), Net.me(), R.time * lasting(p)])
+		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * balm(p), Net.me(), R.time * lasting(p)])
 	if not R.has("dmg"): p.learn("rune", R.mana * 0.15)
 
 func _wound(p: Player, f: Dictionary, dmg: float, dir: Vector3, force: float, c: Color) -> void:
@@ -243,12 +247,12 @@ func sing(p: Player, k: String) -> void:
 		Sfx.play("empty", -12.0, 0.8)
 		return
 	p.mana -= c
-	p._mana_wait = Bal.MANA_WAIT
+	p._mana_wait = Bal.MANA_WAIT * p.hero.skill("mana_wait")
 	p._vm.strike()
 	var r := Bal.SONG_R
 	var fans := game._avatars.keys().filter(func(id): return _singer(id) and game._avatars[id].position.distance_to(p.global_position) < r).size()
 	p.learn("rune", 6.0 + 5.0 * fans)
-	Net.send_effect("r_song", [p.chest(), k, Net.me(), 1.0 + p.hero.v("song"), Bal.SONG_TIME * (1.0 + p.hero.v("buff")), r])
+	Net.send_effect("r_song", [p.chest(), k, Net.me(), (1.0 + p.hero.v("song")) * p.hero.skill("song"), Bal.SONG_TIME * (1.0 + p.hero.v("buff")), r])
 
 func _singer(id: int) -> bool:
 	return Net.players.has(id) and Net.players[id].status == "cave" and game._avatars.has(id)
@@ -269,7 +273,7 @@ func hurl(p: Player) -> void:
 	p._vm.strike()
 	p.learn("alchimia", 5.0)
 	var d := -p.cam.global_basis.z
-	Net.send_effect("r_acid", [p.cam.global_position + d * 0.4, d * Bal.ACID.v + Vector3.UP * 2.0, Net.me(), Bal.ACID.dmg * (1.0 + p.hero.v("brew"))])
+	Net.send_effect("r_acid", [p.cam.global_position + d * 0.4, d * Bal.ACID.v + Vector3.UP * 2.0, Net.me(), Bal.ACID.dmg * (1.0 + p.hero.v("brew")) * p.hero.skill("brew")])
 	if p.count("acid") <= 0: p._back = Bal.HAND_ITEMS.find(p.melee())
 
 # ------------------------------------------------------------------ effetti
@@ -331,7 +335,12 @@ func effect(kind: String, d: Array) -> void:
 		"r_heal":
 			_ring(d[0], MINT, Bal.RUNES.r_heal.r)
 			Sfx.at("web_hit", d[0], -8.0, 1.5)
-			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_heal.r: p.heal(d[1])
+			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_heal.r:
+				# le stesse ferite non si richiudono di continuo: vale per chi riceve, chiunque lanci
+				var q := Player.fresh(p.soothed)
+				p.heal(d[1] * q * (1.0 if d[2] == Net.me() else Bal.HEAL_OTHERS))
+				if q < 0.6: game.hud.say("Ferite appena curate: %d s" % ceili(p.soothed), "r_heal", true)
+				p.soothed = Bal.RUNE_REST
 		"r_feather":
 			_ring(d[0], MINT, Bal.RUNES.r_feather.r)
 			Sfx.at("swing", d[0], -6.0, 0.6)
@@ -340,7 +349,8 @@ func effect(kind: String, d: Array) -> void:
 			_ring(d[0], MINT, Bal.RUNES.r_bark.r)
 			Sfx.at("break_wood", d[0], -6.0, 0.6)
 			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_bark.r:
-				p.ward = maxf(p.ward, d[1])
+				p.ward = maxf(p.ward, d[1] * Player.fresh(p.barked))
+				p.barked = Bal.RUNE_REST
 				p.ward_t = d[3]
 
 func _gesture(by: int) -> void:

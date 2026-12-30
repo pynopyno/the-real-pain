@@ -137,6 +137,7 @@ static func info(k: String) -> Array:
 	match k:
 		"heap": return ["Rifiuti", "plastic", 2, 0.9, Bal.JUNK]
 		"grass": return ["Erba alta", "leaf", 1, 0.7, {}]
+		"moss": return ["Erba bassa", "leaf", 1, 0.5, {}]
 		"bush": return ["Cespuglio", "leaf", 1, 0.5, {"cloth": 5, "wood": 1}]
 		"v_iron": return ["Vena di ferro", "stone", 3, 0.5, {"metal": 1}]
 		"v_salt": return ["Vena di salnitro", "stone", 3, 0.5, {"powder": 1}]

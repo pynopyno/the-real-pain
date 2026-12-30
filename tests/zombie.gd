@@ -5,7 +5,7 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; var G = g.gen; var E = g.enemies; var Z = E.zombies; E.director.set_physics_process(false); E.raiders.groups.clear(); E.raiders.men.clear(); await w(1)
 	print("  zombie ", Z.men.size(), " ragni ", E.sims.size(), " casse ", G.caches.size()); ok("ce ne sono", Z.men.size() > 5)
-	ok("coi piedi a terra e lontani dalla partenza", Z.men.values().all(func(z): return absf(G.sdf(z.pos)) < 0.25 and z.pos.distance_to(G.start_pos) >= Bal.ZED_SAFE))
+	ok("coi piedi a terra e lontani dalla partenza", Z.men.values().all(func(z): return absf(G.sdf(z.pos)) < 0.25 and z.pos.distance_to(G.start_pos) >= Bal.ZED_SAFE), Z.men.values().filter(func(z): return absf(G.sdf(z.pos)) >= 0.25 or z.pos.distance_to(G.start_pos) < Bal.ZED_SAFE).map(func(z): return [G.sdf(z.pos), z.pos.distance_to(G.start_pos), z.has("lair"), z.has("chief")]))
 	var top = G.caches.duplicate(); top.sort_custom(func(a, b): return a.pos.y > b.pos.y); var n = {}
 	for c in G.caches: for k in Bal.FIND: n[k] = n.get(k, 0) + int(c.items.has(k))
 	ok("pistola nelle prime due casse", top[0].items.has("pistol") and top[1].items.has("pistol"), n); print("  prime casse a ", top[0].pos.y, " e ", top[1].pos.y)
@@ -30,8 +30,8 @@ func _ready():
 	p.hp = 100; var blows = 0
 	while Z.men.has(z.id) and blows < 6:
 		await aim(z.pos + Vector3.UP * 1.2); await tap("melee"); blows += 1; await w(0.6); p.hp = 100; p.stamina = 100
-	ok("zombie medio: due colpi di machete", blows == 2, blows); await w(0.5); ok("sparisce e lascia il corpo", not Z.vis.has(z.id)); ok("il machete non si rompe", p.count("machete") == 1)
-	var weak = Z._rise(E.raiders.ground(at + Vector3(1.6, 0.4, 0)), 0.0); weak.hp = 35.0; weak.stun = 5.0; await w(0.4); await aim(weak.pos + Vector3.UP * 1.2); await tap("melee"); await w(0.3); ok("zombie debole: un colpo", not Z.men.has(weak.id))
+	ok("zombie medio: tre colpi di machete", blows == 3, blows); await w(0.5); ok("sparisce e lascia il corpo", not Z.vis.has(z.id)); ok("il machete si consuma", p.bag.uses("machete") == 87, p.bag.uses("machete"))
+	var weak = Z._rise(E.raiders.ground(at + Vector3(1.6, 0.4, 0)), 0.0); weak.hp = 35.0; weak.stun = 5.0; await w(0.4); await aim(weak.pos + Vector3.UP * 1.2); await tap("melee"); await w(0.7); await aim(weak.pos + Vector3.UP * 1.2); await tap("melee"); await w(0.3); ok("zombie debole: due colpi", not Z.men.has(weak.id))
 	# chi si sposta durante il gesto non viene preso
 	var d = Z._rise(E.raiders.ground(at + Vector3(1.2, 0.4, 0)), 0.0); d.run = 0.0; p.hp = 100; p.bleed = 12.0; t = 0.0
 	while d.wind <= 0 and t < 5: await get_tree().physics_frame; t += 1.0/60

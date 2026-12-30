@@ -40,6 +40,7 @@ static func mat(c: Color, r := 0.8, e := Color.BLACK, m := 0.0) -> StandardMater
 	if e != Color.BLACK:
 		x.emission_enabled = true
 		x.emission = e
+	else: Patina.finish(x)
 	return x
 
 static func part(p: Node3D, m: Mesh, mt: Material, pos: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> MeshInstance3D:
@@ -54,18 +55,40 @@ static func part(p: Node3D, m: Mesh, mt: Material, pos: Vector3, rot := Vector3.
 
 static func cyl(r0: float, r1: float, h: float) -> CylinderMesh:
 	var c := CylinderMesh.new()
-	c.top_radius = r0; c.bottom_radius = r1; c.height = h; c.radial_segments = 10; c.rings = 1
+	c.top_radius = r0; c.bottom_radius = r1; c.height = h; c.radial_segments = 24; c.rings = 1
 	return c
 
 static func caps(r: float, h: float) -> CapsuleMesh:
 	var c := CapsuleMesh.new()
-	c.radius = r; c.height = h; c.radial_segments = 12; c.rings = 4
+	c.radius = r; c.height = h; c.radial_segments = 24; c.rings = 9
 	return c
 
-static func box(s: Vector3) -> BoxMesh:
+## Spigolo arrotondato su due fasce, stessa impronta del componente originale.
+static func box(s: Vector3) -> Mesh:
 	var b := BoxMesh.new()
 	b.size = s
-	return b
+	var r := minf(.012, s[s.min_axis_index()] * .155)
+	if r <= .00005: return b
+	b.subdivide_width = 2
+	b.subdivide_height = 2
+	b.subdivide_depth = 2
+	var a := b.surface_get_arrays(0)
+	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var inner := s*.5 - Vector3.ONE*r
+	for i in pos.size():
+		var q := pos[i]
+		var core := q.sign()*inner
+		for j in 3:
+			if absf(q[j]) < s[j]*.35: q[j] = core[j]
+		nor[i] = (q-core).normalized()
+		pos[i] = core + r*nor[i]
+	a[Mesh.ARRAY_VERTEX] = pos
+	a[Mesh.ARRAY_NORMAL] = nor
+	a[Mesh.ARRAY_TANGENT] = null
+	var rounded := ArrayMesh.new()
+	rounded.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	return rounded
 
 static func torus(a: float, b: float) -> TorusMesh:
 	var t := TorusMesh.new()
@@ -226,7 +249,7 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 	if _meshes.is_empty():
 		var root: Node = load("res://assets/corpi/mani.glb").instantiate()
 		for c in root.get_children():
-			if c is MeshInstance3D: _meshes[str(c.name)] = c.mesh
+			if c is MeshInstance3D: _meshes[str(c.name)] = Patina.bind_pose(c.mesh)
 		root.free()
 	look = Body.fix(look)
 	var own := "m%ds_%s" % [look, pose]
@@ -236,7 +259,10 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		var mt := mat(Color.WHITE, 0.62)
 		mt.vertex_color_use_as_albedo = true
 		var src := i.mesh.surface_get_material(k)
-		if src and src.resource_name == "Tinta": mt.albedo_color = Net.my_color.darkened(0.2)
+		if src and src.resource_name == "Tinta":
+			mt.albedo_color = Net.my_color.darkened(0.2)
+			Patina.surface(mt,Patina.LINEN)
+		else: Patina.surface(mt,Patina.FUR if look==3 else Patina.SKIN)
 		i.set_surface_override_material(k, mt)
 	return i
 

@@ -42,7 +42,7 @@ func _ready():
 		p.bot["grab"] = true; await w(0.27); ok("con un nemico davanti si para", p.guarding and p.mode == Player.M.WALK)
 		E._on_hit("zombie", 11.0, z.pos + Vector3.UP * 1.2); ok("perfetta: nessun danno", p.hp == p.max_hp() and p.guard_fx > 0.9 and p.riposte > 0, p.hp); await pic("perfetta")
 		await get_tree().physics_frame; ok("lo zombie resta scoperto", z.stun > 1.2 and z.wind == 0.0, [z.stun, z.wind])
-		var h0 = z.hp; await tap("use"); await w(0.4); var hit = h0 - z.hp; ok("la risposta fa piu' male", p.riposte == 0.0 and hit > 36.0 * 1.4, hit)
+		var h0 = z.hp; await tap("use"); await w(0.4); var hit = h0 - z.hp; ok("la risposta fa piu' male", p.riposte == 0.0 and hit > Bal.MELEE.machete.dmg * 1.4, hit)
 		await w(1.0); z.stun = 1e6; z.wind = 0.0; fresh(); p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await w(0.25)
 		p.bot.erase("grab"); await get_tree().process_frame; await get_tree().process_frame; p.bot["grab"] = true; await w(0.27)
 		E._on_hit("zombie", 11.0, z.pos + Vector3.UP * 1.2); ok("a raffica non vale", p.guard_fx == 0.0 and p.hp < p.max_hp(), [p.guard_fx, p.hp]); E.zombies.men.clear()

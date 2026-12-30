@@ -17,9 +17,12 @@ var vis := {}                         ## id -> Avatar
 var _seen := {}
 var _acc := 0.0
 var _next_id := BASE
+var nav: Nav
 
 func _ready() -> void:
 	gen = game.gen
+	nav = Nav.new(self)
+	if Net.is_host(): nav.start()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([gen.seed_v, gen.level, "esploratori"])
 	for nest in enemies.nests:
@@ -32,7 +35,7 @@ func _ready() -> void:
 			if gr.men.size() >= want: break
 			var a := rng.randf() * TAU
 			var c: Vector3 = H.pos + Vector3(cos(a), 0, sin(a)) * H.r * rng.randf_range(0.1, 0.65)
-			var wpn := "shotgun" if rng.randf() < 0.35 else "pistol"
+			var wpn := arm(rng.randf())
 			if not gr.men.is_empty() and rng.randf() < Bal.SHAMAN * 1.6: wpn = "staff"      # sta dietro a qualcuno
 			if gen.sdf(c) > -1.0: continue
 			var p := ground(gen.drop(c, H.r * 2.5) + Vector3.UP * 0.3)
@@ -40,8 +43,22 @@ func _ready() -> void:
 			_man_at(gr, p, a, wpn)
 		if not gr.men.is_empty(): groups.append(gr)
 
+func _exit_tree() -> void:
+	nav.stop()
+
+const ARMS: Array[String] = ["pistol", "shotgun", "staff", "bow", "crossbow"]      ## nell'ordine in cui viaggiano nei pacchetti
+static func arm(r: float) -> String:
+	var all := 0.0
+	for k in Bal.RAIDER_ARMS: all += Bal.RAIDER_ARMS[k]
+	r *= all
+	for k: String in Bal.RAIDER_ARMS:
+		r -= Bal.RAIDER_ARMS[k]
+		if r < 0.0: return k
+	return "pistol"
+
 func _man_at(gr: Dictionary, p: Vector3, yaw: float, wpn: String) -> void:
-	var m := {"id": _next_id, "pos": p, "yaw": yaw, "pitch": 0.0, "hp": Bal.SHAMAN_HP if wpn == "staff" else Bal.RAIDER_HP, "wind": 0.0, "heal": 0.0, "wpn": wpn, "g": gr, "gun": randf_range(0.3, 1.5), "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "aim": 0.0, "t": 0.0}
+	var m := {"id": _next_id, "pos": p, "yaw": yaw, "pitch": 0.0, "hp": Bal.SHAMAN_HP if wpn == "staff" else Bal.RAIDER_HP, "wind": 0.0, "heal": 0.0, "wpn": wpn, "g": gr, "gun": randf_range(0.3, 1.5), "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "aim": 0.0, "t": 0.0,
+		"mag": Bal.RAIDER_MAG.get(wpn, 0), "load": 0.0, "bands": 1 + int(randf() < 0.4), "patch": 0.0, "ward": 0.0, "shell": 0.0, "draw": 0.0, "think": 0.0}
 	_next_id += 1
 	gr.men.append(m)
 	men[m.id] = m
@@ -51,7 +68,7 @@ func ambush(p: Vector3, n: int, nest: Dictionary) -> bool:
 	var gr := {"men": [], "mood": HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": nest, "wild": true}
 	for i in n:
 		var g := ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)) * i, 20.0) + Vector3.UP * 0.3)
-		if g != NONE: _man_at(gr, g, 0.0, "staff" if i > 0 and randf() < Bal.SHAMAN else "shotgun" if randf() < 0.35 else "pistol")
+		if g != NONE: _man_at(gr, g, 0.0, "staff" if i > 0 and randf() < Bal.SHAMAN else arm(randf()))
 	if gr.men.is_empty(): return false
 	for m in gr.men: m.last = nest.pos
 	groups.append(gr)
@@ -140,28 +157,189 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 	if g.mood == CALM and seen and g.quiet > 2.0:
 		var r := randf()
 		g.mood = HUNT if r < Bal.RAIDER_MOODS.x else (FIGHT if r < Bal.RAIDER_MOODS.x + Bal.RAIDER_MOODS.y else RUN)
-	for m in g.men.duplicate(): _man(m, g, dt, tg)
+	if seen and g.mood != CALM:      # si avvisano fra loro
+		var spot: Array = g.men.filter(func(m): return not m.prey.is_empty())[0].prey
+		for m in g.men: if m.prey.is_empty(): m.last = spot[1]; m.who = spot[0]
+	for m in g.men.duplicate():
+		if vet(m): _man(m, g, dt, tg)
+		else: _drop_man(m)
+
+func _drop_man(m: Dictionary) -> void:
+	men.erase(m.id)
+	m.g.men.erase(m)
+
+## Chi e' nato su una sporgenza scende subito dove si cammina. Falso: di li' non esce nessuno, va tolto.
+func vet(m: Dictionary) -> bool:
+	if m.has("vetted"): return true
+	if not m.has("vet"):
+		m.vet = nav.check(m.pos)
+		m.vet_at = m.pos
+		return true
+	for t in enemies._targets():      # con la preda accanto non se ne va: prima si combatte
+		if m.pos.distance_to(t[1]) < 4.0: return true
+	var r := nav.take(m.vet)
+	if r.is_empty(): return true
+	m.vetted = true
+	if r.ok or m.pos.distance_to(m.vet_at) > 3.0: return true
+	if r.to == NONE: return enemies.director._watched(m.pos + Vector3.UP, enemies._targets())      # sotto gli occhi di qualcuno non si sparisce
+	if m.has("lair"): return true      # dalle case si salta giu' quando serve
+	m.fall = r.to
+	return true
+
+# ------------------------------------------------------------- muoversi
+
+## Verso una meta anche lontana: dritto finche' si va avanti; se ci si ferma si chiede la strada e la si segue passo per passo, saltando giu' dove serve.
+func go(m: Dictionary, goal: Vector3, sp: float, dt: float, push := Vector3.ZERO) -> void:
+	if falling(m, dt): return
+	m.n_cd = m.get("n_cd", 0.0) - dt
+	if m.has("n_ask"):
+		var r := nav.take(m.n_ask)
+		if not r.is_empty():
+			m.erase("n_ask")
+			m.n_cd = 1.5 if r.ok else 4.0
+			if r.way.is_empty(): m.erase("n_way")
+			else:
+				m.n_way = r.way
+				m.n_i = 0
+				m.n_to = m.n_goal
+	if m.has("n_way"):
+		if goal.distance_to(m.n_to) > 3.0 and m.n_cd <= 0.0 and not m.has("n_ask"): _ask_way(m, goal)
+		if _follow(m, sp, dt): return
+		m.erase("n_way")
+		m.erase("n_best")
+	var flat := Vector3(goal.x - m.pos.x, 0, goal.z - m.pos.z)
+	if flat.length() > 0.1: _walk(m, (flat.normalized() + push).normalized() if (flat.normalized() + push).length() > 0.05 else flat.normalized(), sp, dt)
+	# si avvicina? altrimenti e' uno spigolo, un muro o un salto
+	var d := Nav._far(m.pos, goal)
+	if not m.has("n_best") or m.n_goal2.distance_to(goal) > 3.0 or d < m.n_best - 0.4:
+		m.n_best = d
+		m.n_goal2 = goal
+		m.n_t = 0.0
+	else: m.n_t += dt
+	if m.n_t > 0.6 and d > 1.2 and m.n_cd <= 0.0 and not m.has("n_ask"): _ask_way(m, goal)
+
+func _ask_way(m: Dictionary, goal: Vector3) -> void:
+	m.n_goal = goal
+	m.n_ask = nav.ask(m.pos, goal)
+
+## Un tratto della strada. Falso quando e' finita.
+func _follow(m: Dictionary, sp: float, dt: float) -> bool:
+	var left := sp * dt
+	while left > 0.0:
+		if m.n_i >= m.n_way.size(): return false
+		var n: Array = m.n_way[m.n_i]
+		var to: Vector3 = n[0]
+		if n[1]:
+			m.fall = to
+			m.n_i += 1
+			return true
+		var v := Vector3(to.x - m.pos.x, 0, to.z - m.pos.z)
+		if v.length() > 2.5 or absf(to.y - m.pos.y) > 2.0: return false      # spinto fuori strada
+		var fo := gen.foam_near(m.pos + Vector3.UP + v.normalized() * 0.8, 0.6) if not gen.foams.is_empty() else 0
+		if fo != 0:
+			Net.hit_foam(fo, 40.0 * dt)
+			return true
+		var k := minf(1.0, left / maxf(v.length(), 0.01))
+		m.pos = m.pos.lerp(to, k)      # fra due caselle il passaggio e' gia' provato
+		var g := ground(m.pos)
+		if g != NONE and absf(g.y - m.pos.y) < 0.6: m.pos = g
+		m.sp = sp
+		left -= v.length()
+		if k >= 1.0: m.n_i += 1
+	return true
+
+## Un salto giu' in corso, o un gradone da salire: prima fuori dal bordo, poi in basso.
+func falling(m: Dictionary, dt: float) -> bool:
+	if not m.has("fall"): return false
+	var to: Vector3 = m.fall
+	if not m.has("fall_v") and to.y > m.pos.y + 0.3:      # si issa: prima su, poi avanti
+		m.pos.y = minf(to.y, m.pos.y + 2.4 * dt)
+		return true
+	var v := Vector2(to.x - m.pos.x, to.z - m.pos.z)
+	var s := v.limit_length(5.0 * dt)
+	m.pos.x += s.x
+	m.pos.z += s.y
+	if v.length() > 0.5: return true
+	m.fall_v = m.get("fall_v", 1.0) + Bal.GRAVITY * dt
+	m.pos.y = maxf(to.y, m.pos.y - m.fall_v * dt)
+	if m.pos.y > to.y + 0.02: return true
+	m.pos = to
+	m.erase("fall")
+	m.erase("fall_v")
+	return false
+
+## Un posto a pochi passi dove q non vede: per ricaricare e fasciarsi. NONE se non c'e'.
+func _cover(m: Dictionary, q: Vector3) -> Vector3:
+	var best := NONE
+	var bd := 1e9
+	for i in 14:
+		var a := i * 2.4
+		var r := 1.8 + i * 0.6
+		var g := ground(m.pos + Vector3(cos(a) * r, 0.5, sin(a) * r))
+		if g == NONE or gen.water_at(g).x > 0.6: continue
+		var d: float = g.distance_to(m.pos) + maxf(0.0, m.pos.distance_to(q) - g.distance_to(q)) * 1.5      # non verso il nemico
+		if d >= bd or sees(g + Vector3.UP * 1.3, q) or not sees(m.pos + Vector3.UP * 1.1, g + Vector3.UP * 1.1): continue
+		bd = d
+		best = g
+	return best
+
+## Ferito: si ripara, si ferma e si fascia. Vero se in questo istante pensa a questo.
+func _mend_self(m: Dictionary, q: Vector3, eye: Vector3, dt: float) -> bool:
+	if m.patch > 0.0:
+		m.patch -= dt
+		if m.patch <= 0.0:
+			m.bands -= 1
+			m.hp = minf(_full(m), m.hp + Bal.RAIDER_PATCH_HP)
+			m.erase("hide")
+		return true
+	if m.bands <= 0 or m.hp > _full(m) * Bal.RAIDER_HURT:
+		m.bare = 0.0
+		return false
+	m.bare = m.get("bare", 0.0) + dt if not m.has("hide") else 0.0      # niente ripari: dopo un po' si fascia dov'e'
+	var hidden := q == NONE or not sees(eye, q)
+	if hidden or eye.distance_to(q) > 22.0 or (m.bare > 3.0 and eye.distance_to(q) > 6.0) or (m.has("hide") and m.pos.distance_to(m.hide) < 0.8):
+		m.patch = Bal.RAIDER_PATCH
+		Net.send_effect("patch", [m.id])
+		return true
+	return false
+
+static func _full(m: Dictionary) -> float:
+	return Bal.SHAMAN_HP if m.wpn == "staff" else Bal.RAIDER_HP
 
 func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	m.gun -= dt
 	m.t -= dt
+	m.think -= dt
+	m.shell -= dt
+	if m.shell <= 0.0: m.ward = 0.0
+	if falling(m, dt): return
 	if m.wpn == "staff": _shaman(m, g, dt)
+	if m.load > 0.0:
+		m.load -= dt
+		if m.load <= 0.0: m.mag = Bal.RAIDER_MAG[m.wpn]
 	var W: Dictionary = Bal.WEAPONS.get(m.wpn, Bal.WEAPONS.pistol)
 	var eye: Vector3 = m.pos + Vector3.UP * 1.5
 	var dir := Vector3.ZERO
 	var sp := 0.0
 	var look := NONE
+	var aimed: bool = m.gun <= 0.0 and m.load <= 0.0 and m.patch <= 0.0 and m.wpn != "staff"
+	var arrow: bool = m.wpn in Bal.RAIDER_ARROW
+	var goal := NONE      # meta da raggiungere con giudizio; altrimenti si va solo verso dir
 	if not m.foe.is_empty() and (g.mood == CALM or m.pos.distance_to(m.foe.pos) < 9.0):
 		# mutanti: spara arretrando
 		var q: Vector3 = m.foe.pos
 		look = q
 		var d := eye.distance_to(q)
 		if d < 7.0: dir = m.pos - q; sp = Bal.RAIDER_WALK * 1.3
-		if m.gun <= 0.0 and m.wpn != "staff" and sees(eye, q):
-			m.gun = randf_range(0.7, 1.3) if m.wpn == "pistol" else randf_range(1.2, 1.9)
+		if aimed and sees(eye, q):
+			_spend(m, randf_range(0.7, 1.3) if m.wpn == "pistol" else randf_range(1.2, 1.9))
 			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
-			_bang(m, eye, q, hit)
-			if hit: enemies._on_struck("spider", m.foe.id, _power(W, d), eye)
+			var bite: float = Bal.RAIDER_ARROW[m.wpn] * 1.6 if arrow else _power(W, d)
+			if arrow: Net.send_effect("hex", [eye + (q - eye).normalized() * 0.6, q, 2, 0.0])
+			else: _bang(m, eye, q, hit)
+			if hit:
+				Net.send_effect("felt", ["spider", m.foe.id, q, (q - eye).normalized(), clampf(bite / 45.0, 0.4, 1.3)])
+				enemies._on_struck("spider", m.foe.id, bite, eye)
 	elif g.mood != CALM:
 		var T: Array = m.prey
 		if not T.is_empty(): m.last = T[1]; m.who = T[0]
@@ -169,18 +347,30 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 		var q: Vector3 = m.get("last", m.pos)
 		var d := eye.distance_to(q)
 		look = q
-		var mood: int = RUN if m.hp < 35.0 else g.mood
+		var mood: int = RUN if m.hp < 35.0 and m.bands <= 0 and not g.men.any(func(x): return x.wpn == "staff" and x != m) else g.mood
+		var mending := mood != RUN and _mend_self(m, T[1] if not T.is_empty() else NONE, eye, dt)
 		var side: Vector3 = (q - m.pos).cross(Vector3.UP).normalized() * m.side
 		if m.t <= 0.0: m.t = randf_range(1.0, 2.6); m.side = -m.side
-		var best := 6.0 if m.wpn == "shotgun" else 14.0 if m.wpn == "staff" else 11.0
-		match mood:
+		var best: float = {"shotgun": 6.0, "staff": 14.0, "bow": 15.0, "crossbow": 16.0}.get(m.wpn, 11.0)
+		# ferito o scarico, si toglie di mezzo
+		var shy: bool = mood != RUN and not T.is_empty() and (m.load > 0.0 or m.hp < _full(m) * Bal.RAIDER_HURT and m.bands > 0)
+		if shy and m.think <= 0.0:
+			m.think = 1.2
+			var c := _cover(m, q)
+			if c != NONE: m.hide = c
+		elif not shy and mood != RUN and m.load <= 0.0 and m.patch <= 0.0: m.erase("hide")
+		if mending: sp = 0.0
+		elif m.has("hide") and mood != RUN:
+			goal = m.hide
+			if m.pos.distance_to(goal) > 0.5: sp = Bal.RAIDER_RUN
+		else: match mood:
 			HUNT:
 				# si accanisce: ti viene addosso e ti insegue anche quando sparisci
-				if d > best: dir = q - m.pos; sp = Bal.RAIDER_RUN
+				if d > best or T.is_empty(): goal = q; sp = Bal.RAIDER_RUN
 				else: dir = side; sp = Bal.RAIDER_WALK
 			FIGHT:
 				if d < best: dir = m.pos - q + side * 3.0; sp = Bal.RAIDER_WALK
-				elif d > best + 11.0: dir = q - m.pos; sp = Bal.RAIDER_WALK
+				elif d > best + 9.0 or T.is_empty(): goal = q; sp = Bal.RAIDER_WALK * 1.3
 				else: dir = side; sp = Bal.RAIDER_WALK * 0.7
 			RUN:
 				if d < 55.0:
@@ -192,21 +382,48 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 				look = NONE
 		m.aim = m.aim + dt if not T.is_empty() else minf(m.aim, 0.0)
 		if m.wind > 0.0: sp = 0.0      # lancia da fermo
-		if mood != RUN and m.wpn != "staff" and m.aim > 0.9 and m.gun <= 0.0 and d < (W.far if m.wpn == "shotgun" else 55.0):
-			m.gun = randf_range(1.3, 2.2) if m.wpn == "pistol" else randf_range(2.2, 3.2)
+		if m.draw > 0.0:
+			# arco o balestra gia' puntati: parte dove sei adesso, chi si sposta la scampa
+			m.draw -= dt
+			sp = 0.0
+			if m.draw <= 0.0 and not T.is_empty() and sees(eye, q):
+				_spend(m, randf_range(0.6, 1.2))
+				var a := eye + (q - eye).normalized() * 0.6
+				var off := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * d * 0.035
+				Net.send_effect("hex", [a, q + off + (q - a).normalized() * 6.0, 2, Bal.RAIDER_ARROW[m.wpn]])
+				if T[0] <= -Mates.BASE and randf() < 0.5: enemies.mates.hurt(-T[0], Bal.RAIDER_ARROW[m.wpn])
+		elif arrow and mood != RUN and m.aim > 0.6 and aimed and not T.is_empty() and d < 32.0:
+			m.draw = Bal.RAIDER_DRAW
+			Net.send_effect("draw", [m.id])
+		elif not arrow and mood != RUN and m.aim > 0.9 and aimed and d < (W.far if m.wpn == "shotgun" else 55.0):
+			_spend(m, randf_range(1.3, 2.2) if m.wpn == "pistol" else randf_range(2.2, 3.2))
 			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
 			_bang(m, eye, q, hit)
 			if hit and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], _power(W, d) * Bal.RAIDER_DAMAGE)
 			elif hit: Net.hit_player(T[0], "bullet", _power(W, d) * Bal.RAIDER_DAMAGE, eye)
 	elif m.pos.distance_to(g.nest.pos) > 40.0:
-		dir = g.nest.pos - m.pos; sp = Bal.RAIDER_WALK
+		goal = g.nest.pos; sp = Bal.RAIDER_WALK
+	elif _mend_self(m, NONE, eye, dt): sp = 0.0      # a cose fatte si rimette in sesto
 	dir.y = 0.0
 	m.sp = 0.0
-	if sp > 0.0 and dir.length() > 0.1: _walk(m, dir.normalized(), sp, dt)
+	if goal != NONE and sp > 0.0:
+		var was: Vector3 = m.pos
+		go(m, goal, sp, dt)
+		dir = m.pos - was
+	elif sp > 0.0 and dir.length() > 0.1: _walk(m, dir.normalized(), sp, dt)
 	var f: Vector3 = look - eye if look != NONE else dir
 	if Vector2(f.x, f.z).length() > 0.05:
 		m.yaw = lerp_angle(m.yaw, atan2(-f.x, -f.z), 0.45)
 		m.pitch = atan2(f.y, Vector2(f.x, f.z).length()) if look != NONE else 0.0
+
+## Un colpo in meno; finito il caricatore si ricarica.
+func _spend(m: Dictionary, wait: float) -> void:
+	m.gun = wait
+	m.mag -= 1
+	if m.mag > 0: return
+	m.load = Bal.RAIDER_LOAD[m.wpn]
+	m.think = 0.0
+	Net.send_effect("reload", [m.id])
 
 ## Lo sciamano: prima un bagliore, poi l'incantesimo verso dove sei in quel momento. Fra un lancio e l'altro cura i suoi.
 func _shaman(m: Dictionary, g: Dictionary, dt: float) -> void:
@@ -221,32 +438,49 @@ func _shaman(m: Dictionary, g: Dictionary, dt: float) -> void:
 		if not T.is_empty(): q = T[1]
 		elif not foe.is_empty(): q = foe.pos
 		if q == NONE or eye.distance_to(q) > Bal.HEX_REACH + 2.0 or not sees(eye, q): return
+		if m.spell == 2:      # frana: tutto cio' che ha davanti
+			Net.send_effect("landslide", [eye, (q - eye).normalized()])
+			if not T.is_empty() and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], Bal.HEX_SLIDE.y)
+			if T.is_empty(): enemies._on_struck("spider", foe.id, Bal.HEX_SLIDE.y * 2.0, eye)
+			return
 		var a := eye + (q - eye).normalized() * 0.7
 		Net.send_effect("hex", [a, q + (q - a).normalized() * 3.0 if foe.is_empty() or not T.is_empty() else q, m.spell])
-		if T.is_empty(): enemies._on_struck("spider", foe.id, Bal.HEX_DMG[0] * 1.6, eye)
+		if T.is_empty():
+			Net.send_effect("felt",["spider",foe.id,q,(q-eye).normalized(),0.85])
+			enemies._on_struck("spider", foe.id, Bal.HEX_DMG[0] * 1.6, eye)
 		elif T[0] <= -Mates.BASE and randf() < 0.6: enemies.mates.hurt(-T[0], Bal.HEX_DMG[m.spell])
 		return
 	if m.gun > 0.0 or m.aim < 0.0: return
 	if m.heal <= 0.0:
 		for x in g.men:
-			if x.hp < 65.0 and x != m and x.pos.distance_to(m.pos) < 12.0 and sees(eye, x.pos + Vector3.UP):
-				x.hp = minf(Bal.RAIDER_HP, x.hp + Bal.HEX_HEAL)
-				m.heal = 8.0
+			if x.hp < _full(x) * 0.65 and (x != m or g.men.size() == 1 or m.hp < 40.0) and x.pos.distance_to(m.pos) < 12.0 and sees(eye, x.pos + Vector3.UP):
+				x.hp = minf(_full(x), x.hp + Bal.HEX_HEAL)
+				m.heal = 8.0 if x != m else 14.0
 				m.gun = 1.2
-				Net.send_effect("mend", [eye, x.pos + Vector3.UP])
+				Net.send_effect("mend", [eye, x.pos + Vector3.UP * (1.0 if x != m else 0.2)])
 				return
+		# scorza su chi e' sotto tiro
+		if m.get("bark", 0.0) < Net.elapsed():
+			for x in g.men:
+				if x.ward <= 0.0 and not x.prey.is_empty() and x.hp < _full(x) and x.pos.distance_to(m.pos) < 12.0:
+					x.ward = Bal.HEX_BARK
+					x.shell = 12.0
+					m.bark = Net.elapsed() + 16.0
+					m.gun = 1.0
+					Net.send_effect("shell", [x.id])
+					return
 	var q: Vector3 = T[1] if g.mood != CALM and not T.is_empty() else (foe.pos if not foe.is_empty() else NONE)
 	if g.mood == RUN or q == NONE or eye.distance_to(q) > Bal.HEX_REACH or not sees(eye, q): return
 	m.wind = Bal.HEX_WIND
 	m.gun = randf_range(Bal.HEX_COOL.x, Bal.HEX_COOL.y)
-	m.spell = int(randf() < 0.35 and not T.is_empty())
+	m.spell = 2 if eye.distance_to(q) < Bal.HEX_SLIDE.x - 1.0 else int(randf() < 0.35 and not T.is_empty())
 	Net.send_effect("hex_wind", [m.id, m.spell])
 
 ## Il bagliore in cima al bastone, prima del lancio.
 func glow(id: int, spell: int) -> void:
 	if not vis.has(id): return
 	var l := OmniLight3D.new()
-	l.light_color = Magic.MINT if spell else Color(0.80, 0.40, 0.16)
+	l.light_color = Magic.MINT if spell == 1 else Color(0.80, 0.40, 0.16)
 	l.light_energy = 0.0
 	l.omni_range = 10.0
 	l.position = Vector3(0.2, 1.9, -0.4)
@@ -255,6 +489,19 @@ func glow(id: int, spell: int) -> void:
 	var tw := l.create_tween()
 	tw.tween_property(l, "light_energy", 4.0, Bal.HEX_WIND)
 	tw.tween_callback(l.queue_free)
+
+## Segni che si vedono addosso: si fascia, ricarica, tende l'arco, si copre di scorza.
+func sign_of(kind: String, id: int) -> void:
+	if not vis.has(id): return
+	var at: Vector3 = vis[id].position + Vector3.UP * 1.2
+	match kind:
+		"patch": Sfx.at("break_leaf", at, 0.0, 0.7, 30.0)
+		"reload": Sfx.at("reload", at, -2.0, 0.9, 35.0)
+		"draw": Sfx.at("snap", at, -6.0, 0.45, 35.0)
+		"shell": Sfx.at("break_wood", at, -4.0, 0.6, 40.0)
+	if kind in ["reload", "draw"]: return
+	game.magic._ring(at, Magic.MINT, 1.0)
+	game.magic._flash(at, Magic.MINT, 1.2 if kind == "patch" else 2.2)
 
 ## Prossimo punto di una galleria che porta lontano da q, o NONE se non ce n'e'.
 func _way_out(m: Dictionary, q: Vector3) -> Vector3:
@@ -324,7 +571,14 @@ func _bang(m: Dictionary, eye: Vector3, q: Vector3, hit: bool) -> void:
 func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	if not men.has(id): return
 	var m: Dictionary = men[id]
+	if m.ward > 0.0:
+		var took := minf(m.ward, dmg)
+		m.ward -= took
+		dmg -= took
+		if dmg <= 0.0: return
 	m.hp -= dmg
+	m.patch = 0.0
+	m.draw = 0.0
 	var g: Dictionary = m.g
 	if by == 1 and g.mood in [CALM, RUN] and m.hp > 35.0:
 		g.mood = FIGHT if randf() < 0.6 else HUNT      # chi gli spara addosso se li ritrova contro
@@ -335,13 +589,13 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 		m.wind = 0.0      # l'incantesimo si spezza
 		var away: Vector3 = m.pos - from if from != Vector3.INF else Vector3.ZERO
 		away.y = 0.0
-		if away.length() > 0.05: _walk(m, away.normalized(), clampf(dmg * 0.012, 0.15, 0.6), 1.0)
+		if away.length() > 0.05 and not m.has("fall"): _walk(m, away.normalized(), clampf(dmg * 0.012, 0.15, 0.6), 1.0)
 		return
 	men.erase(id)
 	g.men.erase(m)
 	Net.send_effect("raider_die", [id])
 	Net.send_effect("corpse", [m.pos, Color(0.10, 0.32, 0.26) if m.wpn == "staff" else COAT, look_of(m.id), m.yaw])
-	var it := {"bullets": randi_range(10, 24)} if m.wpn == "pistol" else {"shells": randi_range(5, 12)}
+	var it := {"bullets": randi_range(10, 24)} if m.wpn == "pistol" else {"arrow": randi_range(5, 10)} if m.wpn in Bal.RAIDER_ARROW else {"shells": randi_range(5, 12)}
 	if m.wpn == "staff":
 		it = {"exotic": 1}
 		if randf() < 0.3: it[["r_fire", "r_slide", "r_heal"][randi() % 3]] = 1
@@ -349,9 +603,9 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 		if randf() < 0.12: it["veil"] = 1
 	if randf() < (0.3 if m.wpn == "staff" else 0.5): it[m.wpn] = 1
 	if randf() < 0.15: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
-	if randf() < 0.12: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
+	if randf() < 0.12 and not m.wpn in Bal.RAIDER_ARROW: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
 	if randf() < 0.5: it["battery"] = 1
-	if randf() < 0.5: it["bandage"] = 1
+	if m.bands > 0: it["bandage"] = m.bands      # quelle che non ha usato
 	if randf() < 0.3: it["ration"] = 1
 	if randf() < 0.4: it["piton"] = randi_range(2, 4)
 	it["clothes"] = 1
@@ -368,18 +622,18 @@ func packet(c: Vector3) -> PackedFloat32Array:
 		if not g.awake: continue
 		for m in g.men:
 			if out.size() < 10 * 8 and m.pos.distance_squared_to(c) < 90.0 * 90.0:
-				out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ["pistol", "shotgun", "staff"].find(m.wpn)])
+				out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ARMS.find(m.wpn)])
 	return out
 
 func see(a: PackedFloat32Array) -> void:
 	var id := int(a[0])
-	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], 0, true, ["pistol", "shotgun", "staff"][clampi(int(a[7]), 0, 2)], 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
+	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], 0, true, ARMS[clampi(int(a[7]), 0, ARMS.size() - 1)], 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
 	if not vis.has(id):
 		var v := Avatar.new()
 		v.ext = s
 		v.position = s[0]
 		add_child(v)
-		v.setup(id, Color(0.10, 0.32, 0.26) if a[7] > 1.5 else COAT, "", look_of(id))
+		v.setup(id, Color(0.10, 0.32, 0.26) if int(a[7]) == 2 else COAT, "", look_of(id))
 		vis[id] = v
 	vis[id].ext = s
 	vis[id].apply(s)

@@ -39,7 +39,7 @@ func _ready():
 	ok("a terra se ne riprendono", arrows_down() - d0 >= 3 and g._arrows.is_empty(), arrows_down() - d0); if foto: await pic("ar_terra")
 	p.bag.remove("arrow", 99); await shoot(0.4); ok("senza frecce niente", p.pull == 0.0)
 	# balestra
-	p.bag.remove("bow"); p.add_item("crossbow", 1); p.add_item("arrow", 10); await hold_rune("crossbow"); await tap("use"); await w(3.0); ok("si carica", p.mags.crossbow == 1 and p.count("arrow") == 9, [p.mags, p.count("arrow")]); if foto: await pic("ar_balestra")
+	p.bag.remove("bow"); p.add_item("crossbow", 1); p.add_item("arrow", 10); await hold_rune("crossbow"); await tap("use"); await w(5.0); ok("si carica", p.mags.crossbow == 1 and p.count("arrow") == 9, [p.mags, p.count("arrow")]); if foto: await pic("ar_balestra")
 	Z = await dummies([o + f * 6]); await aim(Z[0].pos + Vector3.UP * 1.0); await tap("use"); await w(0.5); ok("dardo a segno, piu' forte", Z[0].hp < 900.0 - 100, Z[0].hp); if foto: await pic("ar_ricarica")
 	await w(2.6); ok("si ricarica da sola", p.mags.crossbow == 1, p.mags)
 	p.sack = Bag.new(10); await tap("use"); await w(0.2); ok("con la borsa in mano no", p.mags.crossbow == 1); p.sack = null

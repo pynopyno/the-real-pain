@@ -84,7 +84,7 @@ func _ready():
 	var fr = 0
 	for i in mini(5, G.piles.size()):
 		await put(G.piles[i] + Vector3(0.5, 0.3, 0)); p.bag = Bag.new(3); await aim(G.piles[i] + Vector3.UP * 0.2); await w(0.2)
-		if p.target.get("type", "") == "heap": for j in 3: await tap("melee"); await w(0.75)
+		if p.target.get("type", "") == "heap": for j in 6: await tap("melee"); await w(0.75)
 		if Net.opened.has(Bal.HEAP + i): fr += int(not p.bag.st.is_empty())
 	ok("si fruga", fr >= 4, fr)
 	# schiuma: chiude una galleria

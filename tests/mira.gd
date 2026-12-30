@@ -38,8 +38,16 @@ func _ready():
 	for i in 40: E._broadcast(); await get_tree().physics_frame
 	ok("poi si riprende", v.get("hit", 1.0) == 0.0)
 	Net.strike("spider", s.id, 200.0, p.cam.global_position); await w(0.2); ok("e muore come prima", not E._vis.has(s.id) and E._dead.size() == 1)
-	# scia: niente durante il volo, poi tenue, poi via
+	# La scia avanza durante il volo, senza anticipare il punto di arrivo.
 	var c = p.cam.global_position; var fw = -p.cam.global_basis.z; var x = p.cam.global_basis.x; p.pitch = 0.0
-	E.shots.trail(1, c + fw * 9 - x * 4, c + fw * 9 + x * 4); var tr = E.shots._trails[0]; await w(tr.len * 0.7); var volo = tr.n.visible; await w(tr.len * 0.5); var poi = tr.n.visible; if foto: await dev.shot("m_scia")
-	ok("scia solo dopo il balzo", not volo and poi, tr.mt.albedo_color.a); await w(1.6); ok("scia sparita", E.shots._trails.is_empty())
+	E.shots.trail(1, c + fw * 9 - x * 4, c + fw * 9 + x * 4)
+	var tr = E.shots._trails.back()
+	await w(tr.len * 0.50)
+	var progress = (tr.points.back()-tr.a).length()/tr.a.distance_to(tr.b)
+	ok("scia già in volo", tr.n.visible and progress>0.25 and progress<0.75, progress)
+	if foto: await dev.shot("m_scia")
+	await w(tr.len*0.50+0.07)
+	ok("scia in dissolvenza",tr.n.visible and tr.mt.get_shader_parameter("glow")<Bal.LEAP_GLOW)
+	await w(0.35)
+	ok("scia sparita", E.shots._trails.is_empty())
 	print("FALLITI ", fails); get_tree().quit()

@@ -10,8 +10,8 @@ func _ready():
 		ok(j + ": dotazione normale piu' la sua entra nelle tasche", main.kit_fits(), main._kit_list())
 	for id in Hero.PERKS: if not Hero.MAST.has(Hero.PERKS[id][0]) or Hero.PERKS[id][1] > 2: ok("perk " + id, false)
 	var none = Hero.new(); ok("senza esploratore tutto e' neutro", none.v("hp") == 0.0 and none.gain("melee", 999.0) == 0 and none.cards().is_empty())
-	var h = Hero.new(Hero.create("Prova", "guerriero")); ok("4 punti in mischia = +200%", h.boost("melee") == 2.0 and h.boost("mining") == 0.5 and h.boost("cucina") == 0.0)
-	h.gain("melee", Hero.need(4) / 3.0 + 0.01); ok("sale al livello 5 e c'e' una carta", h.level("melee") == 5 and h.d.pend.size() == 1, h.d.m.melee)
+	var h = Hero.new(Hero.create("Prova", "guerriero")); ok("maestrie della professione piu' svelte", h.boost("melee") == 2.0 and h.boost("mining") == 1.5 and h.boost("cucina") == 0.0)
+	h.gain("melee", (Hero.need(8) + Hero.need(9)) / 3.0 + 0.01); ok("sale al livello 10 e c'e' una carta", h.level("melee") == 10 and h.d.pend.size() == 1, h.d.m.melee)
 	var c = h.cards().duplicate(); ok("tre carte diverse, sempre le stesse", c.size() == 3 and c[0] != c[1] and c[1] != c[2] and c[0] != c[2] and h.cards() == c, c)
 	var banned = ""
 	for i in 3: if h.can_ban(i): banned = h.cards()[i]; h.ban(i); break
@@ -35,9 +35,9 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
 	await w(1.0); ok("parte con la pistola in mano", p.count("pistol") == 1 and p.count("machete") == 0 and p.count("bullets") == 16 and p.item() == "pistol")
-	ok("vita dalla costituzione", p.hp == 106.0 and p.max_hp() == 106.0, p.hp); p.hp = 50; p.heal(38.0); ok("cura", p.hp > 87.9, p.hp)
-	p.struck(10.0, p.chest() + Vector3.FORWARD, 0.0, false, "prova"); ok("danno ridotto", p.hp > 78.0 and p.hp < 79.0, p.hp)
-	p.bag.add("ration", 1); p.fatigue = 40.0; p._hold_done("ration"); ok("stomaco pieno", p.fed == 120.0 and p.top_stamina() == 113.0 and main.hero.d.m.cucina[1] > 0.0)
+	ok("vita dalla costituzione", p.hp == 106.0 and p.max_hp() == 106.0, p.hp); p.hp = 50; p.heal(38.0); ok("cura", p.hp > 85.9 and p.hp < 88.0, p.hp)
+	p.hp = 88.0; p.struck(10.0, p.chest() + Vector3.FORWARD, 0.0, false, "prova"); ok("danno ridotto", p.hp > 78.0 and p.hp < 79.0, p.hp)
+	p.bag.add("ration", 1); p.fatigue = 40.0; p._hold_done("ration"); ok("stomaco pieno", p.fed == 120.0 and p.top_stamina() > 109.0 and p.top_stamina() < 113.0 and main.hero.d.m.cucina[1] > 0.0)
 	p.bag = Bag.new(3); p.bag.add("metal", 6); p.bag.add("cloth", 6); var x0 = main.hero.d.m.crafting.duplicate(); p.craft(Bal.RECIPES.find_custom(func(r): return r.out == "piton")); ok("costruire insegna", main.hero.d.m.crafting != x0 and p.count("piton") == 2, main.hero.d.m.crafting)
 	var at = g.enemies.raiders.ground(p.global_position - p.cam.global_basis.z * 1.5 + Vector3.UP * 0.4)
 	if at != Vector3.INF:

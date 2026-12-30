@@ -92,6 +92,8 @@ func busy(p: Vector3) -> bool:
 # --------------------------------------------------------------- simulazione
 
 func _physics_process(dt: float) -> void:
+	if not vis.is_empty() and vis.kind == MOTHER and not vis.has("dead") and vis.gait.pending and vis.gait.near_ground:
+		vis.gait.sample_floor(get_world_3d().direct_space_state)
 	_fly(dt)
 	if b.is_empty() or b.hp <= 0.0 or not Net.is_host() or not Net.running: return
 	_acc += dt
@@ -164,10 +166,12 @@ func _mother(dt: float, tg: Array) -> void:
 		b.st = HUNT
 		if b.what == "bite":
 			b.cool = 1.5
+			Net.send_effect("boss_motion", ["bite"])
 			for t in tg: if b.pos.distance_to(t[1]) < 4.0: _hit(t, Bal.BOSS_BITE)
 			Net.send_effect("snd", ["splat", b.pos, 0.6])
 		else:
 			b.shot = randf_range(4.5, 7.5)
+			Net.send_effect("boss_motion", ["spit"])
 			var o: Vector3 = b.pos + b.up * 0.9
 			var f: Vector3 = (b.aim - o).normalized()
 			var ax: Vector3 = f.cross(b.up).cross(f).normalized() if absf(f.dot(b.up)) < 0.98 else Vector3.UP
@@ -211,6 +215,7 @@ func _jump(goal: Vector3) -> void:
 		if p.distance_to(goal) < best: best = p.distance_to(goal); to = p
 	if to == NONE: return
 	b.leap = {"a": b.pos, "b": to, "t": 0.0, "len": maxf(0.6, b.pos.distance_to(to) / 14.0), "up": b.up, "n": gen.normal(to, 0.8)}
+	Net.send_effect("boss_motion", ["leap",b.leap.len,b.pos.y-to.y])
 
 func _brood() -> void:
 	var n := {"pos": b.pos, "n": b.up, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.0, "hall": enemies.lair, "alert": 20.0}
@@ -403,13 +408,15 @@ func _make(kind: int, p: Vector3, u: Vector3) -> void:
 		l.omni_range = 11.0
 		l.position = at
 		n.add_child(l)
-	vis = {"kind": kind, "n": n, "to": p, "up": u, "fw": Vector3.FORWARD, "hp": 1.0, "st": SLEEP, "t": 0.0, "hit": 0.0, "walk": 0.0, "out": 0.0, "rear": 0.0}
+	vis = {"kind": kind, "n": n, "to": p, "up": u, "fw": Vector3.FORWARD, "hp": 1.0, "st": SLEEP, "t": 0.0, "hit": 0.0, "gait": Enemies.SpiderGait.new() if kind == MOTHER else null, "out": 0.0, "rear": 0.0}
 
 ## Colpito: sono grossi, ma si vede.
-func felt(dir: Vector3, force: float) -> void:
+func felt(dir: Vector3, force: float, point:=Vector3.INF) -> void:
 	if vis.is_empty() or vis.has("dead"): return
 	vis.hit = 1.0
-	if vis.kind == GIANT: (vis.n as Avatar).flinch(dir, force * 0.45)
+	if vis.kind == GIANT: (vis.n as Avatar).flinch(dir, force * 0.55,point)
+	elif vis.kind==MOTHER:
+		vis.gait.receive_hit(vis.n,point if point.is_finite() else vis.n.global_position,dir,force*0.58)
 	else: vis.n.set_instance_shader_parameter("hit_dir", (vis.n.basis.orthonormalized().inverse() * dir).normalized())
 
 ## Cosa scrivere in alto: {name, hp, stun} o vuoto.
@@ -473,15 +480,20 @@ func _process(dt: float) -> void:
 	if z.length() < 0.05: z = up.cross(Vector3(0.7, 0.1, 0.7))
 	z = z.normalized()
 	n.basis = n.basis.orthonormalized().slerp(Basis(up.cross(z).normalized(), up, z).orthonormalized(), 1.0 - exp(-dt * 8.0)).scaled(Vector3.ONE * SIZE[MOTHER])
-	vis.walk += mv.length() * 1.6
 	vis.rear = move_toward(vis.rear, 1.0 if vis.st == WIND else 0.0, dt * 5.0)
-	n.set_instance_shader_parameter("walk", vis.walk)
-	n.set_instance_shader_parameter("rear", vis.rear)
+	vis.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<900.0,vis.rear)
 	n.set_instance_shader_parameter("eyes", GLOW[MOTHER] * (1.0 + vis.rear * 2.0))
 
 func effect(kind: String, d: Array) -> void:
 	var p := game.player if game.player and game.player.alive and not game.player.frozen else null
 	match kind:
+		"boss_motion":
+			if vis.is_empty() or vis.kind!=MOTHER or vis.has("dead") or d.is_empty():return
+			match d[0]:
+				"bite": vis.gait.motion.bite()
+				"spit": vis.gait.motion.fire()
+				"leap":
+					if d.size()==3:vis.gait.motion.leap(d[1]+0.085,d[2])
 		"boss_wake":
 			Sfx.at("growl", d[1], 12.0, 0.5, 160.0)
 			if p and p.global_position.distance_to(d[1]) < 70.0:
@@ -492,6 +504,7 @@ func effect(kind: String, d: Array) -> void:
 			Sfx.at("scream", d[0], 6.0, 0.8, 120.0)
 			if p and p.global_position.distance_to(d[0]) < 60.0: game.hud.say("Arriva la covata", "alert")
 		"boss_slam":
+			if not vis.is_empty() and vis.kind==GIANT and not vis.has("dead"):vis.n.zed_strike(true)
 			var at: Vector3 = d[0]
 			for i in 8: enemies._dust(at + Vector3(cos(i * PI / 4), 0.1, sin(i * PI / 4)) * 2.8, Vector3.UP, 10)
 			Sfx.at("rocks", at, 9.0, 0.55, 110.0)

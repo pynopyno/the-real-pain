@@ -10,7 +10,7 @@ func born(n, lv, s):
 func _ready():
 	await get_tree().process_frame; var F = Net.foes_for
 	ok("da solo all'inizio: come prima", F.call(1.0, [0]) == 1.0 and F.call(1.0, [5]) == 1.0 and F.call(1.0, [6]) == 1.0); ok("facile e difficile valgono ancora", F.call(0.7, [5]) == 0.7 and F.call(1.3, [5]) == 1.3)
-	ok("in due 140%, in quattro 220%", is_equal_approx(F.call(1.0, [5, 5]), 1.4) and is_equal_approx(F.call(1.0, [5, 5, 5, 5]), 2.2)); ok("coi livelli cresce", is_equal_approx(F.call(1.0, [26]), 1.5) and F.call(1.0, [26, 6]) > F.call(1.0, [6, 6])); ok("ma c'e' un tetto", F.call(1.3, [90, 90, 90, 90, 90, 90, 90, 90]) == Bal.FOES_MAX)
+	ok("in due 140%, in quattro 220%", is_equal_approx(F.call(1.0, [5, 5]), 1.4) and is_equal_approx(F.call(1.0, [5, 5, 5, 5]), 2.2)); ok("coi livelli cresce", is_equal_approx(F.call(1.0, [Bal.FOES_FROM + 20]), 1.5) and F.call(1.0, [26, 6]) > F.call(1.0, [6, 6])); ok("ma c'e' un tetto", F.call(1.3, [90, 90, 90, 90, 90, 90, 90, 90]) == Bal.FOES_MAX)
 	main._do_host(); await w(0.2); var R = []
 	for t in [[1, 5], [2, 5], [4, 5], [4, 30]]:
 		var a = [0, 0, 0, 0.0]

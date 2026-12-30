@@ -84,7 +84,7 @@ func _ready():
 		y = p.global_position.y; p.bot={"back":true}; await w(4); ok("si cala", p.global_position.y < y - 7, "%.1f m, pivot %d" % [y-p.global_position.y, p.tie.piv.size()])
 		p.bot={"back":true,"sprint":true}; y=p.global_position.y; await w(1.5); print("  veloce ", y-p.global_position.y)
 		p.bot={"fwd":true}; p.stamina=100; y = p.global_position.y; await w(4); ok("risale", p.global_position.y > y + 3 or p.is_on_floor(), p.global_position.y-y)
-		p.bot={"right":true}; a=p.global_position; var mx=0.0
+		p.velocity += Basis(Vector3.UP, p.yaw).x * 1.5; p.bot={"right":true}; a=p.global_position; var mx=0.0      # da fermi A/D non bastano: serve una spinta
 		for i in 120: await get_tree().physics_frame; mx=max(mx,p.global_position.distance_to(a))
 		ok("pendolo", mx > 0.7 or p.is_on_floor(), mx)
 		p.bot={"back":true}

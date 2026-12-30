@@ -80,7 +80,11 @@ static func _wide(m: MeshInstance3D) -> float:
 
 static func _mat(c: Color, metal := 0.0, glow := 0.0) -> StandardMaterial3D:
 	var key := [c, metal, glow]
-	if not _mats.has(key): _mats[key] = ViewModel.mat(c, 0.42 if metal > 0.0 else 0.88, c * glow if glow > 0.0 else Color.BLACK, metal)
+	if not _mats.has(key):
+		var m:=ViewModel.mat(c, 0.42 if metal > 0.0 else 0.88, c * glow if glow > 0.0 else Color.BLACK, metal)
+		var materials:={STEEL:Patina.IRON,IRON:Patina.IRON,RUST:Patina.IRON,GOLD:Patina.IRON,WOOD:Patina.OAK,BARK:Patina.OAK,HIDE:Patina.HIDE,BONE:Patina.BONE,RAG:Patina.LINEN}
+		if glow==0.0 and materials.has(c): Patina.surface(m,materials[c])
+		_mats[key]=m
 	return _mats[key]
 
 static func _put(p: Node3D, m: Mesh, c: Color, at := Vector3.ZERO, rot := Vector3.ZERO, metal := 0.0, glow := 0.0, sc := Vector3.ONE) -> void:
@@ -124,6 +128,7 @@ static func _skin(rings: Array) -> ArrayMesh:
 
 ## Tornito: coppie (raggio, altezza) dal basso in alto.
 static func _lathe(prof: Array, sides := 8) -> ArrayMesh:
+	sides = maxi(14, sides * 2)
 	return _skin(prof.map(func(q): return range(sides).map(func(j): return Vector3(cos(-j * TAU / sides) * q.x, q.y, sin(-j * TAU / sides) * q.x))))
 
 ## Sagoma ritagliata: punti sul piano xy, spessa th. `puff` gonfia le due facce al centro (stoffa, carne).
@@ -154,6 +159,7 @@ static func _slab(pts: Array, th: float, puff := 0.0) -> ArrayMesh:
 
 ## Tubo che segue dei punti e cambia spessore da r0 a r1: corna, denti, radici, cinghie.
 static func _horn(path: Array, r0: float, r1: float, sides := 6, flat := 1.0) -> ArrayMesh:
+	sides = maxi(10, sides)
 	var rings := []
 	var u := Vector3.UP
 	for i in path.size():
@@ -207,6 +213,7 @@ static func _bake(root: Node3D) -> ArrayMesh:
 		if not by.has(m.material_override): by[m.material_override] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array()]
 		var B: Array = by[m.material_override]
 		var flip := xf.basis.determinant() < 0.0
+		var nt := xf.basis.inverse().transposed()
 		for s in m.mesh.get_surface_count():
 			var a: Array = m.mesh.surface_get_arrays(s)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -219,7 +226,11 @@ static func _bake(root: Node3D) -> ArrayMesh:
 				if n.length_squared() < 1e-14: continue
 				n = n.normalized()
 				for i in 3:
-					B[0].append(w[i]); B[1].append(n); B[2].append(uv[q[i]] if not uv.is_empty() else Vector2.ZERO)
+					var normal := n
+					if a[Mesh.ARRAY_NORMAL] != null:
+						var sn: Vector3 = (nt * a[Mesh.ARRAY_NORMAL][q[i]]).normalized()
+						if sn.dot(n) > .10: normal = sn
+					B[0].append(w[i]); B[1].append(normal); B[2].append(uv[q[i]] if not uv.is_empty() else Vector2.ZERO)
 					lo = lo.min(w[i]); hi = hi.max(w[i])
 	var off := -Vector3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
 	var out := ArrayMesh.new()

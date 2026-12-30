@@ -62,6 +62,8 @@ func _cut_at(t: float) -> Array:
 	o.append(smoothstep(0.0, K[0][0], t) * (1.0 - smoothstep(K[3][0], ViewModel.CUT_END, t)))
 	return o
 var guard := 0                     ## 1 scudo alzato, 2 arma di traverso, 3 scudo al fianco
+const ZedReaction=preload("res://scripts/zed_reaction.gd")
+var reaction:ZedReaction
 var lunge := 0.0                   ## zombie: braccia da tese (0) ad alzate (1), pronte a calare
 static var _scenes := {}
 static var _cloth: StandardMaterial3D
@@ -99,28 +101,20 @@ func _build(kin: int, color: Color) -> void:
 	an.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for a in an.get_animation_list():
 		if not a in ["Death", "HitRecieve"]: an.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-	var tint: StandardMaterial3D = _cloth.duplicate()
-	tint.albedo_color = color
-	# bagnato e curvo, come nel disegno
+	var infected := color.is_equal_approx(ZED)
+	var tint := Patina.garment(color,infected,kin,true)
+	var base := Patina.garment(Color(0.40,0.47,0.36) if color.is_equal_approx(FOE) else Color.WHITE,infected,kin,false)
 	bulge = BULGE[kin] * size
 	stoop = STOOP[kin]
 	cane = which == "troll"
-	var base: StandardMaterial3D = _cloth.duplicate()
-	base.roughness = 0.48
-	tint.roughness = 0.6
-	if color.is_equal_approx(FOE):
-		base.albedo_color = Color(0.40, 0.47, 0.36)
-	var rot: ShaderMaterial = null
-	if color.is_equal_approx(ZED):
-		rot = ShaderMaterial.new()
-		rot.shader = load("res://shaders/zombie.gdshader")
-		stoop = maxf(stoop, 0.35)
+	if infected: stoop = maxf(stoop,0.35)
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		m.mesh=Patina.bind_pose(m.mesh)
 		if m.name == "Attrezzo": _tool = m
 		for i in m.mesh.get_surface_count():
 			var mt := m.mesh.surface_get_material(i)
 			if mt and mt.resource_name == "Luce": _lamps.append([m, i, base])
-			if rot: m.set_surface_override_material(i, rot)
+			if infected: m.set_surface_override_material(i,base)
 			else: m.set_surface_override_material(i, {"Tinta": tint, "Luce": _glow, "Fiala": _vial}.get(mt.resource_name if mt else "", base))
 	var x := sk.transform
 	var p := sk.get_parent()
@@ -225,14 +219,14 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 	var want := "Idle_Gun" if not gun in ["", "zed"] or mode == "hang" else "Idle"
 	var rate := 1.0
 	_hit -= dt
-	if mode == "walk" and _hit > 0.15: want = "HitRecieve"      # il colpo ferma anche chi corre
+	if reaction==null and mode == "walk" and _hit > 0.15: want = "HitRecieve"      # il colpo ferma anche chi corre
 	elif mode == "walk" and sp > 0.35:
 		# avanti piano al passo, per il resto corsa nella direzione giusta
 		if absf(vel.x) > absf(vel.z) * 1.2: want = "Run_Right" if vel.x > 0.0 else "Run_Left"
 		elif vel.z > 0.0: want = "Run_Back"
 		else: want = "Walk" if sp < 2.4 else "Run"
 		rate = clampf(sp / (1.5 if want == "Walk" else 4.6), 0.45, 1.6)
-	elif _hit > 0.0: want = "HitRecieve"
+	elif reaction==null and _hit > 0.0: want = "HitRecieve"
 	if mode == "down": want = "Death"
 	if want != _now:
 		_now = want
@@ -246,21 +240,35 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		return Transform3D()
 	_crouch = move_toward(_crouch, 1.0 if crouch and mode == "walk" else 0.0, dt * 5.0)
 	var c := smoothstep(0.0, 1.0, _crouch)
+	var responding:=false
+	if reaction!=null:
+		reaction.advance(dt,lunge)
+		responding=reaction.active and mode=="walk"
 	var side := _to.basis * Vector3.RIGHT
 	var bent := stoop * (1.0 if mode == "walk" else 0.35) * (1.0 - 0.6 * c)      # in parete e in corda si raddrizza
 	var lean := bent + 0.55 * c
 	var low := maxf(c, 0.10 if stoop > 0.0 and mode == "walk" else 0.0)
 	if _tool: _tool.visible = gun == "" and mode == "walk"
-	if low > 0.0:
+	var anchors:Array
+	if responding:
+		var normal_offset:=_to.basis*Vector3(0,-0.46*low,0.10*low)
+		anchors=[_at("Foot_L")-_foot["_L"]+normal_offset,_at("Foot_R")-_foot["_R"]+normal_offset]
+	if low > 0.0 or responding:
 		# le gambe si ripiegano perche' i piedi restano dove li mette l'animazione
 		var g := sk.get_bone_global_pose(_b["Body"])
 		g.origin += _to.basis * Vector3(0, -0.46 * low, 0.10 * low)
+		if responding:g.origin+=_to.basis*(reaction.pelvis*size)
 		sk.set_bone_global_pose(_b["Body"], g)
 	if lean > 0.0:
 		_turn(_b["Abdomen"], Quaternion(side.normalized(), -lean * 0.6))
 		_turn(_b["Torso"], Quaternion(side.normalized(), -lean * 0.4))
 		# le braccia pendono comunque dritte
 		for s: String in ["_L", "_R"]: _turn(_b["UpperArm" + s], Quaternion(side.normalized(), bent))
+	if responding:
+		var r0:=_to.basis.orthonormalized()
+		for bone:String in ["Abdomen","Torso","Chest"]:
+			var part:=0.34 if bone=="Torso" else 0.33
+			_turn(_b[bone],(r0*Basis.from_euler(reaction.spine*part)*r0.inverse()).get_rotation_quaternion())
 	var C: Array = _cut_at(swing) if swing >= 0.0 and gun == "machete" else []
 	if not C.is_empty():      # il busto carica e accompagna
 		var up := (_to.basis * Vector3.UP).normalized()
@@ -284,12 +292,19 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 			t["l_L"] = Vector3(-0.19, 0.30 - sw * 0.19, -0.26)
 			t["l_R"] = Vector3(0.19, 0.30 + sw * 0.19, -0.26)
 		"hang":
-			var o := sin(Time.get_ticks_msec() * 0.0012 + float(get_instance_id() % 7)) * 0.05
-			t["a_L"] = Vector3(-0.03, 1.90, -0.27)
-			t["a_R"] = Vector3(0.03, 1.72, -0.27)
-			t["l_L"] = Vector3(-0.09, 0.22 + o, -0.24)
-			t["l_R"] = Vector3(0.09, 0.12 - o, -0.14)
-	if gun == "zed" and _hit > 0.1: pass      # colpito: le braccia gli cadono
+			_ph += dt*clampf(absf(vel.y),0.,2.)*PI/.74
+			var pull := sin(_ph)*smoothstep(.1,.95,vel.y)
+			var brake := smoothstep(.3,5.8,-vel.y)
+			var drift := clampf(vel.x*.043,-.27,.27)
+			var kick := sin(2.*_ph+.35)*.034
+			t["a_L"] = Vector3(-.045-drift*.54,1.88+pull*.14,-.27)
+			t["a_R"] = Vector3(.045-drift*.36,1.71-pull*.14-brake*.13,-.27)
+			t["l_L"] = Vector3(-.13-drift,.23+kick+brake*.14+pull*.11,-.26-brake*.13)
+			t["l_R"] = Vector3(.14-drift,.15-kick+brake*.10-pull*.09,-.17-brake*.09)
+	if responding:
+		t["a_L"]=chest+reaction.hand(0,lunge,size)
+		t["a_R"]=chest+reaction.hand(1,lunge,size)
+	elif gun == "zed" and _hit > 0.1: pass      # colpito: le braccia gli cadono
 	elif gun == "zed":
 		# braccia tese in avanti che cercano la preda; prima del colpo si alzano, poi calano
 		var o := sin(Time.get_ticks_msec() * 0.004 + float(get_instance_id() % 13)) * 0.05
@@ -328,11 +343,27 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		t["a_L" if cut == 1 else "a_R"] = chest + L * (0.22 + 0.42 * out) + Vector3(-0.08 if cut == 1 else 0.08, 0.06, 0)
 	_reach("a_L", t["a_L"], Vector3(-1, -0.9, 0.25), dt)
 	_reach("a_R", t["a_R"], Vector3(1, -0.9, 0.25), dt)
-	_reach("l_L", t["l_L"], Vector3(-0.35, 0.1, -1), dt, low)
-	_reach("l_R", t["l_R"], Vector3(0.35, 0.1, -1), dt, low)
+	if responding:
+		# Conserva le caviglie del passo base, il bacino può cedere senza trascinarle.
+		for i in 2:
+			var suffix:="_L" if i==0 else "_R"
+			var pole:=(_to.basis*Vector3(-0.35 if i==0 else 0.35,0.10,-1)).normalized()
+			var end:=_limb("UpperLeg"+suffix,"LowerLeg"+suffix,_len["l"+suffix],anchors[i],pole)
+			var foot:int=_b["Foot"+suffix]
+			var ft:=sk.get_bone_global_pose(foot)
+			ft.origin=end+_foot[suffix]
+			sk.set_bone_global_pose(foot,ft)
+	else:
+		_reach("l_L", t["l_L"], Vector3(-0.35, 0.1, -1), dt, low)
+		_reach("l_R", t["l_R"], Vector3(0.35, 0.1, -1), dt, low)
 	head_rot = Basis(Vector3.UP, clampf(yaw, -1.3, 1.3)) * Basis(Vector3.RIGHT, clampf(pitch, -0.9, 0.9) * 0.75)
 	var r := _to.basis.orthonormalized()
 	_turn(_b["Head"], (r * head_rot * r.inverse()).get_rotation_quaternion() * Quaternion(side.normalized(), lean * 0.9))
+	if responding:
+		var extra:=Basis.from_euler(reaction.skull)
+		_turn(_b["Head"],(r*extra*r.inverse()).get_rotation_quaternion())
+		head_rot=extra*Basis.from_euler(reaction.spine)*head_rot
+		_read()
 	return grip
 
 ## A terra, senza piu' animazioni: per i cadaveri. Il bacino sta sull'origine. live: si vede cadere.

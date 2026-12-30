@@ -14,8 +14,8 @@ const BOOST_MAX := 2.0         ## ...fino a +200%
 
 ## Attributi: [nome, cosa fa, {effetto: quanto per punto oltre BASE}]
 const ATTR := {
-	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.05, "carry": 0.06, "block": 0.5}],
-	"agilita": ["Agilità", "Passo, scalata, danno a distanza", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
+	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.06, "carry": 0.06, "block": 0.5}],
+	"agilita": ["Agilità", "Passo, scalata, danno a distanza", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.04}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, estrazione, ricarica e tiro con l'arco, cadute, lanci", {"draw": 0.06, "atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Mana, forza delle rune. Canti più forti. Studi meglio i reperti, impari più in fretta, sprechi meno", {"song": 0.03, "mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
@@ -29,22 +29,38 @@ const MAST := {
 	"fuoco": ["Armi a distanza", "sparando e tirando frecce ai mostri", {"gun_dmg": 0.01}],
 	"rune": ["Rune", "lanciando rune, cantando e toccando gli altari", {"spell_dmg": 0.01, "song": 0.01}],
 	"medicina": ["Medicina", "curandoti e rianimando", {"heal": 0.01}],
-	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
-	"mining": ["Mining", "aprendo vene di minerale col piccone", {"dig_luck": 0.005}],
+	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.01}],
+	"mining": ["Mining", "aprendo vene di minerale col piccone", {"dig_luck": 0.01}],
 	"cucina": ["Cucina", "cucinando e mangiando", {"food": 0.02}],
 	"alchimia": ["Alchimia", "con pozioni, siero e melma", {"slime": 0.01, "brew": 0.01}],
-	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.004}],
+	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.008}],
+}
+## Quanto conta la mano (0.41): ogni voce va dal valore di chi non ha mai provato a quello di un maestro, seguendo grade().
+## Si moltiplica per il resto. Senza esploratore vale 1.
+const SKILL := {
+	"melee_dmg": ["melee", 0.75, 1.40], "atk": ["melee", 0.90, 1.20],
+	"gun_dmg": ["fuoco", 0.80, 1.35], "spread": ["fuoco", 2.40, 0.65], "kick": ["fuoco", 2.60, 0.65], "reload": ["fuoco", 0.75, 1.30],
+	"spell_dmg": ["rune", 0.55, 1.55], "mana_regen": ["rune", 0.35, 1.70], "mana_wait": ["rune", 1.60, 0.70], "song": ["rune", 0.60, 1.50], "last": ["rune", 0.60, 1.30],
+	"heal": ["medicina", 0.70, 1.35], "care": ["medicina", 0.80, 1.50],
+	"food": ["cucina", 0.75, 1.35], "brew": ["alchimia", 0.75, 1.35],
+}
+const LEARN := 14.0            ## livelli per imparare i due terzi del mestiere
+## Attributi delle professioni fino alla 0.40: servono a riportare gli esploratori gia' creati (vedi _retune).
+const JOBS_OLD := {
+	"guerriero": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "veterano": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1},
+	"sciamano": {"intelletto": 4, "spirito": 3, "carisma": 1}, "bardo": {"intelletto": 3, "spirito": 3, "destrezza": 1, "carisma": 1},
+	"medico": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "cuoco": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1},
 }
 const BARD := {"intelletto": 3, "spirito": 3, "destrezza": 1, "carisma": 1}
 const BARD_OLD := {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}      ## fino alla 0.37
 ## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre alla borraccia; le mani nude ci sono sempre).
 const JOBS := {
-	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
-	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
-	"sciamano": {"name": "Sciamano", "text": "Attaccante magico. Parte con un bastone e la runa della brace.", "at": {"intelletto": 4, "spirito": 3, "carisma": 1}, "m": {"rune": 4, "alchimia": 1}, "perk": "vena", "kit": {"staff": 1, "r_fire": 1}},
-	"bardo": {"name": "Bardo", "text": "Rune, cure e bivacchi. Coi suoi canti il gruppo vale di più. Parte con lama e liuto.", "at": BARD, "m": {"rune": 3, "medicina": 2}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1, "lute": 1}},
-	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende, un siero e una pozione.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1, "p_life": 1}},
-	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
+	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 4, "costituzione": 4, "destrezza": 1, "agilita": 1, "intelletto": -1, "spirito": -1}, "m": {"melee": 8, "mining": 3}, "perk": "pelle", "kit": {"club": 1}},
+	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 4, "destrezza": 4, "costituzione": 1, "intraprendenza": 1, "intelletto": -1, "spirito": -1}, "m": {"fuoco": 8, "crafting": 3}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
+	"sciamano": {"name": "Sciamano", "text": "Attaccante magico. Parte con un bastone e la runa della brace.", "at": {"intelletto": 5, "spirito": 4, "carisma": 1, "forza": -1, "costituzione": -1}, "m": {"rune": 8, "alchimia": 3}, "perk": "vena", "kit": {"staff": 1, "r_fire": 1}},
+	"bardo": {"name": "Bardo", "text": "Rune, cure e bivacchi. Coi suoi canti il gruppo vale di più. Parte con lama e liuto.", "at": {"intelletto": 3, "spirito": 3, "carisma": 3, "destrezza": 1, "forza": -1, "agilita": -1}, "m": {"rune": 6, "medicina": 5}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1, "lute": 1}},
+	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende, un siero e una pozione.", "at": {"spirito": 4, "intelletto": 2, "intraprendenza": 3, "costituzione": 1, "forza": -1, "agilita": -1}, "m": {"medicina": 8, "alchimia": 3}, "perk": "mani", "kit": {"bandage": 2, "serum": 1, "p_life": 1}},
+	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 3, "intraprendenza": 3, "forza": 1, "agilita": -1, "intelletto": -1}, "m": {"cucina": 8, "foraging": 3}, "perk": "porzioni", "kit": {"meat": 6}},
 }
 ## Razze (concept, 0.31): sempre un dono, un'abilita' unica e un peso. "fx" si somma agli attributi; "body" serve anche agli altri
 ## (numero della razza in Body, statura, pelle), "eye" e' l'altezza degli occhi. Il corpo che urta la roccia e' uguale per tutti.
@@ -133,6 +149,7 @@ func _init(data := {}) -> void:
 		for k in MAST:
 			if not d.m.has(k): d.m[k] = [0, 0.0]
 		if d.m.has("canto"): _no_song()
+		if not d.has("tune"): _retune()
 	at_camp()
 	refresh()
 
@@ -148,6 +165,13 @@ func _no_song() -> void:
 		if P.m == "canto": P.merge({"m": "rune", "cards": []}, true)
 	if d.job == "bardo":
 		for k in ATTR: d.at[k] = maxi(0, int(d.at.get(k, BASE)) + int(BARD.get(k, 0)) - int(BARD_OLD.get(k, 0)))
+
+## Le professioni della 0.41 sono piu' lontane fra loro: chi c'era gia' le raggiunge senza perdere niente di cio' che ha imparato.
+func _retune() -> void:
+	d.tune = 1
+	for k in ATTR: d.at[k] = maxi(0, int(d.at.get(k, BASE)) + int(JOBS[d.job].at.get(k, 0)) - int(JOBS_OLD[d.job].get(k, 0)))
+	for k in JOBS[d.job].m:
+		if int(d.m[k][0]) < int(JOBS[d.job].m[k]): d.m[k] = [int(JOBS[d.job].m[k]), 0.0]
 
 func exists() -> bool:
 	return d.has("job") and JOBS.has(d.job)
@@ -166,7 +190,7 @@ static func create(name: String, job: String, kin := "umano") -> Dictionary:
 	for k in ATTR: at[k] = BASE + int(JOBS[job].at.get(k, 0))
 	var m := {}
 	for k in MAST: m[k] = [int(JOBS[job].m.get(k, 0)), 0.0]
-	return {"name": name, "race": kin, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0}
+	return {"name": name, "race": kin, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0, "tune": 1}
 
 ## Somma tutti gli effetti. Da richiamare quando cambiano attributi, livelli o perk.
 func refresh() -> void:
@@ -217,6 +241,14 @@ func at(k: String) -> int:
 
 func level(m: String) -> int:
 	return int(d.m[m][0]) if exists() and d.m.has(m) else 0
+
+## Padronanza di una maestria: 0 chi non l'ha mai usata, verso 1 salendo. I primi livelli contano piu' degli ultimi.
+func grade(m: String) -> float:
+	return 1.0 - exp(-level(m) / LEARN)
+
+## Moltiplicatore di SKILL per la mano che ho adesso.
+func skill(k: String) -> float:
+	return lerpf(SKILL[k][1], SKILL[k][2], grade(SKILL[k][0])) if exists() else 1.0
 
 ## Livello dell'esploratore: la somma di quanto ha imparato.
 func total() -> int:
@@ -304,11 +336,16 @@ func sheet() -> Array:
 	var pc := func(k: String, s := "+"):
 		var n := roundi(v(k) * 100.0)
 		return "%s%d%%" % [s if n >= 0 else ("-" if s == "+" else "+"), absi(n)]
+	# effetto e padronanza insieme: cio' che succede davvero
+	var both := func(k: String, by: String, up := 1.0):
+		var n := roundi(((1.0 + v(k)) * skill(by) * up - 1.0) * 100.0)
+		return "%s%d%%" % ["+" if n >= 0 else "-", absi(n)]
 	return [
 		["Vita massima", str(int(100 + v("hp")))], ["Stamina massima", str(int(100 + v("stamina")))], ["Peso trasportabile", "%d kg" % int(Bal.CARRY_LIMIT * (1.0 + v("carry")))],
-		["Danno in mischia", pc.call("melee_dmg")], ["Danno a distanza", pc.call("gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],
-		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
+		["Danno in mischia", both.call("melee_dmg", "melee_dmg")], ["Danno a distanza", both.call("gun_dmg", "gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],
+		["Velocità d'attacco", both.call("atk_speed", "atk")], ["Ricarica", both.call("reload", "reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
 		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Sanguinamento", pc.call("clot", "-")], ["Fortuna", pc.call("luck")],
-		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")], ["Forza dei canti", pc.call("song")], ["Resistenza magica", pc.call("mres")], ["Estrazione", pc.call("draw")],
+		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", both.call("spell_dmg", "spell_dmg")], ["Forza dei canti", both.call("song", "song")], ["Resistenza magica", pc.call("mres")], ["Estrazione", pc.call("draw")],
+		["Mana al secondo", "%.1f" % (Bal.MANA_REGEN * (1.0 + v("mana_regen")) * skill("mana_regen"))], ["Ampiezza della mira", "%d%%" % roundi((1.0 - v("aim")) * skill("spread") * 100.0)],
 	]

@@ -32,11 +32,11 @@ func _ready() -> void:
 		var f := gen.danger(H.pos.y)
 		var odds: Vector2 = Bal.ZED_ROOMS if room else Bal.ZED_HALLS
 		if rng.randf() > lerpf(odds.x, odds.y, f) or (not room and (hi in busy or hi == enemies.lair)): continue
-		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 2.0 if room else 2.5 + f * 2.0) * Net.swarm), rng)
+		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 3.0 if room else 4.0 + f * 2.5) * Net.swarm), rng)
 	# le case: chi ci abitava non se n'e' mai andato
 	for h in gen.homes:
 		if h.spots.is_empty() or rng.randf() > Bal.ZED_HOMES: continue
-		var left := maxi(1, Enemies.some(rng.randf_range(1.0, 1.0 + minf(h.spots.size(), 3.0)) * Net.swarm))
+		var left := maxi(1, Enemies.some(rng.randf_range(1.5, 1.5 + minf(h.spots.size(), 5.0)) * Net.swarm))
 		var from := rng.randi() % (h.spots.size() as int)
 		for i in h.spots.size():
 			if left <= 0: break
@@ -68,8 +68,8 @@ func _ready() -> void:
 			_settle(z, i)
 	for l in gen.links:
 		if l.kind != "galleria": continue
-		for i in range(4, l.pts.size(), 12):
-			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 2.0) * Net.swarm), rng)
+		for i in range(4, l.pts.size(), 6):
+			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 3.0) * Net.swarm), rng)
 
 var folk := {}                 ## villaggio -> zombie ancora in piedi, solo host
 func _settle(z: Dictionary, i: int) -> void:
@@ -98,10 +98,11 @@ func _rise(p: Vector3, yaw: float) -> Dictionary:
 	return z
 
 ## Orda mandata dal regista: arriva seguendo le tracce. Restituisce quanti ne sono nati.
-func horde(p: Vector3, n: int, nest: Dictionary) -> int:
+func horde(p: Vector3, n: int, nest: Dictionary, seats := []) -> int:
 	var out := 0
 	for i in n:
-		var g := enemies.raiders.ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.4, randf_range(-1, 1)) * i * 0.6, 20.0) + Vector3.UP * 0.3)
+		if i > 0 and not seats.is_empty() and i >= seats.size(): break      # uno per posto: mai fuori dai muri ne' in vista
+		var g: Vector3 = seats[i] if i < seats.size() else enemies.raiders.ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.4, randf_range(-1, 1)) * i * 0.6, 20.0) + Vector3.UP * 0.3)
 		if g == NONE: continue
 		var z := _rise(g, 0.0)
 		z.mood = HUNT
@@ -110,6 +111,20 @@ func horde(p: Vector3, n: int, nest: Dictionary) -> int:
 		z.nest = nest
 		out += 1
 	return out
+
+## Chi sta gia' attorno, non visto e dove nessuno e' ancora passato, sente la preda e si muove. Quanti.
+func rouse(t: Array, tg: Array) -> int:
+	var n := 0
+	for id in men:
+		var z: Dictionary = men[id]
+		var v: Vector3 = z.pos - t[1]
+		if z.mood != IDLE or z.has("chief") or absf(v.y) > 6.0 or v.length() > 45.0 or enemies.director.trodden(z.pos, 5.0) or not enemies.director._hidden(z.pos + Vector3.UP, tg, 8.0): continue
+		z.mood = HUNT
+		z.last = t[1]
+		z.who = t[0]
+		z.lost = 0.0
+		n += 1
+	return n
 
 ## Uno sparo li richiama.
 func hear(p: Vector3, r := Bal.ZED_HEAR) -> void:
@@ -130,6 +145,10 @@ func _physics_process(dt: float) -> void:
 		if near > 70.0:
 			if z.has("nest"): men.erase(id)
 			continue
+		if not z.has("chief") and not enemies.raiders.vet(z):      # nato dove non si esce
+			men.erase(id)
+			if z.has("borgo"): _left(z.borgo)
+			continue
 		_think(z, _acc, tg)
 		if z.has("nest") and z.lost > 30.0 and not enemies.director._watched(z.pos + Vector3.UP, tg): men.erase(id)      # orda persa: sparisce
 	_acc = 0.0
@@ -138,6 +157,7 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 	z.cool -= dt
 	z.eye -= dt
 	z.sp = 0.0
+	if enemies.raiders.falling(z, dt): return
 	if z.stun > 0.0:
 		z.stun -= dt
 		return
@@ -161,7 +181,9 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		z.wind -= dt
 		if z.wind > 0.0: return
 		z.cool = Bal.ZED_COOL
-		if prey.is_empty() or not _reach(z, prey, Bal.ZED_REACH + 0.35): return
+		var contact:=not prey.is_empty() and _reach(z, prey, Bal.ZED_REACH + 0.35)
+		Net.send_effect("zed_swing",[z.id,contact])
+		if not contact: return
 		if prey[0] <= -Mates.BASE: enemies.mates.hurt(-prey[0], Bal.ZED_DAMAGE)
 		else: Net.hit_player(prey[0], "zombie", Bal.CHIEF_DMG if z.has("chief") else Bal.ZED_DAMAGE, z.pos + Vector3.UP * 1.2)
 		return
@@ -196,10 +218,12 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		z.yaw = lerp_angle(z.yaw, atan2(-dir.x, -dir.z), 0.4)
 		dir = dir.normalized()
 	if speed <= 0.0 or (z.mood == HUNT and Vector2(goal.x - z.pos.x, goal.z - z.pos.z).length() < 0.8): return
+	var push := Vector3.ZERO
 	for id in men:      # non si sovrappongono
 		var v: Vector3 = z.pos - men[id].pos
-		if id != z.id and v.length_squared() < 0.9: dir += Vector3(v.x, 0, v.z).normalized() * 0.7 if v.length() > 0.05 else Vector3(z.side, 0, 0)
-	if dir.length() > 0.05: enemies.raiders._walk(z, dir.normalized(), speed, dt)
+		if id != z.id and v.length_squared() < 0.9: push += Vector3(v.x, 0, v.z).normalized() * 0.7 if v.length() > 0.05 else Vector3(z.side, 0, 0)
+	if z.mood == HUNT: enemies.raiders.go(z, goal, speed, dt, push)
+	elif (dir + push).length() > 0.05: enemies.raiders._walk(z, (dir + push).normalized(), speed, dt)
 
 ## Dentro un villaggio si passa di stanza in stanza dalle porte: il prossimo punto verso g, o g stesso se non serve.
 func _way_out(p: Vector3, g: Vector3) -> Vector3:
@@ -250,6 +274,10 @@ func _reach(z: Dictionary, prey: Array, r: float) -> bool:
 	var v: Vector3 = prey[1] - z.pos - Vector3.UP
 	return Vector2(v.x, v.z).length() < r and v.y > -1.3 and v.y < 1.7 and enemies.raiders.sees(z.pos + Vector3.UP * 1.3, prey[1])
 
+func _left(i: int) -> void:
+	folk[i] -= 1
+	if folk[i] == 0: Net.open_cache(Bal.CLEAR + i)
+
 ## Solo host.
 func hurt(id: int, dmg: float, from: Vector3) -> void:
 	if not men.has(id): return
@@ -263,14 +291,13 @@ func hurt(id: int, dmg: float, from: Vector3) -> void:
 	if z.hp > 0.0:
 		z.stun = Bal.ZED_STUN * (0.4 if z.has("chief") else 1.0)
 		z.wind = 0.0
-		if away.length() > 0.05: enemies.raiders._walk(z, away.normalized(), clampf(dmg * 0.015, 0.2, 0.7), 1.0)
+		if away.length() > 0.05 and not z.has("fall"): enemies.raiders._walk(z, away.normalized(), clampf(dmg * 0.015, 0.2, 0.7), 1.0)
 		return
 	men.erase(id)
 	Net.send_effect("zombie_die", [id])
 	Net.send_effect("corpse", [z.pos, COAT, look_of(id), z.yaw, 60.0])
 	if z.has("borgo"):
-		folk[z.borgo] -= 1
-		if folk[z.borgo] == 0: Net.open_cache(Bal.CLEAR + z.borgo)
+		_left(z.borgo)
 	var it := {}
 	if z.has("chief"): it["key"] = 1
 	if randf() < 0.30: it["cloth"] = randi_range(1, 2)

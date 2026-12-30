@@ -25,7 +25,7 @@ func _ready():
 	# erba: una fibra ogni dieci, in media
 	p.bag = Bag.new(5); var n = 0
 	for i in 3000: if randf() < Bal.FIBER: n += 1
-	ok("frequenza", absf(n - 300) < 80, n); var gr = []; for c in g.world.digs: for D in g.world.digs[c]: if D.kind == "grass": gr.append(D.id)
+	ok("frequenza", absf(n - 3000 * Bal.FIBER) < 90, n); var gr = []; for c in g.world.digs: for D in g.world.digs[c]: if D.kind == "grass": gr.append(D.id)
 	print("  ciuffi vicini ", gr.size()); for id in gr.slice(0, 250): Net.open_cache(id)
 	await w(0.8); var got = p.count("fiber"); ok("dall'erba esce fibra", gr.size() < 60 or got > 0 and got < gr.size() * 0.25, [got, gr.size()]); ok("e nient'altro", p.bag.st.all(func(s): return s.k == "fiber"), p.bag.st)
 	p.bag = Bag.new(5); p.bag.add("fiber", 4); var ri = Bal.RECIPES.find_custom(func(r): return r.out == "cloth"); p.craft(ri); ok("due fibre, una stoffa", p.count("cloth") == 1 and p.count("fiber") == 2)

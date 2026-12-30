@@ -20,6 +20,10 @@ const SLOT := {
 	"gun1": Rect2(488, 262, 36, 36), "gun2": Rect2(488, 304, 36, 36), "blade1": Rect2(702, 262, 36, 36), "blade2": Rect2(702, 304, 36, 36),
 	"acc1": Rect2(530, 262, 36, 36), "acc2": Rect2(530, 304, 36, 36), "acc3": Rect2(530, 346, 36, 36), "acc4": Rect2(660, 262, 36, 36), "acc5": Rect2(660, 304, 36, 36), "acc6": Rect2(660, 346, 36, 36),
 }
+## A cosa serve un posto vuoto dell'equipaggiamento.
+const SPOT := {"head": "Caschi, cappucci, maschere.", "body": "Giacche e protezioni.", "hand": "Guanti. Nella mano sinistra sta anche lo scudo.", "belt": "Cinture e marsupi: aprono caselle e slot rapidi.", "legs": "Pantaloni.",
+	"feet": "Scarponi e ramponi.", "acc": "Ninnoli e reperti: ognuno dà un piccolo vantaggio, i doppioni non valgono.", "gun": "Lenti, canne, molle: valgono per ogni arma a distanza.", "blade": "Fili, contrappesi, fasciature: valgono per ogni arma da mischia."}
+const NEEDS := [["Sazietà", "Sotto un terzo la stamina cala. Mangia: il cibo cotto dà anche un vantaggio per qualche minuto."], ["Idratazione", "Sotto un terzo riprendi fiato più piano. Bevi dalla borraccia, si riempie dove c'è acqua."], ["Pasto", "Il vantaggio dell'ultima cosa mangiata, e quanto dura ancora."]]
 const PACK := Rect2(577, 392, 72, 66)
 
 var hud: Hud
@@ -27,6 +31,7 @@ var game: Game
 var help := false
 var deeds := false    ## colonna di sinistra sui contratti
 var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia, 4 armi
+var tip: Tip          ## riquadro accanto al mouse
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
 var _k := 1.0
@@ -35,6 +40,7 @@ var _o := Vector2.ZERO
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	tip = Tip.on(self, _ask)
 
 func p() -> Player:
 	return game.player
@@ -370,41 +376,45 @@ func _info(pl: Player) -> void:
 		_txt(Vector2(LEFT, y), "[R] gira    fuori dal riquadro: lascia a terra", 19, Hud.DIM)
 		if s.k in Bag.HANGS: _txt(Vector2(LEFT, y + 28), "Può stare nelle caselle grigie della cintura.", 19, Hud.DIM)
 		return
+	_txt(Vector2(LEFT, y), "Trascina gli oggetti. Fuori dal riquadro li lasci a terra.", 19, Hud.DIM)
+
+## Cosa dice il riquadro accanto al mouse.
+func _ask() -> Dictionary:
+	var pl := p()
+	if pl == null or not _drag.is_empty(): return {}
 	var u := _under()
 	var at := _slot()
-	var s := {}
-	if not u.is_empty(): s = u[1]
-	elif at != "" and pl.gear.on.has(at): s = {"k": pl.gear.on[at].k, "n": 1, "d": pl.gear.on[at].d}
-	if s.is_empty():
-		var tip := "Trascina gli oggetti. Fuori dal riquadro li lasci a terra."
-		if at != "": tip = Gear.SLOTS[at][1] + ": non indossi niente."
-		elif PACK.has_point(_m): tip = "Nessuno zaino." if pl.bag.kind == 0 else "Zaino, grandezza %d di %d.  [Clic destro] toglilo" % [pl.bag.kind, Bag.MAX_PACK]
-		else:
-			var c := _cell(_m, GRID)
-			if Rect2i(-2, 0, 10, 10).has_point(c):
-				var zone := _zone(c)
-				if not pl.bag.cells.has(c): tip = ["", "Si apre con uno zaino.", "Si apre ingrandendo lo zaino.", "Si apre ingrandendo lo zaino, poi con un ninnolo.", "Si apre con una cintura o un marsupio."][zone]
-				elif zone == Bag.BELT: tip = "Cintura: solo armi e attrezzi."
-				elif zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): tip = "Si apre mettendo un ninnolo in una casella ocra."
-		_txt(Vector2(LEFT, y), tip, 19, Hud.DIM)
-		return
-	var I := Bal.info(s.k)
-	_txt(Vector2(LEFT, y), I.name, 26, Hud.BONE, hud.f_h)
-	var l := "%.1f kg" % (I.kg * s.n)
-	if s.k == "flask": l += "    %d sorsi" % int(s.d)
-	elif s.d > 0: l += ("    regge ancora %d colpi" if s.k != "armor" else "    regge ancora %d danni") % ceili(s.d)
-	if I.has("val"): l += "    vale %d crediti" % I.val
-	_txt(Vector2(LEFT + 24 + hud.f_h.get_string_size(I.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x, y), l, 18, Hud.DIM)
-	var tell := Gear.tell(s.k)
-	_txt(Vector2(LEFT, y + 28), tell.left(1).to_upper() + tell.substr(1) if tell != "" else I.get("text", ""), 19, Hud.SLIME if tell != "" else Color(Hud.BONE, 0.8))
-	l = ""
-	if u.is_empty(): l = "[Clic destro] toglilo"
-	else:
-		if I.has("wear"): l = "[Clic destro] indossa    "
-		elif s.k in Bal.HAND_ITEMS: l = "[Clic destro] in mano    [1…%d] slot rapido    " % pl.gear.quick()
-		elif I.has("use"): l = "[Clic destro] %s    " % I.use
-		if Bal.SCRAP.has(s.k): l += "[X] smonta: " + Bal.list(Bal.SCRAP[s.k]) + "    "
-	_txt(Vector2(LEFT, y + 56), l, 18, Hud.YEL)
+	if not u.is_empty():
+		var s: Dictionary = u[1]
+		var I := Bal.info(s.k)
+		var acts := []
+		if I.has("wear"): acts.append("[Clic destro] indossa")
+		elif s.k in Bal.HAND_ITEMS: acts.append("[Clic destro] in mano    [1…%d] slot rapido" % pl.gear.quick())
+		elif I.has("use"): acts.append("[Clic destro] %s" % I.use)
+		if Bal.SCRAP.has(s.k): acts.append("[X] smonta")
+		return {"k": s.k, "n": s.n, "d": s.d, "own": pl.have, "acts": acts}
+	if at != "":
+		if pl.gear.on.has(at): return {"k": pl.gear.on[at].k, "d": pl.gear.on[at].d, "own": pl.have, "acts": ["[Clic destro] toglilo"]}
+		return {"title": Gear.SLOTS[at][1], "text": SPOT[Gear.SLOTS[at][0]]}
+	if PACK.has_point(_m):
+		if pl.bag.kind == 0: return {"title": "Nessuno zaino", "text": "Costruiscilo o indossa quello di un morto: apre molte più caselle."}
+		return {"title": "Zaino, grandezza %d di %d" % [pl.bag.kind, Bag.MAX_PACK], "text": "Si allarga costruendone un altro. Clic destro per toglierlo e posarlo."}
+	if not help and not deeds:
+		for i in Bal.RECIPES.size():
+			if not _shown(i) or not _row(i).has_point(_m): continue
+			var r := pl.recipe(i)
+			if not game.main.knows(r.out): return {"title": r.get("name", Bal.info(r.out).name if r.out != "pack" else "Zaino"), "text": "Non sai ancora costruirlo: serve lo schema. Si trova strada facendo o si compra dal mercante."}
+			return {"k": r.out, "n": r.get("n", 1), "need": r.need, "own": pl.have, "acts": ["[Clic] costruisci"] if pl.can_craft(i) else []}
+	for i in 3:
+		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and (i < 2 or pl.fed > 0.0): return {"title": NEEDS[i][0], "text": NEEDS[i][1]}
+	if Rect2(LEFT + 400, BAR, 66, 26).has_point(_m): return {"title": "Peso", "text": "Più ti avvicini al limite, più cammini e scali piano. Il limite cresce con la Forza."}
+	var c := _cell(_m, GRID)
+	if not Rect2i(-2, 0, 10, 10).has_point(c): return {}
+	var zone := _zone(c)
+	if not pl.bag.cells.has(c): return {"title": "Casella chiusa", "text": ["", "Si apre con uno zaino.", "Si apre ingrandendo lo zaino.", "Si apre ingrandendo lo zaino, poi con un ninnolo.", "Si apre con una cintura o un marsupio."][zone]}
+	if zone == Bag.BELT: return {"title": "Cintura", "text": "Solo armi e attrezzi."}
+	if zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): return {"title": "Casella chiusa", "text": "Si apre mettendo un ninnolo in una casella ocra."}
+	return {}
 
 ## Equipaggiamento e statistiche, colonna di mezzo.
 func _worn(pl: Player) -> void:
@@ -460,9 +470,6 @@ func _recipe(i: int, pl: Player) -> void:
 		hud._icon(k, Vector2(x, b.position.y + 17), Bal.info(k).get("col", Hud.BONE), self, 0.5)
 		if Camp.asked(k): Hud.coin(self, Vector2(x + 11, b.position.y + 8), 5.0)
 		x -= 20
-	if b.has_point(_m) and _under().is_empty():
-		var tell := Gear.tell(r.out) if r.out != "pack" else ""
-		_txt(Vector2(28, H - 14), "Servono: " + Bal.list(r.need) + (".  " + tell if tell != "" else ""), 17, Hud.YEL)
 
 ## Zona di una casella nel disegno completo, anche se non e' ancora aperta.
 static func _zone(c: Vector2i) -> int:

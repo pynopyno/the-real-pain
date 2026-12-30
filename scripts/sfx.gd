@@ -53,9 +53,10 @@ func loop(n: String, vol: float, pitch := 1.0) -> void:
 		_loops[n] = p
 	var q: AudioStreamPlayer = _loops[n]
 	var cur := db_to_linear(q.volume_db)
-	cur = lerpf(cur, vol, 0.08)
+	var mix_rate := 1.-exp(-get_process_delta_time()*19.) if n=="slide" else .08
+	cur = lerpf(cur, vol, mix_rate)
 	q.volume_db = linear_to_db(maxf(cur, 0.0005))
-	q.pitch_scale = pitch
+	q.pitch_scale = lerpf(q.pitch_scale,pitch,mix_rate) if n=="slide" else pitch
 	if cur > 0.003 and not q.playing:
 		q.play()
 	elif cur <= 0.003 and q.playing:

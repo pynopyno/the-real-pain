@@ -10,7 +10,6 @@ var _spits: Array[Dictionary] = []     ## {a, b, t, len, size, n, done}
 var _hexes: Array[Dictionary] = []    ## {a, b, t, len, kind, n, l, done}
 var _trails: Array[Dictionary] = []    ## {a, b, t, len, n, mt}
 static var _strand: CylinderMesh
-static var _wake: CylinderMesh
 static var _blob: SphereMesh
 static var _web_mat: StandardMaterial3D
 
@@ -18,8 +17,6 @@ func _ready() -> void:
 	if _strand: return
 	_strand = CylinderMesh.new()
 	_strand.top_radius = 0.022; _strand.bottom_radius = 0.022; _strand.height = 1.0; _strand.radial_segments = 5; _strand.rings = 1
-	_wake = CylinderMesh.new()      # sottile alla partenza, larga dove arriva: si legge il verso
-	_wake.top_radius = 0.075; _wake.bottom_radius = 0.004; _wake.height = 1.0; _wake.radial_segments = 6; _wake.rings = 1
 	_blob = SphereMesh.new()
 	_blob.radius = 0.5; _blob.height = 1.0; _blob.radial_segments = 10; _blob.rings = 5
 	_web_mat = StandardMaterial3D.new()
@@ -63,7 +60,16 @@ func spit(size: int, a: Vector3, b: Vector3) -> void:
 	_spits.append({"a": a, "b": b, "t": 0.0, "len": a.distance_to(b) / Bal.SPIT_SPEED, "size": size, "n": n, "l": l, "done": false})
 
 ## Incantesimo di uno sciamano nemico: lento abbastanza da scansarsi. kind: 0 brace, 1 maledizione.
-func hex(a: Vector3, b: Vector3, kind: int) -> void:
+func hex(a: Vector3, b: Vector3, kind: int, dmg := 0.0) -> void:
+	if kind == 2:      # una freccia: piu' svelta, senza luce
+		var m := Node3D.new()
+		ViewModel.arrow(m)
+		add_child(m)
+		m.position = a
+		if a.distance_to(b) > 0.1: m.look_at(b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
+		Sfx.at("throw", a, -2.0, 1.4, 45.0)
+		_hexes.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.05, a.distance_to(b) / Bal.RAIDER_ARROW_V), "kind": 2, "n": m, "dmg": dmg, "done": false})
+		return
 	var c: Color = Magic.MINT if kind == 1 else Color(0.80, 0.40, 0.16)
 	Sfx.at("splat", a, 2.0, 1.7 if kind else 1.3, 70.0)
 	var n := _mesh(_blob, Magic.glow(c, 0.9))
@@ -75,6 +81,16 @@ func hex(a: Vector3, b: Vector3, kind: int) -> void:
 	l.omni_range = 9.0
 	n.add_child(l)
 	_hexes.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.05, a.distance_to(b) / Bal.HEX_SPEED), "kind": kind, "n": n, "l": l, "done": false})
+
+## Frana di uno sciamano: colpisce chi gli sta davanti, da vicino.
+func landslide(o: Vector3, d: Vector3) -> void:
+	Sfx.at("rocks", o, 0.0, 1.2)
+	for i in 4: enemies._dust(o + d * (1.4 + i * 1.3) + Vector3.DOWN * 0.8, d, 9)
+	var p := game.player
+	if p == null or not p.alive: return
+	var v := p.chest() - o
+	if v.length() < Bal.HEX_SLIDE.x and (v.length() < 1.5 or v.normalized().dot(d) > 0.6) and enemies.raiders.sees(o, p.chest()):
+		p.struck(Bal.HEX_SLIDE.y, o, 5.0, false, "travolto da uno sciamano", 3)
 
 ## Cura fra razziatori: un filo di luce da chi la lancia a chi la riceve.
 func mend(a: Vector3, b: Vector3) -> void:
@@ -89,18 +105,95 @@ static func _along(a: Vector3, b: Vector3, wide: float, long: float) -> Transfor
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
 	return Transform3D(Basis(x * wide, y * long, x.cross(y) * wide), (a + b) * 0.5)
 
-## Scia di un balzo, del colore degli occhi. Compare tenue solo quando il ragno e' gia' arrivato, e si spegne subito.
-func trail(size: int, a: Vector3, b: Vector3) -> void:
-	var c: Color = Bal.SPIDER_EYES[size]
-	var mt := StandardMaterial3D.new()
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mt.albedo_color = Color(c, 0.0)
-	var n := _mesh(_wake, mt)
-	n.transform = _along(a, b, 1.0 + size * 0.5, maxf(0.05, a.distance_to(b)))
-	n.visible = false
-	_trails.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.3, a.distance_to(b) / Bal.SPIDER_LEAP) + 0.2, "n": n, "mt": mt})
+## Scia in volo. Memorizza solo i punti già attraversati dall'addome.
+const TRAIL_HISTORY := 0.36
+const TRAIL_FADE := 0.18
+const TRAIL_SHADER = preload("res://shaders/spider_trail.gdshader")
+
+func _tail(n: MeshInstance3D) -> Vector3:
+	var p := Vector3(0,0.14,-0.65)
+	var pose = n.get_instance_shader_parameter(&"posture")
+	if pose is Vector4:
+		p = p.rotated(Vector3.RIGHT,-pose.z) + Vector3(0,pose.x,pose.y)
+		var recoil = n.get_instance_shader_parameter(&"impulse")
+		if recoil is Vector4:p.x += recoil.x
+	return to_local(n.to_global(p))
+
+func trail(size: int, a: Vector3, b: Vector3, seconds:=0.0, spider:MeshInstance3D=null, id:=-1) -> void:
+	if a.distance_squared_to(b)<0.0001 or size<0 or size>=Bal.SPIDER_EYES.size():return
+	var mt:=ShaderMaterial.new()
+	mt.shader=TRAIL_SHADER
+	mt.set_shader_parameter("tint",Bal.SPIDER_EYES[size])
+	mt.set_shader_parameter("glow",Bal.LEAP_GLOW)
+	var n:=_mesh(ImmediateMesh.new(),mt)
+	n.visible=false
+	var length:=seconds if seconds>0.0 else maxf(0.30,a.distance_to(b)/Bal.SPIDER_LEAP)
+	var origin:=_tail(spider) if spider!=null else a
+	_trails.append({"a":a,"b":b,"t":0.0,"len":length,"n":n,"mt":mt,"id":id,
+		"tracked":spider!=null,"owner":spider,"radius":0.078*(1.0+size*0.50),
+		"points":[origin],"times":[0.0],"started":false,"end":-1.0})
+
+# Enemies aggiorna prima la posa interpolata, poi il figlio Shots campiona lo stesso fotogramma.
+func _process(dt:float)->void:
+	if not _trails.is_empty():_update_trails(dt)
+
+func _update_trails(dt:float)->void:
+	for i in range(_trails.size()-1,-1,-1):
+		var r:Dictionary=_trails[i]
+		r.t+=dt
+		if r.end<0.0:
+			var live:bool=not r.tracked or (is_instance_valid(r.owner) and not r.owner.is_queued_for_deletion() and (r.id<0 or (enemies!=null and enemies._vis.has(r.id) and enemies._vis[r.id].n==r.owner)))
+			if live:
+				var p:Vector3=_tail(r.owner) if r.tracked else r.a.lerp(r.b,minf(1.0,r.t/r.len))
+				if not r.started and r.tracked and (r.owner.position-r.a).dot((r.b-r.a).normalized())<0.001:
+					# Durante il caricamento l'addome può abbassarsi prima dello stacco.
+					r.points[0]=p
+					r.times[0]=r.t
+				elif p.distance_squared_to(r.points.back())>0.000001:
+					r.started=true
+					r.points.append(p)
+					r.times.append(r.t)
+			if not live or r.t>=r.len:r.end=r.t
+		var fade:=1.0 if r.end<0.0 else 1.0-smoothstep(0.0,TRAIL_FADE,r.t-r.end)
+		if fade<=0.0 or (r.end>=0.0 and not r.started):
+			r.n.hide()
+			r.n.queue_free()
+			_trails.remove_at(i)
+			continue
+		if not r.started:continue
+		while r.points.size()>2 and (r.t-r.times[1]>TRAIL_HISTORY or r.points.size()>64):
+			r.points.pop_front()
+			r.times.pop_front()
+		_draw_trail(r,fade)
+
+func _draw_trail(r:Dictionary,fade:float)->void:
+	var path:Array=r.points.duplicate()
+	# Smussa solo l'interno del nastro. L'estremo resta sul ragno dello stesso frame.
+	for j in range(1,path.size()-1):
+		path[j]=0.25*(r.points[j-1]+r.points[j]*2.0+r.points[j+1])
+	var mesh:ImmediateMesh=r.n.mesh
+	var cam:=get_viewport().get_camera_3d()
+	var eye:=to_local(cam.global_position) if cam else (path.back() as Vector3)+Vector3.RIGHT*10.0
+	var last:Vector3=Vector3.ZERO
+	var age:=maxf(0.001,r.t-r.times.front())
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for j in path.size():
+		var p:Vector3=path[j]
+		var tangent:Vector3=path[mini(j+1,path.size()-1)]-path[maxi(0,j-1)]
+		var side:=tangent.cross(eye-p).normalized()
+		if side.length_squared()<0.1:side=last if last!=Vector3.ZERO else Vector3.UP
+		if side.dot(last)<0.0:side=-side
+		last=side
+		var u:=clampf(1.0-(r.t-r.times[j])/minf(age,TRAIL_HISTORY),0.0,1.0)
+		var w:float=r.radius*(0.16+0.84*sqrt(u))
+		mesh.surface_set_uv(Vector2(u,0))
+		mesh.surface_add_vertex(p-side*w)
+		mesh.surface_set_uv(Vector2(u,1))
+		mesh.surface_add_vertex(p+side*w)
+	mesh.surface_end()
+	r.mt.set_shader_parameter("glow",Bal.LEAP_GLOW*fade)
+	r.n.visible=true
 
 ## Taglia le ragnatele che mi tengono (martellata).
 func cut() -> bool:
@@ -143,17 +236,6 @@ func _physics_process(dt: float) -> void:
 			_webs.remove_at(i)
 			continue
 		_draw_web(w, tip)
-	for i in range(_trails.size() - 1, -1, -1):
-		var r: Dictionary = _trails[i]
-		r.t += dt
-		if r.t < r.len: continue      # ancora in volo: niente scia (0,2 s in piu' per il ritardo con cui lo si vede)
-		var left: float = 1.0 - (r.t - r.len) / 1.2
-		if left <= 0.0:
-			r.n.queue_free()
-			_trails.remove_at(i)
-			continue
-		r.n.visible = true
-		r.mt.albedo_color.a = Bal.LEAP_GLOW * left
 	for i in range(_spits.size() - 1, -1, -1):
 		var s: Dictionary = _spits[i]
 		s.t += dt
@@ -180,6 +262,11 @@ func _fly_hexes(dt: float, p: Player) -> void:
 		var s: Dictionary = _hexes[i]
 		s.t += dt
 		if s.done:
+			if s.kind == 2:
+				if s.t > 2.0:
+					s.n.queue_free()
+					_hexes.remove_at(i)
+				continue
 			var fade: float = 1.0 - s.t / 0.5
 			s.l.light_energy = 3.0 * maxf(fade, 0.0)
 			s.n.scale = Vector3.ONE * (1.3 - fade * 0.9)
@@ -190,6 +277,15 @@ func _fly_hexes(dt: float, p: Player) -> void:
 		var old: Vector3 = s.n.position
 		var k: float = minf(1.0, s.t / s.len)
 		s.n.position = s.a.lerp(s.b, k)
+		if s.kind == 2:
+			var wall := game.gen.march(old, (s.b - s.a).normalized(), old.distance_to(s.n.position) + 0.05)
+			var got: bool = s.dmg > 0.0 and p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < 0.6
+			if got: p.struck(s.dmg, s.a, 1.0, false, "trafitto da un esploratore", 2)
+			if got or wall >= 0.0 or k >= 1.0:
+				s.done = true      # nella roccia resta piantata un momento
+				s.t = 0.0 if wall >= 0.0 and not got else 2.0
+				Sfx.at("hit_flesh" if got else "break_wood", s.n.position, -6.0, 1.3, 25.0)
+			continue
 		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.HEX_HIT
 		if hit and p.struck(Bal.HEX_DMG[s.kind], s.a, 1.5, false, "arso da uno sciamano", 3) and s.kind == 1:
 			p.curse = maxf(p.curse, Bal.HEX_CURSE * (1.0 - p.hero.v("mres")))

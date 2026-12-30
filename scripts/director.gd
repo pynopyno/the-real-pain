@@ -32,6 +32,7 @@ func _physics_process(dt: float) -> void:
 		var tr: PackedVector3Array = _crumbs.get(t[0], PackedVector3Array())
 		var gone := 1e9 if tr.is_empty() else tr[tr.size() - 1].distance_to(t[1])
 		if gone > 12.0: tr = PackedVector3Array()      # apparso altrove: la scia vecchia non vale
+		_trod[Vector3i((t[1] / TROD).floor())] = true
 		if gone > 3.0:
 			tr.append(t[1])
 			if tr.size() > 12: tr.remove_at(0)
@@ -54,6 +55,9 @@ func _physics_process(dt: float) -> void:
 		var f := gen.danger(t[1].y)
 		var steep: bool = t[3] or gen.march(t[1], Vector3.DOWN, 9.0) < 0.0
 		step(c, dt, f, Bal.MEET_STEEP if steep else (Bal.MEET_WALK if gen.on_trail(t[1]) else 1.0) * (1.3 if gen.sdf(t[1]) > -3.2 else 0.8), Net.swarm)
+		if c.kind == "zombies" and c.queue > 0:
+			_horde(t, tg, c, dt)
+			continue
 		if c.queue <= 0 or _around(t[1]) >= ceili((10 if c.kind == "pack" else 4 + int(f * 3.0)) * Net.swarm): continue
 		# pochi tentativi per passo: la ricerca del punto non deve pesare su un solo fotogramma
 		for i in 2:
@@ -120,6 +124,7 @@ static func _next_phase(c: Dictionary, f: float, pace: float, mob := 1.0) -> voi
 			if r < 0.0: k = o; break
 	c.kind = k
 	c.queue = 0
+	c.erase("den")
 	c.next = randf_range(0.0, 6.0)
 	match k:
 		"calm": c.left = randf_range(12.0, lerpf(Bal.MEET_CALM.x, Bal.MEET_CALM.y, f) / clampf(pace, 1.0, 1.4))
@@ -149,7 +154,7 @@ func _around(p: Vector3) -> int:
 ## Un punto della roccia dove nessuno vede nascere il nemico, con la strada fino al giocatore
 ## (il primo punto e' quello di nascita). Vuoto se il tentativo non riesce.
 func _spot(t: Array, tg: Array, c: Dictionary) -> PackedVector3Array:
-	if c.tries == 0: c.back = randf() < Bal.MEET_BEHIND
+	if c.tries == 0: c.back = c.kind != "raiders" and randf() < Bal.MEET_BEHIND
 	if c.get("back", false) and c.tries < 30: return _behind(t, tg)
 	var q: Vector3 = t[1]
 	var way := PackedVector3Array([q])
@@ -166,6 +171,126 @@ func _spot(t: Array, tg: Array, c: Dictionary) -> PackedVector3Array:
 		way.reverse()
 		return way
 	return PackedVector3Array()
+
+# ---------------------------------------------- da dove arrivano gli zombie
+# Mai dal nulla ne' da dove si e' appena passati (richiesta del committente, 0.41): escono da una casa in cui nessuno e' entrato,
+# o da una galleria ancora da percorrere. La strada si prova per intero prima di farli nascere, pochi passi per volta.
+
+const TROD := 5.0              ## lato delle celle calpestate
+var _trod := {}                ## celle in cui e' stato un giocatore, per tutto il livello
+
+func trodden(p: Vector3, r: float) -> bool:
+	var c := Vector3i((p / TROD).floor())
+	var n := ceili(r / TROD)
+	for x in range(-n, n + 1): for y in range(-1, 2): for z in range(-n, n + 1):
+		if _trod.has(c + Vector3i(x, y, z)) and Vector2(x, z).length() * TROD <= r + 0.1: return true
+	return false
+
+func _horde(t: Array, tg: Array, c: Dictionary, dt: float) -> void:
+	if not c.has("den"):
+		c.tries += 1
+		c.den_t = c.get("den_t", 0.0) - dt
+		if c.den_t > 0.0: return
+		c.den_t = 0.06
+		var d := _den(t, tg)
+		if not d.is_empty(): c.den = d
+		elif c.left < 17.0:      # le gallerie sono spezzate da salti di venti metri, spesso a piedi non arriva nessuno: si svegliano quelli che aspettavano li' attorno
+			if enemies.zombies.rouse(t, tg) > 0:
+				c.queue = 0
+				return
+			c.kind = "trickle"
+			c.left = 30.0
+			c.queue = 2
+			c.tries = 0
+		return
+	var d: Dictionary = c.den
+	for i in 10:      # gli stessi passi che farebbe uno zombie vero
+		d.n += 1
+		var was: Vector3 = d.m.pos
+		var goal := way_on(d.m, d, was + Vector3.UP * 1.5)
+		var flat := Vector2(goal.x - was.x, goal.z - was.z).length()
+		if d.m.ri == d.way.size() - 1 and flat < 1.8:
+			# arrivano davvero: si guarda un'ultima volta che nessuno li veda nascere
+			if _around(t[1]) < 30 and d.seats.all(func(q): return _hidden(q + Vector3.UP, tg, 9.0)):
+				d.way.append(t[1])
+				_send(t, d.way, c)
+				c.tries = 0
+			else: c.erase("den")
+			return
+		if flat > 2.2: goal = enemies.zombies._way_out(was, goal)
+		enemies.raiders._walk(d.m, Vector3(goal.x - was.x, 0, goal.z - was.z).normalized(), 3.0, 0.1)
+		if d.n % 30 > 0: continue
+		if d.n > 420 or d.m.pos.distance_to(d.far) < 2.0:      # non passa: se ne cerca un'altra
+			c.erase("den")
+			return
+		d.far = d.m.pos
+
+## Nessuno ha una linea libera fin li', nemmeno voltandosi.
+func _hidden(p: Vector3, tg: Array, near: float) -> bool:
+	for o in tg:
+		if p.distance_to(o[1]) < near or raider_sees(p, o[1]) or raider_sees(p + Vector3.UP * 0.6, o[1] + Vector3.UP * 0.6): return false
+	return true
+
+## Una proposta: {seats: dove nascono, way: la strada, m: chi la prova}. Vuota se questo tentativo non trova niente.
+func _den(t: Array, tg: Array) -> Dictionary:
+	var at: Vector3 = t[1]
+	var seats := []
+	var way := PackedVector3Array()
+	var road := PackedVector3Array()
+	if randf() < 0.5:
+		var hs := gen.homes.filter(func(h): return not h.spots.is_empty() and h.pos.distance_to(at) < 55.0 and absf(h.pos.y - at.y) < 14.0)
+		if hs.is_empty(): return {}
+		var h: Dictionary = hs[randi() % hs.size()]
+		var b := (h.inv as Basis).inverse()
+		var from := randi() % (h.spots.size() as int)
+		for i in h.spots.size():
+			var q := enemies.raiders.ground((h.pos as Vector3) + b * (h.spots[(from + i) % h.spots.size()] as Vector3) + Vector3.UP * 0.3)
+			if q == Vector3.INF or trodden(q, 5.0) or not _hidden(q + Vector3.UP, tg, 10.0): continue
+			if not seats.is_empty() and (seats[0] as Vector3).distance_to(q) > 12.0: continue
+			seats.append(q)
+			if seats.size() >= 8: break
+	else:
+		var L := []
+		for l in gen.links:
+			if l.kind != "galleria" or l.pts.size() < 4: continue
+			var bi := 0
+			for i in l.pts.size():
+				if l.pts[i].distance_squared_to(at) < l.pts[bi].distance_squared_to(at): bi = i
+			if l.pts[bi].distance_to(at) < 32.0: L.append([l.pts, bi])
+		if L.is_empty(): return {}
+		var pick: Array = L[randi() % L.size()]
+		var pts: PackedVector3Array = pick[0]
+		var i: int = pick[1]
+		var s := 1 if randf() < 0.5 else -1
+		# avanti lungo la galleria finche' non si trova un punto nascosto e mai calpestato: il primo, o a volte uno piu' in la'
+		var q := Vector3.INF
+		var gone := 0.0
+		var road_at := 0
+		while gone < 75.0:
+			var f := gen.drop(pts[i], 9.0) + Vector3.UP * 1.4
+			if not road.is_empty() and absf(f.y - road[road.size() - 1].y) > pts[i].distance_to(pts[i - s]) * 0.7: break      # un salto: a piedi non si passa
+			road.append(f)
+			if gone > 16.0 and pts[i].distance_to(at) < 62.0:
+				var e := enemies.raiders.ground(f + Vector3.DOWN * 1.1)
+				if e != Vector3.INF and not trodden(e, 12.0) and _hidden(e + Vector3.UP, tg, 15.0):
+					q = e
+					road_at = road.size()
+					if randf() < 0.5: break
+			if i + s < 0 or i + s >= pts.size(): break
+			gone += pts[i].distance_to(pts[i + s])
+			i += s
+		if q == Vector3.INF: return {}
+		road.resize(road_at)
+		seats.append(q)
+		for k in 9:
+			var e := enemies.raiders.ground(q + Vector3(randf_range(-3, 3), 0.4, randf_range(-3, 3)))
+			if e != Vector3.INF and seats.all(func(x): return x.distance_to(e) > 0.8) and _hidden(e + Vector3.UP, tg, 15.0): seats.append(e)
+		way = road
+		way.reverse()
+	if seats.is_empty() or seats[0].distance_to(gen.start_pos) < Bal.MEET_SAFE or gen.water_at(seats[0]).x > 0.6: return {}
+	way.insert(0, seats[0] + Vector3.UP * 1.4)
+	way.append(at)
+	return {"seats": seats, "way": way, "sure": true, "n": 0, "far": seats[0], "m": {"pos": seats[0], "side": 1.0 if randf() < 0.5 else -1.0, "sp": 0.0}}
 
 ## Alle spalle: vicino a un punto da cui il giocatore e' appena passato, risalendo le sue briciole.
 func _behind(t: Array, tg: Array) -> PackedVector3Array:
@@ -219,11 +344,12 @@ func _send(t: Array, way: PackedVector3Array, c: Dictionary) -> void:
 		c.kind = "trickle"
 	if c.kind == "zombies":
 		c.queue = 0
-		var got := enemies.zombies.horde(p, clampi(Enemies.some((randf_range(2.0, 3.5) + f * 2.0) * Net.swarm), 1, maxi(1, stock(t[1]))), n)
+		var got := enemies.zombies.horde(p, clampi(Enemies.some((randf_range(3.0, 5.0) + f * 2.5) * Net.swarm), 1, maxi(1, stock(t[1]))), n, c.den.seats)
+		n.sure = true      # strada gia' provata: la segue punto per punto, senza scorciatoie
 		use_stock(t[1], got)
-		if got > 0: return
-		c.queue = 2
-		c.kind = "trickle"
+		c.erase("den")
+		if got == 0: enemies.nests.erase(n)
+		return
 	# un branco sbuca da piu' punti, quattro per volta al massimo
 	var k := mini(c.queue, randi_range(2, 4) if c.kind == "pack" else 2)
 	k = clampi(stock(t[1]), 0, k)
@@ -291,7 +417,7 @@ func way_back(who: Dictionary, n: Dictionary, eye: Vector3) -> Vector3:
 func way_on(who: Dictionary, n: Dictionary, eye: Vector3) -> Vector3:
 	var w: PackedVector3Array = n.way
 	var i: int = who.get("ri", 1)
-	if i < w.size() - 1 and (eye.distance_to(w[i]) < 3.0 or enemies.raiders.sees(eye, w[i + 1])): i += 1
+	if i < w.size() - 1 and (eye.distance_to(w[i]) < 3.0 or (not n.has("sure") or Vector2(eye.x - w[i].x, eye.z - w[i].z).length() < 6.0) and enemies.raiders.sees(eye, w[i + 1])): i += 1
 	who["ri"] = i
 	return w[mini(i, w.size() - 1)]
 

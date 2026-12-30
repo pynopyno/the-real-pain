@@ -79,6 +79,7 @@ static func candles(b: Node3D, foot: Vector3, st: Dictionary, sd: int) -> void:
 	g.seed = sd
 	var side := (st.inv as Basis).inverse().x
 	var wax := StandardMaterial3D.new()
+	Patina.surface(wax,Patina.BONE)
 	wax.albedo_color = Color(0.5, 0.42, 0.3)
 	wax.emission_enabled = true
 	wax.emission = Color(1.0, 0.55, 0.2)

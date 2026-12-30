@@ -9,13 +9,110 @@ TRO, TRO2 = (.270, .130, .090), (.140, .062, .045)
 FURC, FUR2, PINK = (.060, .056, .058), (.032, .030, .033), (.400, .185, .150)
 ROBE = (.090, .038, .026)
 
-def ear(a, b, w, t, col, inn, s, up=Y):
-    """Orecchio a foglia: da a (attacco) a b (punta), largo w, con la conca piu' scura davanti."""
-    d = norm(sub(b, a)); v = norm(sub(up, mul(d, dot(up, d)))); f = norm(cross(v, d)); f = f if f[2] > 0 else mul(f, -1); l = math.sqrt(dot(sub(b, a), sub(b, a)))
-    P = lambda k, q, z=0.: add(add(add(a, mul(d, l*k)), mul(v, w*q)), mul(f, z)); E = [P(0, .42), P(.30, .62), P(.62, .34), b, P(.60, -.20), P(.28, -.46), P(0, -.38)]
-    m, bk = P(.32, .04, -t*.2), P(.32, .04, -t)
-    for i in range(6):
-        tri(E[i], E[i+1], m, H, inn if 0 < i < 5 else col, two=True); tri(E[i], E[i+1], bk, H, col, two=True)
+def ear(a,b,w,t,col,inn,s,up=Y):
+    d=norm(sub(b,a)); v=norm(sub(up,mul(d,dot(up,d)))); f=norm(cross(v,d))
+    if f[2]<0:f=mul(f,-1.)
+    def P(u,h,z):return add(mix(a,b,u),add(mul(v,w*h),mul(f,t*z)))
+    samples=[(0,.27),(.17,.55),(.39,.50),(.69,.26),(1.,0),(.66,-.16),(.38,-.35),(.19,-.46),(0,-.27)]
+    border=[P(u,h,0) for u,h in samples]
+    edge=[P(.32+(u-.32)*.87,h*.74,.37) for u,h in samples]
+    for j in range(len(border)):
+        k=(j+1)%len(border)
+        quad(border[j],border[k],edge[k],edge[j],H,col,two=True)
+        tri(edge[j],edge[k],P(.29,.06,-.54),H,inn,two=True)
+        tri(border[k],border[j],P(.29,.06,-.83),H,col,two=True)
+    tube(border,[.009,.008,.007,.004,.001,.004,.006,.008,.009],H,col,6)
+    tube([P(.1,-.28,.14),P(.19,-.12,.20),P(.30,.12,.19),P(.54,.17,.22)],[.005,.006,.004,.001],H,mix(col,inn,.3))
+
+def sculpt_face(kind):
+    # Profilo del cranio. La sezione anteriore modella zigomi, orbite, arcata e labbra.
+    troll=kind==2; gob=kind==1
+    skin,shadow=[(SKIN,SKIN2),(GOB,GOB2),(TRO,TRO2)][kind]
+    rows=[(1.560,.016,.119,.086),(1.569,.031,.132,.049),(1.583,.042,.137,.021),(1.598,.046,.135,.007),
+          (1.608,.049,.131,.003),(1.621,.050,.137,-.003),(1.633,.050,.138,-.008),(1.648,.053,.136,-.016),
+          (1.663,.058,.134,-.026),(1.679,.064,.136,-.032),(1.690,.068,.135,-.034),(1.702,.068,.132,-.036),
+          (1.711,.069,.131,-.036),(1.720,.070,.137,-.038),(1.729,.072,.144,-.041),(1.742,.074,.144,-.042),
+          (1.76,.075,.142,-.047),(1.787,.070,.134,-.043),(1.81,.060,.111,-.032),(1.834,.019,.070,.009)]
+    if troll:
+        rows[:9]=[(1.541,.027,.141,.064),(1.554,.050,.170,.043),(1.567,.069,.182,.027),
+        (1.585,.078,.188,.014),(1.605,.081,.183,.002),(1.622,.080,.179,.002),(1.633,.078,.176,-.008),
+        (1.641,.073,.162,-.012),(1.653,.070,.154,-.017),(1.667,.070,.148,-.024)]
+    def gauss(x,c,r):return math.exp(-((x-c)/r)**2)
+    # Il naso umano è continuo con la pelle, anche alla radice e intorno alle narici.
+    if kind==0:
+        rows[8:9]=[(1.655,.055,.135,-.020),(1.660,.057,.134,-.024),(1.663,.058,.134,-.026),
+            (1.667,.060,.134,-.028),(1.672,.062,.135,-.030)]
+    rings=[]; colors=[]
+    for y,width,front,back_ in rows:
+        if gob and y<1.67:width*=.86
+        row=[]
+        for i in range(64):
+            ang=math.tau*i/64; ca=math.cos(ang)
+            x=width*math.sin(ang)
+            z=(front+back_)*.5+(front-back_)*.5*ca
+            if ca>0:
+                xx=abs(x)
+                if kind==0:
+                    z+=(.032*gauss(y,1.671,.010)+.022*gauss(y,1.689,.027))*gauss(xx,0,.013)
+                    z+=.025*gauss(xx,.014,.0068)*gauss(y,1.666,.0075)
+                z+=.013*gauss(xx,.042,.019)*gauss(y,1.682,.014)
+                z-=.010*gauss(xx,.032,.016)*gauss(y,1.709,.011)
+                z-=.006*gauss(xx,.040,.012)*gauss(y,1.648,.018)
+                z+=.008*gauss(xx,.016,.015)*gauss(y,1.625,.015)
+                z+=.004*gauss(xx,.024,.021)*gauss(y,1.729,.009)
+            row.append((x,y,z))
+        rings.append(row)
+        colors.append(mix(skin,shadow,.19+.44*gauss(y,1.703,.012)+.23*gauss(y,1.605,.014)))
+    loft(rings,[H]*len(rows),colors,var=.035)
+    for side in (-1,1):
+        cx=side*.032; cy=1.709; cz=.127 if not troll else .136
+        def arc(u,h=0,z=0):return (cx+side*u*.016,cy+.003*u+h,cz-.007*u+z)
+        oval(arc(0,-.002,.000),(.020,.011,.010),shadow,H)
+        oval(arc(0,0,.005),(.014,.007,.009),(.46,.395,.274),H)
+        iris=(.23,.135,.030) if gob or troll else (.06,.054,.032)
+        oval(arc(-.065,0,.013),(.0058,.006,.0025),iris,H)
+        oval(arc(-.07,0,.0152),(.003,.0045,.0013),DARK,H)
+        oval(arc(-.13,.002,.0165),(.0009,.0009,.0005),(.85,.76,.53),H,7,4)
+        for upper in [-1,1]:
+            path=[arc(u,upper*(.001+.0048*(1-u*u)),.006+.006*(1-u*u)) for u in [-1,-.7,-.32,0,.32,.7,1]]
+            tube(path,[.001,.002,.0025,.0029,.003,.002,.001],H,mix(skin,shadow,.52),5)
+        ridge=[arc(u,.012+.0037*math.cos(u*2)+u*.002,.002) for u in [-1.4,-1.,-.6,0,.6,1.1,1.6]]
+        tube(ridge,[.005,.008,.010,.012,.010,.009,.003] if troll else [.003,.005,.006,.007,.006,.005,.002],H,skin,7)
+        tube([add(p,(0,.001,.010 if troll else .005)) for p in ridge],[.001,.0035,.004,.0045,.0035,.002,.0004],H,HAIR,5)
+        if kind==0:
+            oval((side*.012,1.662,.157),(.004,.002,.003),mul(shadow,.22),H)
+        if troll:
+            oval((side*.014,1.665,.158),(.010,.008,.019),mix(skin,shadow,.32),H)
+            oval((side*.013,1.662,.175),(.0046,.0023,.002),mul(shadow,.22),H)
+        if kind==0:
+            oval((side*.069,1.687,.049),(.014,.027,.017),skin,H)
+            oval((side*.079,1.687,.053),(.005,.017,.010),shadow,H)
+    if troll:
+        nose=[(1.657,.006,.016,.147),(1.662,.010,.024,.151),(1.669,.013,.028,.154),(1.679,.012,.025,.148),(1.696,.010,.018,.141),(1.715,.009,.015,.136),(1.731,.010,.008,.135)]
+        nose=[(y,w*1.6,d*1.17,z+.008) for y,w,d,z in nose]
+        level(nose,9,mix(skin,shadow,.18),[H]*len(nose),j=0,var=.05)
+    y=.0+ (1.640 if troll else 1.623)
+    width=.049 if troll else .026
+    lip=.173 if troll else .140
+    for offset,depth,r,tone in [(0,.001,.0023,DARK),(-.005,0,.0048,mix(skin,shadow,.61)),(.004,-.001,.0036,shadow)]:
+        path=[(width*u,y+offset-.003*u*u+.0015*u,lip+depth-(.023 if troll else (.017 if gob else .012))*u*u) for u in [-1,-.74,-.45,-.20,0,.20,.45,.74,1]]
+        tube(path,[r*q*(1.46 if troll else 1.) for q in [.30,.66,.85,1,.91,1,.85,.66,.30]],H,tone,6,var=.04)
+    if kind==0:
+        # Barba corta allungata al mento, baffi e pieghe naso-labiali.
+        for side in [-1,1]:
+            tube([(side*.003,1.636,.136),(side*.012,1.634,.139),(side*.024,1.630,.131),(side*.031,1.617,.125)],[.002,.005,.004,.0005],H,mul(HAIR,2.),6)
+        for i in range(92):
+            angle=R.uniform(-1.51,1.51); s=math.sin(angle); c=math.cos(angle)
+            h=1.602+.030*s*s+R.uniform(-.005,.006)
+            p=(.048*s,h,.062+.067*c)
+            root=(.051*s,h-.008,.064+.071*c)
+            tip=(.046*s,h-.015-.037*c*c+R.uniform(-.006,.005),.070+.061*c+R.uniform(-.004,.003))
+            tube([p,root,tip],[.003,.0036,.00025],H,mul(HAIR,R.uniform(1.2,3.8)),4)
+    if troll:
+        for side in [-1,1]:
+            tube([(side*.041,1.627,.166),(side*.046,1.646,.181),(side*.048,1.669,.186),(side*.043,1.690,.179)],[.011,.0105,.0067,.0009],H,BONE,9)
+            spike((side*.018,1.634,.179),(side*.019,1.653,.184),.0058,H,BONE,6)
+            ear((side*.065,1.695,.035),(side*.173,1.756,-.012),.075,.017,skin,shadow,side)
 def spike(a, b, r, w, col, n=5, **k): tube([a, b], [r, .0012], w, col, n, **k)
 def nails(s, shut, col, l=.05, r=.010):
     """Artigli in punta alle dita di hand()."""
@@ -40,7 +137,7 @@ def umano():
     # ---- busto, magro
     level([(.86, .115, .085, .035), (.95, .125, .090, .035), (1.04, .100, .075, .035), (1.18, .118, .085, .035), (1.33, .150, .100, .035), (1.44, .125, .080, .04), (1.50, .055, .055, .045)], 9, CLOTH)
     # ---- mantella strappata: tre giri e un orlo a punte, visibile anche da sotto
-    N = 16; rows = []
+    N = 28; rows = []
     for y, rx, rz, cz in [(1.535, .085, .080, .035), (1.485, .185, .125, .03), (1.40, .270, .175, .025), (1.24, .300, .205, .025)]:
         rows.append([jit((rx * math.sin(math.tau*i/N), y, cz + rz * math.cos(math.tau*i/N)), .012 if y > 1.45 else .026) for i in range(N)])
     edge = []
@@ -62,25 +159,11 @@ def umano():
     # ---- testa
     H = {'Head': 1.}; HN = {'Neck': 1.}
     level([(1.47, .043, .045, .040), (1.54, .036, .040, .048), (1.62, .040, .044, .050)], 7, SKIN, [{'Chest': .6, 'Neck': .4}, HN, H], j=.003)
-    level([(1.552, .018, .020, .112), (1.578, .036, .044, .086), (1.618, .040, .062, .072), (1.655, .043, .076, .061), (1.692, .067, .088, .053), (1.715, .066, .086, .052),
-           (1.742, .074, .096, .050), (1.79, .070, .088, .045)], 10, [SKIN, SKIN, SKIN2, SKIN, SKIN, SKIN2, SKIN], [H] * 8, j=.0025)
-    tip = (.010, 1.650, .196); top = (0, 1.728, .141)      # naso adunco
-    for s in (1, -1):
-        al = (s * .019, 1.652, .134); br = (s * .012, 1.722, .134); hook = (s * .008, 1.700, .160)
-        f = [(top, br, hook), (br, al, hook), (hook, al, tip), (al, (0, 1.646, .134), tip), (top, hook, (0, 1.703, .167)), ((0, 1.703, .167), hook, tip)]
-        for t in f: tri(*(t if s < 0 else (t[0], t[2], t[1])), H, mix(SKIN, SKIN2, .25), two=True)
-        box((s * .032, 1.705, .121), .034, .021, .012, H, SKIN2, j=.001)            # occhiaia
-        box((s * .032, 1.708, .1275), .019, .0095, .008, H, (.62, .56, .44), var=.03)      # occhio
-        box((s * .029, 1.708, .1325), .0065, .0085, .003, H, DARK, var=0)
-        q = .35 * s; box((s * .034, 1.7275, .131), .044, .0105, .016, H, HAIR, ax=((math.cos(q), math.sin(q), 0), (-math.sin(q), math.cos(q), 0), Z))      # sopracciglia aggrottate
-        box((s * .072, 1.688, .047), .012, .046, .028, H, SKIN, j=.004)
-        tri(*[(s * .056, 1.672, .100), (s * .034, 1.622, .118), (s * .042, 1.618, .098)][::s], H, SKIN2, two=True)      # guancia scavata
-    box((.004, 1.6235, .1345), .046, .0055, .008, H, DARK, ax=((.99, .12, 0), (-.12, .99, 0), Z), var=0)
-    box((0, 1.612, .130), .030, .009, .010, H, SKIN2)
-    for i in range(13):      # capelli unti
-        a = math.radians(62 + i * 236 / 12); c = (math.sin(a) * .076, 1.755, .045 + math.cos(a) * .096); l = R.uniform(.15, .29) * (1 if 2 < i < 10 else .85)
+    sculpt_face(0)
+    for i in range(25):      # ciocche sotto il casco
+        a = math.radians(62 + i * 236 / 24); c = (math.sin(a) * .076, 1.755, .045 + math.cos(a) * .096); l = R.uniform(.15, .29) * (1 if 2 < i < 10 else .85)
         e = (c[0] * R.uniform(1.0, 1.25), 1.755 - l, c[2] + R.uniform(-.02, .02)); m = jit(mix(c, e, .5), .008)
-        tube([c, m, e], [.020, .014, .002], [H, H, {'Head': .7, 'Neck': .3}], HAIR, 4, caps=(False, False), var=.5)
+        tube([c, m, e], [.012, .008, .001], [H, H, {'Head': .7, 'Neck': .3}], HAIR, 4, caps=(False, False), var=.5)
     # elmetto con falda e lampada
     level([(1.738, .128, .158, .046), (1.752, .124, .152, .046), (1.768, .100, .124, .044), (1.815, .096, .116, .040), (1.858, .070, .084, .036), (1.882, .026, .032, .034)], 11, [LEATH, OLIVE, OLIVE, OLIVE, OLIVE], [H] * 6, j=.004)
     level([(1.772, .103, .128, .044), (1.790, .103, .126, .043)], 11, LEATH, [H] * 2, j=.001)
@@ -89,6 +172,11 @@ def umano():
     f = ring(add(L, mul(LD, .0465)), u, v, .031, .031, 9)
     for i in range(9): tri(add(L, mul(LD, .052)), f[i], f[(i + 1) % 9], H, (1, .62, .22), surf='Luce', var=.05)
 
+    for i in range(12):
+        a=math.tau*i/12
+        oval((.103*math.sin(a),1.781,.043+.128*math.cos(a)),(.004,.004,.004),STEEL,H,n=8,lat=4)
+    for off,r,h,c in [(.038,.041,.004,DARK),(.043,.040,.003,STEEL)]:
+        cyl(add(L,mul(LD,off)),add(L,mul(LD,off+h)),r,H,c,16)
     # ---- braccia
     for s, S in ((1, '.L'), (-1, '.R')):
         U, Lw, Wr = {'UpperArm' + S: 1.}, {'LowerArm' + S: 1.}, {'Wrist' + S: 1.}; E = {'UpperArm' + S: .5, 'LowerArm' + S: .5}
@@ -192,19 +280,24 @@ def goblin():
     """Basso e svelto: pelle verde, naso e orecchie lunghi, berretto floscio, zaino pieno di tazze e corde, martello."""
     R.seed(33); SHIRT, PANT = (.070, .078, .034), (.082, .060, .040)
     level([(.86, .112, .084, .035), (.95, .122, .090, .035), (1.05, .100, .076, .035), (1.20, .120, .086, .035), (1.34, .146, .098, .035), (1.45, .120, .078, .04), (1.51, .052, .052, .045)], 9, SHIRT)
-    m = mark(); neck(1., GOB); face(GOB, GOB2, nose=.1, jaw=.84, eye=(.60, .50, .16), brow=.55, frown=.16)
+    m = mark(); neck(1., GOB); sculpt_face(1)
     # naso lungo e aguzzo, un po' in giu'
-    n0 = [(0, 1.722, .132), (0, 1.700, .165), (.002, 1.668, .205), (.004, 1.622, .240), (.005, 1.590, .250)]
-    tube(n0, [.016, .022, .020, .012, .002], H, mix(GOB, GOB2, .25), 6, .001, ph=.5, var=.25)
+    n0 = [(0, 1.722, .132), (0, 1.700, .165), (.002, 1.678, .193), (.003,1.654,.213),(.004,1.639,.221),(.005,1.624,.224)]
+    tube(n0, [.014,.018,.016,.012,.008,.001], H, mix(GOB, GOB2, .25), 6, .001, ph=.5, var=.25)
     for s in (1, -1):
-        tube([(s*.016, 1.690, .146), (s*.021, 1.676, .166)], [.012, .009], H, GOB2, 5)
-        ear((s*.066, 1.695, .040), (s*.285, 1.760, -.015), .078, .016, GOB, GOB2, s)
-        box((s*.034, 1.735, .128), .052, .016, .024, H, GOB, ax=((math.cos(.45*s), math.sin(.45*s), 0), (-math.sin(.45*s), math.cos(.45*s), 0), Z), j=.002)
+        oval((s*.014,1.681,.155),(.012,.012,.029),mix(GOB,GOB2,.58),H)
+        oval((s*.019,1.678,.175),(.005,.003,.004),mul(GOB2,.29),H)
+        ear((s*.066, 1.695, .040), (s*.242, 1.764, -.015), .078, .016, GOB, GOB2, s)
     spike((-.016, 1.622, .136), (-.017, 1.640, .143), .006, H, BONE); strands(9, 95, 265, .13, .25, y=1.74, out_=1.05)
     # berretto a spicchi, visiera corta, cade all'indietro
     level([(1.742, .100, .122, .046), (1.768, .108, .130, .040), (1.812, .108, .128, .022), (1.850, .078, .094, -.004), (1.868, .030, .040, -.024)], 9, (.075, .082, .036), [H]*5, j=.009, var=.35)
     level([(1.738, .102, .124, .046), (1.758, .104, .126, .045)], 10, (.050, .052, .026), [H]*2, j=.001)
-    quad((-.085, 1.745, .125), (.085, 1.745, .125), (.060, 1.735, .222), (-.060, 1.735, .222), H, (.062, .068, .030), two=True); quad((-.085, 1.757, .120), (-.060, 1.740, .222), (.060, 1.740, .222), (.085, 1.757, .120), H, (.075, .082, .036), two=True)
+    def brim(u):
+        z=.228-.076*u*u
+        h=1.750-.018*u*u
+        return [(.094*u,h-.001,.111),(.094*u,h-.012,z-.006),(.094*u,h-.008,z),(.094*u,h-.005,z-.005),(.094*u,h+.008,.111)]
+    loft([brim(1-i/10) for i in range(21)], [H]*21,(.075,.082,.036),var=.07)
+
     grow(m, (0, 1.56, .045), 1.24); move(m, (0, -.030, .030))
     # camicia a brandelli, maniche corte
     cape([(1.525, .088, .084, .032), (1.475, .178, .122, .030), (1.36, .186, .134, .030), (1.18, .164, .126, .030)], (1.02, .176, .140, .032), SHIRT, 13, (0, .03, .07, .12), .016, var=.38)
@@ -241,19 +334,10 @@ def troll():
     R.seed(56); PANT = (.045, .043, .045)
     level([(.86, .128, .100, .035), (.95, .138, .104, .035), (1.05, .125, .098, .035), (1.20, .160, .116, .035), (1.34, .200, .130, .030), (1.45, .170, .110, .035), (1.52, .080, .072, .045)], 9, CLOTH)
     m = mark(); neck(1.55, TRO)
-    level([(1.548, .040, .040, .098), (1.566, .068, .068, .098), (1.598, .081, .092, .092), (1.630, .077, .094, .086), (1.648, .066, .082, .070), (1.690, .068, .086, .058), (1.722, .071, .092, .056), (1.748, .076, .099, .053), (1.79, .070, .088, .045), (1.83, .035, .045, .040)], 10, [TRO2, TRO, TRO, TRO2, TRO, TRO, TRO2, TRO, TRO], [H]*10, j=.004)
-    box((0, 1.6395, .158), .092, .007, .030, H, DARK, var=0); box((0, 1.629, .176), .100, .016, .016, H, mix(TRO, TRO2, .5), j=.003); box((0, 1.6495, .150), .084, .013, .014, H, TRO2, j=.002)      # bocca, labbro di sotto in fuori
-    box((0, 1.590, .182), .060, .040, .020, H, TRO, j=.005)      # mento
-    for s in (1, -1):
-        spike((s*.040, 1.634, .172), (s*.050, 1.690, .184), .0115, H, BONE, 6); spike((s*.017, 1.634, .177), (s*.018, 1.653, .182), .006, H, BONE)
-        box((s*.032, 1.710, .127), .036, .022, .014, H, TRO2, j=.001); box((s*.031, 1.711, .1355), .020, .009, .006, H, (.62, .50, .22), var=.03); box((s*.029, 1.711, .1395), .0065, .0085, .003, H, DARK, var=0)
-        q = .32*s; box((s*.034, 1.735, .130), .062, .022, .036, H, TRO, ax=((math.cos(q), math.sin(q), 0), (-math.sin(q), math.cos(q), 0), Z), j=.003)      # arcata pesante
-        box((s*.020, 1.673, .148), .022, .020, .026, H, TRO2, j=.002); ear((s*.066, 1.695, .035), (s*.180, 1.775, -.030), .080, .018, TRO, TRO2, s)
-        tri(*[(s*.062, 1.688, .098), (s*.030, 1.655, .150), (s*.068, 1.645, .115)][::s], H, TRO2, two=True)      # piega della guancia
-    box((0, 1.692, .148), .032, .050, .026, H, TRO, j=.003, taper=.65); box((0, 1.674, .164), .036, .026, .026, H, mix(TRO, TRO2, .3), j=.003)      # naso schiacciato
+    sculpt_face(2)
     strands(8, 100, 260, .12, .22, (.022, .018, .016), y=1.745)
     HAT = (.105, .058, .034); level([(1.752, .103, .126, .044), (1.785, .108, .130, .040), (1.828, .086, .104, .034), (1.856, .034, .042, .030)], 10, HAT, [H]*4, j=.005, var=.35); level([(1.768, .110, .133, .043), (1.790, .110, .132, .042)], 11, LEATH, [H]*2, j=.001)
-    for s in (1, -1): d = norm((s*.25, .15, 1)); c = (s*.040, 1.784, .160); cyl(c, add(c, mul(d, .032)), .035, H, STEEL, 9); cyl(add(c, mul(d, .0322)), add(c, mul(d, .036)), .026, H, (.30, .32, .27), 9, var=.1)
+    for s in (1, -1): d = norm((s*.25, .15, 1)); c = (s*.040, 1.784, .160); cyl(c, add(c, mul(d, .032)), .035, H, STEEL, 9); cyl(add(c, mul(d, .0322)), add(c, mul(d, .036)), .026, H, (.046,.070,.066), 14, var=.04); cyl(add(c,mul(d,.036)),add(c,mul(d,.037)),.019,H,(.087,.115,.104),16)
     grow(m, (0, 1.56, .045), (1.42, 1.32, 1.36)); move(m, (0, -.060, .075))
     # mantella gialla a brandelli
     cape([(1.550, .105, .100, .034), (1.49, .225, .145, .030), (1.38, .300, .190, .026), (1.20, .290, .205, .026), (1.04, .285, .215, .030)], (.86, .300, .240, .034), YEL, 15, (0, .06, .14, .24), .028, a0=26, a1=334, var=.38)
@@ -292,12 +376,16 @@ def talpa():
     sn = [((0, 1.648, .130), .072), ((0, 1.636, .190), .056), ((.001, 1.622, .240), .036), ((.001, 1.615, .272), .025)]
     tube([q for q, _ in sn], [r for _, r in sn], H, [FURC, mix(FURC, PINK, .35), mix(FURC, PINK, .8)], 8, .003, var=.3)
     tube([(0, 1.620, .262), (0, 1.622, .285), (0, 1.620, .302)], [.024, .028, .014], H, PINK, 7, .001)
-    for s in (1, -1): box((s*.011, 1.618, .3015), .007, .008, .006, H, (.09, .03, .03), var=0)
+    for s in (1,-1):
+        oval((s*.011,1.618,.3015),(.004,.006,.0035),(.055,.016,.015),H)
+        oval((s*.025,1.615,.229),(.025,.022,.035),mix(FURC,PINK,.46),H)
     box((0, 1.592, .215), .034, .006, .040, H, DARK, var=0)
     for s in (1, -1):      # orecchie tonde, conca rosa
-        c = (s*.158, 1.752, .040); d = norm((s*.38, .06, 1)); u, v = frame(d); o = ring(add(c, mul(d, .012)), u, v, .092, .100, 10); q = ring(add(c, mul(d, .004)), u, v, .072, .080, 10); bk = add(c, mul(d, -.024)); mid = add(c, mul(d, -.010))
-        for i in range(10):
-            k = (i+1) % 10; quad(q[i], q[k], o[k], o[i], H, mul(PINK, .72)); tri(mid, q[i], q[k], H, PINK, var=.3); tri(bk, o[k], o[i], H, FURC)
+        c=(s*.150,1.749,.036); d=norm((s*.38,.06,1)); u,v=frame(d)
+        prof=[(-.026,.018),(-.017,.072),(-.004,.093),(.011,.096),(.022,.086),(.023,.078),(.014,.068),(.004,.064),(-.005,.046),(-.011,.004)]
+        bowl=[ring(add(c,mul(d,z)),u,v,r*.93,r*1.05,28) for z,r in prof]
+        loft(bowl,[H]*len(prof),[FURC,FURC,FURC,mix(PINK,FURC,.64),mix(PINK,FURC,.4),mul(PINK,.73),PINK,mul(PINK,.72),mul(PINK,.47)])
+        tube([add(c,add(mul(u,s*x),mul(v,y))) for x,y in [(-.046,-.06),(-.017,-.042),(.019,-.02),(.027,.01),(.011,.041)]],[.005,.009,.007,.006,.001],H,mix(PINK,FURC,.4))
         for i in range(5): a = R.uniform(-.045, .035); tube([(s*.040, 1.622+a*.3, .235), (s*(.120+R.uniform(0, .03)), 1.625+a, .225), (s*(.175+R.uniform(0, .035)), 1.615+a*1.7, .200)], [.0022, .0018, .0008], H, (.30, .28, .25), 3, var=.1)      # baffi
     for i in range(46):      # ciuffi
         a = R.uniform(0, math.tau); y = R.uniform(1.53, 1.80); 
@@ -305,13 +393,16 @@ def talpa():
         r = .118 - max(0, y-1.70)*.45; p = (r*math.sin(a), y, .052 + r*math.cos(a)); q = add(p, (.030*math.sin(a), R.uniform(-.045, .010) if y < 1.74 else .040, .030*math.cos(a))); spike(p, q, .016, H, R.choice((FURC, FUR2, (.090, .085, .085))), 4)
     for i in range(9): a = math.radians(-50 + i*12.5); p = (.085*math.sin(a), 1.545, .060 + .098*math.cos(a)); spike(p, add(p, (.012*math.sin(a), -R.uniform(.05, .10), .016)), .018, H, R.choice((FURC, FUR2)), 4)      # barba
     # visiera d'osso con la fessura
-    L = [math.radians(-62 + i*124/8) for i in range(9)]; V = lambda a, y, k: ((.131+k)*math.sin(a), y, .054 + (.136+k)*math.cos(a))
-    for i in range(8):
-        a, b = L[i], L[i+1]; h = .031 if 1 <= i <= 6 else .022
-        for y0, y1, c in ((1.692-h, 1.686, BONE), (1.686, 1.699, DARK) if 1 <= i <= 6 else (1.686, 1.699, BONE), (1.699, 1.692+h, BONE)):
+    L = [math.radians(-62 + i*124/24) for i in range(25)]; V = lambda a, y, k: ((.131+k)*math.sin(a), y, .054 + (.136+k)*math.cos(a))
+    for i in range(24):
+        a, b = L[i], L[i+1]; h = .031 if 3 <= i <= 20 else .022
+        for y0, y1, c in ((1.692-h, 1.686, BONE), (1.686, 1.699, DARK) if 3 <= i <= 20 else (1.686, 1.699, BONE), (1.699, 1.692+h, BONE)):
             k = .004 if c == DARK else .012; quad(V(a, y0, k), V(b, y0, k), V(b, y1, k), V(a, y1, k), H, c, var=0 if c == DARK else .22)
         quad(V(a, 1.692+h, .012), V(b, 1.692+h, .012), V(b, 1.692+h, -.012), V(a, 1.692+h, -.012), H, BONE); quad(V(b, 1.692-h, .012), V(a, 1.692-h, .012), V(a, 1.692-h, -.012), V(b, 1.692-h, -.012), H, BONE)
     level([(1.683, .126, .130, .053), (1.701, .125, .129, .053)], 12, LEATH, [H]*2, j=.001, caps=(False, False))
+    for sign in (-1,1):
+        for angle in (.25,.66,.94):
+            oval(V(angle*sign,1.709,.011),(.0045,.0045,.004),STEEL,H,n=8,lat=4)
     grow(m, (0, 1.54, .04), 1.16); move(m, (0, -.055, .070))
     # tunica lunga, spallacci
     cape([(1.10, .256, .216, .048), (.92, .250, .216, .048), (.72, .262, .232, .050), (.52, .282, .250, .052)], (.34, .300, .268, .054), ROBE, 16, (0, .03, .07), .016, var=.36)

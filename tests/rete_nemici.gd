@@ -68,14 +68,14 @@ func _ready():
 	ok("C le martellate chiamano il verme", came); await w(Bal.WORM_WARN + 0.2); ok("C verme fa cadere", p.mode != 1 and p.hp < 100, p.hp)
 	# esploratori: li vede sparare, ne uccide uno, raccoglie lo zaino
 	var gr = E.raiders.groups[0]; await put(gr.men[0].pos + Vector3.UP*0.3); var shots = [0]
-	Net.effect.connect(func(k, d): if k == "shot" and d[3] == 0: shots[0] += 1); await w(5); p.hp = 100
+	Net.effect.connect(func(k, d): if k == "shot" and d[3] == 0 or k == "hex": shots[0] += 1); await w(5); p.hp = 100
 	ok("C vede gli esploratori sparare", E.raiders.vis.size() > 0 and shots[0] > 0, "%d corpi, %d spari" % [E.raiders.vis.size(), shots[0]])
 	var id = E.raiders.vis.keys()[0]; var o0 = Net.objs.size(); Net.strike("raider", id, 200, p.chest()); await w(0.5); ok("C ne uccide uno", not E.raiders.vis.has(id) and Net.objs.size() > o0)
 	p.bag = Bag.new(3)      # le tasche di partenza sono gia' piene
-	var ammo = func(): return Net.objs.keys().filter(func(k): return Net.objs[k].kind == "drop" and (Net.objs[k].data.items.has("bullets") or Net.objs[k].data.items.has("shells")))
+	var ammo = func(): return Net.objs.keys().filter(func(k): return Net.objs[k].kind == "drop" and (Net.objs[k].data.items.has("bullets") or Net.objs[k].data.items.has("shells") or Net.objs[k].data.items.has("arrow")))
 	for i in 180: if ammo.call().is_empty(): await get_tree().physics_frame
 	var bag = ammo.call(); if bag.is_empty(): ok("C il nemico lascia munizioni", false, [id, o0, Net.objs.values().slice(-3)]); bag = [0]; Net.objs[0] = {"kind": "x", "data": {"items": {}}}
-	var am = p.count("bullets") + p.count("shells"); var what = Net.objs[bag[0]].data.items; Net.take(bag[0]); await w(1.5); print("  sacco ", what, " vivo ", p.alive, " tolto ", not Net.objs.has(bag[0]), " ho ", p.bag.st); ok("C prende le munizioni", p.count("bullets") + p.count("shells") > am, "%d -> %d" % [am, p.count("bullets") + p.count("shells")])
+	var am = p.count("bullets") + p.count("shells") + p.count("arrow"); var what = Net.objs[bag[0]].data.items; Net.take(bag[0]); await w(1.5); print("  sacco ", what, " vivo ", p.alive, " tolto ", not Net.objs.has(bag[0]), " ho ", p.bag.st); ok("C prende le munizioni", p.count("bullets") + p.count("shells") + p.count("arrow") > am, "%d -> %d" % [am, p.count("bullets") + p.count("shells") + p.count("arrow")])
 	print("  stato prima: ", Net.players[multiplayer.get_unique_id()].status, " vita ", p.hp); get_tree().physics_frame.connect(func(): if is_instance_valid(p): p.hp = maxf(p.hp, 90.0))
 	E.raiders.set_process(true); await w(3); ok("C vede i compagni bot", bots[0] >= 1, bots[0])
 	ok("C arrivano ragnatele e sputi", got.get("web", 0) > 0 and got.get("spit", 0) > 0 and got.get("tenuto", 0) > 0, got)

@@ -26,11 +26,11 @@ func _ready():
 	# pozioni
 	p.bag.grow(5); for k in Bal.POTIONS: p.add_item(k, 2)
 	p.hp = 30.0; await hold_rune("p_life"); if foto: await pic("ampolla")
-	await hold_use(1.5); ok("vita", p.hp > 74 and p.count("p_life") == 1, p.hp)
-	p.stamina = 5.0; var st = p.top_stamina(); await hold_rune("p_vigor"); await hold_use(1.4); ok("vigore", p.stamina > 90 and p.top_stamina() > st + 19, [p.stamina, p.top_stamina()])
+	await hold_use(1.5); ok("vita", p.hp > 30 + 45 * p.hero.skill("brew") and p.count("p_life") == 1, p.hp)
+	p.stamina = 5.0; var st = p.top_stamina(); await hold_rune("p_vigor"); await hold_use(1.4); ok("vigore", p.stamina > 90 and p.top_stamina() > st + 17 * p.hero.skill("brew"), [p.stamina, p.top_stamina()])
 	var a0 = g._env.ambient_light_energy; await hold_rune("p_sight"); await hold_use(1.4); ok("occhio di gatto: si vede", g._env.ambient_light_energy > a0 * 1.9, [a0, g._env.ambient_light_energy])
-	var t0 = p.hero.v("tough"); await hold_rune("p_stone"); await hold_use(1.4); ok("pelle di pietra", p.hero.v("tough") > t0 + 0.24 and p.brews.size() == 3, p.brews.keys()); if foto: await pic("moodle")
-	p.mana = 2.0; await hold_rune("p_mana"); await hold_use(1.4); ok("infuso di luce", p.mana >= minf(60.0, p.top_mana()), p.mana)
+	var t0 = p.hero.v("tough"); await hold_rune("p_stone"); await hold_use(1.4); ok("pelle di pietra", p.hero.v("tough") > t0 + 0.24 * p.hero.skill("brew") and p.brews.size() == 3, p.brews.keys()); if foto: await pic("moodle")
+	p.mana = 2.0; await hold_rune("p_mana"); await hold_use(1.4); ok("infuso di luce", p.mana >= minf(2.0 + 60.0 * p.hero.skill("brew"), p.top_mana()) - 0.1, p.mana)
 	for k in p.brews: p.brews[k].t = 0.05
 	await w(0.3); ok("gli effetti finiscono", p.brews.is_empty() and is_equal_approx(p.hero.v("tough"), t0) and is_equal_approx(g._env.ambient_light_energy, a0))
 	# preparare

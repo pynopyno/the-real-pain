@@ -6,6 +6,14 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.41", "notes": [
+		["-", "Classi più diverse: chi non è pratico ha mira larga e poco mana."],
+		["-", "Rune di cura e scorza una volta al minuto; il machete si consuma."],
+		["+", "Più zombie, ma escono dalle case o da gallerie mai percorse."],
+		["+", "Nemici più svegli: archi, rune, bende, e non si incastrano più."],
+		["+", "Passa il mouse su un oggetto: vedi a cosa serve."],
+		["+", "Corpi, rocce e case rifatti. Corda elastica: provala dal menu."],
+	]},
 	{"v": "0.40", "notes": [
 		["+", "Picchetti: conta il centro che vedi, anche col PC lento."],
 		["+", "La corda si scala da terra, senza muro vicino."],

@@ -80,20 +80,15 @@ func _grid(p: Node, cols: int) -> GridContainer:
 	p.add_child(g)
 	return g
 
-func _tell(k: String, n := 1, d := -1.0) -> String:
-	var I := Bal.info(k)
-	var t: String = I.name + (" ×%d" % n if n > 1 else "") + "    %.1f kg" % (float(I.kg) * n)
-	if I.has("uses") and d >= 0.0: t += "    %d/%d" % [int(d), int(I.uses)]
-	if Camp.asked(k): t = "Chiesto da una missione.    " + t
-	for x: String in [Gear.tell(k), I.get("text", "")]:
-		if x != "": t += "    " + x
-	return t
+## Quanti ne ho: nel deposito al campo, addosso nella grotta.
+func _own(k: String) -> int:
+	return m.game.player.have(k) if stall and m.game and m.game.player else c.count(k)
 
-## left: cosa fa il clic; right: il clic destro, se c'e'.
-func _tile(p: Node, k: String, n: int, about: String, left: Callable, right := Callable(), pale := false) -> void:
+## about: righe coi tasti nel riquadro; left: cosa fa il clic; right: il clic destro, se c'e'.
+func _tile(p: Node, k: String, n: int, d: float, about: Array, left: Callable, right := Callable(), pale := false) -> void:
 	var t := Tile.new()
 	t.k = k; t.n = n; t.pale = pale
-	t.mouse_entered.connect(func(): _info.text = about)
+	Tip.on(t, func(): return {"k": k, "n": n, "d": d, "own": _own, "acts": about})
 	t.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and right.is_valid(): right.call())
 	t.pressed.connect(left)
@@ -120,13 +115,13 @@ func stash() -> void:
 		if not g.on.is_empty():
 			m._lab(l, "Addosso", 20, DIMMED)
 			var w := _grid(l, 5)
-			for s in g.on: _tile(w, g.on[s].k, 1, "Clic: nel deposito.    " + _tell(g.on[s].k, 1, g.on[s].d), func(): _do(c.undress.bind(s), "stash"))
+			for s in g.on: _tile(w, g.on[s].k, 1, g.on[s].d, ["[Clic] nel deposito"], func(): _do(c.undress.bind(s), "stash"))
 		for x in [["bag", "Zaino"], ["sack", "Borsa"]]:
 			var b := c.bag(x[0])
 			if b == null: continue
 			m._lab(l, "%s: %d caselle libere" % [x[1], b.cells.size() - b._taken().size()], 20, DIMMED)
 			var w := _grid(l, 5)
-			for i in b.st.size(): _tile(w, b.st[i].k, b.st[i].n, "Clic: nel deposito.    " + _tell(b.st[i].k, b.st[i].n, b.st[i].d), func(): _do(c.store.bind(x[0], i), "stash"))
+			for i in b.st.size(): _tile(w, b.st[i].k, b.st[i].n, b.st[i].d, ["[Clic] nel deposito"], func(): _do(c.store.bind(x[0], i), "stash"))
 		m._btn(a, "Deposita materiali e cibo", func(): _do(c.store_scraps, "stash"), 400)
 		var e: Label = m._lab(a, "La dotazione scelta al campo si aggiunge alla partenza.", 18, DIMMED)
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -137,7 +132,7 @@ func stash() -> void:
 	for i in m.profile.stash.size():
 		var s: Array = m.profile.stash[i]
 		var worn: bool = Bal.info(s[0]).has("wear")
-		_tile(q, s[0], int(s[1]), ("Clic: nello zaino. Destro: indossa.    " if worn else "Clic: nello zaino.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): _do(c.pack.bind(i), "stash"), (func(): _do(c.dress.bind(i), "stash")) if worn else Callable())
+		_tile(q, s[0], int(s[1]), float(s[2]), ["[Clic] nello zaino", "[Clic destro] indossa" if worn else ""], func(): _do(c.pack.bind(i), "stash"), (func(): _do(c.dress.bind(i), "stash")) if worn else Callable())
 	m._btn(b2, "Riordina", func(): _do(c.sort, "stash"), 486)
 	m._lab(b2, "Resta qui anche se l'esploratore muore.", 18, DIMMED)
 	var d: VBoxContainer = m._col(h, 430)
@@ -156,7 +151,7 @@ func stash() -> void:
 		bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		bt.disabled = not c.can_make(i)
 		_wrap(m._lab(r, need, 17, DIMMED if c.can_make(i) else Hud.DIM), 420)
-		bt.mouse_entered.connect(func(): _info.text = _tell(R.out, R.get("n", 1)))
+		Tip.on(bt, func(): return {"k": R.out, "n": R.get("n", 1), "need": R.need, "own": c.count})
 	m._lab(d, "Usa solo ciò che sta nel deposito.", 18, DIMMED)
 	_foot(v)
 
@@ -185,7 +180,7 @@ func shop() -> void:
 		var s: Array = m.profile.stash[i]
 		var w := c.worth(s[0], int(s[1]))
 		var odd: bool = s[0] in ["odd_brew", "odd_relic"]
-		_tile(g, s[0], int(s[1]), ("Destro: fatti dire cos'è, %d crediti.    " % c.ask_price() if odd else "") + ("Clic: vendi per %d crediti.    " % w if w > 0 else "Non la compra: il campo la dà già.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): if w > 0: _do(c.sell.bind(i), "shop"), (func(): _do(c.appraise.bind(i), "shop")) if odd else Callable(), w <= 0)
+		_tile(g, s[0], int(s[1]), float(s[2]), ["[Clic destro] fatti dire cos'è: %d crediti" % c.ask_price() if odd else "", "[Clic] vendi per %d crediti" % w if w > 0 else "Non la compra: il campo la dà già."], func(): if w > 0: _do(c.sell.bind(i), "shop"), (func(): _do(c.appraise.bind(i), "shop")) if odd else Callable(), w <= 0)
 	m._lab(d, "I tesori chiesti da un contratto restano da parte.", 18, DIMMED)
 	_foot(v)
 
@@ -202,7 +197,9 @@ func _ware(p: Node, k: String, n: int, f: Callable, gone: bool) -> void:
 	m._lab(r, nm + ("  ×%d" % n if n > 1 else ""), 22, Hud.DIM if gone else Hud.BONE).custom_minimum_size.x = 226
 	var b: Button = m._btn(r, "Preso" if gone else "%d" % c.cost(k, n), f, 128)
 	b.disabled = gone or int(m.profile.credits) < c.cost(k, n)
-	b.mouse_entered.connect(func(): _info.text = "Impari a costruire qualcosa che non sai ancora fare." if k == "schema" else _tell(k, n))
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	for x: Control in [ic, b]:
+		Tip.on(x, func(): return {"title": "Schema da imparare", "text": "Impari a costruire qualcosa che non sai ancora fare."} if k == "schema" else {"k": k, "n": n, "own": _own})
 
 # ------------------------------------------------------ mercante nella grotta
 
@@ -262,8 +259,8 @@ func cave(i: int) -> void:
 		for s: Dictionary in B.st:
 			var pay := c.cave_worth(s.k, s.n)
 			var odd: bool = s.k in ["odd_brew", "odd_relic"]
-			var about := ("Destro: fatti dire cos'è, %d crediti.    " % c.ask_price() if odd else "") + ("Clic: vendi per %d crediti.    " % pay if pay > 0 else "Non la compra.    ")
-			_tile(w, s.k, s.n, about + _tell(s.k, s.n, s.d), func(): if pay > 0: redo.call(_give.bind(B, s, pay)), (func(): redo.call(_ask.bind(p, B, s))) if odd else Callable(), pay <= 0)
+			var about := ["[Clic destro] fatti dire cos'è: %d crediti" % c.ask_price() if odd else "", "[Clic] vendi per %d crediti" % pay if pay > 0 else "Non la compra."]
+			_tile(w, s.k, s.n, s.d, about, func(): if pay > 0: redo.call(_give.bind(B, s, pay)), (func(): redo.call(_ask.bind(p, B, s))) if odd else Callable(), pay <= 0)
 	_wrap(m._lab(d, "Quaggiù i tesori valgono il %d%%: al campo te li pagano interi." % roundi(Bal.CAVE_CUT * 100.0), 18, DIMMED), 456)
 	_foot(v)
 

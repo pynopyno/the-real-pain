@@ -19,6 +19,7 @@ var _t := 0.0                  ## appena aperta non accetta clic: si potrebbe st
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	Tip.on(self, _ask)
 
 func toggle() -> void:
 	if visible:
@@ -85,6 +86,25 @@ func _txt(pos: Vector2, t: String, sz := 20, col := Hud.BONE, f: Font = null) ->
 func _end(x: float, y: float, t: String, sz: int, col: Color, f: Font) -> void:
 	_txt(Vector2(x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x, y), t, sz, col, f)
 
+## Cosa dice il riquadro accanto al mouse.
+func _ask() -> Dictionary:
+	var h: Hero = main.hero
+	if not h.exists() or not h.cards().is_empty(): return {}
+	for i in Hero.ATTR.size():
+		if Rect2(20, 146 + i * 34, 220, 34).has_point(_m): return {"title": Hero.ATTR.values()[i][0], "text": Hero.ATTR.values()[i][1] + "."}
+	for i in Hero.MAST.size():
+		var k: String = Hero.MAST.keys()[i]
+		if not Rect2(680, 144 + i * 37, 790, 36).has_point(_m): continue
+		return {"title": "%s, livello %d" % [Hero.MAST[k][0], h.level(k)], "text": "Si allena %s." % Hero.MAST[k][1] + (" Esperienza +%d%% per la professione." % roundi(h.boost(k) * 100.0) if h.boost(k) > 0.0 else "")}
+	var seen: Array = h.d.perks.filter(func(id): return Hero.PERKS.has(id))
+	for i in mini(seen.size(), 15):
+		if Rect2(690 + (i % 3) * 262, 530 + int(i / 3.0) * 30, 255, 30).has_point(_m): return {"title": Hero.PERKS[seen[i]][2], "text": Hero.PERKS[seen[i]][3] + "."}
+	if game == null:
+		var on: Array = h.gear().on.values()
+		for i in mini(on.size(), 7):
+			if Rect2(20, 162 + Hero.ATTR.size() * 34 + 40 + i * 25, 230, 25).has_point(_m): return {"k": on[i].k, "d": on[i].d}
+	return {}
+
 func _draw() -> void:
 	var h: Hero = main.hero
 	draw_set_transform(_o, 0.0, Vector2.ONE * _k)
@@ -110,26 +130,22 @@ func _draw() -> void:
 		var on: Array = h.gear().on.values()
 		for i in mini(on.size(), 7): _txt(Vector2(28, y + 54 + i * 25), Bal.info(on[i].k).name, 19, Color(Hud.BONE, 0.85))
 		if on.size() > 7: _txt(Vector2(28, y + 54 + 175), "e altri %d" % (on.size() - 7), 19, Hud.DIM)
-	for k in Hero.ATTR.size():
-		if Rect2(20, 146 + k * 34, 220, 34).has_point(_m): _txt(Vector2(28, H - 24), Hero.ATTR.values()[k][1], 20, Hud.YEL)
 	_txt(Vector2(290, 138), "Statistiche", 30, Hud.BONE, f_t)
 	y = 168.0
 	for r in h.sheet():
-		_txt(Vector2(290, y), r[0], 20, Color(Hud.BONE, 0.8))
-		_end(620, y, r[1], 20, Hud.BONE, f_h)
-		y += 27
+		_txt(Vector2(290, y), r[0], 19, Color(Hud.BONE, 0.8))
+		_end(620, y, r[1], 19, Hud.BONE, f_h)
+		y += 24
 	_txt(Vector2(690, 138), "Maestrie", 30, Hud.BONE, f_t)
 	y = 170.0
 	for k in Hero.MAST: 
 		_mastery(h, k, y)
-		if Rect2(680, y - 26, 790, 36).has_point(_m): _txt(Vector2(28, H - 24), "%s si allena %s.   %s" % [Hero.MAST[k][0], Hero.MAST[k][1], "Esperienza +%d%% per la professione." % roundi(h.boost(k) * 100.0) if h.boost(k) > 0.0 else ""], 20, Hud.YEL)
 		y += 37
 	_txt(Vector2(690, 520), "Perk", 30, Hud.BONE, f_t)
 	var seen: Array = h.d.perks.filter(func(id): return Hero.PERKS.has(id))
 	for i in mini(seen.size(), 15):
 		var p := Vector2(690 + (i % 3) * 262, 552 + int(i / 3.0) * 30)
 		_txt(p, Hero.PERKS[seen[i]][2], 20, Hero.RAR_COL[Hero.PERKS[seen[i]][1]], f_h)
-		if Rect2(p + Vector2(0, -22), Vector2(255, 30)).has_point(_m): _txt(Vector2(28, H - 24), Hero.PERKS[seen[i]][3], 20, Hud.YEL)
 	if seen.size() > 15: _txt(Vector2(690, 552 + 150), "e altri %d" % (seen.size() - 15), 20, Hud.DIM)
 
 ## Barra del concept: quattro livelli e il quinto, giallo, con la scelta.

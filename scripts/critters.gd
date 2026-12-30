@@ -180,7 +180,14 @@ static func model(k: int, skin: int) -> Array:
 	n.add_child(m)
 	var mt := StandardMaterial3D.new()
 	mt.albedo_texture = load(DIR + "%s_%s.png" % [FILES[k], SKINS[k][skin % 3]])
-	mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Conserva la livrea e le UV animate. Dettaglio nella stessa parametrizzazione.
+	mt.normal_enabled=true
+	mt.normal_texture=load("res://assets/strati/n%d.res"%[6,4,4,2,8][k])
+	mt.normal_scale=.58
+	mt.detail_enabled=true
+	mt.detail_blend_mode=BaseMaterial3D.BLEND_MODE_MUL
+	mt.detail_albedo=load("res://assets/strati/d%d.res"%[6,4,4,2,8][k])
 	mt.roughness = 0.85
 	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false): x.material_override = mt
 	return [n, m.find_children("*", "AnimationPlayer", true, false)[0]]

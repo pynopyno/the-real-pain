@@ -353,14 +353,70 @@ class Stone:
 		var nn := (d - a).cross(b - a).normalized()
 		var ce := (a + b + d) / 3.0
 		for q: Vector3 in [a, b, d]: v.append(q); n.append(nn); c.append(col); mid.append_array([ce.x, ce.y, ce.z])
+	## Quattro vertici ordinati rispetto alla faccia visibile.
+	func panel(a:Vector3,b:Vector3,d:Vector3,e:Vector3,face:Vector3,col:Color) -> void:
+		if (d-a).cross(b-a).dot(face)>0.:
+			tri(a,b,d,col)
+			tri(a,d,e,col)
+		else:
+			tri(a,d,b,col)
+			tri(a,e,d,col)
+
+	func arc(p:Vector3,side:Vector3,out:Vector3,w:float,tint:Color) -> void:
+		var door := w>.55
+		var rise := minf(w*.70,.39)
+		var center := p-Vector3.UP*rise
+		var lip := .138 if door else .085
+		var count := 15 if door else 9
+		var stone := Color(tint*.94,.25)
+		var o := out*Homes.W*.5
+		var point := func(angle:float,add:float)->Vector3:
+			return center+side*sin(angle)*(w+add)+Vector3.UP*cos(angle)*(rise+add)
+		for i in count:
+			var a := PI*(float(i)/count-.5)
+			var b := PI*(float(i+1)/count-.5)
+			var u:Vector3=point.call(a,0.)
+			var v2:Vector3=point.call(b,0.)
+			panel(u-o,v2-o,v2+o,u+o,center-(u+v2)*.5,stone)
+			var key := i==count/2
+			var edge := lip*(1.24 if key else 1.)
+			var shade := Color(tint*(1.16 if key else 1.03+.086*sin(i*31.)),.25)
+			for signum:float in [-1.,1.]:
+				var normal:=out*signum
+				var offset:=o*signum
+				var top:=Vector3.UP*(p.y+.024)
+				panel(u+offset,v2+offset,Vector3(v2.x,0,v2.z)+top+offset,Vector3(u.x,0,u.z)+top+offset,normal,stone)
+				var lift:=normal*(.067 if key else .043+.006*sin(i*21.))
+				var base:Array[Vector3]=[]
+				var front:Array[Vector3]=[]
+				for t:Vector2 in [Vector2(a,0.),Vector2(b,0.),Vector2(b,edge),Vector2(a,edge)]:
+					var f:float = 1. if t.x<(a+b)*.5 else -1.
+					base.append(point.call(t.x+f*.004,t.y)+offset-normal*.012)
+					front.append(point.call(t.x+f*.014,t.y+(.009 if t.y==0. else -.009))+offset+lift)
+				panel(front[0],front[1],front[2],front[3],normal,shade)
+				var mid:Vector3=(front[0]+front[1]+front[2]+front[3])*.25
+				for j in 4:
+					var h:=(j+1)%4
+					panel(base[j],base[h],front[h],front[j],(front[j]+front[h])*.5-mid,shade)
+		if door:
+			for e:float in [-1.,1.]:
+				var length:=Homes.DOOR.y-rise
+				for j in 5:
+					var q:=center+side*e*(w+lip*.5)+Vector3.DOWN*(j+.5)*length/5.
+					var ext:=side*lip*.5+out.abs()*(Homes.W*.5+.042)+Vector3.UP*(length*.1-.005)
+					block(q-ext,q+ext,Color(tint*(1.035+.05*sin(5.*j)),.25),.003)
+
 	## Un blocco sbozzato: facce divise in pezzi da un metro scarso, spigoli mossi.
 	func block(a: Vector3, b: Vector3, col: Color, j: float) -> void:
 		var s := b - a
+		var bevel := minf(.036,s[s.min_axis_index()]*.114)
+		var cut := 1 if bevel>=.011 and s[s.max_axis_index()]>.30 else 0
+		var inset := Vector3.ONE*bevel
 		for ax in 3:
 			var u := (ax + 1) % 3
 			var w := (ax + 2) % 3
-			var nu := maxi(1, roundi(s[u] / 0.85))
-			var nw := maxi(1, roundi(s[w] / 0.85))
+			var nu := maxi(1, roundi(s[u] / 0.73))+cut*2
+			var nw := maxi(1, roundi(s[w] / 0.73))+cut*2
 			for e in 2:
 				for i in nu:
 					for k in nw:
@@ -370,13 +426,18 @@ class Stone:
 							q[ax] = b[ax] if e == 1 else a[ax]
 							q[u] = a[u] + s[u] * t.x / nu
 							q[w] = a[w] + s[w] * t.y / nw
-							P.append(Homes._bump(q, j))
+							if cut>0:
+								if t.x>0 and t.x<nu: q[u]=a[u]+bevel+(s[u]-bevel*2.)*(t.x-1)/(nu-2)
+								if t.y>0 and t.y<nw: q[w]=a[w]+bevel+(s[w]-bevel*2.)*(t.y-1)/(nw-2)
+								var core:=q.clamp(a+inset,b-inset)
+								q=core+(q-core).normalized()*bevel
+							P.append(Homes._bump(q, minf(j,.008) if cut>0 else j*.48))
 						var h := hash(Vector3i((P[0] * 40.0).round()))
-						var tone := col * (0.86 + (h & 63) / 220.0)
+						var tone := col * (0.982 + (h & 63) / 1750.0)
 						tone.a = col.a
 						if e == 0: P.reverse()
-						if h & 64: tri(P[0], P[2], P[1], tone); tri(P[0], P[3], P[2], tone * Color(0.93, 0.93, 0.93, 1.0))
-						else: tri(P[0], P[3], P[1], tone); tri(P[1], P[3], P[2], tone * Color(0.93, 0.93, 0.93, 1.0))
+						if h & 64: tri(P[0], P[2], P[1], tone); tri(P[0], P[3], P[2], tone)
+						else: tri(P[0], P[3], P[1], tone); tri(P[1], P[3], P[2], tone)
 	func mesh() -> ArrayMesh:
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
@@ -396,14 +457,22 @@ static func draw(h: Dictionary, tint: Color, merge: Callable) -> Array:
 		c.a = 0.25
 		s.block(b[0], b[1], c, 0.02 if b[3] or b[2] < 0.75 and not h.has("style") else rough)
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray()
-	for x: Array in h.soft: _soft(x, tint, s, v, n, c, merge, GLOW[h.get("epoch", 0)])
-	for i in range(0, v.size(), 3):      # facce piane anche per brocche e pellicce
+	var tags:=PackedVector2Array()
+	for x: Array in h.soft:
+		var start:=v.size()
+		_soft(x, tint, s, v, n, c, merge, GLOW[h.get("epoch", 0)])
+		tags.resize(v.size())
+		var finish:=Vector2(0,{"furs":9,"cloth":4,"stools":1,"beam":1,"meal":8,"wares":3}.get(x[0],0))
+		for j in range(start,v.size()): tags[j]=finish
+	# Conserva le normali degli arredi torniti.
+	for i in range(0, v.size(), 3):
+		if n[i].length_squared()>.01: continue
 		var nn := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]).normalized()
-		if nn == Vector3.ZERO: continue
 		n[i] = nn; n[i + 1] = nn; n[i + 2] = nn
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = tags
 	var m := ArrayMesh.new()
 	if not v.is_empty(): m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return [s.mesh(), m]
@@ -421,28 +490,17 @@ static func _soft(x: Array, tint: Color, s: Stone, v: PackedVector3Array, n: Pac
 	var clay: Color = CLAY[g.randi() % CLAY.size()].darkened(g.randf() * 0.3)
 	match x[0]:
 		"arch":
-			var w: float = x[3]
-			var stone := Color(tint * 0.95, 0.25)
-			for e: float in [-1.0, 1.0]:
-				var a := p + side * e * (w + 0.02)
-				var t: Array[Vector3] = [a + Vector3.UP * 0.02, a - Vector3.UP * minf(w * 0.85, 0.5), a - side * e * w * 0.38 - Vector3.UP * w * 0.22, a - side * e * w * 0.95 + Vector3.UP * 0.02]
-				var o := out.abs() * W * 0.5
-				for z: float in [-1.0, 1.0]:
-					var f := [t[0] + o * z, t[1] + o * z, t[2] + o * z, t[3] + o * z]
-					for q: Array in [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]: s.tri(q[0], q[1], q[2], stone); s.tri(q[0], q[2], q[1], stone)
-				for q: Array in [[t[1], t[2]], [t[2], t[3]]]:      # l'intradosso, visibile da sotto
-					s.tri(q[0] - o, q[0] + o, q[1] + o, stone); s.tri(q[0] - o, q[1] + o, q[0] + o, stone)
-					s.tri(q[0] - o, q[1] + o, q[1] - o, stone); s.tri(q[0] - o, q[1] - o, q[1] + o, stone)
+			s.arc(p,side,out,x[3],tint)
 		"shaft":
 			var r: float = x[3]
 			var l: float = x[4]
 			var col := Color(tint, 0.25)
 			var rows := maxi(3, roundi(l / 0.8))
 			for i in rows:
-				for j in 8:
+				for j in 16:
 					var q := []
 					for t: Vector2i in [Vector2i(i, j), Vector2i(i, j + 1), Vector2i(i + 1, j + 1), Vector2i(i + 1, j)]:
-						var a := (t.y % 8) * TAU / 8.0
+						var a := (t.y % 16) * TAU / 16.0
 						q.append(_bump(p + Vector3(cos(a), 0, sin(a)) * r * (1.0 - 0.18 * t.x / rows) + Vector3.UP * l * t.x / rows, 0.018))
 					var tone := col * (0.9 + (j * 7 + i * 3) % 5 * 0.04)
 					tone.a = 0.25

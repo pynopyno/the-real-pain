@@ -31,9 +31,9 @@ func _ready() -> void:
 	e.environment.background_color = Color.BLACK
 	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.environment.ambient_light_color = Color(0.80, 0.84, 0.86)
-	e.environment.ambient_light_energy = 0.75
+	e.environment.ambient_light_energy = 0.48
 	a.add_child(e)
-	for q: Array in [[Vector3(-0.75, -0.55, 0), 1.7, Color(1.0, 0.94, 0.84)], [Vector3(-0.2, 1.2, 0), 0.6, Color(0.66, 0.86, 0.90)]]:
+	for q: Array in [[Vector3(-0.83, -0.75, 0), 1.57, Color(1.0, 0.94, 0.84)], [Vector3(-0.2, 1.2, 0), 0.6, Color(0.66, 0.86, 0.90)]]:
 		var l := DirectionalLight3D.new()
 		l.rotation = q[0]
 		l.light_energy = q[1]

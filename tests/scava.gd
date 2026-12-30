@@ -20,7 +20,7 @@ func _ready():
 		seen += 1
 		for i in d.hp: await tap("use" if seen % 2 else "melee"); await w(0.7)
 		broke += int(Net.opened.has(d.id)); var n = 0; for s in p.bag.st: if s.k != "machete": n += 1; got[s.k] = got.get(s.k, 0) + s.n
-		n *= int(d.kind != "grass" or not p.count("fiber")); right += int((n > 0) == d.loot)      # dall'erba, ogni tanto, esce una fibra
+		n *= int(not d.kind in ["grass", "moss"] or not p.count("fiber")); right += int((n > 0) == d.loot)      # dall'erba, ogni tanto, esce una fibra
 		if (n > 0) != d.loot: print("   ? ", d.kind, " ", d.loot, " ", p.bag.st)
 	ok("rotti nei colpi previsti", seen > 12 and broke == seen, [broke, seen, many]); ok("solo i fortunati danno qualcosa", right == seen, [right, got]); ok("pietre raccolte", stones == many.get("stone", 0) and stones > 0, stones)
 	for i in g.gen.piles.size():

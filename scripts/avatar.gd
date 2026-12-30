@@ -27,6 +27,10 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	pid = id
 	add_child(_body)
 	_man = Body.make(look, color)
+	if zed:
+		_man.reaction=Body.ZedReaction.new()
+		_man.reaction.weight=clampf(1.0/_man.size,0.78,1.16)
+		_man.reaction.lead=-1.0 if id%2 else 1.0
 	_body.add_child(_man)
 	_body.add_child(_eyes)
 	# torcia al petto; gli esploratori nemici ce l'hanno fredda, e occhi viola che si vedono al buio
@@ -37,6 +41,7 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	if foe:
 		var em := ShaderMaterial.new()
 		em.shader = load("res://shaders/creature.gdshader")
+		Patina.bank(em)
 		for sx: float in [-1.0, 1.0]:
 			var sp := SphereMesh.new(); sp.radius = 0.027 if zed else 0.02; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
 			var e := ViewModel.part(_eyes, sp, em, Vector3(0.036 * sx, 0.10, -0.155))
@@ -71,7 +76,17 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 var _fl := 0.0                 ## contraccolpo, da ~1 a 0
 var _fl_dir := Vector3.FORWARD
 ## Colpito: il corpo si piega dalla parte in cui va il colpo.
-func flinch(dir: Vector3, force: float) -> void:
+func zed_strike(contact:bool)->void:
+	if zed and not down and _man.reaction!=null:_man.reaction.strike(contact)
+
+func flinch(dir: Vector3, force: float, point:=Vector3.INF) -> void:
+	if zed and _man.reaction!=null:
+		if down:return
+		var place:=_body.to_local(point) if point.is_finite() else Vector3(0,1.18,0)
+		_fl=clampf(force,0.3,1.2)
+		_man.hurt()
+		_man.reaction.hit(_body.global_basis.orthonormalized().inverse()*dir,force,place)
+		return
 	_fl_dir = Vector3(dir.x, 0.0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
 	_fl = clampf(force, 0.3, 1.2)
 	_man.hurt()
@@ -113,7 +128,7 @@ func _process(dt: float) -> void:
 	_fl = maxf(0.0, _fl - dt * 2.8)
 	if _man.swing >= 0.0: _man.swing += dt
 	if _man.swing > ViewModel.CUT_END: _man.swing = -1.0
-	var k := _fl * _fl * (3.0 - 2.0 * minf(_fl, 1.0))
+	var k := 0.0 if zed else _fl * _fl * (3.0 - 2.0 * minf(_fl, 1.0))
 	_body.basis = Basis(Vector3.UP.cross(_fl_dir).normalized(), 0.5 * k) * Basis(Vector3.UP, _yaw)
 	_body.position = _fl_dir * 0.20 * k
 	# la velocita' si ricava dallo spostamento: serve sapere anche la direzione, per scegliere il passo
@@ -130,13 +145,16 @@ func _process(dt: float) -> void:
 	if zed:
 		gun = "zed" if s[5] != "calm" else ""
 		# si alzano piano e calano di scatto
-		_man.lunge = move_toward(_man.lunge, 1.0 if s[5] == "lunge" else 0.0, dt * (3.0 if s[5] == "lunge" else 9.0))
+		var preparing:bool=s[5]=="lunge" and _man.reaction.elapsed>0.42 and _man.reaction.recent>0.18
+		_man.lunge=move_toward(_man.lunge,1.0 if preparing else 0.0,dt*(3.0 if preparing else 9.0))
 	var sh: int = int(s[12]) % 100 if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
 	_man.guard = 0 if down else ([0, 3, 3][sh % 10] if sh < 10 else (2 if sh == 10 else 1))
 	_man.both = gun in ["axe", "maul"]
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
-	if float(s[6]) < _hp - 3.0: _man.hurt()
+	if float(s[6]) < _hp - 3.0:
+		if not zed:_man.hurt()
+		elif _man.reaction.recent>0.24:flinch(_body.global_basis.z,clampf((_hp-float(s[6]))/45.0,0.35,1.2))
 	_hp = float(s[6])
 	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, LIKE.get(gun, gun))
 	if _guns.has(gun): _guns[gun].transform = grip

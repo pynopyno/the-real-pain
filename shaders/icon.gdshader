@@ -8,9 +8,11 @@ void fragment() {
 	float a = 0.0;
 	for (int i = 0; i < 16; i++) {
 		float t = float(i) * 0.3927;
-		a = max(a, texture(src, UV + vec2(cos(t), sin(t)) * 3.0 * px).a);
+		a = max(a, texture(src, UV + vec2(cos(t), sin(t)) * 1.65 * px).a);
 	}
 	vec3 rgb = c.a > 0.001 ? c.rgb / c.a : vec3(0.0);
-	rgb = pow(rgb, vec3(0.70)) * 1.06 + 0.02;
-	COLOR = vec4(mix(edge.rgb * 0.75, rgb, c.a), max(c.a, a * 0.85));
+	float value=dot(rgb,vec3(.299,.587,.114));
+	rgb=mix(rgb,vec3(value)*vec3(1.05,1.,.91),.28);
+	rgb=pow(max(rgb,vec3(0.)),vec3(.76)) * 1.04 + .025;
+	COLOR = vec4(mix(edge.rgb * 0.63, rgb, c.a), max(c.a, a * 0.71));
 }

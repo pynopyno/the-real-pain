@@ -182,6 +182,7 @@ const AIM_CLIMB := 0.6             ## fermi in parete, in corda o su una scala
 const AIM_AIR := 1.6
 const AIM_CROUCH := 0.6            ## accovacciati ci si muove e si mira piu' fermi
 const AIM_MAX := 2.6
+const AIM_GREEN := 0.035           ## radianti in piu' per chi non ha mai sparato: a 10 metri, mezzo metro. Vedi Hero.SKILL
 const RECOIL_KEEP := 0.25          ## quota del rinculo che resta: il resto torna giu' da solo
 const WEAPONS := {
 	"pistol": {"ammo": "bullets", "mag": 8, "pellets": 1, "dmg": 25.0, "head": 2.0, "spread": 0.006, "cool": 0.28, "reload": 1.3, "full": 30.0, "far": 80.0, "min": 0.6, "range": 110.0, "kick": 0.034, "loose": 0.022, "bloom": 0.45},
@@ -224,10 +225,10 @@ const RAIDER_RUN := 4.4
 const RAIDER_MOODS := Vector3(0.30, 0.40, 0.30)  ## finiti i mostri: si accanisce, attacca, scappa
 
 # --- Zombie: lenti a notare, testardi, solo a piedi ---
-const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di machete
-const ZED_HALLS := Vector2(0.22, 0.42)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
-const ZED_ROOMS := Vector2(0.10, 0.20)
-const ZED_HOMES := 0.8                      ## probabilita' che una casa sia abitata
+const ZED_HP := [35.0, 70.0, 110.0]         ## due, tre o cinque colpi di machete, in mani medie
+const ZED_HALLS := Vector2(0.38, 0.62)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
+const ZED_ROOMS := Vector2(0.18, 0.32)
+const ZED_HOMES := 0.9                      ## probabilita' che una casa sia abitata
 const BORGHI := Vector4i(45, 15, 20, 100)   ## villaggi: % di hall, % di gallerie, posti letto minimi e massimi
 const BORGHI_MAX := -1                      ## quanti per livello, -1 = quanti ne escono, 0 = nessuno
 const BORGHI_CASSE := 0.5                   ## probabilita' di una cassa in una stanza qualunque di un villaggio
@@ -248,7 +249,7 @@ const ZED_CUT := 0.22              ## probabilita' che un colpo di zombie faccia
 const ZED_BLEED := 9.0             ## ...e quanta vita costa
 const CHIEF_HP := 200.0            ## il guardiano: porta la chiave
 const CHIEF_DMG := 18.0
-const ZED_TUNNELS := Vector2(0.05, 0.12)
+const ZED_TUNNELS := Vector2(0.10, 0.20)
 const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza zombie
 const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
 const ZED_HEAR := 45.0                      ## uno sparo entro questa distanza li richiama
@@ -273,6 +274,17 @@ const HAMMER_DAMAGE := 20.0
 const HAMMER_REACH := 2.5
 const BLOW_LAND := 0.13            ## secondi tra il clic e l'arrivo della lama
 const BLOW_STOP := 0.075           ## quanto resta piantata nel bersaglio: e' cio' che fa sentire il colpo
+const RAIDER_ARMS := {"pistol": 0.32, "shotgun": 0.22, "bow": 0.20, "crossbow": 0.10}      ## chi non ha il bastone; quote
+const RAIDER_MAG := {"pistol": 7, "shotgun": 4, "bow": 1, "crossbow": 1}
+const RAIDER_LOAD := {"pistol": 1.9, "shotgun": 2.8, "bow": 1.1, "crossbow": 2.6}      ## secondi per ricaricare, al riparo se c'e'
+const RAIDER_DRAW := 0.55          ## secondi in cui arco e balestra prendono la mira: si vede
+const RAIDER_ARROW := {"bow": 24.0, "crossbow": 36.0}
+const RAIDER_ARROW_V := 30.0       ## metri al secondo: ci si puo' scansare
+const RAIDER_PATCH := 2.6          ## secondi fermo a fasciarsi: un colpo lo interrompe
+const RAIDER_PATCH_HP := 45.0
+const RAIDER_HURT := 0.55          ## sotto questa quota di vita pensa a curarsi
+const HEX_BARK := 30.0             ## colpi assorbiti dalla scorza di uno sciamano
+const HEX_SLIDE := Vector2(6.0, 18.0)  ## frana: portata e danno
 const RAIDER_STAGGER := 0.55       ## chi prende un colpo non spara per questo tempo
 const HAMMER_COOL := 0.55
 const HAMMER_STAMINA := 7.0
@@ -308,7 +320,7 @@ const MOBS := [0.7, 1.0, 1.3]
 ## La difficolta' scelta si moltiplica per quanti si e' e per quanto si e' cresciuti (decisione del committente, 0.40).
 const FOES_EACH := 0.40            ## in piu' per ogni compagno: in due 140%, in quattro 220%, in otto 380%
 const FOES_LEVEL := 0.025          ## in piu' per ogni livello medio oltre FOES_FROM
-const FOES_FROM := 6               ## con quanti livelli si comincia, al massimo
+const FOES_FROM := 11              ## con quanti livelli si comincia, al massimo
 const FOES_GROWN := 1.0            ## quanto possono aggiungere al massimo i livelli
 const FOES_MAX := 4.0              ## tetto a tutto insieme, per il computer dell'host
 
@@ -318,7 +330,7 @@ const MEET_TRICKLE := Vector2(8.0, 24.0)   ## stillicidio: secondi tra un arrivo
 const MEET_STEADY := Vector2(4.0, 11.0)    ## fase fitta: idem
 const MEET_PACK := [Vector2i(3, 5), Vector2i(6, 10)]   ## branco: da quanti a quanti
 ## probabilita' della fase dopo un periodo tranquillo; il resto e' altra calma
-const MEET_ODDS := {"zombies": Vector2(0.14, 0.12), "trickle": Vector2(0.34, 0.24), "steady": Vector2(0.14, 0.26), "pack": Vector2(0.12, 0.22), "raiders": Vector2(0.08, 0.14)}
+const MEET_ODDS := {"zombies": Vector2(0.20, 0.20), "trickle": Vector2(0.34, 0.24), "steady": Vector2(0.14, 0.26), "pack": Vector2(0.12, 0.22), "raiders": Vector2(0.08, 0.14)}
 const MEET_STEEP := 0.3                    ## nei tratti verticali ne arriva questa quota
 const MEET_WALK := 1.6                     ## sulla discesa a piedi (funghi blu), la via lenta, ne arrivano di piu'
 const HOLE_FOES := 0.35                    ## tane e vermi nei buchi e nelle sale sotto, rispetto al resto
@@ -379,19 +391,19 @@ const PET_STING := 3.0             ## vita persa subito
 const VENOM_RATE := 1.0            ## al secondo
 const VENOM_MAX := 40.0
 ## Si parte a mani nude (0.39): "fist" c'e' sempre, non pesa e non sta nello zaino. Le armi si trovano, si costruiscono o le da' la professione.
-const FIST := {"name": "Mani nude", "kg": 0.0, "text": "Bastano per la spazzatura e per i mostri più piccoli."}
+const FIST := {"name": "Mani nude", "kg": 0.0, "text": "Per scavare ci vuole il doppio. Contro i mostri, solo i più piccoli."}
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
 	"piton": {"name": "Picchetto", "kg": 0.4, "kit": 18, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
-	"rope": {"name": "Corda 40 m", "kg": 4.0, "kit": 1, "size": Vector2i(2, 2)},
-	"ladder": {"name": "Scala", "kg": 7.0, "kit": 0, "size": Vector2i(1, 3)},
+	"rope": {"name": "Corda 40 m", "kg": 4.0, "kit": 1, "size": Vector2i(2, 2), "text": "Si lega a un picchetto: ci sale e scende tutto il gruppo. Si recupera solo da lì."},
+	"ladder": {"name": "Scala", "kg": 7.0, "kit": 0, "size": Vector2i(1, 3), "text": "Si posa dove miri, fino a 8 metri. Resta lì per tutti."},
 	"ration": {"name": "Razione", "kg": 0.6, "kit": 0, "stack": 3, "text": ""},
-	"bandage": {"name": "Benda", "kg": 0.2, "kit": 1, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
+	"bandage": {"name": "Benda", "kg": 0.2, "kit": 1, "stack": 4, "text": "Rimette in sesto: circa 38 di vita, di più in mani esperte. Ferma il veleno."},
 	"battery": {"name": "Batteria", "kg": 0.15, "kit": 0, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
 ## Cio' che si trova o si costruisce.
 const THINGS := {
-	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "text": "Per i mostri e per tutto ciò che trovi in terra. Non si rompe."},
+	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "uses": 90, "text": "Per i mostri e per tutto ciò che trovi in terra. Regge una novantina di colpi."},
 	"pickaxe": {"name": "Piccone", "kg": 2.2, "size": Vector2i(2, 2), "uses": 60, "text": "Rompe le vene di minerale nella roccia. Regge 60 colpi. Come arma è lento."},
 	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
 	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
@@ -399,11 +411,11 @@ const THINGS := {
 	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
 	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
 	"r_light": {"name": "Runa del lume", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "12 mana. Un lume resta sospeso dove miri, anche a 24 metri. I ragni lo evitano."},
-	"r_heal": {"name": "Runa del soffio", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "32 mana. Cura te e chi ti sta entro 8 metri."},
+	"r_heal": {"name": "Runa del soffio", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "45 mana. Cura te, e un po' meno chi ti sta entro 6 metri. Sulla stessa persona torna a valere dopo un minuto."},
 	"r_feather": {"name": "Runa della piuma", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "26 mana. Per un po' nessuno, entro 8 metri, cade abbastanza forte da farsi male."},
-	"r_bark": {"name": "Runa della scorza", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "28 mana. Una scorza assorbe i colpi, a te e a chi ti sta entro 8 metri."},
-	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64},
-	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30},
+	"r_bark": {"name": "Runa della scorza", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "36 mana. Una scorza assorbe i colpi, a te e a chi ti sta entro 6 metri. Sulla stessa persona torna a valere dopo un minuto."},
+	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64, "text": "Per la pistola."},
+	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30, "text": "Per il fucile a pompa."},
 	"foam": {"name": "Sparaschiuma", "kg": 2.6, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
 	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 2, "text": "Otto grumi per lo sparaschiuma."},
 	"stone": {"name": "Pietra", "kg": 0.35, "stack": 5, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
@@ -418,8 +430,8 @@ const THINGS := {
 	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
 	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
 	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
-	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 9, "text": "Fa molto male, dura poco."},
-	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 14, "text": "Più svelta della mazza."},
+	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 18, "text": "Fa molto male, dura poco."},
+	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 24, "text": "Più svelta della mazza."},
 	"bow": {"name": "Arco ricurvo", "kg": 1.2, "size": Vector2i(1, 3), "text": "Tieni premuto per tendere, lascia per scoccare. Destro: rinunci. Non fa rumore."},
 	"crossbow": {"name": "Balestra", "kg": 3.4, "size": Vector2i(2, 2), "text": "Una freccia alla volta: lenta da caricare, molto potente. Non fa rumore."},
 	"arrow": {"name": "Frecce", "kg": 0.05, "stack": 20, "size": Vector2i(1, 2), "col": Color(0.72, 0.62, 0.52), "text": "Per arco e balestra. Spesso si riprendono da terra."},
@@ -483,19 +495,19 @@ const THINGS := {
 	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
 	"feather": {"name": "Piuma di corvo", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.15}},
 	# pozioni, ampolle e reperti da studiare, canti (0.37)
-	"p_life": {"name": "Pozione di vita", "kg": 0.3, "stack": 3, "col": Color(0.66, 0.30, 0.25), "text": "45 di vita in un sorso. Non chiude le ferite."},
+	"p_life": {"name": "Pozione di vita", "kg": 0.3, "stack": 3, "col": Color(0.66, 0.30, 0.25), "text": "Circa 45 di vita in un sorso, di più se sei pratico di Alchimia. Non chiude le ferite."},
 	"p_vigor": {"name": "Pozione di vigore", "kg": 0.3, "stack": 3, "col": Color(0.70, 0.50, 0.28), "text": "Fiato pieno, subito."},
 	"p_fury": {"name": "Olio di furia", "kg": 0.3, "stack": 3, "col": Color(0.72, 0.42, 0.24)},
 	"p_stone": {"name": "Pelle di pietra", "kg": 0.3, "stack": 3, "col": Color(0.56, 0.62, 0.62)},
 	"p_sight": {"name": "Occhio di gatto", "kg": 0.3, "stack": 3, "col": Color(0.44, 0.80, 0.55)},
-	"p_mana": {"name": "Infuso di luce", "kg": 0.3, "stack": 3, "col": Color(0.20, 0.58, 0.50), "text": "Ridà 60 di mana."},
+	"p_mana": {"name": "Infuso di luce", "kg": 0.3, "stack": 3, "col": Color(0.20, 0.58, 0.50), "text": "Ridà circa 60 di mana, di più se sei pratico di Alchimia."},
 	"acid": {"name": "Fiala d'acido", "kg": 0.3, "stack": 3, "col": Color(0.42, 0.60, 0.44), "text": "Clic per lanciarla: scoppia e brucia tutto ciò che sta vicino."},
 	"odd_brew": {"name": "Ampolla senza nome", "kg": 0.3, "stack": 4, "col": Color(0.42, 0.55, 0.46), "text": "In mano, tieni premuto per studiarla."},
 	"odd_relic": {"name": "Reperto incrostato", "kg": 0.6, "stack": 2, "col": Color(0.70, 0.50, 0.28), "text": "In mano, tieni premuto per studiarlo. Con più Intelletto si rovina meno."},
 	"lute": {"name": "Liuto da viaggio", "kg": 1.0, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "use": "prendi in mano", "text": "Tre canti: tieni B e scegli. Aiutano te e chi ti resta vicino."},
-	"s_march": {"name": "Marcia dei vivi", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Passo e scalata più svelti."},
-	"s_war": {"name": "Canto di rissa", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Colpi, spari e rune più forti."},
-	"s_rest": {"name": "Ninna nanna", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Le ferite si chiudono, la paura cala. Non sveglia nessuno."},
+	"s_march": {"name": "Marcia dei vivi", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "18 mana. Passo e scalata più svelti."},
+	"s_war": {"name": "Canto di rissa", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "18 mana. Colpi, spari e rune più forti."},
+	"s_rest": {"name": "Ninna nanna", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "22 mana. Le ferite si chiudono pian piano, la paura cala. Non sveglia nessuno."},
 	"ring": {"name": "Anello dei senza nome", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mana": 30.0, "spell_dmg": 0.10}},
 	"idol": {"name": "Idolo di basalto", "kg": 0.3, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"tough": 0.08, "hp": 12.0}},
 	"claw": {"name": "Artiglio inciso", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"melee_dmg": 0.12, "atk_speed": 0.06}},
@@ -609,9 +621,9 @@ const APPRAISE := 40               ## crediti: al campo te lo dice il mercante..
 const APPRAISE_WIT := 0.2          ## ...che ne sa cosi'
 ## Canti: aura attorno a chi canta, lo segue. Il Carisma li rafforza e li allunga.
 const SONGS := {
-	"s_march": {"mana": 14.0, "fx": {"speed": 0.08, "climb_speed": 0.15, "climb_cost": 0.10}},
-	"s_war": {"mana": 14.0, "fx": {"melee_dmg": 0.15, "gun_dmg": 0.15, "spell_dmg": 0.15, "atk_speed": 0.08}},
-	"s_rest": {"mana": 14.0, "fx": {"regrow": 0.8, "fear": 0.40, "mana_regen": 0.30}},
+	"s_march": {"mana": 18.0, "fx": {"speed": 0.08, "climb_speed": 0.15, "climb_cost": 0.10}},
+	"s_war": {"mana": 18.0, "fx": {"melee_dmg": 0.15, "gun_dmg": 0.15, "spell_dmg": 0.15, "atk_speed": 0.08}},
+	"s_rest": {"mana": 22.0, "fx": {"regrow": 0.2, "fear": 0.40, "mana_regen": 0.15}},
 }
 const SONG_TIME := 45.0
 const SONG_R := 14.0
@@ -648,10 +660,10 @@ const SCRAP := {
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
-const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
+const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 27.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
 	# a due mani: "land" = quando arriva, "cost" = stamina, "reach" = metri, "arc" = quanti ne prende, "stun" = stordisce
 	"axe": {"dmg": 78.0, "cool": 0.95, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "maul": {"dmg": 120.0, "cool": 1.3, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "spear": {"dmg": 58.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7},
-	"pickaxe": {"dmg": 42.0, "cool": 0.85, "land": 0.18, "cost": 9.0}, "fist": {"dmg": 25.0, "cool": 0.42, "cost": 4.0, "reach": 2.2}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+	"pickaxe": {"dmg": 42.0, "cool": 0.85, "land": 0.18, "cost": 9.0}, "fist": {"dmg": 20.0, "cool": 0.42, "cost": 4.0, "reach": 2.2}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 # --- Parata (0.32) ---
 const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti, circa 70 gradi per lato
 const GUARD_WEAPON := 0.5          ## quota parata con la sola arma; proiettili e sputi vogliono lo scudo
@@ -670,6 +682,9 @@ const MANA := 40.0                 ## mana di chiunque; l'Intelletto ne aggiunge
 const MANA_REGEN := 2.6            ## al secondo, solo dopo MANA_WAIT secondi senza lanciare
 const MANA_WAIT := 5.0
 const MANA_REST := 3.0             ## seduti a un fuoco torna tanto piu' in fretta, e subito
+const RUNE_REST := 60.0            ## secondi perche' un altro soffio, o un'altra scorza, valga di nuovo per intero sulla stessa persona
+const RUNE_STALE := 0.10           ## quota che vale subito dopo
+const HEAL_OTHERS := 0.6           ## il soffio cura chi lancia; ai compagni arriva questa quota
 const STAFF := 1.2                 ## il bastone fra le proprie cose rinforza le rune
 const BOLT_SPEED := 27.0
 const ORBS := 3                    ## lumi accesi per ciascuno
@@ -683,9 +698,9 @@ const RUNES := {
 	"r_fire": {"mana": 10.0, "cool": 0.55, "dmg": 34.0, "r": 2.4},
 	"r_slide": {"mana": 24.0, "cool": 0.9, "dmg": 42.0, "r": 7.0},
 	"r_light": {"mana": 12.0, "cool": 0.6, "r": 24.0, "time": 90.0},
-	"r_heal": {"mana": 32.0, "cool": 1.0, "hp": 28.0, "r": 8.0},
+	"r_heal": {"mana": 45.0, "cool": 1.6, "hp": 22.0, "r": 6.0},
 	"r_feather": {"mana": 26.0, "cool": 0.8, "r": 8.0, "time": 14.0},
-	"r_bark": {"mana": 28.0, "cool": 0.8, "hp": 40.0, "r": 8.0, "time": 45.0},
+	"r_bark": {"mana": 36.0, "cool": 1.0, "hp": 28.0, "r": 6.0, "time": 30.0},
 }
 const CRIT := 0.05                 ## probabilita' di critico di un esploratore, prima di attributi e perk
 const CRIT_MULT := 1.75
@@ -717,7 +732,7 @@ const STONE_DAMAGE := 26.0
 const STONE_COOL := 0.45
 const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre quelli delle casse
 ## Pesi di cio' che si trova frugando.
-const FIBER := 0.1                 ## quanta erba tagliata lascia una fibra
+const FIBER := 0.15                ## quanta erba tagliata, mucchietti bassi compresi, lascia una fibra
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
