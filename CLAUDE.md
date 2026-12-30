@@ -88,6 +88,15 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Prove senza toccare il profilo vero
 - Ogni copia del progetto usata per le prove deve avere un altro `config/name` in `project.godot` (es. "TRP Rete"): con "The Real Pain" le prove scrivono nel `profilo.json` di chi gioca su questo PC.
 
+## Magia (0.30, dal concept)
+- `magic.gd` (`Magic`, in `game.magic`): lancio, braci in volo, lumi, altari, segni delle rune (`GLYPH`, usati da icona, pietra in mano e altare). Numeri in `Bal.RUNES` e accanto. Mana, piuma e scorza stanno in `Player` (`_arcane`).
+- Rune e bastone sono oggetti normali (`THINGS`, `HAND_ITEMS`), le rune non si consumano. Ventaglio `rune`, tasto B.
+- In rete: effetti "r_*" in `Net.effect` (li smista `Game._on_effect`). I danni li decide chi lancia (`_wound` -> `Net.strike`); cure, piuma e scorza se le applica chi riceve, se e' nel raggio. Altari: `Net.open_cache(Bal.ALTAR + i)`.
+- Gli altari (`CaveGen.altars`) hanno il loro seme e nessun corpo: non chiudono mai un passaggio. Almeno uno per livello.
+- Runa nuova: riga in `RUNES`, `THINGS`, `HAND_ITEMS`, `WHEELS.rune`, `GLYPH`, `Camp.PRICE`, un ramo in `cast` ed `effect`, e in `Player._use`.
+- I bot non usano rune. Una maestria nuova si aggiunge da sola agli esploratori salvati (`Hero._init`).
+- Prove: `tests/magia.gd` (`--foto=1` con finestra: ma_*), `tests/rete_magia.gd` (due processi).
+
 ## Campo base (0.29, dal concept)
 - `camp.gd` (`Camp`, in `main.camp`): regole e tabelle. `camp_ui.gd` (`CampUi`, in `main.camp_ui`): schermate Deposito, Mercante, Contratti, fatte coi mattoni di `main.gd` (`_page`, `_row`, `_btn`). L'Officina resta in `main._workshop`.
 - Tutto nel profilo di ciascuno (`stash`, `jobs`, `taken`, `sold`, `day`, `salt`, `story`, `tale`) e sopravvive alla morte. Nessun passaggio in rete. **I numeri riletti dal profilo sono con la virgola: usare `int()`.**
@@ -130,7 +139,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -284,7 +293,7 @@ Da chiedere: le voragini sono troppe o troppo dure? 30 caselle bastano? I materi
 - Potenziamenti che restano tra una missione e l'altra, poi le classi.
 
 ### 4. Più avanti
-Professioni, abilità, razze, cucina, magia runica, quest, campo base, uso dei crediti.
+Razze (goblino, troll, uomo talpa), punti luce, scudo e parata.
 
 ## Domande ancora senza risposta
 1. Chi è morto deve poter tornare al livello successivo?

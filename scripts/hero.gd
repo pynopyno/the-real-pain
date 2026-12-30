@@ -19,8 +19,8 @@ const ATTR := {
 	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
-	"intelletto": ["Intelletto", "Impari più in fretta, sprechi meno costruendo", {"xp": 0.04, "save": 0.02}],
-	"spirito": ["Spirito", "Cure ricevute, riposo, sangue freddo", {"heal": 0.05, "rest": 0.08, "fear": 0.06}],
+	"intelletto": ["Intelletto", "Mana, forza delle rune. Impari più in fretta, sprechi meno costruendo", {"mana": 15.0, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
+	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo", {"mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
 	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, recuperi, soccorso", {"interact": 0.06}],
 }
@@ -28,6 +28,7 @@ const ATTR := {
 const MAST := {
 	"melee": ["Armi in mischia", "colpendo i mostri con le lame", {"melee_dmg": 0.01}],
 	"fuoco": ["Armi da fuoco", "sparando ai mostri", {"gun_dmg": 0.01}],
+	"rune": ["Rune", "lanciando rune e toccando gli altari", {"spell_dmg": 0.01}],
 	"medicina": ["Medicina", "curandoti e rianimando", {"heal": 0.01}],
 	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
 	"mining": ["Mining", "rompendo ciò che trovi in terra", {"dig_luck": 0.005}],
@@ -39,6 +40,7 @@ const MAST := {
 const JOBS := {
 	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
 	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
+	"sciamano": {"name": "Sciamano", "text": "Attaccante magico. Parte con un bastone e la runa della brace.", "at": {"intelletto": 4, "spirito": 3, "carisma": 1}, "m": {"rune": 4, "alchimia": 1}, "perk": "vena", "kit": {"staff": 1, "r_fire": 1}},
 	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Parte con una lama svelta.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 3}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1}},
 	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende e un siero.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1}},
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
@@ -60,6 +62,12 @@ const PERKS := {
 	"testa": ["fuoco", 1, "Alla testa", "+35% danno alla testa", {"head": 0.35}],
 	"spalla": ["fuoco", 1, "Spalla ferma", "Rinculo ridotto del 40%", {"recoil": 0.40}],
 	"falco": ["fuoco", 2, "Occhio di falco", "+25% danno delle armi da fuoco e +10% critici", {"gun_dmg": 0.25, "crit": 0.10}],
+	"vena": ["rune", 0, "Vena profonda", "+25 al mana massimo", {"mana": 25.0}],
+	"respiro": ["rune", 0, "Respiro lento", "Il mana ritorna il 35% più in fretta", {"mana_regen": 0.35}],
+	"segno": ["rune", 0, "Segno sicuro", "+12% forza delle rune", {"spell_dmg": 0.12}],
+	"eco": ["rune", 1, "Eco", "Una runa su sei non consuma mana", {"free": 0.17}],
+	"radici": ["rune", 1, "Radici", "Lumi, piume e scorze durano il 40% in più", {"last": 0.40}],
+	"fonte": ["rune", 2, "Fonte", "Il mana ritorna sempre, anche mentre lanci", {"flow": 1.0}],
 	"bende": ["medicina", 0, "Bende strette", "+20% alle cure ricevute", {"heal": 0.20}],
 	"mani": ["medicina", 0, "Mani ferme", "Curi te stesso il 40% più in fretta", {"heal_speed": 0.40}],
 	"antidoto": ["medicina", 0, "Antidoto", "Veleno dimezzato", {"venom": 0.50}],
@@ -104,6 +112,9 @@ var _g := {}                   ## effetti di cio' che si indossa, vedi wear()
 
 func _init(data := {}) -> void:
 	d = data
+	if exists():      # esploratori creati prima di una maestria nuova
+		for k in MAST:
+			if not d.m.has(k): d.m[k] = [0, 0.0]
 	at_camp()
 	refresh()
 
@@ -245,4 +256,5 @@ func sheet() -> Array:
 		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
 		["Costo della scalata", pc.call("climb_cost", "-")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Fortuna", pc.call("luck")],
+		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")],
 	]

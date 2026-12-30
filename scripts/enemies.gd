@@ -245,6 +245,7 @@ func light_on(p: Vector3) -> Array:
 		if b.t > 6.0: src.append([b.m.position, 5.0])
 	for i in Net.lit: src.append([gen.braziers[i], 15.0])
 	for i in game.lamps: src.append([game.lamps[i], Bal.LAMP_R])
+	for b in game.magic.lights(): src.append([b.pos, Bal.LAMP_R])
 	src.append([gen.start_pos, 40.0])
 	for s in src:
 		var d: float = s[1] - s[0].distance_to(p)

@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.29
+# The Real Pain, prototipo 0.30
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -24,6 +24,7 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 | Spazio in parete | slancio nella direzione in cui ti muovi |
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
+| B | rune: un tocco prende l'ultima usata, tenuto premuto apre il ventaglio. Si lanciano col click |
 | G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
 | Click | spara, o usa l'oggetto in mano (cibo, borraccia e benda: tieni premuto) |
@@ -64,6 +65,14 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Contratti:** fino a tre insieme, dalla bacheca: consegne, uccisioni, bracieri, casse, profondita'. Le uccisioni contano per tutto il gruppo. In caverna li vedi con Tab, "Contratti". Si riscuotono al campo.
 - **La storia:** nove compiti in fila, uno alla volta, sul debito che ti manda sottoterra.
 - **Officina:** migliorie permanenti e schemi.
+
+## Magia
+- Ogni **runa** e' una pietra che si tiene in mano e si lancia col click. Non si consuma: consuma **mana**.
+- **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (32) cura te e i compagni vicini. **Piuma** (26) toglie i danni da caduta per un po'. **Scorza** (28) assorbe i colpi.
+- Il mana torna dopo 5 secondi senza lanciare, e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare prima.
+- Il **bastone runico** rinforza le rune del 20% finche' lo porti. Si costruisce con legno e materiale esotico.
+- Gli **altari runici** nelle sale danno una runa a chi li tocca (E tenuto premuto) e riempiono il mana a chi e' vicino. Valgono una volta. Le rune le vende anche il mercante.
+- Lo **Sciamano** parte col bastone e la runa della brace.
 
 ## Fame, sete, freddo e cucina
 - **Fame e sete** calano piano: sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.

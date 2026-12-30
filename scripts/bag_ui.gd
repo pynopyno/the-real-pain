@@ -12,7 +12,7 @@ const SACK := Vector2(1240, 144)
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Tasto destro  afferra o lascia la parete", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune (tieni: scegli), clic per lanciare", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
@@ -425,7 +425,7 @@ func _worn(pl: Player) -> void:
 	_txt(Vector2(488, 498), "Statistiche", 26, Hud.BONE, hud.f_t)
 	var y := 522.0
 	var rows := pl.hero.sheet()
-	for i: int in [0, 1, 3, 4, 5, 8, 9, 10, 11, 12, 13]:
+	for i: int in [0, 1, 16, 3, 4, 17, 5, 8, 9, 11, 12]:
 		_txt(Vector2(488, y), rows[i][0], 17, Color(Hud.BONE, 0.75))
 		_end(LEFT - 30, y, rows[i][1], 17, Hud.BONE, hud.f_h)
 		y += 21

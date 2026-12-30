@@ -189,6 +189,10 @@ func _bars(S: Vector2, p: Player) -> void:
 			_c.draw_line(Vector2(hx, r.end.y - 3), Vector2(minf(hx + 8, r.end.x), r.position.y + 3), Color(OCHRE, 0.55), 1.5)
 			hx += 8
 	_t(Vector2(x + 8, y + 20), "Stamina", 20, BONE, f_h)
+	if p.mana < p.top_mana() - 0.5 or Bal.RUNES.keys().any(func(k): return p.have(k) > 0):      # chi non tocca la magia non la vede
+		_c.draw_rect(Rect2(x, y + 32, w, 18), INK)
+		_c.draw_rect(Rect2(x, y + 32, w * p.mana / p.top_mana(), 18), PETROL.lightened(0.12))
+		_t(Vector2(x + 8, y + 47), "Mana  %d" % int(p.mana), 16, BONE, f_h)
 	var kg := p.weight()
 	_t(Vector2(x + w + 16, y + 46), "%d / %d kg" % [int(kg), int(p.carry_limit())], 20, RED if kg > p.carry_limit() * 0.6 else DIM)
 	_moodles(Vector2(x, S.y - (120.0 if p.armor > 0.0 else 106.0)), p)
@@ -197,6 +201,8 @@ func _bars(S: Vector2, p: Player) -> void:
 func _moodles(o: Vector2, p: Player) -> void:
 	var l := []      # [simbolo, colore, scritta]
 	if p.fed > 0.0: l.append([p.meal, SLIME, "%d:%02d" % [int(p.fed) / 60, int(p.fed) % 60]])
+	if p.ward > 0.0: l.append(["r_bark", SLIME, str(ceili(p.ward))])
+	if p.feather > 0.0: l.append(["r_feather", SLIME, "%d s" % ceili(p.feather)])
 	if p.hunger < Bal.NEED_LOW: l.append(["hungry", RED if p.hunger < 10.0 else YEL, "fame"])
 	if p.thirst < Bal.NEED_LOW: l.append(["thirsty", RED if p.thirst < 10.0 else YEL, "sete"])
 	if p.temp < -Bal.TEMP_LOW: l.append(["cold", RED if p.temp <= -85.0 else PETROL.lightened(0.45), "freddo"])
@@ -306,10 +312,22 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 
 ## Il disegno di un oggetto, su qualunque superficie (anche nelle schermate del campo).
 static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.0) -> void:
+	if Magic.GLYPH.has(k):      # una tavoletta col segno
+		var pts := PackedVector2Array()
+		for v: Vector2 in [Vector2(-13, -17), Vector2(9, -18), Vector2(14, -12), Vector2(13, 17), Vector2(-11, 18), Vector2(-15, 11), Vector2(-13, -17)]: pts.append(c + v * sc)
+		o.draw_polyline(pts, Color(col, col.a * 0.65), 2.0 * sc)
+		var G: Array = Magic.GLYPH[k]
+		for i in range(0, G.size(), 2): o.draw_line(c + G[i] * 9.0 * sc, c + G[i + 1] * 9.0 * sc, col, 3.0 * sc)
+		return
 	var L := func(a: Vector2, b: Vector2, w: float) -> void: o.draw_line(c + a * sc, c + b * sc, col, w * sc)
 	var A := func(a: Vector2, r: float, w: float) -> void: o.draw_arc(c + a * sc, r * sc, 0, TAU, 22, col, w * sc)
 	var B := func(a: Vector2, z: Vector2) -> void: o.draw_rect(Rect2(c + a * sc, z * sc), col)
 	match k:
+		"staff":
+			L.call(Vector2(-12, 22), Vector2(6, -10), 4)
+			L.call(Vector2(6, -10), Vector2(4, -22), 3)
+			L.call(Vector2(6, -10), Vector2(17, -17), 3)
+			B.call(Vector2(7, -21), Vector2(5, 6))
 		"pistol":
 			L.call(Vector2(-16, -6), Vector2(16, -6), 8)
 			L.call(Vector2(10, -4), Vector2(14, 12), 7)

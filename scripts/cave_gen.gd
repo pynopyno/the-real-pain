@@ -220,6 +220,7 @@ func statue_near(p: Vector3, m: float) -> bool:
 
 ## Mucchi di rifiuti da frugare, all'asciutto e in piano. Solo aspetto: non chiudono niente.
 var piles := PackedVector3Array()
+var altars := PackedVector3Array()     ## altari runici
 var pools := PackedVector3Array()      ## pozze di melma
 func _scatter() -> void:
 	var g := RandomNumberGenerator.new()
@@ -255,6 +256,26 @@ func _scatter() -> void:
 		for o in piles: ok = ok and o.distance_to(q) > 2.5
 		for c in caches: ok = ok and c.pos.distance_to(q) > 2.5
 		if ok: pools.append(q)
+	# altari runici: pochi, ma almeno uno. Senza corpo: non chiudono mai un passaggio
+	g.seed = hash([seed_v, level, "altari"])
+	for turn in 5:
+		at.clear()
+		for h in halls:
+			if turn > 0 or g.randf() < Bal.ALTARS.x: at.append(h.pos + _dir(g.randf() * TAU) * h.r * g.randf_range(0.4, 0.85))
+		for r in rooms:
+			if turn > 1 or g.randf() < Bal.ALTARS.y: at.append(r.pos + _dir(g.randf() * TAU) * r.r * g.randf_range(0.3, 0.7))
+		for p in at:
+			if altars.size() >= clampi(int(halls.size() / 3.0), 1, int(Bal.ALTARS.z)) or turn > 0 and not altars.is_empty(): break
+			if sdf(p) > -0.6: continue
+			var q := drop(p, 34.0)
+			if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.88 or water_at(q).x > 0.05 or sdf(q + Vector3.UP * 1.3) > -1.0: continue
+			var ok := q.distance_to(start_pos) > 18.0 and q.distance_to(exit_pos) > 6.0
+			for o in altars: ok = ok and o.distance_to(q) > 30.0
+			for o in pools: ok = ok and o.distance_to(q) > 3.0
+			for o in piles: ok = ok and o.distance_to(q) > 3.0
+			for o in braziers: ok = ok and o.distance_to(q) > 3.0
+			for c in caches: ok = ok and c.pos.distance_to(q) > 3.0
+			if ok: altars.append(q)
 
 # ---------------------------------------------------------------- struttura
 # Il livello e' una rete: grandi hall su fasce di profondita', unite da collegamenti.

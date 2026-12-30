@@ -14,11 +14,12 @@ const PRICE := {
 	"pistol": 160, "shotgun": 260, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
 	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160,
+	"staff": 150, "r_fire": 160, "r_slide": 200, "r_light": 150, "r_heal": 220, "r_feather": 180, "r_bark": 200,
 }
 const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["flask", 1]]
 const OFFERS := 5
 const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "armor", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
-	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm"]
+	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]
 const SCRAPS := ["metal", "cloth", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "clothes"]
 
 ## Cosa si chiede: nome al singolare e al plurale.

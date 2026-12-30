@@ -225,6 +225,17 @@ func _ready() -> void:
 	_items["bandage"] = n
 	_extras(wood, steel)
 	_foods(wood, steel)
+	n = Node3D.new()
+	var st := Node3D.new()
+	st.position = Vector3(0, 0.02, -0.05)
+	st.rotation.x = -0.32
+	n.add_child(st)
+	Magic.staff(st)
+	_items["staff"] = n
+	for k in Bal.RUNES:
+		n = Node3D.new()
+		Magic.tablet(n, k, Vector3(-0.01, 0.10, -0.08), Vector3(-0.25, 0.15, 0))
+		_items[k] = n
 	for k in ["pistol", "shotgun"]:
 		n = Node3D.new()
 		build_gun(n, k)
@@ -331,7 +342,7 @@ func _own_layer(n: Node) -> void:
 	for c in n.get_children(): _own_layer(c)
 
 func _hold(k: String) -> void:
-	var d: Array = HOLD.ration if Bal.FOOD.has(k) or k == "fire" else HOLD.get(k, HOLD[""])
+	var d: Array = HOLD.ration if Bal.FOOD.has(k) or k == "fire" or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
 	var h: Node3D = _fist[d[0]]
 	h.position = d[1]

@@ -335,6 +335,13 @@ const THINGS := {
 	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "text": "Per i mostri e per tutto ciò che trovi in terra. Non si rompe."},
 	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
 	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
+	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mischia fa poco male."},
+	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
+	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
+	"r_light": {"name": "Runa del lume", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "12 mana. Un lume resta sospeso dove miri, anche a 24 metri. I ragni lo evitano."},
+	"r_heal": {"name": "Runa del soffio", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "32 mana. Cura te e chi ti sta entro 8 metri."},
+	"r_feather": {"name": "Runa della piuma", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "26 mana. Per un po' nessuno, entro 8 metri, cade abbastanza forte da farsi male."},
+	"r_bark": {"name": "Runa della scorza", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "28 mana. Una scorza assorbe i colpi, a te e a chi ti sta entro 8 metri."},
 	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64},
 	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30},
 	"foam": {"name": "Sparaschiuma", "kg": 2.6, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
@@ -411,6 +418,7 @@ const RECIPES := [
 	{"out": "foamcan", "need": {"rubber": 2, "powder": 1}},
 	{"out": "club", "need": {"wood": 2, "metal": 1}},
 	{"out": "blade", "need": {"metal": 2, "cloth": 1}},
+	{"out": "staff", "need": {"wood": 3, "exotic": 1}},
 	{"out": "pick", "need": {"wood": 4, "metal": 8, "rubber": 2}},
 	{"out": "hook", "need": {"metal": 3, "cloth": 3}},
 	{"out": "armor", "need": {"rubber": 4, "cloth": 2}},
@@ -485,9 +493,31 @@ const SCRAP := {
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
-	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
+	"lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
-const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+# --- Magia ---
+const MANA := 40.0                 ## mana di chiunque; l'Intelletto ne aggiunge 15 a punto (concept)
+const MANA_REGEN := 2.6            ## al secondo, solo dopo MANA_WAIT secondi senza lanciare
+const MANA_WAIT := 5.0
+const MANA_REST := 3.0             ## seduti a un fuoco torna tanto piu' in fretta, e subito
+const STAFF := 1.2                 ## il bastone fra le proprie cose rinforza le rune
+const BOLT_SPEED := 27.0
+const ORBS := 3                    ## lumi accesi per ciascuno
+const ORB_R := 12.0
+const FEATHER_FALL := 5.0          ## m/s: con la piuma non si cade piu' in fretta
+const ALTAR := 200000              ## indici degli altari in Net.opened
+const ALTAR_R := 12.0
+const ALTARS := Vector3(0.30, 0.06, 4.0)     ## probabilita' per hall, per sala, quanti al massimo. Uno c'e' sempre
+## mana, attesa dopo il lancio; dmg danno, r raggio o portata, hp vita o scorza, time secondi
+const RUNES := {
+	"r_fire": {"mana": 10.0, "cool": 0.55, "dmg": 34.0, "r": 2.4},
+	"r_slide": {"mana": 24.0, "cool": 0.9, "dmg": 42.0, "r": 7.0},
+	"r_light": {"mana": 12.0, "cool": 0.6, "r": 24.0, "time": 90.0},
+	"r_heal": {"mana": 32.0, "cool": 1.0, "hp": 28.0, "r": 8.0},
+	"r_feather": {"mana": 26.0, "cool": 0.8, "r": 8.0, "time": 14.0},
+	"r_bark": {"mana": 28.0, "cool": 0.8, "hp": 40.0, "r": 8.0, "time": 45.0},
+}
 const CRIT := 0.05                 ## probabilita' di critico di un esploratore, prima di attributi e perk
 const CRIT_MULT := 1.75
 const XP_HIT := 0.1                ## esperienza per punto di danno
@@ -517,12 +547,12 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
-	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root"]
+	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
-const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"]}
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "pistol", "shotgun", "bandage", "ration", "flask", "serum", "lamp"]
+const QUICK := ["machete", "club", "blade", "staff", "pistol", "shotgun", "r_fire", "bandage", "ration", "flask", "serum", "lamp"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...

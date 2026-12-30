@@ -1,0 +1,292 @@
+class_name Magic
+extends Node3D
+## Magia (0.30, dal concept): rune scolpite nella pietra che si lanciano col mana, e altari che lo ridanno.
+## Chi lancia decide i danni, come per le armi; gli altri ricevono solo gli effetti ("r_*" in Net.effect).
+
+## Il segno di ogni runa, tratti in un quadrato -1..1: lo usano il disegno, la pietra in mano e l'altare.
+const GLYPH := {
+	"r_fire": [Vector2(0, -1), Vector2(-0.6, 0.3), Vector2(-0.6, 0.3), Vector2(0, 1), Vector2(0, 1), Vector2(0.6, 0.3), Vector2(0.6, 0.3), Vector2(0, -1), Vector2(0, -0.2), Vector2(0, 0.5)],
+	"r_slide": [Vector2(-0.7, -0.8), Vector2(0.1, 0), Vector2(0.1, 0), Vector2(-0.7, 0.8), Vector2(0, -0.8), Vector2(0.8, 0), Vector2(0.8, 0), Vector2(0, 0.8)],
+	"r_light": [Vector2(0, -1), Vector2(0, 1), Vector2(-0.8, 0), Vector2(0.8, 0), Vector2(-0.5, -0.5), Vector2(0.5, 0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5)],
+	"r_heal": [Vector2(0, 1), Vector2(0, -0.4), Vector2(0, -0.4), Vector2(-0.7, -1), Vector2(0, -0.4), Vector2(0.7, -1), Vector2(-0.6, 0.4), Vector2(0.6, 0.4)],
+	"r_feather": [Vector2(-0.5, 1), Vector2(0.5, -1), Vector2(-0.2, 0.4), Vector2(0.6, 0.2), Vector2(0.05, -0.1), Vector2(0.75, -0.35), Vector2(-0.35, 0.7), Vector2(-0.7, 0.1), Vector2(0, 0), Vector2(-0.4, -0.6)],
+	"r_bark": [Vector2(-0.7, -0.9), Vector2(0.7, -0.9), Vector2(-0.7, -0.9), Vector2(-0.7, 0.2), Vector2(0.7, -0.9), Vector2(0.7, 0.2), Vector2(-0.7, 0.2), Vector2(0, 1), Vector2(0.7, 0.2), Vector2(0, 1), Vector2(0, -0.5), Vector2(0, 0.4)],
+}
+const WARM := Color(0.80, 0.50, 0.24)
+const MINT := Color(0.44, 0.80, 0.55)
+
+var game: Game
+var bolts := []      ## braci in volo: {n, v, by, t, dmg}
+var orbs := []       ## lumi: {n, l, pos, t, by}
+var _altars := []    ## {n, l, m}
+
+static func tint(k: String) -> Color:
+	return WARM if k in ["r_fire", "r_light", "r_slide"] else MINT
+
+## Il segno in rilievo, su una faccia rivolta a +Z.
+static func carve(p: Node3D, k: String, at: Vector3, s: float, m: Material) -> void:
+	var G: Array = GLYPH[k]
+	for i in range(0, G.size(), 2):
+		var a: Vector2 = G[i] * Vector2(s, -s)
+		var b: Vector2 = G[i + 1] * Vector2(s, -s)
+		ViewModel.part(p, ViewModel.box(Vector3(a.distance_to(b) + s * 0.14, s * 0.14, s * 0.12)), m, at + Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0), Vector3(0, 0, (b - a).angle()))
+
+static func glow(c: Color, e := 1.0) -> StandardMaterial3D:
+	return ViewModel.mat(c * 0.5, 0.6, c * e)
+
+## Una runa a terra, in mano o altrove: una tavoletta di pietra col segno acceso.
+static func tablet(p: Node3D, k: String, at := Vector3.ZERO, rot := Vector3.ZERO) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation = rot
+	p.add_child(n)
+	ViewModel.part(n, ViewModel.box(Vector3(0.10, 0.13, 0.028)), ViewModel.mat(Color(0.17, 0.16, 0.16), 0.95), Vector3.ZERO)
+	carve(n, k, Vector3(0, 0, 0.015), 0.036, glow(tint(k), 0.9))
+	return n
+
+## Il bastone, in piedi lungo +Y, con l'impugnatura all'origine.
+static func staff(p: Node3D) -> void:
+	var wood := ViewModel.mat(Color(0.20, 0.12, 0.08), 0.95)
+	ViewModel.part(p, ViewModel.cyl(0.013, 0.017, 0.95), wood, Vector3(0, 0.12, 0))
+	for s: float in [-1.0, 1.0]: ViewModel.part(p, ViewModel.cyl(0.005, 0.011, 0.17), wood, Vector3(s * 0.035, 0.66, 0), Vector3(0, 0, s * -0.38))
+	ViewModel.part(p, ViewModel.box(Vector3(0.034, 0.055, 0.034)), glow(MINT, 0.8), Vector3(0, 0.68, 0), Vector3(0.5, 0.6, 0.3))
+	ViewModel.part(p, ViewModel.cyl(0.021, 0.021, 0.07), ViewModel.mat(Color(0.33, 0.14, 0.13), 0.95), Vector3(0, 0.50, 0))
+
+# ------------------------------------------------------------------ altari
+
+func build() -> void:
+	for i in game.gen.altars.size():
+		var n := Node3D.new()
+		n.position = game.gen.altars[i]
+		n.rotation.y = float(hash([Net.seed_v, i]) % 628) * 0.01
+		add_child(n)
+		var stone := ViewModel.mat(Color(0.15, 0.15, 0.16), 0.95)
+		ViewModel.part(n, ViewModel.cyl(0.85, 1.0, 0.18), stone, Vector3(0, 0.05, 0))
+		ViewModel.part(n, ViewModel.cyl(0.55, 0.68, 0.16), stone, Vector3(0, 0.2, 0))
+		ViewModel.part(n, ViewModel.box(Vector3(0.62, 1.35, 0.26)), stone, Vector3(0, 0.92, 0), Vector3(-0.05, 0, 0.03))
+		ViewModel.part(n, ViewModel.box(Vector3(0.44, 0.30, 0.22)), stone, Vector3(0.05, 1.68, 0), Vector3(0, 0, 0.32))
+		var m := glow(MINT, 1.1)
+		carve(n, altar_rune(i), Vector3(0, 1.08, 0.15), 0.22, m)
+		var l := game._omni(n, Vector3(0, 1.2, 0.9), MINT, 1.3, 9.0)
+		_altars.append({"n": n, "l": l, "m": m})
+		game._far.append([n, 80.0])
+		if Net.opened.has(Bal.ALTAR + i): _spent(i)
+
+## Quale runa da': uguale per tutti, dal seme.
+func altar_rune(i: int) -> String:
+	var all := Bal.RUNES.keys()
+	return all[(hash([Net.seed_v, Net.level, "altari"]) + i) % all.size()]
+
+func _spent(i: int) -> void:
+	_altars[i].m.emission = Color.BLACK
+	_altars[i].m.albedo_color = Color(0.10, 0.11, 0.11)
+	_altars[i].l.visible = false
+
+## Toccato da qualcuno: la runa a chi l'ha toccato, il mana a chi gli sta vicino.
+func open(i: int, by: int) -> void:
+	if i >= _altars.size(): return
+	_spent(i)
+	var at: Vector3 = game.gen.altars[i] + Vector3.UP
+	Sfx.at("teleport", at, -8.0, 1.5)
+	_ring(at, MINT, 5.0)
+	var p := game.player
+	if p == null or not p.alive: return
+	if p.chest().distance_to(at) < Bal.ALTAR_R or by == Net.me():
+		p.mana = p.top_mana()
+	if by != Net.me(): return
+	var k := altar_rune(i)
+	p.learn("rune", 20.0)
+	game.hud.say("L'altare ti lascia: %s. Tieni premuto [B] per sceglierla." % Bal.info(k).name)
+	p.add_item(k, 1)
+
+# ----------------------------------------------------------------- lanciare
+
+static func cost(p: Player, k: String) -> float:
+	return Bal.RUNES[k].mana
+
+## Potenza senza critico, per cure e scorze.
+static func might(p: Player) -> float:
+	return (1.0 + p.hero.v("spell_dmg")) * (Bal.STAFF if p.have("staff") > 0 else 1.0)
+
+static func lasting(p: Player) -> float:
+	return 1.0 + p.hero.v("last") + p.hero.v("buff")
+
+func cast(p: Player, k: String) -> void:
+	if p.count(k) <= 0 or p._blow_t > 0.0 or p.mode == Player.M.MANTLE: return
+	var R: Dictionary = Bal.RUNES[k]
+	if p.mana < cost(p, k):
+		game.hud.say("Mana insufficiente: ne serve %d." % int(cost(p, k)))
+		Sfx.play("empty", -12.0, 0.8)
+		p._blow_t = 0.3
+		return
+	if randf() >= p.hero.v("free"): p.mana -= cost(p, k)
+	p._mana_wait = Bal.MANA_WAIT
+	p._blow_t = R.cool
+	p._vm.strike()
+	var o := p.cam.global_position
+	var d := -p.cam.global_basis.z
+	var crit := (Bal.STAFF if p.have("staff") > 0 else 1.0)
+	match k:
+		"r_fire": Net.send_effect("r_fire", [o + d * 0.5 + p.cam.global_basis * Vector3(0.18, -0.14, 0), d * Bal.BOLT_SPEED, Net.me(), R.dmg * crit * p.power("spell_dmg")])
+		"r_slide":
+			Net.send_effect("r_slide", [o, d, Net.me()])
+			for f in near(o + d * R.r * 0.5, R.r * 0.75):
+				var v: Vector3 = f.pos - o
+				if v.length() > R.r or v.length() > 1.0 and v.normalized().dot(d) < 0.55 or not _clear(o, f.pos): continue
+				_wound(p, f, R.dmg * crit * p.power("spell_dmg"), v.normalized(), 1.4)
+		"r_light":
+			var t := game.gen.march(o, d, R.r)
+			Net.send_effect("r_light", [o + d * 0.6, o + d * maxf((t if t >= 0.0 else R.r) - 0.7, 0.3), Net.me(), R.time * lasting(p)])
+		"r_heal": Net.send_effect("r_heal", [p.chest(), R.hp * might(p), Net.me()])
+		"r_feather": Net.send_effect("r_feather", [p.chest(), R.time * lasting(p), Net.me()])
+		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * might(p), Net.me(), R.time * lasting(p)])
+	if not R.has("dmg"): p.learn("rune", R.mana * 0.15)
+
+func _wound(p: Player, f: Dictionary, dmg: float, dir: Vector3, force: float) -> void:
+	Net.send_effect("blow", [f.kind, f.id, f.pos, dir, force])
+	Net.strike(f.kind, f.id, dmg, p.cam.global_position)
+	p.learn("rune", minf(dmg, 90.0) * Bal.XP_HIT)
+	p.hit_t = 0.18
+	p.hit_head = f.get("head", false)
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	var l := a.distance_to(b)
+	if l < 0.6: return true
+	var t := game.gen.march(a, (b - a) / l, l)
+	return t < 0.0 or t > l - 0.7
+
+## Tutti i mostri entro r metri: {kind, id, pos}, uno per mostro.
+func near(c: Vector3, r: float) -> Array:
+	var E := game.enemies
+	var out := []
+	for id in E._vis:
+		if E._vis[id].n.position.distance_to(c) < r: out.append({"kind": "spider", "id": id, "pos": E._vis[id].n.position})
+	for who: Array in [["raider", E.raiders.vis], ["zombie", E.zombies.vis]]:
+		for id in who[1]:
+			var q: Vector3 = who[1][id].position + Vector3.UP * 1.1
+			if q.distance_to(c) < r: out.append({"kind": who[0], "id": id, "pos": q})
+	var seen := {}
+	for b in E.bosses.balls():
+		if not seen.has(b[0]) and b[1].distance_to(c) < r + b[2]:
+			seen[b[0]] = true
+			out.append({"kind": "boss", "id": b[0], "pos": b[1]})
+	for id in E.critters.vis:
+		var b: Array = E.critters.ball(id)
+		if b[0].distance_to(c) < r: out.append({"kind": "critter", "id": id, "pos": b[0]})
+	return out
+
+# ------------------------------------------------------------------ effetti
+
+func effect(kind: String, d: Array) -> void:
+	var p := game.player
+	var mine: bool = p != null and p.alive
+	if kind != "r_burst": _gesture(d[2])
+	match kind:
+		"r_fire":
+			var n := Node3D.new()
+			n.position = d[0]
+			add_child(n)
+			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.13), glow(WARM, 2.2), Vector3.ZERO, Vector3(0.6, 0.6, 0))
+			game._omni(n, Vector3.ZERO, WARM, 1.6, 9.0)
+			bolts.append({"n": n, "v": d[1], "by": d[2], "t": 2.2, "dmg": d[3]})
+			Sfx.at("throw", d[0], -4.0, 0.7)
+		"r_burst":
+			for b in bolts:
+				if b.by == d[1]: b.t = minf(b.t, 0.0) if b.n.position.distance_to(d[0]) < 6.0 else b.t
+			_ring(d[0], WARM, Bal.RUNES.r_fire.r)
+			_flash(d[0], WARM, 3.0)
+			game.enemies._dust(d[0], Vector3.UP, 8, WARM)
+			Sfx.at("break_stone", d[0], -2.0, 0.7)
+		"r_slide":
+			Sfx.at("rocks", d[0], 0.0, 1.2)
+			for i in 4: game.enemies._dust(d[0] + d[1] * (1.4 + i * 1.5) + Vector3.DOWN * 0.8, d[1], 9)
+			_flash(d[0] + d[1] * 2.0, WARM, 1.6)
+		"r_light":
+			var old := orbs.filter(func(x): return x.by == d[2])
+			if old.size() >= Bal.ORBS: old[0].t = 0.0
+			var n := Node3D.new()
+			n.position = d[0]
+			add_child(n)
+			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.12), glow(WARM, 1.8), Vector3.ZERO, Vector3(0.6, 0.6, 0))
+			n.create_tween().tween_property(n, "position", d[1], d[0].distance_to(d[1]) / 16.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			orbs.append({"n": n, "l": game._omni(n, Vector3.ZERO, WARM.lightened(0.25), 2.6, Bal.ORB_R), "pos": d[1], "t": d[3], "by": d[2]})
+			Sfx.at("throw", d[0], -8.0, 1.5)
+		"r_heal":
+			_ring(d[0], MINT, Bal.RUNES.r_heal.r)
+			Sfx.at("web_hit", d[0], -8.0, 1.5)
+			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_heal.r: p.heal(d[1])
+		"r_feather":
+			_ring(d[0], MINT, Bal.RUNES.r_feather.r)
+			Sfx.at("swing", d[0], -6.0, 0.6)
+			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_feather.r: p.feather = maxf(p.feather, d[1])
+		"r_bark":
+			_ring(d[0], MINT, Bal.RUNES.r_bark.r)
+			Sfx.at("break_wood", d[0], -6.0, 0.6)
+			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_bark.r:
+				p.ward = maxf(p.ward, d[1])
+				p.ward_t = d[3]
+
+func _gesture(by: int) -> void:
+	if game._avatars.has(by): game._avatars[by].swing(0)
+
+func _flash(at: Vector3, c: Color, e: float) -> void:
+	var l := game._omni(self, at, c, e, 12.0)
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.45)
+	tw.tween_callback(l.queue_free)
+
+## Cerchio sottile che si allarga e svanisce.
+func _ring(at: Vector3, c: Color, r: float) -> void:
+	var m := glow(c, 1.4)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var n := ViewModel.part(self, ViewModel.torus(0.96, 1.0), m, at + Vector3.DOWN * 0.5, Vector3.ZERO, Vector3.ONE * 0.2)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tw := n.create_tween().set_parallel()
+	tw.tween_property(n, "scale", Vector3(r, 1.0, r), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.55)
+	tw.tween_property(m, "emission_energy_multiplier", 0.0, 0.55)
+	tw.chain().tween_callback(n.queue_free)
+
+func _physics_process(dt: float) -> void:
+	for i in range(orbs.size() - 1, -1, -1):
+		var b: Dictionary = orbs[i]
+		b.t -= dt
+		b.l.light_energy = 2.6 * clampf(b.t / 8.0, 0.0, 1.0)
+		b.n.rotation.y += dt
+		if b.t <= 0.0:
+			b.n.queue_free()
+			orbs.remove_at(i)
+	for i in range(bolts.size() - 1, -1, -1):
+		var b: Dictionary = bolts[i]
+		b.t -= dt
+		if b.t > 0.0 and _fly(b, dt): continue
+		b.n.queue_free()
+		bolts.remove_at(i)
+
+## Avanza una brace. Solo chi l'ha lanciata decide cosa prende.
+func _fly(b: Dictionary, dt: float) -> bool:
+	var a: Vector3 = b.n.position
+	var dir: Vector3 = b.v.normalized()
+	var l: float = b.v.length() * dt
+	b.n.rotation += Vector3(7, 9, 0) * dt
+	var t := game.gen.march(a, dir, l + 0.1)
+	var f := {}
+	if b.by == Net.me(): f = game.enemies.trace(a, dir, t if t >= 0.0 else l + 0.1)
+	if f.is_empty() and t < 0.0:
+		b.n.position = a + b.v * dt
+		return true
+	var at: Vector3 = f.pos if not f.is_empty() else a + dir * maxf(t - 0.1, 0.0)
+	b.n.position = at
+	if b.by != Net.me(): return false
+	Net.send_effect("r_burst", [at, Net.me()])
+	var p := game.player
+	if p == null: return false
+	if not f.is_empty(): _wound(p, f, b.dmg * (1.4 if f.head else 1.0), dir, 1.0)
+	for o in near(at, Bal.RUNES.r_fire.r):
+		if not f.is_empty() and o.kind == f.kind and o.id == f.id or not _clear(at - dir * 0.2, o.pos): continue
+		_wound(p, o, b.dmg * 0.5, (o.pos - at).normalized(), 0.6)
+	return false
+
+## Luci accese, per la paura e per i ragni.
+func lights() -> Array:
+	return orbs.filter(func(x): return x.t > 3.0)

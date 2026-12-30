@@ -121,8 +121,8 @@ func _draw() -> void:
 	y = 170.0
 	for k in Hero.MAST: 
 		_mastery(h, k, y)
-		if Rect2(680, y - 26, 790, 38).has_point(_m): _txt(Vector2(28, H - 24), "%s si allena %s.   %s" % [Hero.MAST[k][0], Hero.MAST[k][1], "Esperienza +%d%% per la professione." % roundi(h.boost(k) * 100.0) if h.boost(k) > 0.0 else ""], 20, Hud.YEL)
-		y += 40
+		if Rect2(680, y - 26, 790, 36).has_point(_m): _txt(Vector2(28, H - 24), "%s si allena %s.   %s" % [Hero.MAST[k][0], Hero.MAST[k][1], "Esperienza +%d%% per la professione." % roundi(h.boost(k) * 100.0) if h.boost(k) > 0.0 else ""], 20, Hud.YEL)
+		y += 37
 	_txt(Vector2(690, 520), "Perk", 30, Hud.BONE, f_t)
 	var seen: Array = h.d.perks.filter(func(id): return Hero.PERKS.has(id))
 	for i in mini(seen.size(), 15):

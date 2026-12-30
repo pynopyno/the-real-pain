@@ -32,6 +32,7 @@ var _drip := 3.0
 var dread: Dread
 var outline: Outline
 var enemies: Enemies
+var magic: Magic
 var _loading := true
 
 func _ready() -> void:
@@ -53,6 +54,10 @@ func _ready() -> void:
 	enemies = Enemies.new()
 	enemies.game = self
 	add_child(enemies)
+	magic = Magic.new()
+	magic.game = self
+	add_child(magic)
+	magic.build()
 	_ghost_mat = StandardMaterial3D.new()
 	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -637,7 +642,7 @@ func heap_loot(i: int) -> Dictionary:
 				break
 	if g.randf() < 0.12: out["clothes"] = 1
 	if g.randf() < Bal.RARE:
-		var k: String = ["oldpack", "foamcan", "L1", "L3", "exotic", "serum", "pick", "hook", "pistol", "shells"][g.randi() % 10]
+		var k: String = ["oldpack", "foamcan", "L1", "L3", "exotic", "serum", "pick", "hook", "pistol", "shells", "r_light", "r_feather"][g.randi() % 12]
 		out[k] = {"exotic": 2, "shells": 8}.get(k, 1)
 	return out
 
@@ -699,6 +704,9 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			hud.say("%s: %s" % [D.name, Bal.list(it)] if D.kind != "stone" else "Pietre: %d" % (player.count("stone") + 1))
 			for k in it: player.add_item(k, it[k])
 		return
+	if i >= Bal.ALTAR:
+		magic.open(i - Bal.ALTAR, c.by)
+		return
 	if i >= Bal.HEAP:
 		if c.by == Net.me() and player and player.alive:
 			var it := heap_loot(i - Bal.HEAP)
@@ -758,6 +766,9 @@ func _on_state(id: int, s: Array) -> void:
 	_avatars[id].apply(s)
 
 func _on_effect(kind: String, d: Array) -> void:
+	if kind.begins_with("r_"):
+		magic.effect(kind, d)
+		return
 	match kind:
 		"snd":
 			if d[0] in Sfx.NAMES:
@@ -874,6 +885,8 @@ func light_at(p: Vector3) -> float:
 		if r.pos.distance_to(p) < 5.0: v = 1.0
 	for id in lamps:
 		if lamps[id].distance_to(p) < 9.0: v = 1.0
+	for b in magic.lights():
+		if b.pos.distance_to(p) < Bal.ORB_R: v = 1.0
 	if _fire.global_position.distance_to(p) < 11.0: v = 1.0
 	for id in Net.states:
 		if id != Net.me() and Net.states[id][4] and Net.states[id][0].distance_to(p) < 11.0: v = 1.0
@@ -973,6 +986,11 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		var s: float = test.call(gen.braziers[i] + Vector3.UP * 1.2, 0.9, 3.0, 0.1)
 		if s < bs:
 			bs = s; best = {"type": "brazier", "id": i, "name": "Braciere runico", "text": "[E] Versa melma (30%)"}
+	for i in gen.altars.size():
+		if Net.opened.has(Bal.ALTAR + i) or absf(gen.altars[i].y - o.y) > 5.0: continue
+		var s: float = test.call(gen.altars[i] + Vector3.UP * 1.1, 1.0, 3.2, 0.1)
+		if s < bs:
+			bs = s; best = {"type": "altar", "id": i, "name": "Altare runico", "text": "[E] Tieni premuto: una runa e tutto il mana"}
 	for i in gen.rests.size():
 		var rp: Vector3 = gen.rests[i].pos
 		if p.is_on_floor() and not p.sitting and absf(rp.y - p.global_position.y) < 1.6 and rp.distance_to(p.global_position) < 2.6:

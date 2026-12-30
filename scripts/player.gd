@@ -168,10 +168,10 @@ func learn(m: String, xp: float) -> void:
 		game.hud.say("Perk disponibile! Apri la scheda con [K] quando sei al sicuro.")
 		Sfx.play("piton_ok", 0.0, 1.6)
 
-## Danno finale di un mio colpo: critico, stomaco pieno. what: "melee_dmg", "gun_dmg", "throw".
+## Danno finale di un mio colpo: critico, stomaco pieno. what: "melee_dmg", "gun_dmg", "throw", "spell_dmg".
 func power(what: String) -> float:
 	var k := 1.0 + hero.v(what) + (hero.v("food_dmg") if fed > 0.0 else 0.0)
-	return k * (Bal.CRIT_MULT if hero.exists() and randf() < Bal.CRIT + hero.v("crit") else 1.0)
+	return k * (Bal.CRIT_MULT if hero.exists() and randf() < Bal.CRIT + hero.v("crit") + (hero.v("spell_crit") if what == "spell_dmg" else 0.0) else 1.0)
 
 func heal(v: float) -> void:
 	hp = minf(max_hp(), hp + v * (1.0 + hero.v("heal")))
@@ -375,6 +375,24 @@ func damage(v: float, why := "") -> void:
 		untie()
 		game.on_death(why)
 
+var mana := Bal.MANA
+var _mana_wait := 0.0
+var feather := 0.0             ## secondi di caduta lenta (runa della piuma)
+var ward := 0.0                ## colpi che la scorza assorbe ancora
+var ward_t := 0.0
+
+func top_mana() -> float: return Bal.MANA + hero.v("mana")
+
+## Il mana torna dopo qualche secondo senza lanciare, e molto prima seduti a riposare.
+func _arcane(dt: float) -> void:
+	_mana_wait -= dt
+	feather = maxf(0.0, feather - dt)
+	ward_t -= dt
+	if ward_t <= 0.0: ward = 0.0
+	if _mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0:
+		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * (Bal.MANA_REST if sitting else 1.0) * dt
+	mana = clampf(mana, 0.0, top_mana())
+
 var venom := 0.0               ## vita che il veleno deve ancora togliere
 
 func poison(v: float) -> void:
@@ -399,6 +417,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	_eye = 0.4
 	_rc = Vector2.ZERO; _rc_to = Vector2.ZERO
 	hp = Bal.REVIVE_HP
+	mana = maxf(mana, top_mana() * 0.3); feather = 0.0; ward = 0.0
 	hunger = maxf(hunger, 40.0); thirst = maxf(thirst, 40.0); temp *= 0.4
 	venom = 0.0
 	stamina = max_stamina() * 0.5
@@ -422,6 +441,12 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String) -> vo
 	hammer = {}
 	spend(12.0 if drop else 6.0)
 	v *= 1.0 - hero.v("tough")
+	var held := minf(ward, v)
+	ward -= held
+	v -= held
+	if held > 0.0 and ward <= 0.0:
+		game.hud.say("La scorza si è spezzata.")
+		Sfx.play("break_wood", -4.0, 0.8)
 	var soak := minf(armor, v * Bal.ARMOR_SOAK)
 	armor -= soak
 	if soak > 0.0 and armor <= 0.0:
@@ -560,6 +585,7 @@ func _process(dt: float) -> void:
 		_actions(dt)
 
 func _vitals(dt: float) -> void:
+	_arcane(dt)
 	fatigue = minf(Bal.FATIGUE_MAX, fatigue + Bal.FATIGUE_PER_MIN * dt / 60.0)
 	_regen_delay -= dt
 	var hanging := hang()
@@ -775,7 +801,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 				if velocity.y > 0.0: k = Bal.JUMP_CUT if (bot.is_empty() or bot.has("jump")) and not key("jump") else 1.0
 				elif velocity.y > -5.0: k = Bal.JUMP_FALL
 			velocity.y -= Bal.GRAVITY * k * dt
-			velocity.y = maxf(velocity.y, -45.0)
+			velocity.y = maxf(velocity.y, -45.0 if feather <= 0.0 else minf(-Bal.FEATHER_FALL, velocity.y + 30.0 * dt))      # frena, non inchioda
 	if ground and velocity.y <= 0.1: _jumped = false
 	var press := tapped("jump")
 	_jump_buf = Bal.JUMP_BUFFER if press else _jump_buf - dt
@@ -1333,11 +1359,11 @@ func _actions(dt: float) -> void:
 		_select(_back)
 		_back = -1
 	if tapped("melee"):
-		if gun() != "": _back = hand
+		if gun() != "" or Bal.RUNES.has(item()): _back = hand
 		_blow()
 	elif gun() != "":
 		pass
-	elif use and not item() in ["slime", "stone"] and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
+	elif use and not item() in ["slime", "stone"] and not Bal.RUNES.has(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
 		_blow()
 	elif use and Bal.MELEE.has(item()) and count(item()) > 0: _blow()
 	elif not hammer.is_empty():
@@ -1348,7 +1374,9 @@ func _actions(dt: float) -> void:
 	var want := ""
 	var need := 1.0
 	if key("teleport") and is_on_floor():
-		want = "teleport"; need = 4.0
+		want = "teleport"; need = 4.0 / (1.0 + hero.v("touch"))
+	elif key("interact") and target.get("type", "") == "altar":
+		want = "altar"; need = 2.5 / (1.0 + hero.v("touch"))
 	elif key("interact") and target.get("type", "") == "body" and (is_on_floor() or hang() or water.x > 0.0):
 		want = "revive"; need = Bal.REVIVE_TIME / (1.0 + hero.v("revive"))
 	elif tapped("recover") and target.get("type", "") == "rope" and not target.take:
@@ -1363,7 +1391,7 @@ func _actions(dt: float) -> void:
 		if want == "teleport":
 			Sfx.play("teleport", -8.0, 0.65)
 	elif want != "":
-		if want in ["recover", "revive"] and target.get("id", 0) != hold.id:
+		if want in ["recover", "revive", "altar"] and target.get("id", 0) != hold.id:
 			hold.t = 0.0; hold.id = target.get("id", 0)
 		hold.t += dt
 		if hold.t >= need:
@@ -1400,6 +1428,7 @@ func fill_quick() -> void:
 				quicks[i] = k
 				break
 
+var _rune := "r_fire"      ## l'ultima runa scelta, quella del tocco di B
 var wheel := {}            ## ventaglio di Q o G: {key, t, v: dove punta il mouse, pick}
 var _gear := "slime"       ## ultimo accessorio usato con G
 
@@ -1426,8 +1455,15 @@ func _wheel(dt: float) -> void:
 	var opts: Array = Bal.WHEELS[wheel.key]
 	if not wheel_open():
 		to = "piton"
-		if wheel.key == "slime":
-			to = _gear if count(_gear) > 0 else "slime"
+		if wheel.key != "piton":
+			to = (_gear if count(_gear) > 0 else "slime") if wheel.key == "slime" else _rune
+			if wheel.key == "rune" and count(to) <= 0:
+				var own := opts.filter(func(k): return count(k) > 0)
+				if own.is_empty():
+					wheel = {}
+					game.hud.say("Non hai rune. Le lasciano gli altari.")
+					return
+				to = own[0]
 			if item() in opts:
 				for i in range(1, opts.size() + 1):
 					var o: String = opts[(opts.find(item()) + i) % opts.size()]
@@ -1440,6 +1476,7 @@ func _wheel(dt: float) -> void:
 		game.hud.say("Non hai: %s." % Bal.info(to).name)
 		return
 	if to in Bal.WHEELS.slime: _gear = to
+	if to in Bal.WHEELS.rune: _rune = to
 	_select(Bal.HAND_ITEMS.find(to))
 
 func _point(rel: Vector2) -> void:
@@ -1472,6 +1509,7 @@ func _select(i: int) -> void:
 func _hold_done(w: String) -> void:
 	match w:
 		"teleport": game.teleport_home()
+		"altar": Net.open_cache(Bal.ALTAR + target.id)
 		"revive":
 			Net.revive(target.id)
 			learn("medicina", 30.0)
@@ -1574,6 +1612,7 @@ func _use() -> void:
 				Sfx.at("ladder", g.a, 0.0)
 		"slime": _throw_slime()
 		"stone": _throw_stone()
+		"r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark": game.magic.cast(self, item())
 		"flask":
 			if count("flask") > 0 and sips() <= 0 and tapped("use"): game.hud.say("Borraccia vuota: riempila dove c'è acqua.")
 		"lamp", "fire":

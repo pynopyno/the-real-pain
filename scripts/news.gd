@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.30", "notes": [
+		["+", "Magia: sei rune che si lanciano col mana. Tasto B, tenuto premuto per scegliere."],
+		["+", "Sciamano: professione nuova, con bastone e runa della brace."],
+		["+", "Altari runici nelle grotte: ridanno il mana e lasciano una runa."],
+		["+", "Intelletto dà mana e forza alle rune, Spirito lo fa tornare prima."],
+	]},
 	{"v": "0.29", "notes": [
 		["+", "Deposito al campo: ciò che ci metti resta, anche se muori."],
 		["+", "Al campo costruisci e cucini con i materiali del deposito."],
