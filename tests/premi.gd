@@ -2,12 +2,12 @@ extends "res://tests/meccaniche.gd"
 ## Crediti, migliorie, schemi, ventaglio di G e Q; con --semi=n conta tane di boss e schemi su piu' caverne.
 func hold(k, s): p.bot = {"x": 1, "tap_" + k: true, k: true}; await w(s)
 func _ready():
-	await get_tree().process_frame; main.save(); main.profile.up = {}; main.profile.know = []; main.profile.trophies = [0, 0, 0]; main.profile.credits = 0; main.profile.kit = {"piton": 18, "rope": 1, "ration": 2, "bandage": 1}; Bag.pockets = 0
-	ok("senza crediti non si compra", not main.can_buy("points")); main.profile.credits = 5000; main.buy("points"); ok("punti", main.points() == 80 and main.profile.credits == 4850, main.profile.credits)
+	await get_tree().process_frame; main.save(); main.profile.up = {}; main.profile.know = []; main.profile.trophies = [0, 0, 0]; main.profile.credits = 0; Bag.pockets = 0
+	ok("senza crediti non si compra", not main.can_buy("points")); main.profile.credits = 5000; main.buy("points"); ok("scorte: sei picchetti in piu'", main._kit_list().any(func(x): return x.k == "piton" and x.n == 24) and main.profile.credits == 4850, main.profile.credits)
 	for i in 5: main.buy("points")
 	ok("l'ultimo livello vuole il trofeo", main.up("points") == 3); main.profile.trophies[1] = 1; main.buy("points"); ok("col trofeo si", main.up("points") == 4 and main.profile.trophies[1] == 0 and not main.can_buy("points"))
 	var c0 = Bag.new(0).cells.size(); main.buy("pockets"); ok("tasche piu' grandi", c0 == 12 and Bag.new(0).cells.size() == 15 and Bag.new(3).cells.size() == Bag.new(3).cells.keys().size() and Bag.new(10).cells.size() == 16)
-	main.buy("stock"); main.buy("torch"); ok("materiali in partenza", main.kit_fits() and main._kit_list(true).any(func(x): return x.k == "cloth" and x.n == 3))
+	main.buy("stock"); main.buy("torch"); ok("materiali in partenza", main.kit_fits() and main._kit_list().any(func(x): return x.k == "cloth" and x.n == 3))
 	var js = JSON.parse_string(JSON.stringify(main.profile)); main.profile.merge(js, true); ok("si rilegge dal file", main.up("points") == 4 and main.up("torch") == 1 and not main.can_buy("points"))
 	main._do_host(); main._workshop(); await get_tree().process_frame; ok("officina", main.ui.name == "Officina"); main._lobby(); Net.start_expedition(int(dev.a.get("seed","1001")), 0.5); g = main.game
 	while g.loading(): await get_tree().process_frame

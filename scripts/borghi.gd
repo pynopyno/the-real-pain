@@ -397,12 +397,12 @@ func _arreda(h: Dictionary,p: Vector3,k: String,croce:=false) -> void:
 
 
 const SCORTE := {
-	"cura": {"bandage":[1.0,1,2],"serum":[0.22,1,1],"cloth":[0.5,1,2]},
+	"cura": {"bandage":[1.0,1,2],"serum":[0.22,1,1],"cloth":[0.5,1,2],"odd_brew":[0.35,1,1]},
 	"mensa": {"ration":[0.5,1,2],"meat":[0.6,1,3],"root":[0.5,1,2],"fungus":[0.5,1,3]},
 	"mercato": {"metal":[0.6,1,3],"rubber":[0.5,1,2],"wood":[0.6,1,3],"parts":[0.4,1,2],"battery":[0.3,1,1],"lamp":[0.2,1,1]},
 	"guardia": {"bullets":[0.8,6,14],"shells":[0.6,3,6],"powder":[0.4,1,2],"club":[0.15,1,1],"blade":[0.12,1,1],"buckler":[0.10,1,1]},
 	"dormitorio": {"cloth":[1.0,1,3],"clothes":[0.35,1,1],"battery":[0.2,1,1]},
-	"scuola": {"exotic":[0.3,1,1],"powder":[0.6,1,2],"parts":[0.6,1,2]},
+	"scuola": {"odd_relic":[0.35,1,1],"exotic":[0.3,1,1],"powder":[0.6,1,2],"parts":[0.6,1,2]},
 }
 
 ## Stanza sigillata, chiave, trappole e scorte secondo il mestiere della stanza. Con un RNG suo: la pianta e' gia' fatta.
@@ -482,7 +482,7 @@ func _sigilla(s: Array,g: RandomNumberGenerator) -> void:
 		gen.caches[casse[g.randi()%casse.size()]].items["key"]=1
 	elif not tane.is_empty():
 		dati.guardiano=tane[g.randi()%tane.size()]
-	var it := {"exotic":g.randi_range(1,2),Bal.WEAR_RARE[g.randi()%Bal.WEAR_RARE.size()]:1}
+	var it := {"odd_relic":1,"exotic":g.randi_range(1,2),Bal.WEAR_RARE[g.randi()%Bal.WEAR_RARE.size()]:1}
 	if g.randf()<0.35: it[Bal.RUNES.keys()[g.randi()%Bal.RUNES.size()]]=1
 	var k := {"pos":h.pos+b*(p-verso*1.05),"kind":"crate","vault":gen.vaults.size(),"rich":true,"items":it,"loot":[g.randi_range(1,Bal.LOOT.size()-1),g.randi_range(0,Bal.LOOT.size()-1)],"yaw":v.yaw}
 	if g.randf()<0.35: k.schema=g.randi()

@@ -16,7 +16,7 @@ func overlaps(b):
 func things(kind): return Net.objs.keys().filter(func(i): return Net.objs[i].kind == kind)
 func _ready():
 	await get_tree().process_frame; Bag.pockets = 0; main.profile.up = {}
-	ok("la dotazione entra nello zaino", main.kit_fits(), main.kit_cost())
+	ok("la dotazione entra nello zaino", main.kit_fits())
 	main._do_host(); Net.start_expedition(int(dev.a.get("seed","1000")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.raiders.set_physics_process(false); g.enemies.director.set_physics_process(false); await w(1)

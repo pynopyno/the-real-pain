@@ -52,6 +52,22 @@ static func staff(p: Node3D) -> void:
 	ViewModel.part(p, ViewModel.box(Vector3(0.034, 0.055, 0.034)), glow(MINT, 0.8), Vector3(0, 0.68, 0), Vector3(0.5, 0.6, 0.3))
 	ViewModel.part(p, ViewModel.cyl(0.021, 0.021, 0.07), ViewModel.mat(Color(0.33, 0.14, 0.13), 0.95), Vector3(0, 0.50, 0))
 
+## Il liuto, tenuto per il manico: la cassa sta in basso a sinistra.
+static func lute(p: Node3D) -> void:
+	var n := Node3D.new()
+	n.position = Vector3(-0.02, 0.03, -0.06)
+	n.rotation = Vector3(-0.35, 0.25, -0.75)
+	p.add_child(n)
+	var wood := ViewModel.mat(Color(0.34, 0.20, 0.11), 0.7)
+	var dark := ViewModel.mat(Color(0.13, 0.08, 0.06), 0.9)
+	ViewModel.part(n, ViewModel.box(Vector3(0.03, 0.34, 0.022)), dark, Vector3(0, 0.02, 0))
+	ViewModel.part(n, ViewModel.box(Vector3(0.05, 0.08, 0.02)), dark, Vector3(0, 0.21, -0.02), Vector3(-0.6, 0, 0))
+	var body := ViewModel.cyl(0.10, 0.10, 0.055)
+	body.radial_segments = 8
+	ViewModel.part(n, body, wood, Vector3(0, -0.22, 0), Vector3(PI / 2, 0, 0), Vector3(1.0, 1.0, 1.25))
+	ViewModel.part(n, ViewModel.cyl(0.03, 0.03, 0.058), dark, Vector3(0, -0.20, 0.001), Vector3(PI / 2, 0, 0))
+	for i in 4: ViewModel.part(n, ViewModel.box(Vector3(0.002, 0.46, 0.002)), ViewModel.mat(Color(0.62, 0.55, 0.42), 0.4), Vector3(-0.010 + i * 0.0066, -0.05, 0.031))
+
 # ------------------------------------------------------------------ altari
 
 func build() -> void:
@@ -175,12 +191,55 @@ func near(c: Vector3, r: float) -> Array:
 		if b[0].distance_to(c) < r: out.append({"kind": "critter", "id": id, "pos": b[0]})
 	return out
 
+# ------------------------------------------------------------- canti e fiale
+
+var auras := {}      ## chi canta: {k, s forza, t, r}
+
+## Il canto segue chi canta: vale per tutti quelli che gli stanno abbastanza vicino, lui compreso. Uno alla volta.
+func sing(p: Player, k: String) -> void:
+	if p.count(k) <= 0 or p._blow_t > 0.0 or p.mode == Player.M.MANTLE: return
+	var c: float = Bal.SONGS[k].mana
+	p._blow_t = 1.0
+	if p.mana < c:
+		game.hud.say("Mana: serve %d" % int(c), k, true)
+		Sfx.play("empty", -12.0, 0.8)
+		return
+	p.mana -= c
+	p._mana_wait = Bal.MANA_WAIT
+	p._vm.strike()
+	var r := Bal.SONG_R * (1.0 + p.hero.v("reach"))
+	var fans := game._avatars.keys().filter(func(id): return _singer(id) and game._avatars[id].position.distance_to(p.global_position) < r).size()
+	p.learn("canto", 6.0 + 5.0 * fans)
+	Net.send_effect("r_song", [p.chest(), k, Net.me(), 1.0 + p.hero.v("song"), Bal.SONG_TIME * (1.0 + p.hero.v("buff") + p.hero.v("song_time")), r])
+
+func _singer(id: int) -> bool:
+	return Net.players.has(id) and Net.players[id].status == "cave" and game._avatars.has(id)
+
+## I canti che arrivano a questo giocatore: {quale: {s, t}}. Due uguali non si sommano, vale il piu' forte.
+func heard(p: Player) -> Dictionary:
+	var out := {}
+	for id in auras:
+		var a: Dictionary = auras[id]
+		if id != Net.me() and (not _singer(id) or game._avatars[id].position.distance_to(p.global_position) > a.r): continue
+		if not out.has(a.k) or out[a.k].s < a.s: out[a.k] = {"s": a.s, "t": a.t}
+	return out
+
+func hurl(p: Player) -> void:
+	if p.count("acid") <= 0 or p._blow_t > 0.0: return
+	p.bag.remove("acid")
+	p._blow_t = 0.7
+	p._vm.strike()
+	p.learn("alchimia", 5.0)
+	var d := -p.cam.global_basis.z
+	Net.send_effect("r_acid", [p.cam.global_position + d * 0.4, d * Bal.ACID.v + Vector3.UP * 2.0, Net.me(), Bal.ACID.dmg * (1.0 + p.hero.v("brew"))])
+	if p.count("acid") <= 0: p._back = Bal.HAND_ITEMS.find(p.melee())
+
 # ------------------------------------------------------------------ effetti
 
 func effect(kind: String, d: Array) -> void:
 	var p := game.player
 	var mine: bool = p != null and p.alive
-	if kind != "r_burst": _gesture(d[2])
+	if not kind in ["r_burst", "r_splash"]: _gesture(d[2])
 	match kind:
 		"r_fire":
 			var n := Node3D.new()
@@ -192,11 +251,31 @@ func effect(kind: String, d: Array) -> void:
 			Sfx.at("throw", d[0], -4.0, 0.7)
 		"r_burst":
 			for b in bolts:
-				if b.by == d[1]: b.t = minf(b.t, 0.0) if b.n.position.distance_to(d[0]) < 6.0 else b.t
+				if b.by == d[1] and not b.has("acid"): b.t = minf(b.t, 0.0) if b.n.position.distance_to(d[0]) < 6.0 else b.t
 			_ring(d[0], WARM, Bal.RUNES.r_fire.r)
 			_flash(d[0], WARM, 3.0)
 			game.enemies._dust(d[0], Vector3.UP, 8, WARM)
 			Sfx.at("break_stone", d[0], -2.0, 0.7)
+		"r_song":
+			auras[d[2]] = {"k": d[1], "s": d[3], "t": d[4], "r": d[5]}
+			_ring(d[0], WARM, d[5])
+			Sfx.at(str(d[1]).replace("s_", "song_"), d[0], -4.0)
+			if Net.is_host() and d[1] != "s_rest": game.enemies.zombies.hear(d[0], Bal.SONG_HEARD)
+		"r_acid":
+			var n := Node3D.new()
+			n.position = d[0]
+			add_child(n)
+			ViewModel.part(n, ViewModel.cyl(0.03, 0.06, 0.16), glow(MINT, 0.7), Vector3.ZERO)
+			bolts.append({"n": n, "v": d[1], "by": d[2], "t": 5.0, "dmg": d[3], "acid": true})
+			Sfx.at("throw", d[0], -4.0)
+		"r_splash":
+			for b in bolts:
+				if b.by == d[1] and b.has("acid") and b.n.position.distance_to(d[0]) < 6.0: b.t = 0.0
+			_ring(d[0], MINT, Bal.ACID.r)
+			_flash(d[0], MINT, 2.0)
+			game.enemies._dust(d[0], Vector3.UP, 10, MINT)
+			Sfx.at("break_glass", d[0], 0.0, 0.9)
+			Sfx.at("spit", d[0], -4.0, 0.7)
 		"r_slide":
 			Sfx.at("rocks", d[0], 0.0, 1.2)
 			for i in 4: game.enemies._dust(d[0] + d[1] * (1.4 + i * 1.5) + Vector3.DOWN * 0.8, d[1], 9)
@@ -248,6 +327,9 @@ func _ring(at: Vector3, c: Color, r: float) -> void:
 	tw.chain().tween_callback(n.queue_free)
 
 func _physics_process(dt: float) -> void:
+	for id in auras.keys():
+		auras[id].t -= dt
+		if auras[id].t <= 0.0 or id != Net.me() and not _singer(id): auras.erase(id)
 	for i in range(orbs.size() - 1, -1, -1):
 		var b: Dictionary = orbs[i]
 		b.t -= dt
@@ -265,6 +347,8 @@ func _physics_process(dt: float) -> void:
 
 ## Avanza una brace. Solo chi l'ha lanciata decide cosa prende.
 func _fly(b: Dictionary, dt: float) -> bool:
+	var acid := b.has("acid")
+	if acid: b.v.y -= Bal.GRAVITY * dt
 	var a: Vector3 = b.n.position
 	var dir: Vector3 = b.v.normalized()
 	var l: float = b.v.length() * dt
@@ -278,13 +362,13 @@ func _fly(b: Dictionary, dt: float) -> bool:
 	var at: Vector3 = f.pos if not f.is_empty() else a + dir * maxf(t - 0.1, 0.0)
 	b.n.position = at
 	if b.by != Net.me(): return false
-	Net.send_effect("r_burst", [at, Net.me()])
+	Net.send_effect("r_splash" if acid else "r_burst", [at, Net.me()])
 	var p := game.player
 	if p == null: return false
 	if not f.is_empty(): _wound(p, f, b.dmg * (1.4 if f.head else 1.0), dir, 1.0)
-	for o in near(at, Bal.RUNES.r_fire.r):
+	for o in near(at, Bal.ACID.r if acid else Bal.RUNES.r_fire.r):
 		if not f.is_empty() and o.kind == f.kind and o.id == f.id or not _clear(at - dir * 0.2, o.pos): continue
-		_wound(p, o, b.dmg * 0.5, (o.pos - at).normalized(), 0.6)
+		_wound(p, o, b.dmg * (0.7 if acid else 0.5), (o.pos - at).normalized(), 0.6)
 	return false
 
 ## Luci accese, per la paura e per i ragni.

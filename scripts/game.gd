@@ -11,6 +11,7 @@ var sens := 1.0
 var auto_clip := false
 var rope_paths := {}
 var spect := 0
+var bottega: Bottega
 var menu_open := false
 
 var _nodes := {}
@@ -100,7 +101,7 @@ func _ready() -> void:
 		var f := gen.path[1] - gen.path[0]
 		player.yaw = atan2(-f.x, -f.z)
 		main.load_player(player)
-		_env.ambient_light_energy = Bal.AMBIENT * (1.0 + player.hero.v("dark"))
+		sight()
 		world.start(gen, player.global_position)
 		await world.ready_around
 		await get_tree().physics_frame
@@ -191,6 +192,10 @@ func _build_places() -> void:
 	pr = PrismMesh.new(); pr.size = Vector3(1.4, 1.2, 0.02)
 	ViewModel.part(tent, pr, ViewModel.mat(Color(0.01, 0.01, 0.01), 1.0), Vector3(0, 0.55, -1.505))
 	Critters.mule(self)
+	bottega = Bottega.new()
+	bottega.game = self
+	add_child(bottega)
+	bottega.build()
 	for r in gen.rests:
 		_rest(r, r == gen.rests[0])
 	# casse e cadaveri
@@ -751,9 +756,16 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		if randf() < lerpf(f.x, f.y, clampf(-gen.caches[i].pos.y / gen.depth, 0.0, 1.0)):
 			var from: Array = Bal.WEAR_RARE if randf() < Bal.WEAR_ACC else Bal.WEAR_COMMON
 			it[from[randi() % from.size()]] = 1
+		var odd: Vector2 = Bal.ODD.get(gen.caches[i].kind, Vector2.ZERO)
+		if randf() < odd.x: it["odd_brew"] = 1
+		if randf() < odd.y: it["odd_relic"] = 1
 		_forage(it, 12.0)
 		hud.got(it)
 		for k in it: player.add_item(k, it[k])
+
+## Quanto si vede al buio: razza, oggetti e pozioni.
+func sight() -> void:
+	if _env and player: _env.ambient_light_energy = Bal.AMBIENT * (1.0 + player.hero.v("dark"))
 
 ## Chi fruga impara, e con un po' di fortuna trova un pezzo in piu'.
 func _forage(it: Dictionary, xp: float) -> void:
@@ -1031,6 +1043,11 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			var s: float = test.call(rp + Vector3.UP * 0.3, 1.9, 3.0, 0.35)
 			if s < bs:
 				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e riprendi fiato" + ("    [Tab] Cucina" if i == 0 else "")}
+	for i in bottega.spots.size():
+		if absf(bottega.spots[i].pos.y - o.y) > 5.0: continue
+		var s: float = test.call(bottega.spots[i].pos + Vector3.UP * 1.1, 0.6, 3.4, 0.0)
+		if s < bs:
+			bs = s; best = {"type": "shop", "id": i, "name": "Mercante", "text": "[E] Compra e vendi"}
 	for id in fires:
 		if not p.is_on_floor() or p.sitting: continue
 		var s: float = test.call(fires[id] + Vector3.UP * 0.3, 0.9, 2.8, 0.2)

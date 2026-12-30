@@ -196,6 +196,7 @@ func item() -> String:
 
 func count(k: String) -> int:
 	if k == "slime": return 1      # la borsa di melma c'e' sempre
+	if Bal.SONGS.has(k): return mini(1, bag.count("lute"))      # chi ha il liuto sa i canti
 	return bag.count(k)
 
 ## Quanti ne ho in tutto, borsa compresa.
@@ -232,7 +233,7 @@ func can_craft(i: int) -> bool:
 	var r := recipe(i)
 	if not game.main.knows(r.out): return false
 	if r.out == "pack" and bag.kind >= Bag.MAX_PACK: return false
-	if Bal.FOOD.has(r.out) and not can_cook(): return false
+	if Bal.hot(r.out) and not can_cook(): return false
 	for k in r.need:
 		if have(k) < r.need[k]: return false
 	return true
@@ -241,7 +242,7 @@ func craft(i: int) -> void:
 	var r := recipe(i)
 	if not can_craft(i):
 		Sfx.play("empty", -10.0)
-		if Bal.FOOD.has(r.out) and not can_cook(): game.hud.say("Serve un fuoco vicino", "fire", true)
+		if Bal.hot(r.out) and not can_cook(): game.hud.say("Serve un fuoco vicino", "fire", true)
 		return
 	var xp := 0.0
 	for k in r.need:
@@ -257,8 +258,8 @@ func craft(i: int) -> void:
 		if left > 0: sack.remove(k, left)
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
 	if r.out == "pack": bag.grow(bag.kind + 1)
-	else: add_item(r.out, r.get("n", 1))
-	learn("cucina" if Bal.FOOD.has(r.out) else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp * (2.5 if r.out == "serum" or Bal.FOOD.has(r.out) else 1.0))
+	else: add_item(r.out, r.get("n", 1) + int(Bal.POTIONS.has(r.out) and randf() < hero.v("twin")))
+	learn(Hero.craft_of(r.out), xp * (2.5 if r.out == "serum" or Bal.hot(r.out) else 1.0))
 
 ## Smonta un pezzo della pila.
 ## Dopo ogni cambio di vestiti: effetti, caselle della cintura, e cio' che non ci sta piu' trova un altro posto.
@@ -303,6 +304,12 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 				_one(b, s)
 				bag.grow(bag.kind + 1)
 				Sfx.play("rope", -6.0, 1.1)
+		"lute":
+			if not is_same(b, bag) and bag.add("lute", 1) == 0: _one(b, s)
+			if count("s_march") > 0:
+				_select(Bal.HAND_ITEMS.find("s_march"))
+				ui.close()
+			else: game.hud.say("Fai posto", "pack", true)
 		"sack":
 			if sack: game.hud.say("Mani occupate", "sack", true)
 			else:
@@ -382,6 +389,7 @@ func damage(v: float, why := "") -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
+		game.main.camp_ui.leave()
 		untie()
 		game.on_death(why)
 
@@ -398,10 +406,65 @@ func _arcane(dt: float) -> void:
 	_mana_wait -= dt
 	feather = maxf(0.0, feather - dt)
 	ward_t -= dt
+	_brew(dt)
 	if ward_t <= 0.0: ward = 0.0
 	if _mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0:
 		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * (Bal.MANA_REST if sitting else 1.0) * dt
 	mana = clampf(mana, 0.0, top_mana())
+
+var brews := {}                ## pozioni in corso: {quale: {t, fx}}
+var songs := {}                ## canti che sento: {quale: {s, t}}
+
+func drink(k: String) -> void:
+	var P: Dictionary = Bal.POTIONS[k]
+	if bag.remove(k) > 0: return
+	var more := 1.0 + hero.v("brew")
+	if P.has("time"):
+		var fx := {}
+		for e in P.fx: fx[e] = P.fx[e] * more
+		brews[k] = {"t": P.time * (1.0 + hero.v("brew_time") + hero.v("buff")), "fx": fx}
+		_mix()
+	if P.has("hp"): heal(P.hp * more)
+	if P.has("mana"): mana = minf(top_mana(), mana + P.mana * more)
+	if P.has("stamina"): stamina = max_stamina()
+	learn("alchimia", 6.0)
+	if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())
+	Sfx.play("splat", -14.0, 1.6)
+
+func _brew(dt: float) -> void:
+	var over := false
+	for k in brews.keys():
+		brews[k].t -= dt
+		if brews[k].t <= 0.0:
+			brews.erase(k)
+			over = true
+	var now := game.magic.heard(self)
+	for k in now: over = over or not songs.has(k) or songs[k].s != now[k].s
+	over = over or now.size() != songs.size()
+	songs = now
+	if over: _mix()
+
+## Pozioni e canti insieme, dentro gli effetti dell'esploratore.
+func _mix() -> void:
+	var sum := {}
+	for k in brews:
+		for e in brews[k].fx: sum[e] = sum.get(e, 0.0) + brews[k].fx[e]
+	for k in songs:
+		for e in Bal.SONGS[k].fx: sum[e] = sum.get(e, 0.0) + Bal.SONGS[k].fx[e] * songs[k].s
+	hero.drug(sum)
+	hp = minf(hp, max_hp())
+	stamina = minf(stamina, max_stamina())
+	game.sight()
+
+## Ha guardato bene l'ampolla o il reperto che aveva in mano.
+func study(k: String) -> void:
+	if bag.remove(k) > 0: return
+	var it := Lore.reveal(k, hero.v("lore"))
+	learn("alchimia" if k == "odd_brew" else "foraging", 10.0)
+	game.hud.got(it)
+	for x in it: add_item(x, it[x])
+	if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())
+	Sfx.play("piton_ok", -8.0, 1.5)
 
 var venom := 0.0               ## vita che il veleno deve ancora togliere
 
@@ -441,6 +504,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	hunger = maxf(hunger, 40.0); thirst = maxf(thirst, 40.0); temp *= 0.4
 	venom = 0.0
 	bleed = 0.0
+	brews = {}; _mix()
 	stamina = max_stamina() * 0.5
 	_safe = Bal.REVIVE_SAFE
 	visible = true
@@ -1698,11 +1762,11 @@ func _actions(dt: float) -> void:
 		_select(_back)
 		_back = -1
 	if tapped("melee"):
-		if gun() != "" or Bal.RUNES.has(item()): _back = hand
+		if gun() != "" or Bal.cast(item()): _back = hand
 		_blow()
 	elif gun() != "":
 		pass
-	elif use and not item() in ["slime", "stone"] and not Bal.RUNES.has(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
+	elif use and not item() in ["slime", "stone"] and not Bal.cast(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
 		_blow()
 	elif use and Bal.MELEE.has(item()) and count(item()) > 0: _blow()
 	elif not hammer.is_empty():
@@ -1728,7 +1792,9 @@ func _actions(dt: float) -> void:
 		want = "recover"; need = 1.4
 	elif key("use") and hammer.is_empty() and (item() in ["bandage", "serum"] or Bal.FOOD.has(item())) and count(item()) > 0 and (is_on_floor() or hang()) and (item() != "flask" or sips() > 0):
 		want = item(); need = 1.2 if want == "flask" else (2.5 / (1.0 + hero.v("heal_speed") * float(want in ["bandage", "serum"])))
-	if want in ["revive", "recover", "bandage", "serum", "vault", "trap"] or Bal.FOOD.has(want): need /= 1.0 + hero.v("interact")
+	elif key("use") and hammer.is_empty() and (Bal.POTIONS.has(item()) or item() in ["odd_brew", "odd_relic"]) and count(item()) > 0 and (is_on_floor() or hang()):
+		want = item(); need = Bal.SIP if Bal.POTIONS.has(want) else Lore.time(self)
+	if want in ["revive", "recover", "bandage", "serum", "vault", "trap"] or Bal.FOOD.has(want) or Bal.POTIONS.has(want): need /= 1.0 + hero.v("interact")
 	if want != hold.what:
 		hold = {"what": want, "t": 0.0, "need": need, "id": target.get("id", 0)}
 		if want == "teleport":
@@ -1796,7 +1862,7 @@ func _wheel(dt: float) -> void:
 		wheel.t += dt
 		return
 	var to: String = wheel.pick
-	var opts: Array = Bal.WHEELS[wheel.key]
+	var opts := fan()
 	if not wheel_open():
 		to = "piton"
 		if wheel.key != "piton":
@@ -1827,11 +1893,16 @@ func _point(rel: Vector2) -> void:
 	wheel.v = (wheel.v + rel).limit_length(110.0)
 	wheel.pick = ""
 	if wheel.v.length() < 28.0: return
-	var opts: Array = Bal.WHEELS[wheel.key]
+	var opts := fan()
 	var best := deg_to_rad(50)
 	for i in opts.size():
 		var d := absf(angle_difference(wheel.v.angle(), wheel_angle(i, opts.size())))
 		if d < best: best = d; wheel.pick = opts[i]
+
+## Le scelte del ventaglio aperto. Rune e canti sono tanti: si vedono solo quelli che si hanno.
+func fan() -> Array:
+	var l: Array = Bal.WHEELS[wheel.key]
+	return l.filter(func(k): return count(k) > 0) if wheel.key == "rune" else l
 
 ## Rotella: solo cio' che si possiede (il martello c'e' sempre).
 func _cycle(d: int) -> void:
@@ -1907,7 +1978,10 @@ func _hold_done(w: String) -> void:
 			fear = 0.0
 			Sfx.play("web_hit", -8.0, 1.4)
 		_:
-			if Bal.FOOD.has(w) and count(w) > 0: consume(w)
+			if count(w) <= 0: return
+			if Bal.FOOD.has(w): consume(w)
+			elif Bal.POTIONS.has(w): drink(w)
+			elif w in ["odd_brew", "odd_relic"]: study(w)
 
 func _interact() -> void:
 	if target.is_empty():
@@ -1941,6 +2015,7 @@ func _interact() -> void:
 			Sfx.play("rope", -14.0, 0.7)
 		"stone", "herb":
 			Net.open_cache(target.id)
+		"shop": game.main.camp_ui.cave(target.id)
 		"water": drink_here()
 		"pool":
 			if game.draw_pool(target.id):
@@ -1987,6 +2062,8 @@ func _use() -> void:
 		"slime": _throw_slime()
 		"stone": _throw_stone()
 		"r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark": game.magic.cast(self, item())
+		"s_march", "s_war", "s_rest": game.magic.sing(self, item())
+		"acid": game.magic.hurl(self)
 		"flask":
 			if count("flask") > 0 and sips() <= 0 and tapped("use"): game.hud.say("Vuota", "flask", true)
 		"lamp", "fire":

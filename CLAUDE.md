@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la prossima no (33: porte e trappole).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -235,7 +235,16 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Ferite:** `Player.wound` / `bleed`, come il veleno ma si chiudono con la benda; effetto `clot` (Costituzione).
 - `Zombies._way_out`: chi arriva a meno di 0.8 m dalla meta si ferma, quindi il punto da raggiungere sta **oltre** la porta.
 - Contratti nuovi: "village", "vault". Prove: `segreti_gen` (solo generazione, `-- SEED SEED TAGLIA`), `segreti`, `rete_segreti` (due processi).
-- **Dal concept mancano ancora:** pozioni, canti del bardo, oggetti da identificare (0.37); archi e balestre, armi a due mani, pezzi per le armi, nemico con la magia e resistenza magica (0.38).
+- **Dal concept mancano ancora:** archi e balestre, armi a due mani, pezzi per le armi, nemico con la magia e resistenza magica (0.38).
+
+## Pozioni, canti, reperti, partenza e mercante (0.37)
+- **Partenza (deciso dal committente):** nessun punto da distribuire alla creazione, ogni preset razza + professione e' uguale; gli attributi crescono solo con le carte. Niente scelta delle provviste: `Main._kit_list()` = `ITEMS.kit` + `JOBS.kit` + Officina (`STOCKS`, `SUPPLIES`). Al campo si vede lo zaino di ogni giocatore: `Net.show_pack`, disegnato da `PackView`.
+- **Pozioni** (`Bal.POTIONS`): `Player.drink`, effetti a tempo in `brews`. **Canti** (`Bal.SONGS`): non sono oggetti, li ha chi porta "lute" (`Player.count`); `Magic.auras` dice chi canta e `Magic.heard` cosa arriva. Pozioni e canti insieme passano da `Player._mix` a `Hero.drug` (`_p`, accanto a `_b` del pasto).
+- **Fiala d'acido:** `Magic.hurl`, vola fra i `bolts` con la gravita'.
+- **Da identificare** (`lore.gd`): decide solo il PC di chi studia. Quanto ne trovi: `Bal.ODD`.
+- **Mercante nella grotta** (`bottega.gd`): posti dal seme, senza urti cosi' non chiude mai un passaggio; niente rete, ognuno coi suoi crediti. Schermata `CampUi.cave`. Tesori al `CAVE_CUT`, altrimenti non converrebbe piu' riportarli fuori.
+- Il ventaglio di B mostra solo cio' che si possiede (`Player.fan`).
+- Prove: `pozioni`, `mercante`, `mercanti_gen`, `rete_canti` (due processi).
 
 ## Scale e gradini (0.36)
 **Si percorrono tenendo solo "avanti", mai saltando.** Gli scalini si vedono, ma si cammina su una rampa invisibile (`Homes.node`). A fermare era la roccia che ci spuntava attraverso:

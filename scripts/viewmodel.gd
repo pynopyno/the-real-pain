@@ -237,6 +237,21 @@ func _ready() -> void:
 		n = Node3D.new()
 		Magic.tablet(n, k, Vector3(-0.01, 0.10, -0.08), Vector3(-0.25, 0.15, 0))
 		_items[k] = n
+	for k in Bal.POTIONS.keys() + ["acid", "odd_brew"]:      # ampolla di vetro col suo colore
+		n = Node3D.new()
+		var c: Color = Bal.THINGS[k].col
+		part(n, cyl(0.022, 0.05, 0.09), mat(c * 0.5, 0.25, c * 0.25), Vector3(0, 0.08, -0.07))
+		part(n, cyl(0.014, 0.014, 0.05), mat(Color(0.30, 0.34, 0.33), 0.3), Vector3(0, 0.145, -0.07))
+		part(n, cyl(0.018, 0.016, 0.025), wood, Vector3(0, 0.18, -0.07))
+		_items[k] = n
+	n = Node3D.new()
+	part(n, box(Vector3(0.12, 0.10, 0.09)), mat(Color(0.42, 0.38, 0.33), 0.95), Vector3(0, 0.12, -0.08), Vector3(0.4, 0.5, 0.2))
+	part(n, box(Vector3(0.07, 0.05, 0.10)), mat(Color(0.62, 0.40, 0.18), 0.6), Vector3(0.02, 0.15, -0.08), Vector3(0.1, 0.9, 0.5))
+	_items["odd_relic"] = n
+	for k in Bal.SONGS:
+		n = Node3D.new()
+		Magic.lute(n)
+		_items[k] = n
 	for k in ["pistol", "shotgun"]:
 		n = Node3D.new()
 		build_gun(n, k)
@@ -371,7 +386,7 @@ func _own_layer(n: Node) -> void:
 	for c in n.get_children(): _own_layer(c)
 
 func _hold(k: String) -> void:
-	var d: Array = HOLD.ration if Bal.FOOD.has(k) or k == "fire" or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
+	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic"] or Bal.RUNES.has(k) else HOLD.get(k, HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
 	var h: Node3D = _fist[d[0]]
 	h.position = d[1]

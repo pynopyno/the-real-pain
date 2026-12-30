@@ -6,6 +6,13 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.37", "notes": [
+		["+", "Pozioni al fuoco, fiale d'acido, ampolle e reperti da studiare."],
+		["+", "Il Bardo ha un liuto: tre canti che aiutano chi gli sta vicino."],
+		["+", "Il mercante si incontra anche nella grotta. Là i tesori li paga meno."],
+		["+", "Al campo vedi lo zaino di partenza di ogni giocatore."],
+		["-", "Niente punti alla creazione e niente provviste da scegliere: si parte tutti uguali."],
+	]},
 	{"v": "0.36", "notes": [
 		["+", "Villaggi da frugare: scorte in ogni stanza, porte sigillate con chiave e forziere."],
 		["+", "Uccisi tutti gli zombie, il villaggio diventa un rifugio. Due contratti nuovi."],

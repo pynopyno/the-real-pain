@@ -141,7 +141,7 @@ func stash() -> void:
 	var d: VBoxContainer = m._col(h, 430)
 	m._lab(d, "Banco", 30, Hud.BONE, true)
 	var tr: HBoxContainer = m._row(d, 6)
-	for i in 3: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina"][i], func(): tab = i; _do(func(): return "", "stash"), 139).disabled = tab == i
+	for i in 4: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia"][i], func(): tab = i; _do(func(): return "", "stash"), 103).disabled = tab == i
 	var r := _list(d, "banco%d" % tab, 430, 484)
 	for i in Bal.RECIPES.size():
 		var R := c.recipe(i)
@@ -182,7 +182,8 @@ func shop() -> void:
 	for i in m.profile.stash.size():
 		var s: Array = m.profile.stash[i]
 		var w := c.worth(s[0], int(s[1]))
-		_tile(g, s[0], int(s[1]), ("Clic: vendi per %d crediti.    " % w if w > 0 else "Non la compra: il campo la dà già.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): if w > 0: _do(c.sell.bind(i), "shop"), Callable(), w <= 0)
+		var odd: bool = s[0] in ["odd_brew", "odd_relic"]
+		_tile(g, s[0], int(s[1]), ("Destro: fatti dire cos'è, %d crediti.    " % c.ask_price() if odd else "") + ("Clic: vendi per %d crediti.    " % w if w > 0 else "Non la compra: il campo la dà già.    ") + _tell(s[0], int(s[1]), float(s[2])), func(): if w > 0: _do(c.sell.bind(i), "shop"), (func(): _do(c.appraise.bind(i), "shop")) if odd else Callable(), w <= 0)
 	m._lab(d, "I tesori chiesti da un contratto restano da parte.", 18, DIMMED)
 	_foot(v)
 
@@ -198,6 +199,105 @@ func _ware(p: Node, k: String, n: int, f: Callable, gone: bool) -> void:
 	var b: Button = m._btn(r, "Preso" if gone else "%d" % c.cost(k, n), f, 128)
 	b.disabled = gone or int(m.profile.credits) < c.cost(k, n)
 	b.mouse_entered.connect(func(): _info.text = "Impari a costruire qualcosa che non sai ancora fare." if k == "schema" else _tell(k, n))
+
+# ------------------------------------------------------ mercante nella grotta
+
+var stall: Control             ## aperto in partita
+
+func cave(i: int) -> void:
+	if stall: leave()
+	var g: Game = m.game
+	var p := g.player
+	g.menu_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	stall = ColorRect.new()
+	stall.color = Color(Hud.PANEL, 0.96)
+	stall.theme = m.th
+	stall.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.layer.add_child(stall)
+	p.tree_exiting.connect(leave)
+	var mg := MarginContainer.new()
+	mg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for s in ["left", "right"]: mg.add_theme_constant_override("margin_" + s, 90)
+	for s in ["top", "bottom"]: mg.add_theme_constant_override("margin_" + s, 50)
+	stall.add_child(mg)
+	var v: VBoxContainer = m._col(mg, 1400)
+	v.add_theme_constant_override("separation", 12)
+	var r: HBoxContainer = m._row(v, 12)
+	m._lab(r, "Mercante", 50, Hud.BONE, true).custom_minimum_size.x = 330
+	m._btn(r, "Riparti  [Esc]", leave, 200)
+	var l: Label = m._lab(r, "%d crediti" % int(m.profile.credits), 28, Hud.YEL)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var redo := func(f: Callable) -> void:
+		var x = f.call()
+		msg = x if x is String else ""
+		Sfx.play("rope", -12.0, 1.2)
+		if stall: cave.call_deferred(i)
+	var h: HBoxContainer = m._row(v, 34)
+	var a: VBoxContainer = m._col(h, 430)
+	m._lab(a, "Sempre sul telo", 30, Hud.BONE, true)
+	var q := _list(a, "telo", 430, 600)
+	for x in Camp.COUNTER: _ware(q, x[0], x[1], func(): redo.call(_take.bind(p, x[0], x[1])), false)
+	var b: VBoxContainer = m._col(h, 430)
+	m._lab(b, "Trovati quaggiù", 30, Hud.BONE, true)
+	var key := "grotta%d.%d.%d" % [Net.seed_v, Net.level, i]
+	var gone: Array = g.bottega.sold.get_or_add(i, [])
+	var o := c.offers(key)
+	for j in o.size(): _ware(b, o[j], 1, func(): redo.call(func():
+		var had := int(m.profile.credits)
+		var say = _take(p, o[j], 1)
+		if int(m.profile.credits) != had or o[j] == "schema" and say.begins_with("Schema"): gone.append(j)
+		return say), j in gone)
+	m._lab(b, "Ciò che compri va nello zaino.", 18, DIMMED)
+	var d: VBoxContainer = m._col(h, 456)
+	m._lab(d, "Vendi", 30, Hud.BONE, true)
+	var w := _grid(_list(d, "svendi", 456, 560), 5)
+	for B: Bag in [p.bag, p.sack]:
+		if B == null: continue
+		for s: Dictionary in B.st:
+			var pay := c.cave_worth(s.k, s.n)
+			var odd: bool = s.k in ["odd_brew", "odd_relic"]
+			var about := ("Destro: fatti dire cos'è, %d crediti.    " % c.ask_price() if odd else "") + ("Clic: vendi per %d crediti.    " % pay if pay > 0 else "Non la compra.    ")
+			_tile(w, s.k, s.n, about + _tell(s.k, s.n, s.d), func(): if pay > 0: redo.call(_give.bind(B, s, pay)), (func(): redo.call(_ask.bind(p, B, s))) if odd else Callable(), pay <= 0)
+	_wrap(m._lab(d, "Quaggiù i tesori valgono il %d%%: al campo te li pagano interi." % roundi(Bal.CAVE_CUT * 100.0), 18, DIMMED), 456)
+	_foot(v)
+
+func leave() -> void:
+	if stall == null: return
+	stall.queue_free()
+	stall = null
+	msg = ""
+	if m.game:
+		var p: Player = m.game.player
+		if p and p.tree_exiting.is_connected(leave): p.tree_exiting.disconnect(leave)
+		m.game.menu_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _take(p: Player, k: String, n: int) -> String:
+	var x := c.cost(k, n)
+	if int(m.profile.credits) < x: return "Non hai abbastanza crediti."
+	m.profile.credits = int(m.profile.credits) - x
+	var say := ""
+	if k == "schema": say = m.learn(randi())
+	else: p.add_item(k, n)
+	m.save()
+	return say
+
+func _give(b: Bag, s: Dictionary, pay: int) -> void:
+	b.st = b.st.filter(func(x): return not is_same(x, s))
+	m.profile.credits = int(m.profile.credits) + pay
+	m.save()
+
+func _ask(p: Player, b: Bag, s: Dictionary) -> String:
+	var x := c.ask_price()
+	if int(m.profile.credits) < x: return "Servono %d crediti." % x
+	m.profile.credits = int(m.profile.credits) - x
+	p._one(b, s)
+	var it := Lore.reveal(s.k, maxf(Bal.APPRAISE_WIT, m.hero.v("lore")))
+	for k in it: p.add_item(k, it[k])
+	m.save()
+	return "È: %s." % Bal.list(it)
 
 # ----------------------------------------------------------------- contratti
 

@@ -18,6 +18,7 @@ const FX := {
 	"tough": "-%d%% danni subiti", "fall": "-%d%% danni da caduta", "fear": "-%d%% paura", "venom": "-%d%% veleno", "toxic": "-%d%% danni della nube",
 	"climb_cost": "-%d%% costo della scalata", "climb_speed": "+%d%% velocità di scalata", "melee_dmg": "+%d%% danno in mischia", "gun_dmg": "+%d%% danno a distanza", "carry": "+%d%% peso trasportabile",
 	"interact": "+%d%% velocità dei gesti", "speed": "%+d%% velocità a piedi", "atk_speed": "+%d%% velocità d'attacco", "luck": "+%d%% fortuna", "rest": "+%d%% riposo", "crit": "+%d%% critici", "reload": "+%d%% ricarica",
+	"spell_dmg": "+%d%% forza delle rune", "mana_regen": "+%d%% mana che torna", "song": "+%d%% forza dei canti", "clot": "-%d%% sangue perso", "dark": "+%d%% vista al buio", "need": "-%d%% fame e sete", "regrow": "le ferite si chiudono da sole",
 	"cold": "-%d%% freddo", "heat": "-%d%% caldo", "heal": "+%d%% cure ricevute",
 }
 
@@ -75,8 +76,16 @@ static func tell(k: String) -> String:
 			if F.has(x[0]): out.append(x[1] % F[x[0]] if x[1].contains("%") else x[1])
 		f = F.get("fx", {})
 		if F.has("time"): out.append("per %d minuti" % int(F.time / 60.0))
+	var P: Dictionary = Bal.POTIONS.get(k, Bal.SONGS.get(k, {}))
+	if not P.is_empty():
+		f = P.get("fx", {})
+		if P.has("stamina"): out.append("fiato pieno")
+		if P.has("time"): out.append("per %d secondi" % int(P.time))
 	for e in f:
-		if e == "hp": out.append("+%d vita" % f[e])
+		if e == "hp": out.append("%+d vita" % f[e])
+		elif e == "mana": out.append("+%d mana" % f[e])
+		elif not FX[e].contains("%") if FX.has(e) else false: out.append(FX[e])
+		elif FX.has(e) and f[e] < 0.0 and FX[e].begins_with("-"): out.append(("+" + FX[e].substr(1)) % roundi(-f[e] * 100.0))
 		elif e == "stamina": out.append("+%d stamina" % f[e])
 		else: out.append(FX[e] % roundi(f[e] * 100.0))
 	if I.get("wear", "") == "belt": out.append("4 caselle per armi e attrezzi")

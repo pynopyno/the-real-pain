@@ -15,11 +15,14 @@ const PRICE := {
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
 	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160, "key": 30,
 	"staff": 150, "r_fire": 160, "r_slide": 200, "r_light": 150, "r_heal": 220, "r_feather": 180, "r_bark": 200,
+	"p_life": 45, "p_vigor": 40, "p_fury": 50, "p_stone": 50, "p_sight": 40, "p_mana": 90, "acid": 45, "lute": 90, "odd_brew": 40, "odd_relic": 160,
+	"ring": 240, "idol": 240, "claw": 240, "shell": 240, "horn": 240, "seed": 240, "nail": 200, "mask": 200,
 }
 const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["flask", 1]]
 const OFFERS := 5
 const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
-	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]
+	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "lute", "odd_relic"]
 const SCRAPS := ["metal", "cloth", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "clothes"]
 
 ## Cosa si chiede: nome al singolare e al plurale.
@@ -198,8 +201,8 @@ func make(i: int) -> void:
 	for k in r.need:
 		xp += r.need[k] * 2.0
 		if k != "water": take(k, r.need[k])
-	put(r.out, r.get("n", 1), -1.0, true)
-	main.hero.gain("cucina" if Bal.FOOD.has(r.out) else ("alchimia" if r.out == "serum" else ("medicina" if r.out == "bandage" else "crafting")), xp)
+	put(r.out, r.get("n", 1) + int(Bal.POTIONS.has(r.out) and randf() < main.hero.v("twin")), -1.0, true)
+	main.hero.gain(Hero.craft_of(r.out), xp)
 	main.save()
 
 # ------------------------------------------------------------------ mercante
@@ -218,14 +221,18 @@ func worth(k: String, n := 1) -> int:
 	if Bal.ITEMS.has(k) or k in ["flask", "machete", "belt0"] or Hero.JOBS.values().any(func(j): return j.kit.has(k)): return 0
 	return floori(PRICE.get(k, 0) * n * SELL * (1.0 + deal()))
 
+## Il mercante nella grotta paga meno i tesori: chi li porta fuori guadagna di piu'.
+func cave_worth(k: String, n := 1) -> int:
+	return floori(worth(k, n) * (Bal.CAVE_CUT if Bal.info(k).has("val") else 1.0))
+
 func _rng(what: String) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(P().salt), int(P().day), what])
 	return r
 
 ## Gli arrivi del giorno: cambiano quando finisce una spedizione.
-func offers() -> Array:
-	var r := _rng("merce")
+func offers(where := "merce") -> Array:
+	var r := _rng(where)
 	var out := []
 	while out.size() < OFFERS:
 		var k: String = OFFERED[r.randi() % OFFERED.size()]
@@ -254,6 +261,21 @@ func buy_offer(i: int) -> String:
 
 func _sold() -> Array:
 	return P().sold.map(func(x): return int(x))      # dal profilo salvato tornano con la virgola
+
+## Il mercante guarda un'ampolla o un reperto e dice cos'e'.
+func appraise(i: int) -> String:
+	var k: String = P().stash[i][0]
+	var c := ask_price()
+	if int(P().credits) < c: return "Servono %d crediti." % c
+	P().credits = int(P().credits) - c
+	take(k, 1)
+	var it := Lore.reveal(k, maxf(Bal.APPRAISE_WIT, main.hero.v("lore")))
+	for x in it: put(x, it[x], -1.0, true)
+	main.save()
+	return "È: %s." % Bal.list(it)
+
+func ask_price() -> int:
+	return ceili(Bal.APPRAISE * (1.0 - deal()))
 
 func sell(i: int) -> void:
 	var s: Array = P().stash[i]

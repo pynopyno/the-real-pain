@@ -4,10 +4,9 @@ func _ready():
 	await get_tree().process_frame; var mine = main.profile.hero; Bag.pockets = 0
 	ok("niente televisori", not Junk.KINDS.has("tv") and not Junk.ALONE.has("tv")); ok("niente taniche ne' coni", not Junk.KINDS.has("jerry") and not Junk.KINDS.has("cone") and not Junk.ALONE.has("jerry") and not Junk.ALONE.has("cone"))
 	for t in Junk.THEMES: for k in t: if not Junk.KINDS.has(k): ok("tipo " + k, false)
-	var least := 99
+	main.profile.up = {}; Bag.pockets = 0; var least := 99
 	for r in Hero.RACES: for j in Hero.JOBS:
-		main._set_hero(Hero.create("Prova", j, {}, r)); main.profile.kit = {}
-		for k in Bal.ITEMS: main.profile.kit[k] = Bal.ITEMS[k].kit
+		main._set_hero(Hero.create("Prova", j, r))
 		var pk = main.packed(); var free: int = pk[0].cells.size()
 		for c in pk[0].cells: if not pk[0].at(c).is_empty() or pk[0].cells[c] == Bag.BELT: free -= 1
 		least = mini(least, free); if free < 1 or not pk[1].is_empty() or pk[0].count("ration") > 0: ok("tasche di %s %s" % [r, j], false, [free, pk[1]])
@@ -33,7 +32,7 @@ func _ready():
 		if D.pile >= 0 or D.kind in Junk.PICK: continue
 		for q in D.pts:
 			pieces += 1; var t = g.find_target(q + (o - q).normalized() * 1.7, -(o - q).normalized(), p)
-			if not t.has("dig") and not t.get("type", "") in ["stone", "herb", "heap", "rest", "cache", "drop", "bag"]: miss += 1
+			if not t.has("dig") and not t.get("type", "") in ["stone", "herb", "heap", "rest", "cache", "drop", "bag", "shop"]: miss += 1
 	print("    %d oggetti, %d pezzi, mucchio piu' largo %.2f m" % [all.size(), pieces, wide])
 	ok("ogni pezzo si colpisce", miss == 0, miss); ok("mucchi raccolti", wide < 1.1, wide)
 	ok("cio' che ha il contorno da' qualcosa", empty == 0, empty); ok("tutto cio' che contiene ha il contorno", outl > 0 and shown == outl, [shown, outl])

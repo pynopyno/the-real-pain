@@ -110,3 +110,20 @@ save('break_glass', gls, .6)
 sf = bits(.35, 26, 900, 4200, .012)
 save('break_soft', add(sf, gain(env(lp(noise(.2), 600), .004, .04), .7)), .6)
 save('break_leaf', bits(.32, 40, 2200, 7500, .010), .5)
+# canti del Bardo (0.37): liuto pizzicato, una frase sola, senza ripetizioni
+def pluck(f, s, soft=.5):
+    n = int(SR / f); b = lp([R.uniform(-1, 1) for _ in range(n)], 900 + 3200 * soft); o = []
+    for i in range(int(s * SR)):
+        v = b[i % n]; o.append(v); b[i % n] = (v * .5 + b[(i + 1) % n] * .5) * .996
+    m = max(abs(v) for v in o); return [v / m * min(1, (len(o) - i) / 3000) for i, v in enumerate(o)]
+def song(name, beat, notes, soft, g):
+    """notes: (battito, semitoni dal la grave, forza)."""
+    end = max(t for t, _, _ in notes) * beat + 1.6; o = [0.0] * int(end * SR)
+    for t, st, v in notes:
+        k = int(t * beat * SR)
+        for i, x in enumerate(pluck(110 * 2 ** (st / 12), 1.5, soft)):
+            if k + i < len(o): o[k + i] += x * v
+    save(name, cave(o, .22, .9), g)
+song('song_march', .27, [(0, 0, 1), (1, 7, .6), (2, 12, .8), (3, 7, .5), (4, 3, 1), (5, 10, .6), (6, 15, .8), (7, 10, .5), (8, 5, 1), (9, 12, .7), (10, 14, .7), (11, 15, .7), (12, 7, 1), (12, 14, .8), (14, 0, 1), (14, 12, .8)], .6, .5)
+song('song_war', .21, [(0, 0, 1), (0, 7, .9), (1, 0, .7), (1.5, 0, .7), (2, 3, 1), (2, 10, .9), (4, 0, 1), (4, 7, .9), (5, 0, .7), (5.5, 0, .7), (6, 6, 1), (6, 12, .9), (8, 5, 1), (8, 12, .9), (9, 3, .8), (10, 0, 1), (10, 7, 1), (10, 12, .9)], 1, .55)
+song('song_rest', .46, [(0, 12, .7), (1, 15, .6), (2, 19, .7), (3, 17, .5), (4, 8, .7), (4, 15, .6), (5.5, 14, .5), (6.5, 12, .5), (8, 7, .6), (8, 10, .5), (9.5, 12, .7), (9.5, 0, .5)], .1, .4)

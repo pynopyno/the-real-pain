@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 33
+const VERSION := 34
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -120,6 +120,17 @@ func leave() -> void:
 
 func _new_player(n: String, c: Color, b: int) -> Dictionary:
 	return {"name": n, "color": c, "body": Body.fix(b), "status": "lobby", "ready": false, "loot": 0, "depth": 0.0}
+
+## Zaino di partenza da far vedere al campo: {job, lv, belts, bag}.
+func show_pack(k: Dictionary) -> void:
+	if active() and players.has(me()) and players[me()].get("pack", {}) != k: _pack_req.rpc_id(1, k)
+
+@rpc("any_peer", "call_local", "reliable")
+func _pack_req(k: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not players.has(id): return
+	players[id].pack = k
+	_push()
 
 ## Nuovo esploratore creato mentre si e' gia' al campo.
 func rename(n: String, b: int) -> void:

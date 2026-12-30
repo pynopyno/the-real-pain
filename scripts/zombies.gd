@@ -112,10 +112,10 @@ func horde(p: Vector3, n: int, nest: Dictionary) -> int:
 	return out
 
 ## Uno sparo li richiama.
-func hear(p: Vector3) -> void:
+func hear(p: Vector3, r := Bal.ZED_HEAR) -> void:
 	for id in men:
 		var z: Dictionary = men[id]
-		if z.mood == IDLE and z.pos.distance_to(p) < Bal.ZED_HEAR:
+		if z.mood == IDLE and z.pos.distance_to(p) < r:
 			z.mood = HUNT; z.last = p; z.who = 0; z.lost = 0.0
 
 func _physics_process(dt: float) -> void:

@@ -297,12 +297,12 @@ const SLIME_REGEN := 0.55
 const SLIME_LIFE := 60.0
 
 # --- Dotazione ---
-const KIT_POINTS := 70
-const POINTS_STEP := 10            ## punti in piu' per ogni livello di "Scorte del campo"
+## La dotazione e' fissa (colonna "kit" di ITEMS, piu' quella della professione); "Scorte del campo" ci aggiunge questo.
+const SUPPLIES := [{}, {"piton": 6}, {"piton": 6, "ration": 2}, {"piton": 6, "ration": 2, "bandage": 2}, {"piton": 6, "ration": 2, "bandage": 2, "battery": 1}]
 const TORCH_STEP := 0.2            ## durata in piu' delle batterie per livello di "Lente e contatti"
 ## Migliorie permanenti: per livello [crediti, trofeo di quale boss (-1 nessuno)].
 const UPGRADES := {
-	"points": {"name": "Scorte del campo", "text": "+10 punti equipaggiamento", "lv": [[150, -1], [300, -1], [500, -1], [700, 1]]},
+	"points": {"name": "Scorte del campo", "text": "parti con altri picchetti, poi razioni, bende e una batteria", "lv": [[150, -1], [300, -1], [500, -1], [700, 1]]},
 	"pockets": {"name": "Tasche cucite", "text": "+3 caselle nelle tasche", "lv": [[250, -1], [600, 0]]},
 	"torch": {"name": "Lente e contatti", "text": "batterie: +20% di durata", "lv": [[150, -1], [300, -1], [450, 2]]},
 	"stock": {"name": "Cassa dei materiali", "text": "parti con qualche materiale", "lv": [[120, -1], [350, -1]]},
@@ -348,12 +348,12 @@ const VENOM_MAX := 40.0
 const START_MELEE := "machete"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
-	"piton": {"name": "Picchetto", "kg": 0.4, "cost": 2, "kit": 18, "max": 36, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
-	"rope": {"name": "Corda 40 m", "kg": 4.0, "cost": 9, "kit": 1, "max": 5, "size": Vector2i(2, 2)},
-	"ladder": {"name": "Scala", "kg": 7.0, "cost": 12, "kit": 0, "max": 3, "size": Vector2i(1, 3)},
-	"ration": {"name": "Razione", "kg": 0.6, "cost": 4, "kit": 0, "max": 10, "stack": 3, "text": ""},
-	"bandage": {"name": "Benda", "kg": 0.2, "cost": 5, "kit": 1, "max": 8, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
-	"battery": {"name": "Batteria", "kg": 0.15, "cost": 8, "kit": 0, "max": 2, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
+	"piton": {"name": "Picchetto", "kg": 0.4, "kit": 18, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
+	"rope": {"name": "Corda 40 m", "kg": 4.0, "kit": 1, "size": Vector2i(2, 2)},
+	"ladder": {"name": "Scala", "kg": 7.0, "kit": 0, "size": Vector2i(1, 3)},
+	"ration": {"name": "Razione", "kg": 0.6, "kit": 0, "stack": 3, "text": ""},
+	"bandage": {"name": "Benda", "kg": 0.2, "kit": 1, "stack": 4, "text": "Rimette in sesto: 38 di vita. Ferma il veleno."},
+	"battery": {"name": "Batteria", "kg": 0.15, "kit": 0, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
 ## Cio' che si trova o si costruisce.
 const THINGS := {
@@ -430,6 +430,28 @@ const THINGS := {
 	"copper": {"name": "Bracciale di rame", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"stamina": 7.0}},
 	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
 	"feather": {"name": "Piuma di corvo", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.15}},
+	# pozioni, ampolle e reperti da studiare, canti (0.37)
+	"p_life": {"name": "Pozione di vita", "kg": 0.3, "stack": 3, "col": Color(0.66, 0.30, 0.25), "text": "45 di vita in un sorso. Non chiude le ferite."},
+	"p_vigor": {"name": "Pozione di vigore", "kg": 0.3, "stack": 3, "col": Color(0.70, 0.50, 0.28), "text": "Fiato pieno, subito."},
+	"p_fury": {"name": "Olio di furia", "kg": 0.3, "stack": 3, "col": Color(0.72, 0.42, 0.24)},
+	"p_stone": {"name": "Pelle di pietra", "kg": 0.3, "stack": 3, "col": Color(0.56, 0.62, 0.62)},
+	"p_sight": {"name": "Occhio di gatto", "kg": 0.3, "stack": 3, "col": Color(0.44, 0.80, 0.55)},
+	"p_mana": {"name": "Infuso di luce", "kg": 0.3, "stack": 3, "col": Color(0.20, 0.58, 0.50), "text": "Ridà 60 di mana."},
+	"acid": {"name": "Fiala d'acido", "kg": 0.3, "stack": 3, "col": Color(0.42, 0.60, 0.44), "text": "Clic per lanciarla: scoppia e brucia tutto ciò che sta vicino."},
+	"odd_brew": {"name": "Ampolla senza nome", "kg": 0.3, "stack": 4, "col": Color(0.42, 0.55, 0.46), "text": "In mano, tieni premuto per studiarla."},
+	"odd_relic": {"name": "Reperto incrostato", "kg": 0.6, "stack": 2, "col": Color(0.70, 0.50, 0.28), "text": "In mano, tieni premuto per studiarlo. Con più Intelletto si rovina meno."},
+	"lute": {"name": "Liuto da viaggio", "kg": 1.0, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "use": "prendi in mano", "text": "Tre canti: tieni B e scegli. Aiutano te e chi ti resta vicino."},
+	"s_march": {"name": "Marcia dei vivi", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Passo e scalata più svelti."},
+	"s_war": {"name": "Canto di rissa", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Colpi, spari e rune più forti."},
+	"s_rest": {"name": "Ninna nanna", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "14 mana. Le ferite si chiudono, la paura cala. Non sveglia nessuno."},
+	"ring": {"name": "Anello dei senza nome", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mana": 30.0, "spell_dmg": 0.10}},
+	"idol": {"name": "Idolo di basalto", "kg": 0.3, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"tough": 0.08, "hp": 12.0}},
+	"claw": {"name": "Artiglio inciso", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"melee_dmg": 0.12, "atk_speed": 0.06}},
+	"shell": {"name": "Conchiglia fossile", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"fear": 0.25, "mana_regen": 0.25}},
+	"horn": {"name": "Corno d'osso", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"song": 0.25, "stamina": 8.0}},
+	"seed": {"name": "Seme di luce", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"luck": 0.12, "dark": 0.30}},
+	"nail": {"name": "Chiodo nero", "kg": 0.1, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"melee_dmg": 0.20, "gun_dmg": 0.20, "hp": -20.0}},
+	"mask": {"name": "Maschera avida", "kg": 0.2, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"luck": 0.35, "need": -0.50}},
 	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
 }
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
@@ -476,6 +498,15 @@ const RECIPES := [
 	{"out": "soup", "need": {"fungus": 3, "water": 1}},
 	{"out": "stew", "need": {"meat": 2, "fungus": 1, "root": 1, "water": 1}},
 	{"out": "tea", "need": {"root": 2, "water": 1}},
+	# alchimia: anche qui serve un fuoco
+	{"out": "p_life", "need": {"fungus": 2, "root": 1, "water": 1}},
+	{"out": "p_vigor", "need": {"root": 2, "meat": 1, "water": 1}},
+	{"out": "p_fury", "need": {"leg": 2, "powder": 1, "water": 1}},
+	{"out": "p_stone", "need": {"fungus": 1, "metal": 2, "water": 1}},
+	{"out": "p_sight", "need": {"fungus": 1, "leg": 1, "water": 1}},
+	{"out": "p_mana", "need": {"root": 1, "exotic": 1, "water": 1}},
+	{"out": "acid", "need": {"leg": 1, "rubber": 1, "powder": 1, "water": 1}},
+	{"out": "lute", "need": {"wood": 4, "metal": 1, "cloth": 1}},
 ]
 ## Cio' che si mangia o si beve. food, drink, warm: punti ridati; hp vita, rest fatica tolta, venom veleno preso.
 ## time e fx: pasto cucinato, che per quei secondi da' gli effetti (nomi di Hero). Uno solo per volta: l'ultimo sostituisce.
@@ -493,6 +524,33 @@ const FOOD := {
 	"fungus": {"food": 8.0},
 	"root": {"food": 5.0, "drink": 6.0},
 }
+## Pozioni: hp, stamina e mana ridati subito; time e fx: effetti a tempo. Diverse si sommano, due uguali no.
+const POTIONS := {
+	"p_life": {"hp": 45.0},
+	"p_vigor": {"stamina": 200.0, "time": 120.0, "fx": {"stamina": 20.0, "climb_cost": 0.15}},
+	"p_fury": {"time": 90.0, "fx": {"melee_dmg": 0.25, "gun_dmg": 0.20, "spell_dmg": 0.20}},
+	"p_stone": {"time": 120.0, "fx": {"tough": 0.25, "clot": 0.40}},
+	"p_sight": {"time": 180.0, "fx": {"dark": 1.2, "fear": 0.35}},
+	"p_mana": {"mana": 60.0},
+}
+const SIP := 1.2                   ## secondi per berla
+const ACID := {"dmg": 55.0, "r": 2.8, "v": 17.0}
+const ODD := {"corpse": Vector2(0.14, 0.05), "crate": Vector2(0.10, 0.05), "stash": Vector2.ZERO}      ## ampolle e reperti da studiare, per tipo di cassa
+const RELICS := ["ring", "idol", "claw", "shell", "horn", "seed", "nail", "mask"]
+const STUDY := 6.0
+const STUDY_LIT := 1.6             ## accanto a un fuoco si studia tanto piu' in fretta
+const CAVE_CUT := 0.6              ## quota del valore a cui il mercante nella grotta compra i tesori
+const APPRAISE := 40               ## crediti: al campo te lo dice il mercante...
+const APPRAISE_WIT := 0.2          ## ...che ne sa cosi'
+## Canti: aura attorno a chi canta, lo segue. Il Carisma li rafforza e li allunga.
+const SONGS := {
+	"s_march": {"mana": 14.0, "fx": {"speed": 0.08, "climb_speed": 0.15, "climb_cost": 0.10}},
+	"s_war": {"mana": 14.0, "fx": {"melee_dmg": 0.15, "gun_dmg": 0.15, "spell_dmg": 0.15, "atk_speed": 0.08}},
+	"s_rest": {"mana": 14.0, "fx": {"regrow": 0.8, "fear": 0.40, "mana_regen": 0.30}},
+}
+const SONG_TIME := 45.0
+const SONG_R := 14.0
+const SONG_HEARD := 18.0           ## fin qui sveglia gli zombie, ninna nanna esclusa
 ## Bisogni: fame e sete vanno da 100 (a posto) a 0, il calore da -100 (gelo) a 100 (arsura).
 const HUNGER := 2.4                ## punti al minuto
 const THIRST := 3.6
@@ -591,13 +649,19 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
-	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]
+	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
-const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark"]}
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "staff", "pistol", "shotgun", "r_fire", "bandage", "ration", "flask", "serum", "lamp"]
+const QUICK := ["machete", "club", "blade", "staff", "pistol", "shotgun", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
+
+## Si prepara solo accanto a un fuoco.
+static func hot(k: String) -> bool: return FOOD.has(k) or POTIONS.has(k) or k == "acid"
+## Si lancia o si canta: col clic non e' un colpo in mischia.
+static func cast(k: String) -> bool: return RUNES.has(k) or SONGS.has(k) or k == "acid"
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...
 static func info(k: String) -> Dictionary:

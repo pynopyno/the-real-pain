@@ -12,7 +12,7 @@ const SACK := Vector2(1240, 144)
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune (tieni: scegli), clic per lanciare", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
@@ -25,7 +25,7 @@ var hud: Hud
 var game: Game
 var help := false
 var deeds := false    ## colonna di sinistra sui contratti
-var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina
+var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
 var _k := 1.0
@@ -251,7 +251,7 @@ func _move_worn(s: Dictionary, at: String) -> void:
 		p().toss(s.k, 1, s.d)
 
 func _tab(i: int) -> Rect2:
-	return Rect2(28 + i * 130, 70, 122, 28)
+	return Rect2(28 + i * 109, 70, 103, 28)
 
 func _shown(i: int) -> bool:
 	return _sheet(Bal.RECIPES[i].out) == tab
@@ -259,6 +259,7 @@ func _shown(i: int) -> bool:
 ## In quale scheda sta una ricetta.
 static func _sheet(k: String) -> int:
 	if Bal.FOOD.has(k): return 2
+	if k == "serum" or Bal.hot(k): return 3
 	return int(k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear")))
 
 ## Riga di una ricetta nella sua scheda.
@@ -287,12 +288,12 @@ func _draw() -> void:
 	elif help:
 		for i in HELP.size(): _txt(Vector2(28, 108 + i * 36), HELP[i], 20)
 	else:
-		for i in 3:
+		for i in 4:
 			draw_rect(_tab(i), Hud.BLOOD if tab == i else Hud.ROW)
-			_txt(_tab(i).position + Vector2(12, 21), ["Attrezzi", "Vestiti", "Cucina"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
+			_txt(_tab(i).position + Vector2(10, 21), ["Attrezzi", "Vestiti", "Cucina", "Alchimia"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
 		for i in Bal.RECIPES.size():
 			if _shown(i): _recipe(i, pl)
-		if tab == 2: _txt(Vector2(28, 392), "Il fuoco è acceso: si cucina." if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
+		if tab >= 2: _txt(Vector2(28, 392 if tab == 2 else 430), ("Il fuoco è acceso: si cucina." if tab == 2 else "Il fuoco è acceso: si distilla.") if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
 	_worn(pl)
 	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
 	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)

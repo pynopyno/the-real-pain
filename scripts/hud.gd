@@ -282,7 +282,7 @@ func _bars(S: Vector2, p: Player) -> void:
 			_c.draw_line(Vector2(hx, r.end.y - 3), Vector2(minf(hx + 8, r.end.x), r.position.y + 3), Color(OCHRE, 0.55), 1.5)
 			hx += 8
 	_t(Vector2(x + 8, y + 20), "Stamina", 20, BONE, f_h)
-	if p.mana < p.top_mana() - 0.5 or Bal.RUNES.keys().any(func(k): return p.have(k) > 0):      # chi non tocca la magia non la vede
+	if p.mana < p.top_mana() - 0.5 or p.count("lute") > 0 or Bal.RUNES.keys().any(func(k): return p.have(k) > 0):      # chi non tocca la magia non la vede
 		_c.draw_rect(Rect2(x, y + 32, w, 18), INK)
 		_c.draw_rect(Rect2(x, y + 32, w * p.mana / p.top_mana(), 18), PETROL.lightened(0.12))
 		_t(Vector2(x + 8, y + 47), "Mana  %d" % int(p.mana), 16, BONE, f_h)
@@ -294,6 +294,8 @@ func _bars(S: Vector2, p: Player) -> void:
 func _moodles(o: Vector2, p: Player) -> void:
 	var l := []      # [simbolo, colore, scritta]
 	if p.fed > 0.0: l.append([p.meal, SLIME, "%d:%02d" % [int(p.fed) / 60, int(p.fed) % 60]])
+	for k in p.brews: l.append([k, Bal.info(k).col, "%d:%02d" % [int(p.brews[k].t) / 60, int(p.brews[k].t) % 60]])
+	for k in p.songs: l.append([k, YEL, "%d s" % ceili(p.songs[k].t)])
 	if p.ward > 0.0: l.append(["r_bark", SLIME, str(ceili(p.ward))])
 	if p.feather > 0.0: l.append(["r_feather", SLIME, "%d s" % ceili(p.feather)])
 	if p.hunger < Bal.NEED_LOW: l.append(["hungry", RED if p.hunger < 10.0 else YEL, "fame"])
@@ -503,6 +505,47 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			for i in 3: L.call(Vector2(-15, -10 + i * 9), Vector2(15, -7 + i * 9), 7)
 		"powder":
 			for i in 4: B.call(Vector2(-15 + i * 4, 10 - i * 6), Vector2(30 - i * 8, 5))
+		"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew":      # ampolla, col suo segno dentro
+			L.call(Vector2(-6, -18), Vector2(6, -18), 4)
+			for s in [-1, 1]:
+				L.call(Vector2(s * 4, -17), Vector2(s * 4, -8), 3); L.call(Vector2(s * 4, -8), Vector2(s * 14, 6), 3); L.call(Vector2(s * 14, 6), Vector2(s * 10, 18), 3)
+			L.call(Vector2(-10, 18), Vector2(10, 18), 3)
+			match k:
+				"p_life": L.call(Vector2(0, 1), Vector2(0, 13), 4); L.call(Vector2(-6, 7), Vector2(6, 7), 4)
+				"p_vigor": L.call(Vector2(3, -2), Vector2(-3, 7), 3); L.call(Vector2(-3, 7), Vector2(4, 6), 3); L.call(Vector2(4, 6), Vector2(-2, 15), 3)
+				"p_fury": for s in [0, 6]: L.call(Vector2(-6, 7 + s), Vector2(0, 1 + s), 3); L.call(Vector2(0, 1 + s), Vector2(6, 7 + s), 3)
+				"p_stone": B.call(Vector2(-5, 2), Vector2(10, 11))
+				"p_sight": A.call(Vector2(0, 7), 6, 2); A.call(Vector2(0, 7), 1.5, 3)
+				"p_mana": for i in 3: L.call(Vector2(0, 7) + Vector2.from_angle(i * PI / 3) * 6, Vector2(0, 7) - Vector2.from_angle(i * PI / 3) * 6, 2)
+				"acid": for q in [Vector2(-4, 10), Vector2(4, 12), Vector2(1, 3)]: A.call(q, 1.5, 3)
+				_: L.call(Vector2(-4, 1), Vector2(4, 1), 3); L.call(Vector2(4, 1), Vector2(0, 8), 3); B.call(Vector2(-2, 11), Vector2(4, 4))
+		"lute":
+			A.call(Vector2(-6, 8), 7, 8); L.call(Vector2(-2, 3), Vector2(14, -16), 4); L.call(Vector2(10, -19), Vector2(18, -13), 4)
+		"s_march", "s_war", "s_rest":      # una nota; sotto, che canto e'
+			A.call(Vector2(-5, 6), 3, 6); L.call(Vector2(0, 6), Vector2(0, -17), 3)
+			match k:
+				"s_march": for x in [4, 11]: L.call(Vector2(x, -13), Vector2(x + 6, -6), 3); L.call(Vector2(x + 6, -6), Vector2(x, 1), 3)
+				"s_war": L.call(Vector2(5, -16), Vector2(17, -2), 3); L.call(Vector2(17, -16), Vector2(5, -2), 3)
+				_: o.draw_arc(c + Vector2(11, -7) * sc, 7 * sc, -PI * 0.5, PI * 0.9, 12, col, 3 * sc)
+		"odd_relic":
+			for i in 5: L.call(Vector2.UP.rotated(i * TAU / 5) * 17, Vector2.UP.rotated((i + 1) * TAU / 5) * 17, 3)
+			L.call(Vector2(-4, -6), Vector2(4, -6), 3); L.call(Vector2(4, -6), Vector2(0, 2), 3); B.call(Vector2(-2, 6), Vector2(4, 4))
+		"ring":
+			A.call(Vector2(0, 5), 10, 4); B.call(Vector2(-5, -16), Vector2(10, 9))
+		"idol":
+			B.call(Vector2(-7, -17), Vector2(14, 12)); B.call(Vector2(-10, -3), Vector2(20, 14)); B.call(Vector2(-13, 13), Vector2(26, 5))
+		"claw", "nail":
+			L.call(Vector2(-10, -14), Vector2(4, -4), 7 if k == "claw" else 4); L.call(Vector2(4, -4), Vector2(9, 16), 4)
+			if k == "nail": L.call(Vector2(-14, -8), Vector2(-5, -18), 4)
+		"shell":
+			A.call(Vector2.ZERO, 14, 3); A.call(Vector2(3, 3), 8, 3); A.call(Vector2(5, 5), 2, 4)
+		"horn":
+			L.call(Vector2(-15, -10), Vector2(-4, 8), 4); L.call(Vector2(-4, 8), Vector2(8, 8), 7); L.call(Vector2(8, 8), Vector2(15, -8), 11)
+		"seed":
+			A.call(Vector2(0, 4), 7, 5); for i in 3: L.call(Vector2(0, -7), Vector2(-9 + i * 9, -18), 3)
+		"mask":
+			L.call(Vector2(-13, -14), Vector2(13, -14), 4); L.call(Vector2(-13, -14), Vector2(-9, 8), 4); L.call(Vector2(13, -14), Vector2(9, 8), 4); L.call(Vector2(-9, 8), Vector2(0, 17), 4); L.call(Vector2(9, 8), Vector2(0, 17), 4)
+			for s in [-1, 1]: B.call(Vector2(s * 6 - 3, -5), Vector2(6, 4))
 		"exotic", "serum":
 			for i in 5: L.call(Vector2.ZERO, Vector2.UP.rotated(i * TAU / 5) * 16, 4)
 			if k == "serum": A.call(Vector2.ZERO, 18, 2)
@@ -632,7 +675,7 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 
 ## Ventaglio di Q o G: si punta col mouse, si rilascia il tasto per scegliere.
 func _fan(c: Vector2, p: Player) -> void:
-	var opts: Array = Bal.WHEELS[p.wheel.key]
+	var opts := p.fan()
 	var half := absf(Player.wheel_angle(1, opts.size()) - Player.wheel_angle(0, opts.size())) * 0.5 - 0.02
 	for i in opts.size():
 		var a := Player.wheel_angle(i, opts.size())
@@ -651,11 +694,11 @@ func _fan(c: Vector2, p: Player) -> void:
 	_c.draw_circle(c + v * 0.7, 5.0, YEL)
 	var nm: String = Bal.info(p.wheel.pick).name if p.wheel.pick != "" else "Punta col mouse, poi rilascia"
 	if p.wheel.pick != "" and p.count(p.wheel.pick) == 0: nm += "  (non ce l'hai)"
-	_t(c + Vector2(0, 112), nm, 24, BONE, f_h, HORIZONTAL_ALIGNMENT_CENTER)
+	_t(c + Vector2(0, 112 if opts.size() < 7 else 256), nm, 24, BONE, f_h, HORIZONTAL_ALIGNMENT_CENTER)
 
 ## Il simbolo di cio' che si guarda.
 const AIMED := {"rope": "rope", "ladder": "ladder", "body": "heart", "bag": "pack", "cache": "crate", "vault": "key", "trap": "trap", "heap": "crate", "pool": "slime", "stone": "stone", "herb": "root",
-	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "water": "water"}
+	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "shop": "pouch", "water": "water"}
 func _center(S: Vector2, p: Player) -> void:
 	var c := S * 0.5
 	if p.wheel_open():
@@ -693,7 +736,7 @@ func _center(S: Vector2, p: Player) -> void:
 	if p.hold.what != "" and p.hold.t > 0.0:
 		_c.draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * p.hold.t / p.hold.need, 40, BONE, 5)
 		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
-		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Bevi…" if p.hold.what in ["flask", "tea"] else "Mangi…"), 22, BONE, f_b, C)
+		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Studi…" if p.hold.what in ["odd_brew", "odd_relic"] else "Bevi…" if p.hold.what in ["flask", "tea"] or Bal.POTIONS.has(p.hold.what) else "Mangi…"), 22, BONE, f_b, C)
 	elif p.hammer.is_empty():
 		if ghost_text != "":
 			_t(c + Vector2(0, 44), ghost_text, 22, BONE, f_b, C)

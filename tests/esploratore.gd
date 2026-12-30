@@ -6,8 +6,8 @@ func _ready():
 	# regole pure
 	for j in Hero.JOBS:
 		var h = Hero.new(Hero.create("Prova", j)); ok(j + ": perk e maestrie validi", Hero.PERKS.has(Hero.JOBS[j].perk) and Hero.JOBS[j].m.keys().all(func(k): return Hero.MAST.has(k)) and Hero.JOBS[j].at.values().reduce(func(a, b): return a + b) == 8 and Hero.JOBS[j].kit.keys().all(func(k): return Bal.info(k).size() > 0))
-		main._set_hero(h.d); main.profile.kit = {}; for k in Bal.ITEMS: main.profile.kit[k] = Bal.ITEMS[k].kit
-		ok(j + ": dotazione normale piu' la sua entra nelle tasche", main.kit_fits(), main._kit_list(true))
+		main._set_hero(h.d);
+		ok(j + ": dotazione normale piu' la sua entra nelle tasche", main.kit_fits(), main._kit_list())
 	for id in Hero.PERKS: if not Hero.MAST.has(Hero.PERKS[id][0]) or Hero.PERKS[id][1] > 2: ok("perk " + id, false)
 	var none = Hero.new(); ok("senza esploratore tutto e' neutro", none.v("hp") == 0.0 and none.gain("melee", 999.0) == 0 and none.cards().is_empty())
 	var h = Hero.new(Hero.create("Prova", "guerriero")); ok("4 punti in mischia = +200%", h.boost("melee") == 2.0 and h.boost("mining") == 0.5 and h.boost("cucina") == 0.0)

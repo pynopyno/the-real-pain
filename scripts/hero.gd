@@ -6,7 +6,6 @@ extends RefCounted
 ## Vive solo sul PC di chi gioca: in rete non viaggia nulla, il danno mandato all'host e' gia' quello finale.
 
 const BASE := 5
-const FREE := 3                ## punti da distribuire alla creazione
 const TOP := 12                ## massimo di un attributo alla creazione
 const STEP := 5                ## una scelta di carte ogni tanti livelli
 const BIG := 50                ## a questi livelli una carta epica e' garantita
@@ -19,9 +18,9 @@ const ATTR := {
 	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
-	"intelletto": ["Intelletto", "Mana, forza delle rune. Impari più in fretta, sprechi meno costruendo", {"mana": 15.0, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
+	"intelletto": ["Intelletto", "Mana, forza delle rune. Studi meglio i reperti, impari più in fretta, sprechi meno", {"mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
 	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo", {"mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
-	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
+	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, canti più forti, effetti che durano di più", {"song": 0.05, "rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, serrature, trappole, soccorso", {"interact": 0.06}],
 }
 ## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
@@ -33,7 +32,8 @@ const MAST := {
 	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
 	"mining": ["Mining", "rompendo ciò che trovi in terra", {"dig_luck": 0.005}],
 	"cucina": ["Cucina", "cucinando e mangiando", {"food": 0.02}],
-	"alchimia": ["Alchimia", "con siero e melma", {"slime": 0.01}],
+	"alchimia": ["Alchimia", "con pozioni, siero e melma", {"slime": 0.01, "brew": 0.01}],
+	"canto": ["Canto", "cantando, meglio in compagnia", {"song": 0.01}],
 	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.004}],
 }
 ## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre al machete, che hanno tutti).
@@ -41,14 +41,14 @@ const JOBS := {
 	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
 	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
 	"sciamano": {"name": "Sciamano", "text": "Attaccante magico. Parte con un bastone e la runa della brace.", "at": {"intelletto": 4, "spirito": 3, "carisma": 1}, "m": {"rune": 4, "alchimia": 1}, "perk": "vena", "kit": {"staff": 1, "r_fire": 1}},
-	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Parte con una lama svelta.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 3}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1}},
-	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende e un siero.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1}},
+	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Coi suoi canti il gruppo vale di più. Parte con lama e liuto.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 2, "canto": 3}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1, "lute": 1}},
+	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende, un siero e una pozione.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1, "p_life": 1}},
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
 }
 ## Razze (concept, 0.31): sempre un dono, un'abilita' unica e un peso. "fx" si somma agli attributi; "body" serve anche agli altri
 ## (numero della razza in Body, statura, pelle), "eye" e' l'altezza degli occhi. Il corpo che urta la roccia e' uguale per tutti.
 const RACES := {
-	"umano": {"name": "Umano", "gift": "Adattabile: un punto attributo in più, +10% esperienza.", "good": "", "bad": "Nessun dono, nessun peso.", "free": 1, "fx": {"xp": 0.10}, "eye": 1.62, "size": 1.0},
+	"umano": {"name": "Umano", "gift": "Adattabile: impara il 15% più in fretta.", "good": "", "bad": "Nessun dono, nessun peso.", "fx": {"xp": 0.15}, "eye": 1.62, "size": 1.0},
 	"goblino": {"name": "Goblino", "gift": "Furtivo: gli zombie lo notano da metà distanza.", "good": "Svelto a piedi e in parete, fortunato, veleno dimezzato, digerisce la carne cruda.", "bad": "-20 vita, porta il 20% in meno, si spaventa facilmente.",
 		"fx": {"quiet": 0.5, "raw": 1.0, "speed": 0.06, "climb_speed": 0.10, "luck": 0.10, "venom": 0.50, "hp": -20.0, "carry": -0.20, "fear": -0.40}, "eye": 1.42, "size": 0.84, "hide": Color(0.62, 0.56, 0.20)},
 	"troll": {"name": "Troll", "gift": "Carne viva: le ferite si chiudono da sole. I colpi non lo staccano dalla parete.", "good": "+40 vita, +15% in mischia, porta il 30% in più, sente poco il freddo.", "bad": "Scalare gli costa il 25% in più, ha più fame e sete, patisce il caldo.",
@@ -109,6 +109,12 @@ const PERKS := {
 	"calma": ["alchimia", 0, "Calmante", "La paura cresce il 30% più piano", {"fear": 0.30}],
 	"siero": ["alchimia", 1, "Siero concentrato", "Il siero ridà altri 40 di vita", {"serum": 40.0}],
 	"mutazione": ["alchimia", 2, "Mutazione", "+25 vita, +15 stamina", {"hp": 25.0, "stamina": 15.0}],
+	"dosi": ["alchimia", 0, "Dosi precise", "Le pozioni durano il 40% in più", {"brew_time": 0.40}],
+	"doppia": ["alchimia", 1, "Doppia distillazione", "Una preparazione su tre dà una pozione in più", {"twin": 0.34}],
+	"voce": ["canto", 0, "Voce piena", "I canti arrivano il 40% più lontano", {"reach": 0.40}],
+	"ritmo": ["canto", 0, "Buon ritmo", "+12% forza dei canti", {"song": 0.12}],
+	"strofa": ["canto", 1, "Un'altra strofa", "I canti durano il 50% in più", {"song_time": 0.50}],
+	"leggenda": ["canto", 2, "Leggenda", "+40% forza dei canti", {"song": 0.40}],
 	"misura": ["crafting", 0, "Prendi le misure", "+10% di risparmiare un materiale costruendo", {"save": 0.10}],
 	"attrezzi": ["crafting", 0, "Attrezzi in ordine", "+15% velocità di ogni gesto", {"interact": 0.15}],
 	"fionda": ["crafting", 0, "Braccio da lancio", "+30% danno delle pietre", {"throw": 0.30}],
@@ -121,6 +127,7 @@ const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil
 var d := {}
 var _v := {}
 var _b := {}                   ## effetti del pasto in corso, vedi eat()
+var _p := {}                   ## pozioni e canti in corso, vedi drug()
 var _g := {}                   ## effetti di cio' che si indossa, vedi wear()
 
 func _init(data := {}) -> void:
@@ -142,12 +149,10 @@ func race() -> Dictionary:
 static func race_at(i: int) -> Dictionary:
 	return RACES.values()[clampi(i, 0, RACES.size() - 1)]
 
-static func points(what: String) -> int:
-	return FREE + int(RACES[what].get("free", 0))
-
-static func create(name: String, job: String, extra := {}, kin := "umano") -> Dictionary:
+## Stessa razza e professione, stesso esploratore: da li' in poi si cresce solo giocando.
+static func create(name: String, job: String, kin := "umano") -> Dictionary:
 	var at := {}
-	for k in ATTR: at[k] = BASE + int(JOBS[job].at.get(k, 0)) + int(extra.get(k, 0))
+	for k in ATTR: at[k] = BASE + int(JOBS[job].at.get(k, 0))
 	var m := {}
 	for k in MAST: m[k] = [int(JOBS[job].m.get(k, 0)), 0.0]
 	return {"name": name, "race": kin, "job": job, "at": at, "m": m, "perks": [JOBS[job].perk], "ban": [], "pend": [], "down": false, "best": 0, "runs": 0}
@@ -167,7 +172,7 @@ func _sum(what: Dictionary, n: float) -> void:
 
 ## Quanto vale un effetto, 0 se non c'e'.
 func v(k: String) -> float:
-	return minf(_v.get(k, 0.0) + _g.get(k, 0.0) + _b.get(k, 0.0), CAPS.get(k, INF))
+	return minf(_v.get(k, 0.0) + _g.get(k, 0.0) + _b.get(k, 0.0) + _p.get(k, 0.0), CAPS.get(k, INF))
 
 ## Effetti dell'equipaggiamento addosso (Gear.fx).
 func wear(fx: Dictionary) -> void:
@@ -177,12 +182,23 @@ func wear(fx: Dictionary) -> void:
 func eat(fx: Dictionary) -> void:
 	_b = fx
 
+## Somma di pozioni e canti in corso.
+func drug(fx: Dictionary) -> void:
+	_p = fx
+
+## Quale maestria allena chi costruisce questa cosa.
+static func craft_of(k: String) -> String:
+	if Bal.FOOD.has(k): return "cucina"
+	if Bal.POTIONS.has(k) or k in ["serum", "acid"]: return "alchimia"
+	return "medicina" if k == "bandage" else "crafting"
+
 ## Al campo indossa cio' che ha riportato dall'ultima spedizione.
 func gear() -> Gear:
 	return Gear.new(d.get("gear", Gear.START))
 
 func at_camp() -> void:
 	_b = {}
+	_p = {}
 	wear(gear().fx())
 
 func at(k: String) -> int:
@@ -283,5 +299,5 @@ func sheet() -> Array:
 		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
 		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Sanguinamento", pc.call("clot", "-")], ["Fortuna", pc.call("luck")],
-		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")],
+		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")], ["Forza dei canti", pc.call("song")],
 	]

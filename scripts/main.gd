@@ -3,7 +3,7 @@ extends Node
 
 var game: Game
 var carry := {}
-var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "kit": {}, "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
+var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
 	"stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
 var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
 var camp: Camp                 ## deposito, mercante, contratti
@@ -25,12 +25,7 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
 		if d is Dictionary:
 			for k in d: profile[k] = d[k]
-	if profile.kit.has("pistol") or not profile.kit.has("piton"): profile.kit = {}      # profilo di quando si partiva armati
-	if not profile.has("light_kit"):      # dalla 0.33 si parte senza razioni e con le tasche non piene
-		profile.light_kit = true
-		profile.kit = {}
-	for k in Bal.ITEMS:      # anche i profili vecchi ricevono gli oggetti nuovi
-		if not profile.kit.has(k): profile.kit[k] = Bal.ITEMS[k].kit
+	profile.erase("kit")      # fino alla 0.36 la dotazione si sceglieva
 	hero = Hero.new(profile.hero)
 	camp = Camp.new(self)
 	camp_ui = CampUi.new(self)
@@ -99,12 +94,12 @@ func _bring_home(p: Player) -> void:
 	else: hero.d.erase("sack")
 
 ## Con cosa si parte: cio' che ha riportato, e la dotazione a completare. [borsa, cio' che non entra]
-func packed(mine := true) -> Array:
+func packed() -> Array:
 	var b := Bag.from(hero.d.bag) if hero.d.has("bag") else Bag.new(0)
 	b.gird(hero.gear().belts())
 	var left := []
-	if b.st.is_empty() and b.fill(_kit_list(mine)): return [b, left]
-	for s in _kit_list(mine):
+	if b.st.is_empty() and b.fill(_kit_list()): return [b, left]
+	for s in _kit_list():
 		var n: int = s.n - b.count(s.k)
 		if n > 0: n = b.add(s.k, n)
 		if n > 0 and b.sort(): n = b.add(s.k, n)
@@ -133,7 +128,7 @@ func _with_hero(f: Callable) -> void:
 	if hero.exists(): f.call()
 	else: _create(f)
 
-var _new := {"race": "umano", "job": "guerriero", "extra": {}, "msg": ""}
+var _new := {"race": "umano", "job": "guerriero", "msg": ""}
 
 func _create(then: Callable) -> void:
 	var v := _page("Crea")
@@ -149,7 +144,7 @@ func _create(then: Callable) -> void:
 	a.add_child(nm)
 	var rr := _row(a, 6)
 	for k in Hero.RACES:
-		var b := _btn(rr, Hero.RACES[k].name, func(): _new.race = k; _new.extra = {}; _create(then), 113)
+		var b := _btn(rr, Hero.RACES[k].name, func(): _new.race = k; _create(then), 113)
 		if k == _new.race: b.add_theme_stylebox_override("normal", _sb(Hud.BLOOD, Hud.BONE))
 	var Z: Dictionary = Hero.RACES[_new.race]
 	for x: Array in [[Z.gift, Hud.YEL], [Z.good, Hud.LEAF.lightened(0.2)], [Z.bad, Hud.RED]]:
@@ -158,31 +153,26 @@ func _create(then: Callable) -> void:
 	for k in Hero.JOBS:
 		var J: Dictionary = Hero.JOBS[k]
 		if jr == null or jr.get_child_count() == 2: jr = _row(a, 6)
-		var b := _btn(jr, J.name, func(): _new.job = k; _new.extra = {}; _create(then), 232)
+		var b := _btn(jr, J.name, func(): _new.job = k; _create(then), 232)
 		if k == _new.job: b.add_theme_stylebox_override("normal", _sb(Hud.BLOOD, Hud.BONE))
 	var J: Dictionary = Hero.JOBS[_new.job]
 	var tx := _lab(a, J.text, 22, Hud.YEL)
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_lab(a, "Perk iniziale: %s. %s." % [Hero.PERKS[J.perk][2], Hero.PERKS[J.perk][3]], 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
-	_btn(a, "Parti con lui", func(): _set_hero(Hero.create(profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome", _new.job, _new.extra, _new.race)); _new.extra = {}; then.call(), 470)
+	_btn(a, "Parti con lui", func(): _set_hero(Hero.create(profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome", _new.job, _new.race)); then.call(), 470)
 	_btn(a, "Indietro", func(): _lobby() if Net.active() else _to_menu(), 470)
-	var used := 0
-	for k in _new.extra: used += _new.extra[k]
 	var b := _col(h, 470)
-	b.add_theme_constant_override("separation", 2)
+	b.add_theme_constant_override("separation", 4)
 	_lab(b, "Attributi", 30, Hud.BONE, true)
-	_lab(b, "Punti da distribuire: %d" % (Hero.points(_new.race) - used), 22, Hud.YEL if used < Hero.points(_new.race) else Color(Hud.BONE, 0.6))
+	_lab(b, "Si parte tutti così: crescono con le carte che ottieni giocando.", 20, Color(Hud.BONE, 0.6)).autowrap_mode = TextServer.AUTOWRAP_WORD
 	for k in Hero.ATTR:
 		var r := _row(b, 6)
-		var ex := int(_new.extra.get(k, 0))
-		var n: int = Hero.BASE + int(J.at.get(k, 0)) + ex
+		var n: int = Hero.BASE + int(J.at.get(k, 0))
 		var nl := _lab(r, Hero.ATTR[k][0])
 		nl.custom_minimum_size.x = 190
 		nl.tooltip_text = Hero.ATTR[k][1]
 		nl.mouse_filter = Control.MOUSE_FILTER_STOP
-		_btn(r, "−", func(): _new.extra[k] = ex - 1; _create(then), 44).disabled = ex <= 0
 		var q := _lab(r, str(n), 24, Hud.YEL if n > Hero.BASE else Hud.BONE); q.custom_minimum_size.x = 40; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_btn(r, "+", func(): _new.extra[k] = ex + 1; _create(then), 44).disabled = used >= Hero.points(_new.race) or n >= Hero.TOP
 	_lab(b, "Maestrie: " + ", ".join(J.m.keys().map(func(k): return "%s %d" % [Hero.MAST[k][0], J.m[k]])), 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
 	var c := _col(h, 300)
 	_figure(c, Hero.RACES.keys().find(_new.race))
@@ -201,9 +191,6 @@ func _sheet() -> void:
 ## Livello di una miglioria.
 func up(k: String) -> int:
 	return clampi(int(profile.up.get(k, 0)), 0, Bal.UPGRADES[k].lv.size())
-
-func points() -> int:
-	return Bal.KIT_POINTS + Bal.POINTS_STEP * up("points")
 
 func can_buy(k: String) -> bool:
 	var lv: Array = Bal.UPGRADES[k].lv
@@ -563,29 +550,27 @@ func _do_join(ip: String) -> void:
 	_joining = _err == ""
 	_to_menu()
 
-func kit_cost() -> int:
-	var t := 0.0
-	for k in Bal.ITEMS: t += int(profile.kit.get(k, 0)) * float(Bal.ITEMS[k].cost)
-	return ceili(t)
-
-func _kit_list(mine: bool) -> Array:
-	var l := [{"k": Bal.START_MELEE, "n": 1}, {"k": "flask", "n": 1}]
+## Sempre la stessa: machete e borraccia, la dotazione di base, quella della professione e cio' che da' l'Officina.
+func _kit_list() -> Array:
+	var sum := {Bal.START_MELEE: 1, "flask": 1}
+	var more := [{}, Hero.JOBS[hero.d.job].kit if hero.exists() else {}, Bal.STOCKS[up("stock")], Bal.SUPPLIES[up("points")]]      # se non entra tutto, stoffa e legno prima: con quelli si fa lo zaino
 	for k in Bal.ITEMS:
-		var n := int(profile.kit.get(k, 0)) if mine else int(Bal.ITEMS[k].kit)
-		if n > 0: l.append({"k": k, "n": n})
-	if mine:
-		if hero.exists():
-			var J: Dictionary = Hero.JOBS[hero.d.job].kit
-			for k in J: l.append({"k": k, "n": J[k]})
-		var st: Dictionary = Bal.STOCKS[up("stock")]
-		for k in st: l.append({"k": k, "n": st[k]})
-	return l
+		if int(Bal.ITEMS[k].kit) > 0: more[0][k] = int(Bal.ITEMS[k].kit)
+	for x: Dictionary in more:
+		for k in x: sum[k] = sum.get(k, 0) + x[k]
+	return sum.keys().map(func(k): return {"k": k, "n": sum[k]})
+
+## Il mio zaino di partenza, come lo vedono gli altri al campo.
+func _show_pack() -> void:
+	Net.show_pack({"job": (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name).to_lower()) if hero.exists() else "Nessun esploratore", "lv": hero.total() if hero.exists() else 0,
+		"belts": hero.gear().belts(), "bag": packed()[0].data()})
 
 func kit_fits() -> bool:
 	return packed()[1].is_empty()
 
 func _lobby() -> void:
 	_bury()
+	_show_pack()
 	Net.listen_servers(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _page("Lobby")
@@ -626,14 +611,13 @@ func _lobby() -> void:
 			_lab(a, "Radmin VPN non rilevato", 24, Hud.RED)
 			var l := _lab(a, "Accendilo ed entra nella stessa rete degli amici. In LAN puoi usare: " + ", ".join(ad[1]), 20, Color(Hud.BONE, 0.6))
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		var over := kit_cost() > points()
-		_btn(a, "Inizia la spedizione", func(): _go(0.0)).disabled = over
+		_btn(a, "Inizia la spedizione", func(): _go(0.0))
 		_lab(a, "Il primo livello è corto, ogni livello dopo è più lungo.", 20, Color(Hud.BONE, 0.6))
 		var n := clampi(int(profile.sandbox), 0, Bal.SIZES.size() - 1)
 		var sz: float = Bal.SIZES[n]
 		var sr := _row(a)
 		_btn(sr, "−", func(): _sandbox(n - 1), 48).disabled = n == 0
-		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(sz), 370).disabled = over
+		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(sz), 370)
 		_btn(sr, "+", func(): _sandbox(n + 1), 48).disabled = n == Bal.SIZES.size() - 1
 		var cl := clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
 		if cl == Bal.CLOUD_OFF: _lab(a, "Circa %d m. Senza nube." % int(1500 * sz), 20, Color(Hud.BONE, 0.6))
@@ -654,31 +638,35 @@ func _lobby() -> void:
 		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
 	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
 	var b := _col(h, 640)
-	_lab(b, "Equipaggiamento", 30, Hud.BONE, true)
+	_lab(b, "Esploratore", 30, Hud.BONE, true)
 	b.add_theme_constant_override("separation", 1)
 	if hero.exists():
 		var hr := _row(b, 14)
 		_lab(hr, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 400
 		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 220)
-		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. Sotto scegli cosa completare.", 20, Color(Hud.BONE, 0.6))
+		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. La dotazione completa ciò che manca.", 20, Color(Hud.BONE, 0.6))
 	else:
 		_btn(b, "Crea un esploratore per la prossima spedizione", func(): _create(_new_ready))
 		_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
-	var pk := packed()
-	var pack: Bag = pk[0]
-	for k in Bal.ITEMS:
-		var it: Dictionary = Bal.ITEMS[k]
-		var r := _row(b)
-		_lab(r, it.name).custom_minimum_size.x = 230
-		_btn(r, "−", func(): _kit(k, -int(it.get("step", 1))), 48)
-		var q := _lab(r, str(int(profile.kit.get(k, 0)))); q.custom_minimum_size.x = 44; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var pb := _btn(r, "+", func(): _kit(k, int(it.get("step", 1))), 48)
-		pb.disabled = kit_cost() + it.cost * it.get("step", 1) > points() or int(profile.kit.get(k, 0)) >= it.max
-		var st := int(it.get("step", 1))
-		_lab(r, "%s punti, %.1f kg %s" % [str(snappedf(it.cost * st, 0.5)).trim_suffix(".0"), it.kg * st, "l'uno" if st == 1 else "ogni %d" % st], 20, Color(Hud.BONE, 0.5))
-	_lab(b, "Punti %d / %d      Peso %.1f kg" % [kit_cost(), points(), 4.0 + pack.weight() + hero.gear().weight()], 24, Hud.YEL)
-	if pk[1].is_empty(): _lab(b, "Caselle libere %d su %d. Più pesi, più ogni metro di parete ti costa." % [pack.cells.size() - pack._taken().size(), pack.cells.size()], 20, Color(Hud.BONE, 0.6))
-	else: _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(pk[1].reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
+	var left: Array = packed()[1]
+	if not left.is_empty(): _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(left.reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
+	_lab(b, "Zaini di partenza", 30, Hud.BONE, true)
+	var many := Net.players.size()
+	var room := Vector2(640, 300) if many == 1 else (Vector2(305, 250) if many <= 4 else Vector2(305, 96))      # in otto non si esce dallo schermo
+	var bags := GridContainer.new()
+	bags.columns = 1 if many == 1 else 2
+	bags.add_theme_constant_override("h_separation", 26)
+	b.add_child(bags)
+	for id in Net.players:
+		var P: Dictionary = Net.players[id]
+		var x := _col(bags, room.x)
+		x.add_theme_constant_override("separation", 2)
+		var K: Dictionary = P.get("pack", {})
+		_lab(x, "%s   %s%s" % [P.name, K.get("job", "…"), " %d" % K.lv if K.get("lv", 0) > 0 else ""], 19, P.color.lightened(0.35)).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if K.is_empty(): continue
+		var B := Bag.from(K.bag)
+		B.gird(int(K.belts))
+		x.add_child(PackView.new(B, room))
 	if not camp.tale().is_empty(): _lab(b, "Compito: %s" % Camp.ask(camp.tale()), 20, Hud.SLIME if camp.ready(camp.tale()) else Color(Hud.BONE, 0.6))
 
 func _new_ready() -> void:
@@ -734,14 +722,10 @@ func _sandbox(n: int) -> void:
 	save()
 	_lobby()
 
-func _kit(k: String, d: int) -> void:
-	profile.kit[k] = clampi(int(profile.kit.get(k, 0)) + d, 0, Bal.ITEMS[k].max)
-	save()
-	_lobby()
-
 # --------------------------------------------------------------------- partita
 
 func _drop_game() -> void:
+	camp_ui.leave()
 	if _pause:
 		_pause.queue_free(); _pause = null
 	if game:
@@ -759,7 +743,7 @@ func _on_level() -> void:
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_fx": p.meal_fx, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -771,10 +755,11 @@ func _on_level() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func load_player(p: Player) -> void:
+	hero.drug({})
 	if carry.is_empty():
 		p.gear = hero.gear()
 		p.geared()
-		var pk := packed(kit_cost() <= points())
+		var pk := packed()
 		p.bag = pk[0]
 		if hero.d.has("sack"): p.sack = Bag.from(hero.d.sack)
 		if hero.d.has("quick"): p.quicks = hero.d.quick.duplicate()
@@ -788,6 +773,7 @@ func load_player(p: Player) -> void:
 	else:
 		p.mana = minf(p.top_mana(), carry.get("mana", 0.0) + p.top_mana() * 0.5)
 		p.bag = carry.bag; p.sack = carry.sack; p.gear = carry.gear; p.quicks = carry.quicks; p.geared(); p.digest(carry.meal_fx, carry.meal, carry.fed); p.hp = carry.hp; p.torch_fuel = carry.fuel
+		p.brews = carry.get("brews", {}); p._mix()
 		p.hunger = carry.hunger; p.thirst = minf(100.0, carry.thirst + 30.0); p.temp = carry.temp * 0.5; p.fill_flask()      # al bivacco c'e' da bere
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
 		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
@@ -834,6 +820,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and game:
 		if game.hud.ui.visible: game.hud.ui.close()
 		elif game.hud.sheet.visible: game.hud.sheet.close()
+		elif camp_ui.stall: camp_ui.leave()
 		else: _toggle_pause()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		perf_on = not perf_on

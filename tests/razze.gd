@@ -25,22 +25,22 @@ func lineup():
 		for b in all: b.queue_free()
 	W.queue_free(); for c in layers: c.visible = true
 func _ready():
-	await get_tree().process_frame; var foto = dev.a.has("foto"); var mine = main.profile.hero
+	await get_tree().process_frame; main.profile.up = {}; Bag.pockets = 0; var foto = dev.a.has("foto"); var mine = main.profile.hero
 	for k in Hero.RACES:
 		var R = Hero.RACES[k]
 		for j in Hero.JOBS:
-			main._set_hero(Hero.create("Prova", j, {}, k)); main.profile.kit = {}; for i in Bal.ITEMS: main.profile.kit[i] = Bal.ITEMS[i].kit
+			main._set_hero(Hero.create("Prova", j, k));
 			if not main.kit_fits(): ok("dotazione %s %s" % [k, j], false)
-		var h = Hero.new(Hero.create("Prova", "cuoco", {}, k)); ok(k + ": effetti e testi", R.fx.keys().all(func(e): return is_equal_approx(h.v(e) - Hero.new(Hero.create("P", "cuoco")).v(e) + (0.1 if e == "xp" and k == "umano" else 0.0), R.fx[e]) or Hero.CAPS.has(e)) and R.gift != "" and R.bad != "")
-	ok("esploratore di prima: umano", Hero.new({"job": "cuoco", "at": {}, "m": {}, "perks": []}).race().name == "Umano"); ok("l'umano ha un punto in piu'", Hero.points("umano") == 4 and Hero.points("troll") == 3)
-	var t = Hero.new(Hero.create("P", "bardo", {}, "troll")).sheet(); ok("i pesi si leggono giusti", t[12][1] == "+25%" or t[12][1] == "+23%", t[12]); 
+		var h = Hero.new(Hero.create("Prova", "cuoco", k)); ok(k + ": effetti e testi", R.fx.keys().all(func(e): return is_equal_approx(h.v(e) - Hero.new(Hero.create("P", "cuoco")).v(e) + (0.15 if e == "xp" and k == "umano" else 0.0), R.fx[e]) or Hero.CAPS.has(e)) and R.gift != "" and R.bad != "")
+	ok("esploratore di prima: umano", Hero.new({"job": "cuoco", "at": {}, "m": {}, "perks": []}).race().name == "Umano"); ok("l'umano impara prima", is_equal_approx(Hero.RACES.umano.fx.xp, 0.15))
+	var t = Hero.new(Hero.create("P", "bardo", "troll")).sheet(); ok("i pesi si leggono giusti", t[12][1] == "+25%" or t[12][1] == "+23%", t[12]); 
 	ok("un corpo per razza, nello stesso ordine", Body.NAMES.size() == Hero.RACES.size() and range(4).all(func(i): return Body.fix(i) == i))
 	ok("indici strani", Body.fix(999) == 3 and Body.fix(-5) == 0)
 	if foto:
 		await lineup()
-		for k in ["goblino", "troll", "talpa", "umano"]: main._new = {"race": k, "job": "sciamano" if k != "troll" else "guerriero", "extra": {}, "msg": ""}; main._create(func(): pass); await w(0.5); await pic("crea_" + k)
+		for k in ["goblino", "troll", "talpa", "umano"]: main._new = {"race": k, "job": "sciamano" if k != "troll" else "guerriero", "msg": ""}; main._create(func(): pass); await w(0.5); await pic("crea_" + k)
 	for k in ["goblino", "troll", "talpa"]:
-		main._set_hero(Hero.create("Prova", "guerriero", {}, k)); main._do_host(); await w(0.2); Net.cloud = 3; ok(k + ": il corpo viaggia", Net.players[1].body == Hero.RACES.keys().find(k) and Net.race(1).name == Hero.RACES[k].name and Net.race(-105).name == "Umano")
+		main._set_hero(Hero.create("Prova", "guerriero", k)); main._do_host(); await w(0.2); Net.cloud = 3; ok(k + ": il corpo viaggia", Net.players[1].body == Hero.RACES.keys().find(k) and Net.race(1).name == Hero.RACES[k].name and Net.race(-105).name == "Umano")
 		if k == "goblino" and foto: await w(0.4); await pic("campo")
 		Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 		while g.loading(): await get_tree().process_frame

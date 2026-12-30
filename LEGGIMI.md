@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.36
+# The Real Pain, prototipo 0.37
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -64,8 +64,8 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 **Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce.
 
 ## Il tuo esploratore (K)
-- Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco) e 3 punti da distribuire fra otto attributi. Ognuna parte col machete e con qualcosa di suo.
-- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, usare la melma, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
+- Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco). Non ci sono punti da distribuire: stessa razza e professione partono uguali, poi si cresce solo giocando. Ognuna parte col machete e con qualcosa di suo.
+- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, preparare pozioni, cantare, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
 
@@ -92,6 +92,25 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.
+
+## Zaino di partenza
+La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, machete, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
+
+## Il mercante nella grotta
+Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in basso. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
+
+## Pozioni
+- Si preparano accanto a un fuoco con erbe, funghi, zampe e un sorso d'acqua: Tab, **Alchimia**. In mano, tieni premuto il clic per bere.
+- **Vita**, **vigore** (fiato), **furia** (danni), **pietra** (resistenza), **occhio di gatto** (vista al buio), **luce** (mana). Diverse si sommano, due uguali no.
+- La **fiala d'acido** si lancia e brucia chi sta vicino.
+
+## Canti
+- Chi ha un **liuto** sceglie il canto con **B** e lo canta col clic (14 mana). L'aura lo segue: aiuta lui e i compagni entro 14 metri per circa 45 secondi. Un canto alla volta.
+- **Marcia dei vivi**: passo e scalata. **Canto di rissa**: danni. **Ninna nanna**: ferite e paura.
+- I primi due svegliano gli zombie entro 18 metri. Il **Bardo** parte col liuto; gli altri possono costruirlo. Il Carisma rende i canti piu' forti e lunghi.
+
+## Oggetti da identificare
+**Ampolle senza nome** e **reperti incrostati** si studiano tenendoli in mano e premendo il clic, meglio accanto a un fuoco. Con piu' Intelletto si fa prima e il reperto si rovina meno. Alcuni reperti aiutano ma hanno un prezzo. Anche il mercante ti dice cosa sono, a pagamento.
 
 ## Campo base
 Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esploratore muore.
@@ -144,7 +163,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - Chi muore lascia a terra zaino e borsa: chiunque puo' prenderli. Cio' che ha in tasca gli resta.
 
 ## Crediti, schemi e boss
-- **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' punti equipaggiamento, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
+- **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' scorte alla partenza, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
 - **Schemi:** piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
 - **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
