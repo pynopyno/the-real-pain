@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.40", "notes": [
+		["+", "Picchetti: conta il centro che vedi, anche col PC lento."],
+		["+", "La corda si scala da terra, senza muro vicino."],
+		["+", "Una moneta segna gli oggetti chiesti dalle missioni."],
+		["-", "Più siete e più siete cresciuti, più mostri ci sono."],
+	]},
 	{"v": "0.39", "notes": [
 		["-", "Si parte a mani nude: il machete va trovato."],
 		["+", "Vene di minerale: si aprono solo col piccone."],

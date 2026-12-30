@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.39
+# The Real Pain, prototipo 0.40
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -137,7 +137,7 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Deposito:** 48 pile. Clic su un oggetto per spostarlo fra zaino e deposito, clic destro per indossarlo. I tesori riportati col teletrasporto ci arrivano da soli.
 - **Banco** (nel Deposito): costruisci e cucini con i materiali depositati, senza portarteli dietro. Fuoco e acqua al campo ci sono sempre.
 - **Mercante:** compra i tesori a prezzo pieno e la roba a un quarto. Ha sempre materiali e munizioni, piu' cinque arrivi che cambiano a ogni spedizione. Il Carisma migliora i prezzi. La dotazione che il campo ti da' gratis non la compra.
-- **Contratti:** fino a tre insieme, dalla bacheca: consegne, uccisioni, bracieri, casse, profondita'. Le uccisioni contano per tutto il gruppo. In caverna li vedi con Tab, "Contratti". Si riscuotono al campo.
+- **Contratti:** fino a tre insieme, dalla bacheca: consegne, uccisioni, bracieri, casse, profondita'. Le uccisioni contano per tutto il gruppo. In caverna li vedi con Tab, "Contratti". Si riscuotono al campo. Una **moneta** segna ogni oggetto che un contratto o la storia ti chiede; se ce l'hai gia', la sua casella e' evidenziata.
 - **La storia:** nove compiti in fila, uno alla volta, sul debito che ti manda sottoterra.
 - **Officina:** migliorie permanenti e schemi.
 
@@ -211,10 +211,11 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - **Protezioni di gomma:** la barra grigia sopra la vita. Assorbono gran parte dei colpi finche' reggono.
 
 ## Come si scende
-1. Pianta un picchetto sul bordo: click, poi tre martellate col cursore al centro.
+1. Pianta un picchetto sul bordo: click, poi tre martellate quando il cursore passa al centro. Ogni colpo lascia un segno: chiaro al centro, giallo quasi, rosso fuori. Sulla roccia friabile il centro e' piu' stretto.
 2. Corda in mano, mira il picchetto, click.
 3. **E** sulla corda, cammina oltre il bordo, **S** per calarti.
-4. In fondo, **X** sulla corda per tirarla giù. Il picchetto resta su, la corda è di nuovo tua.
+4. Per risalire da terra: **E** sulla corda, poi avanti. Se sei appena sceso, avanti ti fa camminare: guarda in su per risalire.
+5. In fondo, **X** sulla corda per tirarla giù. Il picchetto resta su, la corda è di nuovo tua.
 
 ## Voragini
 Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrati sull'orlo. Non si salta: afferra la parete e passa di lato. Un picchetto a meta' ti fa riprendere fiato.
@@ -228,6 +229,7 @@ Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrat
 Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
 - **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire la botola.
 - **Difficolta':** cambia quanti mostri ci sono. Facile 30% in meno, normale, difficile 30% in piu'. Vita e danni restano uguali.
+- **Gruppo:** ogni giocatore in piu' porta il 40% di mostri in piu', e i livelli degli esploratori ne aggiungono ancora (in media 2,5% a livello oltre il sesto, fino al doppio). Da soli all'inizio resta tutto com'era. In tutto non si supera il quadruplo. I bot non contano. Al campo l'host vede la percentuale finale.
 
 ## Trovare la strada
 - E' quasi buio: i **funghetti color petrolio** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.

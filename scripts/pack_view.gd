@@ -3,6 +3,7 @@ extends Control
 ## Lo zaino di partenza di un giocatore, disegnato al campo: solo da guardare. Il nome degli oggetti compare col mouse sopra.
 
 var bag: Bag
+var mine := false      ## il mio: ci si segna cio' che chiedono le mie missioni
 var _z := 30.0
 var _o := Vector2.ZERO
 
@@ -30,6 +31,7 @@ func _draw() -> void:
 		draw_rect(r, Hud.ROW)
 		draw_rect(r, Color(Hud.BONE, 0.45), false, 1.0)
 		Hud.draw_icon(self, s.k, r.get_center(), Bal.info(s.k).get("col", Hud.BONE), minf(r.size.x, r.size.y) / 52.0)
+		if mine and Camp.asked(s.k): Hud.quest(self, r)
 		if s.n > 1: draw_string(f, r.end - Vector2(_z * 2.0 + 3.0, 3.0), str(s.n), HORIZONTAL_ALIGNMENT_RIGHT, _z * 2.0, int(clampf(_z * 0.42, 11.0, 18.0)), Hud.BONE)
 
 func _get_tooltip(at: Vector2) -> String:

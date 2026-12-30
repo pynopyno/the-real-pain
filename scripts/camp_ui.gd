@@ -22,6 +22,7 @@ class Tile extends Button:
 		draw.connect(func() -> void:
 			var col: Color = Bal.info(k).get("col", Hud.BONE)
 			Hud.draw_icon(self, k, size * 0.5 - Vector2(0, 4), Color(col, 0.3 if pale else 1.0), 1.0)
+			if Camp.asked(k): Hud.quest(self, Rect2(Vector2.ZERO, size))
 			if n > 1: draw_string(get_theme_font("font"), Vector2(0, size.y - 7), str(n), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 19, Hud.BONE))
 
 func _init(main: Node) -> void:
@@ -83,6 +84,7 @@ func _tell(k: String, n := 1, d := -1.0) -> String:
 	var I := Bal.info(k)
 	var t: String = I.name + (" ×%d" % n if n > 1 else "") + "    %.1f kg" % (float(I.kg) * n)
 	if I.has("uses") and d >= 0.0: t += "    %d/%d" % [int(d), int(I.uses)]
+	if Camp.asked(k): t = "Chiesto da una missione.    " + t
 	for x: String in [Gear.tell(k), I.get("text", "")]:
 		if x != "": t += "    " + x
 	return t
@@ -192,7 +194,9 @@ func _ware(p: Node, k: String, n: int, f: Callable, gone: bool) -> void:
 	var ic := Control.new()
 	ic.custom_minimum_size = Vector2(46, 48)
 	var kk := "sack" if k == "schema" else k
-	ic.draw.connect(func(): Hud.draw_icon(ic, kk, Vector2(23, 24), Color(Bal.info(kk).get("col", Hud.BONE), 0.3 if gone else 1.0), 0.8))
+	ic.draw.connect(func():
+		Hud.draw_icon(ic, kk, Vector2(23, 24), Color(Bal.info(kk).get("col", Hud.BONE), 0.3 if gone else 1.0), 0.8)
+		if Camp.asked(k): Hud.coin(ic, Vector2(38, 10), 7.0, 0.3 if gone else 1.0))
 	r.add_child(ic)
 	var nm: String = "Schema da imparare" if k == "schema" else Bal.info(k).name
 	m._lab(r, nm + ("  ×%d" % n if n > 1 else ""), 22, Hud.DIM if gone else Hud.BONE).custom_minimum_size.x = 226

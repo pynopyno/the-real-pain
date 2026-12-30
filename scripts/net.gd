@@ -41,7 +41,8 @@ var limite_borghi := Bal.BORGHI_MAX
 var sandbox := false     ## vero: la lunghezza e' quella scelta e non cresce
 var bots := 0            ## compagni bot, conta solo per l'host
 var hope: Callable       ## solo host: vero se un bot sta andando a rialzare qualcuno (vedi Mates)
-var mob := 1.0           ## quanti mostri rispetto al normale (Bal.MOBS), la decide l'host
+var mob := 1.0           ## difficolta' scelta dall'host (Bal.MOBS)
+var swarm := 1.0         ## quanti mostri ci sono davvero: difficolta', giocatori e livelli. Lo calcola l'host
 var cloud := 1           ## ritmo della nube (Bal.CLOUDS), lo decide l'host
 var loot := 1            ## quota di oggetti che contengono qualcosa (Bal.LOOTS), la decide l'host
 var seed_v := 0
@@ -160,7 +161,8 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 	if running:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, mob, cloud, loot, borghi, limite_borghi)
+		swarm = count_foes()      # da adesso ne arrivano di piu'
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, borghi, limite_borghi)
 	_push()
 	_say.rpc("man|" + n.left(18) + " si è unito")
 
@@ -174,10 +176,21 @@ func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictiona
 	borghi = dens
 	limite_borghi = tetto
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
-	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
+	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	players = pl; seed_v = s; level = l; _elapsed = e; objs = o; opened = op; lit = li
 	running = true
 	level_started.emit()
+
+## Un gruppo piu' numeroso e piu' esperto trova piu' mostri. Conta chi e' in partita, non i bot.
+func count_foes(pick := mob) -> float:
+	return foes_for(pick, players.values().filter(func(q): return not q.status in ["dead", "out"]).map(func(q): return int(q.get("pack", {}).get("lv", 0))))
+
+static func foes_for(pick: float, levels: Array) -> float:
+	if levels.is_empty(): return pick
+	var sum := 0.0
+	for l: int in levels: sum += maxi(0, l - Bal.FOES_FROM)
+	var grown := minf(sum / levels.size() * Bal.FOES_LEVEL, Bal.FOES_GROWN)
+	return minf(pick * (1.0 + Bal.FOES_EACH * (levels.size() - 1)) * (1.0 + grown), Bal.FOES_MAX)
 
 func _push() -> void:
 	_players.rpc(players)
@@ -195,6 +208,7 @@ func _on_left(id: int) -> void:
 	if multiplayer.is_server() and players.has(id):
 		_say.rpc("door|" + players[id].name + " si è disconnesso")
 		players.erase(id)
+		if running: swarm = count_foes()
 		_push()
 		_check_progress()
 
@@ -220,14 +234,14 @@ func _begin(s: int, l: int) -> void:
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
 	_push()
-	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, mob, cloud, loot, borghi, limite_borghi)
+	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, count_foes(), cloud, loot, borghi, limite_borghi)
 
 @rpc("authority", "call_local", "reliable")
 func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, dens: Vector4i, tetto: int) -> void:
 	borghi = dens
 	limite_borghi = tetto
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
-	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
+	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	seed_v = s; level = l; _elapsed = 0.0
 	objs.clear(); opened.clear(); lit.clear(); states.clear()
 	running = true

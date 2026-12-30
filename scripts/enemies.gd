@@ -115,7 +115,7 @@ func _place() -> void:
 			p = x.pos + gen.normal(x.pos, 1.0) * 0.6
 		for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
 		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
-		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.mob), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
+		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
 		for i in nest.max: _spawn(nest)
 		nests.append(nest)
 		_web(nest, rng)
@@ -138,7 +138,7 @@ func _place() -> void:
 				var p := q + Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6) * (t - HOVER)
 				for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
 				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
-				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.mob), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
+				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
 				for k in nest.max: _spawn(nest)
 				nests.append(nest)
 			left -= len
@@ -280,7 +280,7 @@ func _spiders(dt: float, only: Array) -> void:
 		nest.mad = maxf(0.0, nest.mad - dt)
 		nest.alert = maxf(0.0, nest.alert - dt)
 		for s in nest.sp:
-			if active >= Bal.SPIDER_ACTIVE * maxf(1.0, Net.mob): break
+			if active >= Bal.SPIDER_ACTIVE * clampf(Net.swarm, 1.0, 2.0): break
 			if near > (Bal.RAIDER_WAKE + 15.0 if nest.mad > 0.0 else 60.0) and s.st == HOME and s.pos.distance_to(nest.pos) < 4.0: continue
 			active += 1
 			if s.id % 2 == _half: _think(s, dt * 2.0, tg)
@@ -773,9 +773,11 @@ func _update_dead(dt: float) -> void:
 
 # --------------------------------------------------------------- rete e corpi
 
+const FULL := 38 * 8
 ## Tutto cio' che si vede attorno a un punto: esploratori, poi ragni. Resta sotto un pacchetto (1392 byte).
 func _packet(c: Vector3) -> PackedFloat32Array:
 	var out := bosses.packet(c)
+	var first := out.size()      # il boss c'e' sempre
 	out.append_array(mates.packet(c))
 	out.append_array(raiders.packet(c))
 	out.append_array(zombies.packet(c))
@@ -783,9 +785,18 @@ func _packet(c: Vector3) -> PackedFloat32Array:
 	for nest in nests:
 		if nest.pos.distance_squared_to(c) > 150.0 * 150.0: continue
 		for s in nest.sp:
-			if out.size() < 38 * 8 and s.pos.distance_squared_to(c) < 55.0 * 55.0:
+			if s.pos.distance_squared_to(c) < 55.0 * 55.0:
 				out.append_array([s.id, s.pos.x, s.pos.y, s.pos.z, s.up.x, s.up.y, s.up.z, s.st + (10 if s.cool > 0.0 else 0) + s.size * 100])
-	return out
+	if out.size() <= FULL: return out
+	# non ci stanno tutti: restano fuori i piu' lontani, mai uno che sta addosso a qualcuno
+	var all := []
+	for i in range(first, out.size(), 8): all.append([Vector3(out[i + 1], out[i + 2], out[i + 3]).distance_squared_to(c), i])
+	all.sort_custom(func(a, b): return a[0] < b[0])
+	var cut := out.slice(0, first)
+	for q in all:
+		if cut.size() >= FULL: break
+		cut.append_array(out.slice(q[1], q[1] + 8))
+	return cut
 
 func _broadcast() -> void:
 	for id in Net.states:

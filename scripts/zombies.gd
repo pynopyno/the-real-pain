@@ -32,11 +32,11 @@ func _ready() -> void:
 		var f := gen.danger(H.pos.y)
 		var odds: Vector2 = Bal.ZED_ROOMS if room else Bal.ZED_HALLS
 		if rng.randf() > lerpf(odds.x, odds.y, f) or (not room and (hi in busy or hi == enemies.lair)): continue
-		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 2.0 if room else 2.5 + f * 2.0) * Net.mob), rng)
+		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 2.0 if room else 2.5 + f * 2.0) * Net.swarm), rng)
 	# le case: chi ci abitava non se n'e' mai andato
 	for h in gen.homes:
 		if h.spots.is_empty() or rng.randf() > Bal.ZED_HOMES: continue
-		var left := maxi(1, Enemies.some(rng.randf_range(1.0, 1.0 + minf(h.spots.size(), 3.0)) * Net.mob))
+		var left := maxi(1, Enemies.some(rng.randf_range(1.0, 1.0 + minf(h.spots.size(), 3.0)) * Net.swarm))
 		var from := rng.randi() % (h.spots.size() as int)
 		for i in h.spots.size():
 			if left <= 0: break
@@ -47,7 +47,7 @@ func _ready() -> void:
 			z.lair = true
 			if h.has("borgo") and gen.borghi[h.borgo].posti > 0: _settle(z, h.borgo)      # le casette in galleria non fanno villaggio
 			left -= 1
-	if Net.mob > 0.0:
+	if Net.swarm > 0.0:
 		for i in gen.borghi.size():
 			var at: Vector3 = gen.borghi[i].get("guardiano", NONE)
 			if at == NONE: continue
@@ -69,7 +69,7 @@ func _ready() -> void:
 	for l in gen.links:
 		if l.kind != "galleria": continue
 		for i in range(4, l.pts.size(), 12):
-			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 2.0) * Net.mob), rng)
+			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 2.0) * Net.swarm), rng)
 
 var folk := {}                 ## villaggio -> zombie ancora in piedi, solo host
 func _settle(z: Dictionary, i: int) -> void:

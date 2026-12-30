@@ -31,7 +31,7 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; var E = g.enemies
 	print("C firma ", E.nests.map(func(n): return n.pos).hash(), " ", E.zones.map(func(z): return z.holes).hash())
-	ok("C conosce la difficolta' e la nube", Net.mob == 1.3 and Net.cloud == 0, [Net.mob, Net.cloud])
+	ok("C conosce la difficolta' e la nube", is_equal_approx(Net.swarm, 1.3 * 1.4) and Net.cloud == 0, [Net.swarm, Net.cloud])
 	# una tana con un punto d'appoggio vicino, senza esploratori attorno
 	var N = null; var at = null
 	for n in E.nests:

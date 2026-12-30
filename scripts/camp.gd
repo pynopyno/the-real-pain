@@ -54,8 +54,15 @@ const STORY_END := "Il debito risulta pagato. In alto hanno già aperto un altro
 
 var main: Node
 
+static var _here: Camp
+
+## Un contratto preso o la storia chiede questo oggetto: va segnato con la moneta ovunque lo si veda.
+static func asked(k: String) -> bool:
+	return _here != null and is_instance_valid(_here.main) and _here._wanted(k) > 0
+
 func _init(m: Node) -> void:
 	main = m
+	_here = self
 	if int(P().salt) == 0: P().salt = randi() % 1000000 + 1
 
 func P() -> Dictionary:

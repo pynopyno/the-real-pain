@@ -236,6 +236,14 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `Zombies._way_out`: chi arriva a meno di 0.8 m dalla meta si ferma, quindi il punto da raggiungere sta **oltre** la porta.
 - Contratti nuovi: "village", "vault". Prove: `segreti_gen` (solo generazione, `-- SEED SEED TAGLIA`), `segreti`, `rete_segreti` (due processi).
 
+## Picchetti e corda da terra (0.40)
+- **Martellate:** si giudica il punto migliore mostrato negli ultimi `Bal.HAMMER_SEEN` secondi, non quello all'arrivo del clic: con schermo e computer lenti chi mirava bene otteneva "precario". Velocita' fissa; la friabile stringe solo la fascia. La razza non c'entra.
+- **Corda da terra:** `Player._climb_from_floor` (`_lift` evita che il pavimento ridia corda). Chi si aggancia da terra sale con avanti; chi e' appena sceso cammina, e risale guardando in su. Prova `corda_terra`.
+- **Mostri per gruppo e livelli (decisione del committente):** `Net.mob` e' la scelta dell'host, `Net.swarm` quanti ce ne sono davvero (`Net.foes_for`, numeri `Bal.FOES_*`): usare sempre `swarm`. Si ricalcola a ogni livello e quando qualcuno entra o esce; morti e bot non contano. Il livello arriva da `players[id].pack.lv`, aggiornato alla botola. Prova `branco`.
+- `Enemies._packet` manda al massimo 38 corpi: i piu' vicini fra tutti, il boss sempre.
+- **Moneta delle missioni (richiesta del committente):** `Camp.asked(k)` dice se un contratto o la storia chiede l'oggetto; `Hud.coin` lo segna (mirino, raccolto, merce, ricette), `Hud.quest` evidenzia la casella di chi ce l'ha (zaino, equipaggiamento, deposito, vendita). Ogni nuova schermata con oggetti deve usarli. `Hud.COIN` non va usato per altro. Prova `moneta`.
+- Rete compatibile con la 0.39 (`Net.VERSION` resta 36).
+
 ## Oggetti a terra, fibra, magia a segno (0.39)
 - **Mai piu' scatole:** `scripts/item_model.gd` disegna ogni oggetto (`ItemModel.make`, `pile`). Un oggetto nuovo in `Bal` va aggiunto a `_draw`: la prova `modelli` ferma chi lo dimentica, e con `--foto=1` li mostra tutti.
 - `Game._lay_down` appoggia la roba caduta con un raggio sulla roccia vera: `gen.drop` e' approssimato e la lasciava a 35 cm da terra.

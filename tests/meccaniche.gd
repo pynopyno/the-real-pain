@@ -24,6 +24,14 @@ func hammer():
 		if abs(p.hammer_x()-0.5) < 0.05: await tap("use"); await w(0.25)
 		else: await get_tree().process_frame
 		n+=1
+## Chi clicca giusto ma con un computer lento: il clic arriva "late" secondi dopo il passaggio al centro.
+func hammer_late(late):
+	var n = 0; var was = p.hammer_x() - 0.5
+	while not p.hammer.is_empty() and n < 3000:
+		await get_tree().physics_frame; n += 1; if p.hammer.is_empty(): break
+		var e = p.hammer_x() - 0.5
+		if e * was < 0.0 and p.hammer.t > 0.4: await w(late); await tap("use"); await w(0.3); if p.hammer.is_empty(): break
+		was = p.hammer_x() - 0.5
 func _ready():
 	await get_tree().process_frame
 	main._do_host(); Net.start_expedition(int(dev.a.get("seed","1000")), float(dev.a.get("taglia", "1"))); g = main.game

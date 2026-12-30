@@ -630,7 +630,7 @@ func _lobby() -> void:
 		var bl := _lab(br, "Compagni bot: %d" % bt); bl.custom_minimum_size.x = 370; bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_btn(br, "+", func(): _rule("bots", bt + 1), 48).disabled = bt >= room
 		var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
-		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Bal.MOBS[mb] * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size()))
+		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Net.count_foes(Bal.MOBS[mb]) * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size())).tooltip_text = "Più siete e più siete cresciuti, più mostri ci sono"
 		var two := _row(a, 10)
 		_btn(two, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), 235)
 		var lt := clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
@@ -667,7 +667,9 @@ func _lobby() -> void:
 		if K.is_empty(): continue
 		var B := Bag.from(K.bag)
 		B.gird(int(K.belts))
-		x.add_child(PackView.new(B, room))
+		var pv := PackView.new(B, room)
+		pv.mine = id == Net.me()
+		x.add_child(pv)
 	if not camp.tale().is_empty(): _lab(b, "Compito: %s" % Camp.ask(camp.tale()), 20, Hud.SLIME if camp.ready(camp.tale()) else Color(Hud.BONE, 0.6))
 
 func _new_ready() -> void:

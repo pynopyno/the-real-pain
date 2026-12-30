@@ -53,8 +53,8 @@ func _physics_process(dt: float) -> void:
 			continue
 		var f := gen.danger(t[1].y)
 		var steep: bool = t[3] or gen.march(t[1], Vector3.DOWN, 9.0) < 0.0
-		step(c, dt, f, Bal.MEET_STEEP if steep else (Bal.MEET_WALK if gen.on_trail(t[1]) else 1.0) * (1.3 if gen.sdf(t[1]) > -3.2 else 0.8), Net.mob)
-		if c.queue <= 0 or _around(t[1]) >= ceili((10 if c.kind == "pack" else 4 + int(f * 3.0)) * Net.mob): continue
+		step(c, dt, f, Bal.MEET_STEEP if steep else (Bal.MEET_WALK if gen.on_trail(t[1]) else 1.0) * (1.3 if gen.sdf(t[1]) > -3.2 else 0.8), Net.swarm)
+		if c.queue <= 0 or _around(t[1]) >= ceili((10 if c.kind == "pack" else 4 + int(f * 3.0)) * Net.swarm): continue
 		# pochi tentativi per passo: la ricerca del punto non deve pesare su un solo fotogramma
 		for i in 2:
 			var way := _spot(t, tg, c)
@@ -72,7 +72,7 @@ var _stock := {}
 var _told := {}
 func stock(p: Vector3) -> int:
 	var k := Vector3i((p / Bal.ZONE).floor())
-	if not _stock.has(k): _stock[k] = maxi(1, Enemies.some(lerpf(Bal.ZONE_STOCK.x, Bal.ZONE_STOCK.y, gen.danger(p.y)) * Net.mob))
+	if not _stock.has(k): _stock[k] = maxi(1, Enemies.some(lerpf(Bal.ZONE_STOCK.x, Bal.ZONE_STOCK.y, gen.danger(p.y)) * Net.swarm))
 	return _stock[k]
 
 func use_stock(p: Vector3, n: int) -> void:
@@ -219,7 +219,7 @@ func _send(t: Array, way: PackedVector3Array, c: Dictionary) -> void:
 		c.kind = "trickle"
 	if c.kind == "zombies":
 		c.queue = 0
-		var got := enemies.zombies.horde(p, clampi(Enemies.some((randf_range(2.0, 3.5) + f * 2.0) * Net.mob), 1, maxi(1, stock(t[1]))), n)
+		var got := enemies.zombies.horde(p, clampi(Enemies.some((randf_range(2.0, 3.5) + f * 2.0) * Net.swarm), 1, maxi(1, stock(t[1]))), n)
 		use_stock(t[1], got)
 		if got > 0: return
 		c.queue = 2

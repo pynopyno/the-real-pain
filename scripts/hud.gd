@@ -34,6 +34,7 @@ const RED := Color(0.70, 0.31, 0.25)
 const YEL := Color(0.70, 0.50, 0.28)
 const SLIME := GREEN
 const TOX := Color(0.44, 0.80, 0.55)
+const COIN := Color(0.85, 0.63, 0.33)      ## solo per cio' che chiede una missione
 const INK := Color(0.060, 0.038, 0.043, 0.74)
 
 var f_t: Font = load("res://assets/fonts/title.woff2")
@@ -120,6 +121,7 @@ func _loot(S: Vector2) -> void:
 			_c.draw_colored_polygon(PackedVector2Array([Vector2(x + 16, y + d), Vector2(x + 32, y + d), Vector2(x + 24, y + 9 + d)]), Color(tone, a))
 			_c.draw_polyline(PackedVector2Array([Vector2(x + 13, y + 6), Vector2(x + 13, y + 13), Vector2(x + 35, y + 13), Vector2(x + 35, y + 6)]), Color(tone, a), 3)
 		_icon(r.k, Vector2(x + 66, y), Color(Bal.info(r.k).get("col", BONE), a), null, 0.72)
+		if Camp.asked(r.k): coin(_c, Vector2(x + 82, y - 11), 7.0, a)
 		_t(Vector2(x + 96, y + 8), nm, 22, Color(BONE, a * 0.85), f_b)
 		_t(Vector2(x + 110 + wn, y + 10), num, 27, Color(RED if r.no else BONE, a), f_h)
 		y -= 46.0
@@ -413,6 +415,19 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 	draw_icon(_c if o == null else o, k, c, col, sc)
 
 ## Il disegno di un oggetto, su qualunque superficie (anche nelle schermate del campo).
+## Moneta: lo chiede una missione.
+static func coin(o: CanvasItem, c: Vector2, r := 8.0, a := 1.0) -> void:
+	o.draw_circle(c, r + 2.0, Color(NIGHT, a))
+	o.draw_circle(c, r, Color(COIN, a))
+	o.draw_arc(c, r * 0.68, 0.0, TAU, 20, Color(BLOOD, a * 0.8), maxf(1.0, r * 0.16))
+	o.draw_line(c - Vector2(0, r * 0.34), c + Vector2(0, r * 0.34), Color(BLOOD, a), maxf(1.5, r * 0.26))
+
+## Casella di un oggetto che si ha e che una missione chiede: bordo e moneta in alto a sinistra.
+static func quest(o: CanvasItem, r: Rect2, a := 1.0) -> void:
+	o.draw_rect(r, Color(COIN, 0.16 * a))
+	o.draw_rect(r.grow(-1.0), Color(COIN, a), false, 2.5)
+	coin(o, r.position + Vector2(11, 11), 7.0, a)
+
 static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.0) -> void:
 	if ItemIcon.paint(o, k, c, col, sc): return
 	if k == "fist":      # un pugno chiuso
@@ -764,8 +779,15 @@ func _center(S: Vector2, p: Player) -> void:
 		_c.draw_rect(Rect2(o + Vector2(w * (0.5 - z * 0.5), 0), Vector2(w * z, 14)), Color(BONE, 0.9))
 		var x := o.x + w * p.hammer_x()
 		_c.draw_rect(Rect2(x - 2, o.y - 7, 4, 28), RED)
-		for i in 3: _c.draw_circle(c + Vector2(-16 + i * 16, 104), 4, BONE if i < p.hammer.hits else Color(BONE, 0.25))
-		_t(c + Vector2(0, 136), "[Click] al centro", 20, DIM, f_b, C)
+		for i in 3:      # com'e' andato ogni colpo: chiaro al centro, giallo quasi, rosso fuori
+			var done: bool = i < p.hammer.marks.size()
+			var tone := Color(BONE, 0.25)
+			if done:
+				var m: Array = p.hammer.marks[i]
+				tone = BONE if m[1] >= 1.0 else (YEL if m[1] > 0.0 else RED)
+				_c.draw_rect(Rect2(o.x + w * m[0] - 1.5, o.y + 16, 3, 8), tone)
+			_c.draw_circle(c + Vector2(-20 + i * 20, 108), 6 if done else 4, tone)
+		_t(c + Vector2(0, 142), "Roccia friabile: centro stretto" if p.hammer.kind == 2 else "[Click] quando passa al centro", 20, YEL if p.hammer.kind == 2 else DIM, f_b, C)
 	else:
 		var g := p.gun()
 		if g != "" and (p.mode != Player.M.CLIMB or p.drawn):
@@ -811,6 +833,8 @@ func _center(S: Vector2, p: Player) -> void:
 			if ic != "":
 				var tw := f_h.get_string_size(p.target.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 				_icon(ic, c + Vector2(-tw * 0.5 - 28, 40), tone, null, 0.66)
+			if ic != "" and p.target.type == "drop" and Net.objs[p.target.id].data.items.keys().any(Camp.asked):
+				coin(_c, c + Vector2(f_h.get_string_size(p.target.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x * 0.5 + 20, 40), 9.0)
 			_t(c + Vector2(0, 48), p.target.name, 25, BONE, f_h, C)
 			_t(c + Vector2(0, 74), p.target.text, 21, DIM, f_b, C)
 	var y := S.y - 158.0

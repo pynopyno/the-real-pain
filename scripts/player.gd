@@ -1099,6 +1099,9 @@ func _walk(iv: Vector2, dt: float) -> void:
 	if _air_t > 0.12 and iv.y > 0 and velocity.y < 2.5 and velocity.y > -6.0 and stamina > 5.0:
 		if _try_mantle():
 			return
+	_lift -= dt
+	if ground: _climb_from_floor(iv)
+	elif hang() and iv.y < 0.0: _rope_up = false
 	_apply_tie(dt)
 	var before := velocity
 	_air_speed = -velocity.y
@@ -1594,6 +1597,8 @@ func grab_rope(id: int, s: float) -> void:
 	if mode != M.CLIMB:
 		velocity *= 0.4
 	_fix_len()
+	_rope_up = mode == M.WALK and is_on_floor()
+	if _rope_up: game.hud.say("[W] Sali", "rope")
 	Sfx.at("rope", chest(), -4.0)
 
 func _fix_len() -> void:
@@ -1625,6 +1630,21 @@ func _wrap_to(c: Vector3) -> void:
 		tie.len = maxf(0.4, tie.len - np.distance_to(last))
 	tie.piv = p
 
+var _lift := 0.0           ## mi sto staccando da terra lungo la corda
+var _rope_up := false      ## agganciato stando a terra: avanti vuol dire salire
+
+## Da terra, con la corda che scende da sopra: avanti la scala, senza bisogno di saltare o di una parete.
+## Chi e' appena sceso invece cammina via; per risalire guarda in su.
+func _climb_from_floor(iv: Vector2) -> void:
+	if tie.get("kind", "") != "rope" or iv.y <= 0.0 or iv.x != 0.0 or stamina < 2.0: return
+	var to: Vector3 = tie.piv[tie.piv.size() - 1] - chest()
+	var flat := Vector2(to.x, to.z).length()
+	if to.length() < 2.4 or to.y < flat * 1.2: return
+	if pitch < (-0.6 if _rope_up else 0.35): return
+	_lift = 0.35
+	tie.len = to.length() - 0.03
+	velocity = Vector3(0, 1.7, 0)
+
 func _rope_move(iv: Vector2, wish: Vector3, dt: float) -> void:
 	var wallc := _near_wall()
 	velocity.y -= Bal.GRAVITY * dt
@@ -1636,6 +1656,9 @@ func _rope_move(iv: Vector2, wish: Vector3, dt: float) -> void:
 		velocity += wish * 4.0 * dt
 	var lim: float = tie.max - tie_used()
 	if iv.y > 0 and stamina > 0.5:
+		var calm := exp(-2.2 * dt)      # chi si tira su stringe la corda e dondola meno
+		velocity.x *= calm
+		velocity.z *= calm
 		var sp := Bal.ROPE_UP * lerpf(1.0, 0.5, clampf(load_f(), 0, 1)) * (0.6 if tie.kind == "cord" else 1.0)
 		tie.len = maxf(1.0, tie.len - sp * dt)
 		if tie.len < 2.2:   # arrivato in cima: se sotto c'e' un appoggio, molla corda e atterra
@@ -1666,7 +1689,7 @@ func _apply_tie(dt: float) -> void:
 	var to := chest() - a
 	var dist := to.length()
 	var lim := maxf(0.4, tie.max - tie_used())
-	if is_on_floor() or mode == M.CLIMB:
+	if (is_on_floor() and _lift <= 0.0) or mode == M.CLIMB:
 		tie.len = minf(lim, dist + 0.2)    # chi e' a terra o in parete si da' corda da solo
 	if dist < 0.01 or dist < tie.len - 0.12:
 		return
@@ -2069,7 +2092,7 @@ func _use() -> void:
 			if h.is_empty():
 				game.hud.say("Più vicino alla roccia", "piton", true)
 				return
-			hammer = {"pos": h.position, "n": h.normal, "kind": gen.rock_kind(h.position), "hits": 0, "score": 0.0, "t": 0.0, "last": -1.0}
+			hammer = {"pos": h.position, "n": h.normal, "kind": gen.rock_kind(h.position), "hits": 0, "score": 0.0, "t": 0.0, "marks": []}
 			_vm.strike()
 			Sfx.at("hammer0", h.position, -6.0, 1.2)
 		"rope":
@@ -2132,11 +2155,11 @@ func _use() -> void:
 			Net.send_effect("snd", ["hammer1", chest(), 1.3])
 
 ## Tre martellate: colpisci quando il cursore passa al centro.
-func hammer_x() -> float:
-	return 0.5 + 0.5 * sin(hammer.t * (3.6 + hammer.hits * 1.0))
+func hammer_x(ago := 0.0) -> float:
+	return 0.5 + 0.5 * sin(maxf(0.0, hammer.t - ago) * Bal.HAMMER_SPIN - PI / 2)      # parte dal bordo: il primo passaggio si vede arrivare
 
 func hammer_width() -> float:
-	return 0.11 if hammer.kind == 2 else (0.13 if hammer.kind == 3 else 0.17)
+	return 0.12 if hammer.kind == 2 else (0.14 if hammer.kind == 3 else 0.17)
 
 ## Cono lungo e stretto, uguale per tutti.
 static func chest_lamp(c := Color(1.0, 0.93, 0.78)) -> SpotLight3D:
@@ -2511,19 +2534,22 @@ func _hammer(dt: float, use: bool) -> void:
 		return
 	if not use:
 		return
-	var e := absf(hammer_x() - 0.5)
+	# su un computer lento il cursore visto al centro, quando il clic arriva, e' gia' piu' in la': vale il punto migliore appena mostrato
+	var x := hammer_x()
+	for i in range(1, 9):
+		var y := hammer_x(Bal.HAMMER_SEEN * i / 8.0)
+		if absf(y - 0.5) < absf(x - 0.5): x = y
+	var e := absf(x - 0.5)
 	var w := hammer_width()
 	var sc := 1.0 if e < w * 0.5 else (0.6 if e < w else 0.0)
 	hammer.score += sc
-	hammer.last = sc
+	hammer.marks.append([x, sc])
 	_vm.strike()
 	Net.send_effect("snd", ["hammer%d" % hammer.hits, hammer.pos, 1.0 if sc > 0.5 else 0.75])
 	shake = maxf(shake, 0.25)
 	hammer.hits += 1
 	if hammer.hits >= 3:
 		var q: float = hammer.score / 3.0
-		if hammer.kind == 2:
-			q *= 0.75
 		bag.remove("piton")
 		Sfx.at("piton_ok" if q > 0.55 else "piton_bad", hammer.pos, -4.0)
 		game.hud.say("Solido" if q > 0.75 else ("Discreto" if q > 0.5 else "Precario"), "piton", q <= 0.5)

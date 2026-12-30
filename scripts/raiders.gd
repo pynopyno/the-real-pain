@@ -24,7 +24,7 @@ func _ready() -> void:
 	rng.seed = hash([gen.seed_v, gen.level, "esploratori"])
 	for nest in enemies.nests:
 		if nest.hall < 0: continue
-		if gen.halls[nest.hall].band < 2 or rng.randf() > lerpf(Bal.RAIDER_GROUPS.x, Bal.RAIDER_GROUPS.y, nest.f) * Net.mob: continue
+		if gen.halls[nest.hall].band < 2 or rng.randf() > lerpf(Bal.RAIDER_GROUPS.x, Bal.RAIDER_GROUPS.y, nest.f) * Net.swarm: continue
 		var H: Dictionary = gen.halls[nest.hall]
 		var gr := {"men": [], "mood": CALM, "quiet": 0.0, "awake": false, "lost": 0.0, "nest": nest}
 		var want := 1 + int(rng.randf() < 0.55) + int(rng.randf() < 0.25 * nest.f)

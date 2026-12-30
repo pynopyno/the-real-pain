@@ -417,6 +417,7 @@ func _worn(pl: Player) -> void:
 		if pl.gear.on.has(id) and _drag.get("slot", "") != id:
 			var x: Dictionary = pl.gear.on[id]
 			hud._icon(x.k, r.get_center(), Bal.info(x.k).get("col", Hud.BONE), self, r.size.x / 58.0)
+			if Camp.asked(x.k): Hud.quest(self, r)
 			if x.d > 0: draw_rect(Rect2(r.position + Vector2(4, r.size.y - 7), Vector2((r.size.x - 8) * x.d / float(Bal.info(x.k).uses), 3)), Hud.YEL)
 		elif r.size.x > 40:
 			var nm: String = Gear.SLOTS[id][1].split(" ")[0].to_lower()
@@ -457,6 +458,7 @@ func _recipe(i: int, pl: Player) -> void:
 		_txt(Vector2(x, b.position.y + 23), t, 17, Hud.SLIME if have >= r.need[k] else Hud.RED)
 		x -= 16
 		hud._icon(k, Vector2(x, b.position.y + 17), Bal.info(k).get("col", Hud.BONE), self, 0.5)
+		if Camp.asked(k): Hud.coin(self, Vector2(x + 11, b.position.y + 8), 5.0)
 		x -= 20
 	if b.has_point(_m) and _under().is_empty():
 		var tell := Gear.tell(r.out) if r.out != "pack" else ""
@@ -495,5 +497,6 @@ func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	draw_rect(r, Color(col, 0.55 * a), false, 1.5)
 	var z := Bag.size_of(s.k, s.r)
 	hud._icon(s.k, r.get_center(), Color(col, a), self, 0.72 if maxi(z.x, z.y) == 1 else (1.4 if mini(z.x, z.y) > 1 else 0.95))
+	if Camp.asked(s.k): Hud.quest(self, r, a)
 	if s.n > 1 or I.get("stack", 1) > 1: _end(r.end.x - 4, r.end.y - 4, str(s.n), 16, Color(Hud.BONE, a), hud.f_h)
 	if s.d > 0 and I.has("uses"): draw_rect(Rect2(r.position + Vector2(3, r.size.y - 5), Vector2((r.size.x - 6) * s.d / float(I.uses), 3)), Hud.YEL)

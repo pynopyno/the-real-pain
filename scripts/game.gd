@@ -1119,6 +1119,10 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 
 func toggle_exit() -> void:
 	var r: bool = Net.players[Net.me()].ready
+	if not r and main.hero.exists():      # il livello dopo si popola in base a quanto si e' cresciuti fin qui
+		var k: Dictionary = Net.players[Net.me()].get("pack", {}).duplicate()
+		k.lv = main.hero.total()
+		Net.show_pack(k)
 	Net.set_ready(not r)
 	Sfx.at("hatch", gen.exit_pos, -2.0)
 

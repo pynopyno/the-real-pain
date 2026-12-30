@@ -94,6 +94,8 @@ const ROPE_DOWN_FAST := 6.0
 const ROPE_UP_COST := 4.0
 const LADDER_MAX := 8.0
 const LADDER_SPEED := 1.9
+const HAMMER_SPIN := 3.2           ## quanto corre il cursore delle martellate, sempre uguale
+const HAMMER_SEEN := 0.13          ## si giudica cio' che si e' visto negli ultimi istanti: schermo e mouse hanno il loro ritardo
 const PITON_WEAK_BREAK := 5.0      ## strappo (m/s) da cui un picchetto precario rischia
 const PITON_SOLID_BREAK := 19.0
 
@@ -303,6 +305,12 @@ const MATE_DOWN := 20.0                    ## secondi a terra prima di rialzarsi
 ## Quanti mostri rispetto al normale
 const MOB_NAMES := ["facile", "normale", "difficile"]
 const MOBS := [0.7, 1.0, 1.3]
+## La difficolta' scelta si moltiplica per quanti si e' e per quanto si e' cresciuti (decisione del committente, 0.40).
+const FOES_EACH := 0.40            ## in piu' per ogni compagno: in due 140%, in quattro 220%, in otto 380%
+const FOES_LEVEL := 0.025          ## in piu' per ogni livello medio oltre FOES_FROM
+const FOES_FROM := 6               ## con quanti livelli si comincia, al massimo
+const FOES_GROWN := 1.0            ## quanto possono aggiungere al massimo i livelli
+const FOES_MAX := 4.0              ## tetto a tutto insieme, per il computer dell'host
 
 const MEET_SAFE := 35.0                    ## metri attorno al bivacco iniziale senza incontri
 const MEET_CALM := Vector2(75.0, 45.0)     ## durata massima di una fase vuota (minimo 12 s)
