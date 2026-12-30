@@ -17,7 +17,7 @@ func _init():
 	var f=Vector4i(100,100,20,100)
 	var base=CaveGen.new(start,1,size,f,0)
 	var spento=CaveGen.new(start,1,size,f,0)
-	verifica(spento.borghi.is_empty() and spento.scavi.is_empty() and base.path==spento.path and base.homes.size()==spento.homes.size() and base._ip==spento._ip,"modalità zero")
+	verifica(spento.borghi.is_empty() and spento.scavi.all(func(c): return c.has("scala")) and base.path==spento.path and base.homes.size()==spento.homes.size() and base._ip==spento._ip,"modalità zero")
 	for s in range(start,end+1):
 		var g=CaveGen.new(s,1,size,f,-1)
 		var count=0

@@ -33,9 +33,10 @@ func _ready():
 	ok("zombie medio: due colpi di machete", blows == 2, blows); await w(0.5); ok("sparisce e lascia il corpo", not Z.vis.has(z.id)); ok("il machete non si rompe", p.count("machete") == 1)
 	var weak = Z._rise(E.raiders.ground(at + Vector3(1.6, 0.4, 0)), 0.0); weak.hp = 35.0; weak.stun = 5.0; await w(0.4); await aim(weak.pos + Vector3.UP * 1.2); await tap("melee"); await w(0.3); ok("zombie debole: un colpo", not Z.men.has(weak.id))
 	# chi si sposta durante il gesto non viene preso
-	var d = Z._rise(E.raiders.ground(at + Vector3(1.2, 0.4, 0)), 0.0); d.run = 0.0; p.hp = 100; t = 0.0
+	var d = Z._rise(E.raiders.ground(at + Vector3(1.2, 0.4, 0)), 0.0); d.run = 0.0; p.hp = 100; p.bleed = 12.0; t = 0.0
 	while d.wind <= 0 and t < 5: await get_tree().physics_frame; t += 1.0/60
-	p.global_position = E.raiders.ground(at + Vector3(4.5, 0.4, 0)) + Vector3.UP * 0.1; await w(0.45); ok("schivato", p.hp >= 100, p.hp); Z.men.clear(); await w(1.2)
+	print("    prima dello schivare: vita ", p.hp, " sangue ", p.bleed); p.hp = 100
+	var bled = p.bleed; p.global_position = E.raiders.ground(at + Vector3(4.5, 0.4, 0)) + Vector3.UP * 0.1; await w(0.45); ok("schivato", p.hp + bled - p.bleed >= 99.9, [p.hp, bled, p.bleed]); Z.men.clear(); await w(1.2)
 	# sparo: lo sentono; orda del regista
 	var s = Z._rise(far, 0.0); s.eye = 99.0; s.mood = 0; E.noise(p.chest(), true); ok("lo sparo li richiama", s.mood == 1); Z.men.clear()
 	var nest = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.0, "hall": -1, "alert": 0.0, "wild": 1, "age": 0.0, "way": PackedVector3Array([far, p.chest()])}

@@ -109,11 +109,11 @@ static func raise(P: Dictionary, drop: float, steps: Dictionary) -> void:
 				if g.randf() < 0.55: _box(P, Vector3(o.x + k - 0.25, top, o.z + M * 0.5 - 0.3), Vector3(o.x + k + 0.25, top + g.randf_range(0.2, 0.5), o.z + M * 0.5), 0.9)
 	for c: Vector2i in steps:      # scalini davanti alle porte
 		var o := at(c)
-		var n := ceili(float(steps[c]) / RISE) + 2      # gli ultimi affondano nel terreno: niente bordo che fa inciampare
+		var n := ceili(float(steps[c]) / RISE) + 4      # gli ultimi affondano nel terreno, che ai lati puo' essere piu' basso: niente bordo che fa inciampare
 		var z0 := -c.y * M
 		for k in n:
 			var y := -RISE * (k + 1)
-			_box(P, Vector3(o.x - 0.95, minf(deep, -float(steps[c]) - 0.9), z0 + k * RUN), Vector3(o.x + 0.95, y, z0 + (k + 1) * RUN), 0.85, true)
+			_box(P, Vector3(o.x - 0.95, minf(deep, -float(steps[c]) - 1.5), z0 + k * RUN), Vector3(o.x + 0.95, y, z0 + (k + 1) * RUN), 0.85, true)
 		P.doors.append([Vector3(o.x, 0, z0), Vector3(0, 0, 1), n, 1.9])
 	if P.stair != 0:
 		var t := stair_top(P)

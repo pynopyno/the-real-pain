@@ -44,7 +44,10 @@ func _ready() -> void:
 	Net.expedition_ended.connect(_on_end)
 	Net.effect.connect(func(k, _d): if k.ends_with("_die"): _deed("kill", k.trim_suffix("_die")))
 	Net.brazier_lit.connect(func(_i): _deed("lit"))
-	Net.cache_result.connect(func(i, _c): if i < Bal.HEAP: _deed("cache"))
+	Net.cache_result.connect(func(i, _c):
+		if i < Bal.HEAP: _deed("cache")
+		elif i >= Bal.CLEAR and i < Bal.CLEAR + 100000: _deed("village")
+		elif i >= Bal.VAULT and i < Bal.TRAP: _deed("vault"))
 	Net.failed.connect(func(r): _err = r; _joining = false; _to_menu())
 	Net.joined.connect(func(): _joining = false; if not Net.running: _lobby())
 	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())

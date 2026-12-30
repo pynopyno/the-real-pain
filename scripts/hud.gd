@@ -262,7 +262,10 @@ func _bars(S: Vector2, p: Player) -> void:
 	if p.venom > 0.0:      # la parte che il veleno si portera' via
 		var lost := minf(p.venom, p.hp)
 		_c.draw_rect(Rect2(x + w * (p.hp - lost) / p.max_hp(), y, w * lost / p.max_hp(), 26), LEAF)
-	_t(Vector2(x + 8, y + 20), "Avvelenato" if p.venom > 0.0 else "Vita", 20, BONE, f_h)
+	if p.bleed > 0.0:
+		var out := minf(p.bleed, p.hp)
+		_c.draw_rect(Rect2(x + w * (p.hp - out) / p.max_hp(), y + 17, w * out / p.max_hp(), 9), RED)
+	_t(Vector2(x + 8, y + 20), "Avvelenato" if p.venom > 0.0 else ("Sanguini" if p.bleed > 0.0 else "Vita"), 20, BONE, f_h)
 	if p.armor > 0.0:
 		_c.draw_rect(Rect2(x, y - 14, w, 10), INK)
 		_c.draw_rect(Rect2(x, y - 14, w * p.armor / Bal.ARMOR, 10), PETROL.lightened(0.15))
@@ -298,6 +301,7 @@ func _moodles(o: Vector2, p: Player) -> void:
 	if p.temp < -Bal.TEMP_LOW: l.append(["cold", RED if p.temp <= -85.0 else PETROL.lightened(0.45), "freddo"])
 	if p.temp > Bal.TEMP_LOW: l.append(["hot", RED if p.temp >= 85.0 else YEL, "caldo"])
 	if p.venom > 0.0: l.append(["venom", MINT, str(ceili(p.venom))])
+	if p.bleed > 0.0: l.append(["blood", RED, str(ceili(p.bleed))])
 	if toxic > 0.35: l.append(["gasmask", TOX, "nube"])
 	if fear > 0.45: l.append(["eye", RED, "paura"])
 	if p.fatigue > 25.0: l.append(["tired", YEL, "fatica"])
@@ -588,6 +592,14 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 		"crate":
 			for q: Array in [[-17, -12, 17, -12], [17, -12, 17, 14], [17, 14, -17, 14], [-17, 14, -17, -12], [-17, -3, 17, -3]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 3)
 			B.call(Vector2(-4, -6), Vector2(8, 8))
+		"key":
+			A.call(Vector2(-9, -9), 7, 4); L.call(Vector2(-4, -4), Vector2(15, 15), 4); L.call(Vector2(10, 10), Vector2(15, 5), 4); L.call(Vector2(4, 4), Vector2(8, 0), 4)
+		"trap":
+			B.call(Vector2(-18, 11), Vector2(36, 6))
+			for i in 3: o.draw_colored_polygon(PackedVector2Array([c + Vector2(-17 + i * 12, 10) * sc, c + Vector2(-7 + i * 12, 10) * sc, c + Vector2(-12 + i * 12, -15) * sc]), col)
+		"blood":
+			for q: Array in [[0.0, 2.0, 11.0], [-12.0, -9.0, 5.0], [12.0, -6.0, 5.0]]:
+				o.draw_circle(c + Vector2(q[0], q[1] + 3) * sc, q[2] * 0.85 * sc, col); o.draw_colored_polygon(PackedVector2Array([c + Vector2(q[0] - q[2] * 0.75, q[1]) * sc, c + Vector2(q[0] + q[2] * 0.75, q[1]) * sc, c + Vector2(q[0], q[1] - q[2] * 1.6) * sc]), col)
 		"skull":
 			o.draw_circle(c + Vector2(0, -4) * sc, 14 * sc, col); B.call(Vector2(-8, 6), Vector2(16, 11))
 			for s in [-1, 1]: o.draw_circle(c + Vector2(s * 5.5, -3) * sc, 3.6 * sc, Color(PANEL, col.a))
@@ -642,7 +654,7 @@ func _fan(c: Vector2, p: Player) -> void:
 	_t(c + Vector2(0, 112), nm, 24, BONE, f_h, HORIZONTAL_ALIGNMENT_CENTER)
 
 ## Il simbolo di cio' che si guarda.
-const AIMED := {"rope": "rope", "ladder": "ladder", "body": "heart", "bag": "pack", "cache": "crate", "heap": "crate", "pool": "slime", "stone": "stone", "herb": "root",
+const AIMED := {"rope": "rope", "ladder": "ladder", "body": "heart", "bag": "pack", "cache": "crate", "vault": "key", "trap": "trap", "heap": "crate", "pool": "slime", "stone": "stone", "herb": "root",
 	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "water": "water"}
 func _center(S: Vector2, p: Player) -> void:
 	var c := S * 0.5
@@ -680,7 +692,7 @@ func _center(S: Vector2, p: Player) -> void:
 				_c.draw_line(c + d * 7, c + d * (17 if p.hit_head else 13), RED if p.hit_head else BONE, 3)
 	if p.hold.what != "" and p.hold.t > 0.0:
 		_c.draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * p.hold.t / p.hold.need, 40, BONE, 5)
-		var nm := {"teleport": "Teletrasporto: non potrai tornare", "recover": "Recuperi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
+		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
 		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Bevi…" if p.hold.what in ["flask", "tea"] else "Mangi…"), 22, BONE, f_b, C)
 	elif p.hammer.is_empty():
 		if ghost_text != "":

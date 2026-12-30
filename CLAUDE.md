@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la prossima no (32: villaggi).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la prossima no (33: porte e trappole).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -226,6 +226,23 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `gen.borghi[]` descrive i siti; le stanze sono voci normali di `gen.homes` con `borgo`, `stanze` (cella -> ruolo) e `passaggi` (coppie di celle con una porta).
 - Zombie: `spots` nelle stanze vissute, mai in vicoli, guardie e crolli. `Zombies._way_out` li fa uscire di porta in porta: senza, restavano contro il muro. Casse: `_cassa`, circa una ogni 40 letti.
 - Prove: `borghi` (solo generazione, `-- SEED SEED TAGLIA`), `borghi_vivi` (zombie e casse), `cammino_borghi`, `scale_borghi`, `pendio_borghi`, `rete_borghi` (due processi), foto con `foto_borghi` e `foto_vie`.
+
+## Segreti dei villaggi (0.36, dal concept: porte, trappole, sanguinamento)
+- **Dove:** `Borghi._segreti` (RNG suo, la pianta non cambia) riempie `gen.vaults`, `gen.traps`, le scorte (`caches` di tipo "stash", tabella `SCORTE` per ruolo) e `borgo.guardiano`. Si sigilla **solo un vicolo cieco con una porta sola**; trappole mai in ingressi, vicoli, passaggi coperti. Il forziere ha `vault` = indice della porta: finche' e' chiusa non si puo' puntare.
+- **Chiave** ("key"): in una cassa del villaggio o addosso al guardiano (`Zombies.GUARD` + indice del villaggio). Senza chiave si scassina: lento e rumoroso. Quindi mai un vicolo senza uscita.
+- **Stato:** `Segreti` (`segreti.gd`, `game.segreti`) usa `Net.opened` con `Bal.VAULT`, `TRAP`, `CLEAR`: vale per tutti e per chi entra dopo. Ognuno controlla solo i propri piedi; paga solo chi agisce.
+- **Villaggio ripulito:** `Zombies.folk` conta chi ci abita (solo villaggi con `posti` > 0); a zero si accende il focolare (`borgo.fuoco`), che sta in `game.fires` come un falo'.
+- **Ferite:** `Player.wound` / `bleed`, come il veleno ma si chiudono con la benda; effetto `clot` (Costituzione).
+- `Zombies._way_out`: chi arriva a meno di 0.8 m dalla meta si ferma, quindi il punto da raggiungere sta **oltre** la porta.
+- Contratti nuovi: "village", "vault". Prove: `segreti_gen` (solo generazione, `-- SEED SEED TAGLIA`), `segreti`, `rete_segreti` (due processi).
+- **Dal concept mancano ancora:** pozioni, canti del bardo, oggetti da identificare (0.37); archi e balestre, armi a due mani, pezzi per le armi, nemico con la magia e resistenza magica (0.38).
+
+## Scale e gradini (0.36)
+**Si percorrono tenendo solo "avanti", mai saltando.** Gli scalini si vedono, ma si cammina su una rampa invisibile (`Homes.node`). A fermare era la roccia che ci spuntava attraverso:
+- `CaveGen._clear_stair` scava lo spazio sopra ogni scalinata; nella SDF vale anche sulle cenge aggiunte dopo (`cut.scala`). `scavi` quindi non e' vuoto nemmeno senza villaggi.
+- la scala deve arrivare al terreno anche ai lati e quattro scalini piu' in la' (`firm` in `_home_fits`).
+- `Player._step_up`: ogni bordo fino a `Bal.STEP_UP` si sale camminando, anche di sbieco; l'occhio raggiunge il corpo piano (`_lag`).
+- Prova: `tests/gradini.gd` (`--solo=case`, `--solo=roccia`, `--senza=1` per il confronto). Nelle prove `tap("grab")` vale due pressioni: in aria afferra e molla.
 
 ## Avvisi a schermo
 - Raccolte: `hud.got({cosa: quanti})` a destra (freccia, icona, nome, ×n; lo stesso oggetto si somma). Cio' che non entra: `hud.left(cosa, quanti)`, in rosso.

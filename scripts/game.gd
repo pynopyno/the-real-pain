@@ -84,6 +84,8 @@ func _ready() -> void:
 	Net.message.connect(func(t): hud.say(t))
 	for id in Net.objs:
 		_on_add(id)
+	segreti.game = self
+	add_child(segreti)
 	for i in Net.opened:
 		if i < Bal.HEAP: _open_vis(i)
 	for i in Net.lit:
@@ -154,6 +156,7 @@ func apply_quality(q: int) -> void:
 	_env.glow_enabled = q > 0
 
 ## Casse, corpi, bracieri: accesi solo se vicini, prima esistevano per tutta la profondita'.
+var segreti := Segreti.new()
 var _far: Array = []      # [nodo, distanza]
 var _far_t := 0.0
 
@@ -200,7 +203,20 @@ func _build_places() -> void:
 		if k.kind == "corpse":
 			_corpse(n, Color(0.55, 0.07, 0.05).lerp(Color(0.25, 0.24, 0.2), float(i % 4) * 0.25), i % 3 == 0, i * 3 % Body.NAMES.size())
 		else:
-			var wood := ViewModel.mat(Color(0.23, 0.15, 0.09), 0.95)
+			if k.kind == "stash":      # un fagotto col colore del mestiere
+				var tone: Color = {"cura": Color(0.52, 0.47, 0.40), "mensa": Color(0.36, 0.22, 0.12), "guardia": Color(0.24, 0.12, 0.10), "scuola": Color(0.12, 0.24, 0.24)}.get(k.tema, Color(0.30, 0.24, 0.16))
+				var sack := Node3D.new()
+				sack.name = "lid"
+				n.add_child(sack)
+				var cl := ViewModel.mat(tone, 0.95)
+				ViewModel.part(sack, ViewModel.box(Vector3(0.36, 0.22, 0.30)), cl, Vector3(0, 0.11, 0), Vector3(0, 0.2, 0.04))
+				ViewModel.part(sack, ViewModel.cyl(0.05, 0.13, 0.14), cl, Vector3(0.01, 0.28, 0), Vector3(0.1, 0, 0.12))
+				ViewModel.part(sack, ViewModel.torus(0.04, 0.07), ViewModel.mat(Color(0.26, 0.17, 0.09), 0.9), Vector3(0.0, 0.26, 0))
+				_cache_nodes.append(n)
+				continue
+			var wood := ViewModel.mat(Color(0.23, 0.15, 0.09) if not k.has("vault") else Color(0.15, 0.12, 0.10), 0.95)
+			if k.has("vault"):
+				for x: float in [-0.3, 0.3]: ViewModel.part(n, ViewModel.box(Vector3(0.08, 0.53, 0.64)), ViewModel.mat(Color(0.42, 0.28, 0.13), 0.4, Color.BLACK, 0.7), Vector3(x, 0.26, 0))
 			ViewModel.part(n, ViewModel.box(Vector3(0.9, 0.5, 0.6)), wood, Vector3(0, 0.25, 0))
 			var lid := ViewModel.part(n, ViewModel.box(Vector3(0.96, 0.08, 0.66)), ViewModel.mat(Color(0.30, 0.28, 0.27), 0.5, Color.BLACK, 0.6), Vector3(0, 0.53, 0))
 			lid.name = "lid"
@@ -705,6 +721,9 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			hud.got(it)
 			for k in it: player.add_item(k, it[k])
 		return
+	if Segreti.mine(i):
+		segreti.open(i, c.by)
+		return
 	if i >= Bal.ALTAR:
 		magic.open(i - Bal.ALTAR, c.by)
 		return
@@ -725,7 +744,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			it["clothes"] = 1
 			if randf() < 0.25: it["oldpack"] = 1
 			elif randf() < 0.2: it["sack"] = 1
-		else:
+		elif gen.caches[i].kind != "stash":
 			for k in ["metal", "parts", "powder"]:
 				if randf() < 0.45: it[k] = randi_range(1, 2)
 		var f: Vector2 = Bal.WEAR_FIND[gen.caches[i].kind]
@@ -745,7 +764,8 @@ func _forage(it: Dictionary, xp: float) -> void:
 
 func _open_vis(i: int) -> void:
 	var l := _cache_nodes[i].get_node_or_null("lid")
-	if l:
+	if l and gen.caches[i].kind == "stash": l.hide()
+	elif l:
 		l.position = Vector3(0, 0.38, 0.42)
 		l.rotation.x = 1.2
 
@@ -771,6 +791,11 @@ func _on_effect(kind: String, d: Array) -> void:
 		magic.effect(kind, d)
 		return
 	match kind:
+		"trap": segreti.spring(int(d[0]))
+		"pry":
+			var at: Vector3 = gen.vaults[int(d[0])].pos + Vector3.UP
+			Sfx.at("clank", at, 2.0, randf_range(0.7, 0.9))
+			if Net.is_host(): enemies.noise(at, true)
 		"snd":
 			if d[0] in Sfx.NAMES:
 				Sfx.at(d[0], d[1], 2.0, d[2], 140.0)
@@ -954,12 +979,15 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 				if s < bs:
 					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else "[E] Prendi in mano"}
 	for i in gen.caches.size():
-		if Net.opened.has(i) or absf(gen.caches[i].pos.y - o.y) > 5.0:
+		if Net.opened.has(i) or absf(gen.caches[i].pos.y - o.y) > 5.0 or gen.caches[i].has("vault") and segreti.shut(gen.caches[i].vault):
 			continue
 		var s: float = test.call(gen.caches[i].pos + Vector3.UP * 0.3, 0.9, 2.8, 0.1)
 		if s < bs:
 			var co: bool = gen.caches[i].kind == "corpse"
-			bs = s; best = {"type": "cache", "id": i, "name": "Resti di un esploratore" if co else ("Cassa con uno schema" if gen.caches[i].has("schema") else "Cassa"), "text": "[E] Fruga" if co else "[E] Apri"}
+			bs = s; best = {"type": "cache", "id": i, "name": "Resti di un esploratore" if co else "Forziere" if gen.caches[i].has("vault") else "Scorte" if gen.caches[i].kind == "stash" else ("Cassa con uno schema" if gen.caches[i].has("schema") else "Cassa"), "text": "[E] Fruga" if co else "[E] Apri"}
+	var se2 := segreti.aim(o, test, bs, best)
+	bs = se2[0]
+	best = se2[1]
 	var dig := "[Click] Colpisci" if Bal.MELEE.has(p.item()) and p.count(p.item()) > 0 else "[V] Colpisci"
 	for i in gen.piles.size():
 		if absf(gen.piles[i].y - o.y) > 3.0 or Net.opened.has(Bal.HEAP + i): continue

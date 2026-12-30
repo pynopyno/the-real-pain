@@ -5,6 +5,7 @@ extends Node3D
 
 const BASE := 30000            ## i numeri da qui in su, nei pacchetti, sono zombie
 const NONE := Vector3.INF
+const GUARD := BASE + 5000      ## da qui in su sono guardiani: grossi, uguali per tutti
 const COAT := Body.ZED
 enum { IDLE, HUNT }
 
@@ -42,12 +43,38 @@ func _ready() -> void:
 			var q: Vector3 = h.pos + (h.inv as Basis).inverse() * (h.spots[(from + i) % h.spots.size()] as Vector3)
 			var p := enemies.raiders.ground(q + Vector3.UP * 0.3)
 			if p == NONE or p.distance_to(gen.start_pos) < Bal.ZED_SAFE: continue
-			_rise(p, rng.randf() * TAU).lair = true
+			var z := _rise(p, rng.randf() * TAU)
+			z.lair = true
+			if h.has("borgo") and gen.borghi[h.borgo].posti > 0: _settle(z, h.borgo)      # le casette in galleria non fanno villaggio
 			left -= 1
+	if Net.mob > 0.0:
+		for i in gen.borghi.size():
+			var at: Vector3 = gen.borghi[i].get("guardiano", NONE)
+			if at == NONE: continue
+			var p := enemies.raiders.ground(at + Vector3.UP * 0.3)
+			if p == NONE: continue
+			for id in men.keys():      # il posto e' suo
+				if men[id].pos.distance_to(p) < 0.6:
+					if men[id].has("borgo"): folk[men[id].borgo] -= 1
+					men.erase(id)
+			var z := _rise(p, 0.0)
+			men.erase(z.id)
+			z.id = GUARD + i
+			men[z.id] = z
+			z.hp = Bal.CHIEF_HP
+			z.run = Bal.ZED_RUN.x
+			z.lair = true
+			z.chief = true
+			_settle(z, i)
 	for l in gen.links:
 		if l.kind != "galleria": continue
 		for i in range(4, l.pts.size(), 12):
 			if rng.randf() < lerpf(Bal.ZED_TUNNELS.x, Bal.ZED_TUNNELS.y, gen.danger(l.pts[i].y)): _pack(l.pts[i], 1.2, Enemies.some(rng.randf_range(1.0, 2.0) * Net.mob), rng)
+
+var folk := {}                 ## villaggio -> zombie ancora in piedi, solo host
+func _settle(z: Dictionary, i: int) -> void:
+	z.borgo = i
+	folk[i] = folk.get(i, 0) + 1
 
 func _pack(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
 	for k in n * 5:
@@ -136,7 +163,7 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		z.cool = Bal.ZED_COOL
 		if prey.is_empty() or not _reach(z, prey, Bal.ZED_REACH + 0.35): return
 		if prey[0] <= -Mates.BASE: enemies.mates.hurt(-prey[0], Bal.ZED_DAMAGE)
-		else: Net.hit_player(prey[0], "zombie", Bal.ZED_DAMAGE, z.pos + Vector3.UP * 1.2)
+		else: Net.hit_player(prey[0], "zombie", Bal.CHIEF_DMG if z.has("chief") else Bal.ZED_DAMAGE, z.pos + Vector3.UP * 1.2)
 		return
 	var goal: Vector3 = z.pos
 	var speed := 0.0
@@ -148,8 +175,9 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		if not z.see:
 			if z.has("nest") and not z.has("met"): goal = enemies.director.way_on(z, z.nest, eye)
 			elif z.who > 0: goal = enemies.director.trail_to(z.who, eye, z.last)
-			if not enemies.raiders.sees(eye, goal + Vector3.UP * 0.2): goal = _way_out(z.pos, goal)
 			if z.lost > Bal.ZED_LOST and not z.has("nest"): z.mood = IDLE; z.who = 0; z.home = z.pos
+		# anche se ti vede: da una finestra andrebbe dritto contro il muro
+		if z.pos.distance_to(goal) > 2.2: goal = _way_out(z.pos, goal)
 		if z.see and not prey.is_empty() and _reach(z, prey, Bal.ZED_REACH):
 			speed = 0.0
 			if z.cool <= 0.0: z.wind = Bal.ZED_WIND
@@ -206,7 +234,9 @@ func _way_out(p: Vector3, g: Vector3) -> Vector3:
 		if best == here: return g
 		var next := first[best] as Vector2i
 		var door: Vector3 = h.pos + b * ((Homes.at(here) + Homes.at(next)) * 0.5)
-		if Vector2(door.x - p.x, door.z - p.z).length() > 0.7: return door
+		# il punto sta oltre la porta: chi arriva a meno di 0.8 m dalla meta si ferma
+		var go := Vector3(door.x - p.x, 0, door.z - p.z)
+		if go.length() > 0.45: return door + go.normalized()
 		return h.pos + b * Homes.at(next)
 	return g
 
@@ -231,21 +261,25 @@ func hurt(id: int, dmg: float, from: Vector3) -> void:
 	var away: Vector3 = z.pos - from
 	away.y = 0.0
 	if z.hp > 0.0:
-		z.stun = Bal.ZED_STUN
+		z.stun = Bal.ZED_STUN * (0.4 if z.has("chief") else 1.0)
 		z.wind = 0.0
 		if away.length() > 0.05: enemies.raiders._walk(z, away.normalized(), clampf(dmg * 0.015, 0.2, 0.7), 1.0)
 		return
 	men.erase(id)
 	Net.send_effect("zombie_die", [id])
 	Net.send_effect("corpse", [z.pos, COAT, look_of(id), z.yaw, 60.0])
+	if z.has("borgo"):
+		folk[z.borgo] -= 1
+		if folk[z.borgo] == 0: Net.open_cache(Bal.CLEAR + z.borgo)
 	var it := {}
+	if z.has("chief"): it["key"] = 1
 	if randf() < 0.30: it["cloth"] = randi_range(1, 2)
 	if randf() < 0.20: it["bullets"] = randi_range(4, 10)
 	if randf() < 0.08: it["battery"] = 1
 	if randf() < 0.08: it["bandage"] = 1
 	if randf() < 0.03: it["pistol"] = 1
 	if it.is_empty(): return
-	enemies.director._bags[Net._next] = 120.0
+	if not z.has("chief"): enemies.director._bags[Net._next] = 120.0      # la chiave non sparisce
 	Net.drop_items(z.pos + Vector3(0.4, 0.05, 0.3), it)
 
 # ------------------------------------------------------------- rete e corpi
@@ -273,6 +307,7 @@ func see(a: PackedFloat32Array) -> void:
 		v.position = s[0]
 		add_child(v)
 		v.setup(id, COAT, "", look_of(id))
+		if id >= GUARD: v.scale = Vector3.ONE * 1.1
 		vis[id] = v
 		_moan[id] = randf_range(1.0, 9.0)
 	vis[id].ext = s
@@ -281,7 +316,7 @@ func see(a: PackedFloat32Array) -> void:
 
 ## Lo stesso corpo per tutti i giocatori.
 static func look_of(id: int) -> int:
-	return id * 3 % Body.NAMES.size()
+	return 2 if id >= GUARD else id * 3 % Body.NAMES.size()
 
 func moan(id: int, loud := 0.0) -> void:
 	if vis.has(id): Sfx.at("growl", vis[id].position + Vector3.UP * 1.5, -9.0 + loud, randf_range(1.25, 1.6))

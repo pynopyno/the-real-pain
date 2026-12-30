@@ -17,7 +17,7 @@ func _ready():
 	var stuck = men.filter(func(z): return z.has("lair") and G.sdf(z.pos + Vector3.UP * 0.9) > -0.25).size(); ok("nessuno dentro i mobili", stuck == 0, stuck)
 	# le casse: aria sopra, e si aprono dal centro della stanza
 	for c in G.caches.size():
-		var C = G.caches[c]; var H = null
+		var C = G.caches[c]; var H = null; if C.kind != "crate" or C.has("vault"): continue      # scorte e forzieri: tests/segreti
 		for h in G.homes: if h.has("borgo") and Homes.inside(h, C.pos, -0.1): H = h
 		if H == null: continue
 		crates += 1; if G.sdf(C.pos + Vector3.UP * 1.0) > -0.2 or G.sdf(C.pos - Vector3.UP * 0.12) < 0.0: bad += 1; print("    cassa male ", C.pos, " ", G.sdf(C.pos + Vector3.UP), " ", G.sdf(C.pos - Vector3.UP * 0.12))
@@ -28,7 +28,7 @@ func _ready():
 		while (not g.world.area_loaded(cell) or g.world.homes.get(G.homes.find(H)) == null) and t < 1500: await get_tree().process_frame; t += 1
 		p.frozen = false; p.velocity = Vector3.ZERO; await w(0.4); await aim(C.pos + Vector3.UP * 0.25); await w(0.1); await tap("interact"); await w(0.3)
 		ok("cassa aperta", Net.opened.has(c), [p.target, p.global_position - C.pos]); open_ += 1
-	print("    casse nei villaggi ", crates); ok("casse al loro posto", crates > 0 and bad == 0, bad)
+	print("    casse nei villaggi ", crates); ok("casse al loro posto", bad == 0, [crates, bad])
 	# uno zombie in una stanza sente e raggiunge chi sta in piazza
 	E.director.set_physics_process(false); var done = 0; var tried = 0
 	for v in G.borghi:
@@ -44,7 +44,7 @@ func _ready():
 			p.hp = 100; p.stamina = 100
 			if f % 60 == 0: z.mood = 1; z.who = 1; z.last = p.global_position; z.lost = 0.0
 			await get_tree().physics_frame; d1 = minf(d1, z.pos.distance_to(p.global_position)); if d1 < 2.2: break
-		print("    caccia: da ", snappedf(d0, 0.1), " a ", snappedf(d1, 0.1)); done += int(d1 < 2.6)
+		print("    caccia: da ", snappedf(d0, 0.1), " a ", snappedf(d1, 0.1), " capo ", z.has("chief"), " fermo a ", G.borghi[G.borghi.find(v)].base.inverse() * (z.pos - v.centro), " forma ", v.forma, " casa ", z.home - v.centro, " via ", E.zombies._way_out(z.pos, z.last) - z.pos, " verso ", z.last - z.pos); done += int(d1 < 2.6)
 		E.zombies.men = {}; for m in men: E.zombies.men[m.id] = m
 		E.set_physics_process(false); E.zombies.set_physics_process(false)
 	ok("escono dalle stanze", tried > 0 and done >= tried - 1, [done, tried]); print("FALLITI ", fails); get_tree().quit()

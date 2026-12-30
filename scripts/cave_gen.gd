@@ -22,6 +22,8 @@ var rivers: Array[Dictionary] = []     ## {pts, w, push}
 var _iw := {}
 var caches: Array[Dictionary] = []     ## {pos, kind, items, loot}
 var braziers := PackedVector3Array()
+var vaults: Array[Dictionary] = []      ## porte sigillate dei villaggi, vedi Borghi._segreti
+var traps: Array[Dictionary] = []
 var rests: Array[Dictionary] = []      ## {pos, kind, yaw}: sedie in cerchio o panchina
 var hides: Array[Dictionary] = []      ## rocce, crateri e buchi dietro cui nascondersi: {pos, r, hall}
 var _spots := PackedVector3Array()
@@ -363,6 +365,19 @@ func _home_ctx(c: Vector3, m: float, keep: PackedVector3Array) -> Array:
 						for i in n + 1: segs.append((s[0] as Vector3).lerp(s[1], float(i) / n))
 	return [segs, near]
 
+## Libera lo spazio sopra una scalinata: la roccia che spunta fra gli scalini fermava chi sale. Il fondo segue la rampa,
+## poco sotto, fino al terreno (deep = quanto sta sotto la cima) e li' resta piano: niente fossa al piede.
+func _clear_stair(top: Vector3, b: Basis, w: float, deep: float) -> void:
+	if deep < 0.05: return
+	var run := deep / Homes.RISE * Homes.RUN
+	var len := run + 1.4
+	var half := Vector3(w, (deep + 3.4) * 0.5, len * 0.5)
+	var o := top + b * Vector3(0, 0, len * 0.5) + Vector3.UP * (half.y - deep - 0.3)
+	# y del fondo, misurata dalla base dello scavo: dalla soglia scende in linea retta fino al piede
+	scavi.append({"o": o, "inv": b.transposed(), "half": half, "rough": 0.2, "scala": true, "via": Vector4(-half.z, run, deep, -deep)})
+	var e := b.x.abs() * half.x + Vector3.UP * half.y + b.z.abs() * half.z
+	_insert(_ip, -scavi.size(), AABB(o - e, e * 2.0).grow(4.0))
+
 func _stair_fits(P: Dictionary, pos: Vector3, b: Basis, drop_: float) -> bool:
 	var top := Homes.stair_top(P)
 	var foot := top + Vector3(0, -Homes.H - drop_, (Homes.H + drop_) / Homes.RISE * Homes.RUN)
@@ -426,6 +441,7 @@ func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, m
 	var drop_ := pos.y - lo
 	# porte: davanti alla prima cella libera e, a caso, alle altre
 	var steps := {}
+	var feet := {}
 	for i: int in P.nx:
 		var c := Vector2i(i, 0)
 		if not P.up.has(c): c.y = 1
@@ -439,7 +455,16 @@ func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, m
 			if y < 0.0: y = 5.4
 			if y < 0.95 or bare(q + Vector3(0, 0.6 - n * Homes.RISE, 0)) > -0.4: break
 			if y - 1.3 <= n * Homes.RISE + 0.12:
+				# la scala prosegue quattro scalini sotto terra: anche li', e ai lati, il terreno non deve stare piu' in basso
+				var firm := true
+				var low := 9.0
+				for sx: float in [-0.7, 0.0, 0.7]:
+					var y2 := _down(q + b * Vector3(sx, 0, 4 * Homes.RUN + 0.4), 5.4)
+					firm = firm and y2 >= 0.0 and y2 - 1.3 <= (n + 4) * Homes.RISE + 0.25
+					low = minf(low, y2 - 1.3)
+				if not firm: continue
 				steps[c] = n * Homes.RISE
+				feet[c] = clampf(low, steps[c], steps[c] + 4 * Homes.RISE)      # se oltre il piede si scende ancora, lo scavo segue la rampa fin li'
 				break
 	if steps.is_empty(): return false
 	if P.stair != 0:
@@ -486,6 +511,11 @@ func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, m
 			var to: Vector3 = pos + P.carve[i + 1]
 			_prim(from, to, 1.65, 1.65)
 			_insert(_ip, _pa.size() - 1, AABB(from, Vector3.ZERO).expand(to).grow(5.5))
+	for c in steps: _clear_stair(pos + b * Vector3(c.x * M, 0, -c.y * M), b, 1.4, feet[c])
+	if P.stair != 0:
+		var t := Homes.stair_top(P)
+		var foot := pos + b * (t + Vector3(0, -Homes.H - drop_, (Homes.H + drop_) / Homes.RISE * Homes.RUN + 0.6))
+		_clear_stair(pos + b * t, b, 1.05, pos.y + t.y - foot.y - 1.0 + maxf(_down(foot + Vector3.UP, 2.5), 0.0))
 	Homes.raise(P, drop_, steps)
 	homes.append(P)
 	var ex := Vector3(r + 4.0, 0, r + 4.0)
@@ -2057,6 +2087,7 @@ func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 	var n := _n1.get_noise_3dv(p)
 	var n2 := _n2.get_noise_3dv(p)
 	var d := 12.0
+	var free := 12.0      # sopra le scalinate non resta nemmeno una cengia
 	var gr := 1.0 + 0.5 * n
 	# strati di roccia: mensole e rientranze a cui aggrapparsi
 	var st := absf(fposmod(p.y * 0.23 + n * 1.3, 1.0) - 0.5) - 0.25
@@ -2078,7 +2109,8 @@ func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 				var piano: Vector3 = cut.discesa
 				var t := clampf((qv.z - piano.x) / piano.y, 0.0, 1.0)
 				sopra = maxf(sopra, -qv.y - cut.half.y + piano.z * (1.0 - t) - n2 * 0.30)
-			d = minf(d, maxf(parete, sopra))
+			if cut.has("scala"): free = minf(free, maxf(parete, sopra))
+			else: d = minf(d, maxf(parete, sopra))
 			continue
 		var ap := p - _pa[i]
 		var ab := _ab[i]
@@ -2119,7 +2151,7 @@ func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 		var e := -(u.length() * (k0 - 1.0) / maxf(k1, 0.0001)) + n2 * 0.35
 		var h := maxf(1.0 - absf(d - e), 0.0)
 		d = maxf(d, e) + h * h * 0.25
-	return d + n2 * 0.3
+	return minf(d, free) + n2 * 0.3
 
 ## Normale della parete, rivolta verso l'aria.
 func normal(p: Vector3, e := 0.45) -> Vector3:

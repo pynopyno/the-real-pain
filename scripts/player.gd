@@ -405,6 +405,16 @@ func _arcane(dt: float) -> void:
 
 var venom := 0.0               ## vita che il veleno deve ancora togliere
 
+var bleed := 0.0               ## vita che la ferita aperta deve ancora togliere
+func wound(v: float) -> void:
+	if not alive or _safe > 0.0: return
+	if bleed <= 0.0: game.hud.say("Ferita aperta: benda", "blood")
+	bleed = minf(Bal.BLEED_MAX, bleed + v * (1.0 - hero.v("clot")))
+
+## Toglie un pezzo da dove c'e'.
+func drop_one(k: String) -> void:
+	if bag.remove(k, 1) > 0 and sack: sack.remove(k, 1)
+
 func poison(v: float) -> void:
 	if not alive or _safe > 0.0: return
 	if venom <= 0.0: game.hud.say("Benda o siero", "venom")
@@ -430,6 +440,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	mana = maxf(mana, top_mana() * 0.3); feather = 0.0; ward = 0.0
 	hunger = maxf(hunger, 40.0); thirst = maxf(thirst, 40.0); temp *= 0.4
 	venom = 0.0
+	bleed = 0.0
 	stamina = max_stamina() * 0.5
 	_safe = Bal.REVIVE_SAFE
 	visible = true
@@ -724,6 +735,8 @@ func _process(dt: float) -> void:
 	var bob := (-absf(cos(_step * PI)) * 0.045 * _gait + grip * 0.05) * Bal.HEAD_BOB + _dip
 	var sway := (sin(_step * PI) * 0.022 * _gait) * Bal.HEAD_BOB
 	cam.position = Vector3(randf_range(-1, 1) * s * 0.06, _eye + bob + randf_range(-1, 1) * s * 0.06, 0) + Basis(Vector3.UP, yaw) * Vector3(sway, 0, 0)
+	_lag = _lag.limit_length(0.9) * exp(-dt * 13.0)
+	cam.position += _lag
 	if mode == M.CLIMB:
 		cam.position += wall_n * (0.12 + 0.16 * lean()) + Vector3.DOWN * 0.05 * lean()
 	_rc = _rc.lerp(_rc_to, 1.0 - exp(-dt * 38.0))
@@ -777,14 +790,19 @@ func _vitals(dt: float) -> void:
 		fed -= dt
 		if fed <= 0.0: digest({}, "", 0.0)
 	_needs(dt)
-	if hero.v("regen") > 0.0 and venom <= 0.0 and hp < max_hp() * 0.5: hp += hero.v("regen") * dt
-	if hero.v("regrow") > 0.0 and venom <= 0.0 and hunger > 0.0 and hp < max_hp(): hp = minf(max_hp(), hp + hero.v("regrow") * dt)
+	if hero.v("regen") > 0.0 and venom + bleed <= 0.0 and hp < max_hp() * 0.5: hp += hero.v("regen") * dt
+	if hero.v("regrow") > 0.0 and venom + bleed <= 0.0 and hunger > 0.0 and hp < max_hp(): hp = minf(max_hp(), hp + hero.v("regrow") * dt)
 	stamina = clampf(stamina, 0.0, max_stamina())
 	if venom > 0.0:
 		var v := minf(venom, Bal.VENOM_RATE * dt)
 		venom -= v
 		if hp > v: hp -= v      # non passa da damage: niente scossoni, la vita cala e basta
 		else: damage(v + 1.0, "ucciso dal veleno")
+	if bleed > 0.0:
+		var v := minf(bleed, Bal.BLEED_RATE * dt)
+		bleed -= v
+		if hp > v: hp -= v
+		else: damage(v + 1.0, "dissanguato")
 	if global_position.y < -gen.depth - 60.0:
 		damage(999, "caduto nel nulla")
 
@@ -1004,7 +1022,17 @@ func _walk(iv: Vector2, dt: float) -> void:
 	_apply_tie(dt)
 	var before := velocity
 	_air_speed = -velocity.y
+	var was := global_position
 	move_and_slide()
+	_stair_t -= dt
+	if ground and before.y <= 0.1 and wish.length() > 0.1 and tie.is_empty() and water.x < Bal.SWIM_DEPTH:
+		var d := wish.normalized()
+		if not _step_up(d, was, Vector2(before.x, before.z).length(), dt) and is_on_wall():      # di sbieco: si prova dritti contro ogni bordo toccato
+			for i in get_slide_collision_count():
+				var wn := get_slide_collision(i).get_normal()
+				if wn.y > 0.75: continue
+				wn = -Vector3(wn.x, 0, wn.z).normalized()
+				if wn.dot(d) > 0.25 and _step_up(wn, was, Vector2(before.x, before.z).length(), dt): break
 	if is_on_floor() and not ground:
 		var imp := -before.y
 		_dip_v = -clampf(imp, 0.0, 12.0) * 0.28
@@ -1688,6 +1716,10 @@ func _actions(dt: float) -> void:
 		want = "teleport"; need = 4.0 / (1.0 + hero.v("touch"))
 	elif key("interact") and target.get("type", "") == "altar":
 		want = "altar"; need = 2.5 / (1.0 + hero.v("touch"))
+	elif key("interact") and target.get("type", "") == "vault" and not target.key:
+		want = "vault"; need = Bal.PICK_TIME
+	elif key("interact") and target.get("type", "") == "trap":
+		want = "trap"; need = Bal.TRAP_TIME
 	elif key("interact") and target.get("type", "") == "body" and (is_on_floor() or hang() or water.x > 0.0):
 		want = "revive"; need = Bal.REVIVE_TIME / (1.0 + hero.v("revive"))
 	elif tapped("recover") and target.get("type", "") == "rope" and not target.take:
@@ -1696,14 +1728,15 @@ func _actions(dt: float) -> void:
 		want = "recover"; need = 1.4
 	elif key("use") and hammer.is_empty() and (item() in ["bandage", "serum"] or Bal.FOOD.has(item())) and count(item()) > 0 and (is_on_floor() or hang()) and (item() != "flask" or sips() > 0):
 		want = item(); need = 1.2 if want == "flask" else (2.5 / (1.0 + hero.v("heal_speed") * float(want in ["bandage", "serum"])))
-	if want in ["revive", "recover", "bandage", "serum"] or Bal.FOOD.has(want): need /= 1.0 + hero.v("interact")
+	if want in ["revive", "recover", "bandage", "serum", "vault", "trap"] or Bal.FOOD.has(want): need /= 1.0 + hero.v("interact")
 	if want != hold.what:
 		hold = {"what": want, "t": 0.0, "need": need, "id": target.get("id", 0)}
 		if want == "teleport":
 			Sfx.play("teleport", -8.0, 0.65)
 	elif want != "":
-		if want in ["recover", "revive", "altar"] and target.get("id", 0) != hold.id:
+		if want in ["recover", "revive", "altar", "vault", "trap"] and target.get("id", 0) != hold.id:
 			hold.t = 0.0; hold.id = target.get("id", 0)
+		if want == "vault" and int(hold.t / 3.0) != int((hold.t + dt) / 3.0): Net.send_effect("pry", [target.id])      # il ferro sulla pietra si sente
 		hold.t += dt
 		if hold.t >= need:
 			hold = {"what": "", "t": -0.6, "need": 1.0}
@@ -1817,10 +1850,37 @@ func _select(i: int) -> void:
 		_vm.swap()
 		Sfx.play("pickup", -16.0, 1.3)
 
+## Un gradino basso davanti ai piedi si sale camminando, qualunque cosa sia: scala, soglia, sasso piatto.
+## Il corpo sale subito, l'occhio lo raggiunge in un attimo (_lag), quindi non si vede lo scatto.
+var _stair_t := 0.0
+var _lag := Vector3.ZERO
+func _step_up(d: Vector3, was: Vector3, sp: float, dt: float) -> bool:
+	if _stair_t > 0.0 or (global_position - was).dot(d) > maxf(sp, 1.0) * dt * 0.6: return false
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var ahead := cap.radius + 0.10
+	var q := PhysicsRayQueryParameters3D.create(feet + d * ahead + Vector3.UP * (Bal.STEP_UP + 0.05), feet + d * ahead + Vector3.UP * 0.03, collision_mask, [get_rid()])
+	var hit := space.intersect_ray(q)
+	if hit.is_empty() or hit.normal.y < 0.66: return false      # un muro, o una pendenza da scalare
+	var up: float = hit.position.y - feet.y + 0.03 + cap.radius * (1.0 / hit.normal.y - 1.0)      # su una rampa il corpo tondo appoggia piu' in alto
+	var t := global_transform
+	if test_move(t, Vector3.UP * up): return false      # testa contro il soffitto
+	t.origin.y += up
+	if test_move(t, d * ahead): return false
+	t.origin += d * ahead
+	var k := KinematicCollision3D.new()
+	if test_move(t, Vector3.DOWN * up, k): t.origin += k.get_travel()
+	_lag += global_position - t.origin
+	global_position = t.origin
+	_stair_t = ahead / maxf(sp, 1.5)
+	return true
+
 func _hold_done(w: String) -> void:
 	match w:
 		"teleport": game.teleport_home()
 		"altar": Net.open_cache(Bal.ALTAR + target.id)
+		"vault": Net.open_cache(Bal.VAULT + target.id)
+		"trap": Net.open_cache(Bal.TRAP + target.id)
 		"revive":
 			Net.revive(target.id)
 			learn("medicina", 30.0)
@@ -1831,9 +1891,10 @@ func _hold_done(w: String) -> void:
 			Net.take(what)
 		"bandage":
 			bag.remove("bandage")
-			if hp < max_hp() - 5.0 or venom > 0.0: learn("medicina", 9.0)
+			if hp < max_hp() - 5.0 or venom + bleed > 0.0: learn("medicina", 9.0)
 			heal(38.0)
 			venom = 0.0
+			bleed = 0.0
 			Sfx.play("rope", -8.0, 1.4)
 		"serum":
 			bag.remove("serum")
@@ -1841,6 +1902,7 @@ func _hold_done(w: String) -> void:
 			learn("medicina", 6.0)
 			learn("alchimia", 6.0)
 			venom = 0.0
+			bleed = 0.0
 			fatigue = 0.0
 			fear = 0.0
 			Sfx.play("web_hit", -8.0, 1.4)
@@ -1859,6 +1921,7 @@ func _interact() -> void:
 			else: clip_cord(target.id)
 		"ladder": grab_ladder(target.id)
 		"cache": Net.open_cache(target.id)
+		"vault" when target.key: game.segreti.use_key(target.id)
 		"heap" when target.dig == 0:      # senza cumulo da rompere
 			Sfx.at("rocks", chest(), -10.0, 1.6)
 			Net.open_cache(Bal.HEAP + target.id)

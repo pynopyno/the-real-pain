@@ -13,7 +13,7 @@ const PRICE := {
 	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "club": 40, "blade": 45,
 	"pistol": 160, "shotgun": 260, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
-	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160,
+	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160, "key": 30,
 	"staff": 150, "r_fire": 160, "r_slide": 200, "r_light": 150, "r_heal": 220, "r_feather": 180, "r_bark": 200,
 }
 const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["flask", 1]]
@@ -30,6 +30,8 @@ const TALK := {
 	"kill": ["Disturbano gli scavi. Gli scavi rendono.", "Contiamo i corpi, non i racconti.", "Il committente sente rumori sotto il giardino.", "È già il terzo gruppo che mandiamo."],
 	"level": ["Vogliamo sapere se si scende ancora.", "Chi c'era prima ha smesso di rispondere."],
 	"lit": ["Il committente vuole vedere una luce dal suo balcone.", "Chi li accendeva è morto da millenni. Tocca a te."],
+	"village": ["Vogliono comprare. Prima però qualcuno deve svuotare.", "Gli inquilini di adesso non pagano l'affitto."],
+	"vault": ["Chi ha chiuso quella porta aveva paura di noi. Giusto.", "Il contenuto è nostro. Il rischio è tuo."],
 	"cache": ["Le casse sono nostre. Anche quelle che non lo sono.", "Apri tutto. Poi dimentica."],
 }
 ## La storia: un compito alla volta, sempre lo stesso ordine.
@@ -298,7 +300,7 @@ func board() -> Array:
 	var out := []
 	var had := []
 	while out.size() < BOARD:
-		var kind: String = ["bring", "bring", "bring", "kill", "kill", "level", "lit", "cache"][r.randi() % 8]
+		var kind: String = ["bring", "bring", "bring", "kill", "kill", "level", "lit", "cache", "village", "vault"][r.randi() % 10]
 		var what := ""
 		var n := 1
 		var cr := 0
@@ -328,6 +330,12 @@ func board() -> Array:
 			"cache":
 				n = 5 + hard * 2
 				cr = 20 + 10 * n
+			"village":
+				n = 1 + hard / 2
+				cr = 130 * n
+			"vault":
+				n = 1 + hard / 2
+				cr = 90 * n
 		if kind + what in had: continue
 		had.append(kind + what)
 		var j := {"id": "%d-%d" % [int(P().day), out.size()], "who": CLIENTS[r.randi() % CLIENTS.size()], "text": TALK[kind][r.randi() % TALK[kind].size()], "kind": kind, "what": what, "n": n, "have": 0, "cr": roundi(cr / 5.0) * 5, "gift": {}}
@@ -354,6 +362,8 @@ static func ask(j: Dictionary) -> String:
 		"level": return "Raggiungi il livello %d" % n
 		"lit": return "Accendi %d %s" % [n, "braciere" if n == 1 else "bracieri"]
 		"cache": return "Apri %d casse" % n
+		"village": return "Ripulisci %d %s" % [n, "villaggio" if n == 1 else "villaggi"]
+		"vault": return "Apri %d %s" % [n, "porta sigillata" if n == 1 else "porte sigillate"]
 	return "Torna al campo col teletrasporto"
 
 static func pay(j: Dictionary) -> String:

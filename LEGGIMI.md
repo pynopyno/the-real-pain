@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.35
+# The Real Pain, prototipo 0.36
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -19,6 +19,12 @@ Ogni tanto una parete ha una rientranza, una casa, un gruppo di case con le scal
 ## Villaggi
 In alcune hall e gallerie c'e' un intero villaggio scavato nella roccia: piazza, dormitori, mensa, mercato, celle, scale e logge affacciate sul vuoto. Ci si passa sempre attraverso. Quasi sempre e' abitato dagli **zombie**, che escono dalle porte se ti sentono; qualche stanza ha una **cassa**.
 Chi ospita decide quanti ce ne sono dal campo base, con **Villaggi**.
+
+- **Scorte:** ogni stanza ha le sue cose. Bende nella cura, cibo nella mensa, materiali al mercato, munizioni dalla guardia.
+- **Porta sigillata:** dietro c'e' un forziere. La chiave sta in una cassa del villaggio o addosso al **guardiano**, uno zombie piu' grosso. Senza chiave si puo' scassinare tenendo premuto E, ma ci vuole tempo e il rumore attira tutti.
+- **Lastre mobili:** se senti lo scatto, spostati subito. Si disinnescano tenendo premuto E, si saltano, e fanno sanguinare.
+- **Sangue:** anche i colpi degli zombie possono aprire una ferita. La vita cala finche' non metti una **benda**.
+- **Rifugio:** uccisi tutti gli zombie, in piazza si accende un fuoco dove riposare e cucinare.
 
 ## Avvisi
 Quando raccogli qualcosa vedi a destra freccia, icona, nome e quantita'. In rosso con la croce: non ci stava ed e' rimasto a terra. Un'icona barrata al centro vuol dire che quella cosa manca o non si puo' fare.

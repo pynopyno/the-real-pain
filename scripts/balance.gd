@@ -39,6 +39,7 @@ const SWIM_DEPTH := 1.25           ## oltre questa profondita' si galleggia
 const WALK := 3.6
 const SPRINT := 5.8
 const CROUCH := 1.7
+const STEP_UP := 0.52              ## gradini che si salgono camminando, senza saltare
 const JUMP := 4.6
 const JUMP_BUFFER := 0.13          ## secondi: Spazio premuto poco prima di atterrare vale lo stesso
 const JUMP_CUT := 2.2              ## gravita' in salita se Spazio e' gia' lasciato: tocco breve, salto basso
@@ -205,6 +206,23 @@ const ZED_HOMES := 0.8                      ## probabilita' che una casa sia abi
 const BORGHI := Vector4i(45, 15, 20, 100)   ## villaggi: % di hall, % di gallerie, posti letto minimi e massimi
 const BORGHI_MAX := -1                      ## quanti per livello, -1 = quanti ne escono, 0 = nessuno
 const BORGHI_CASSE := 0.5                   ## probabilita' di una cassa in una stanza qualunque di un villaggio
+## Villaggi con uno scopo (0.36), vedi Borghi._segreti e Segreti
+const VAULT := 300000              ## indici delle porte sigillate in Net.opened
+const TRAP := 400000               ## ...delle trappole
+const CLEAR := 500000              ## ...dei villaggi ripuliti
+const VAULT_ODDS := 0.8            ## probabilita' che un villaggio abbia una stanza chiusa, se ne ha una adatta
+const PICK_TIME := 14.0            ## secondi per scassinare, prima dell'Intraprendenza
+const TRAP_TIME := 3.0             ## secondi per disinnescare
+const TRAP_WAIT := 0.30            ## fra lo scatto e le punte: correndo ci si salva
+const TRAP_DMG := 14.0
+const TRAP_BLEED := 16.0
+const STASH_ODDS := 0.45           ## probabilita' di scorte in una stanza adatta
+const BLEED_RATE := 1.1            ## vita al secondo
+const BLEED_MAX := 40.0
+const ZED_CUT := 0.22              ## probabilita' che un colpo di zombie faccia sanguinare...
+const ZED_BLEED := 9.0             ## ...e quanta vita costa
+const CHIEF_HP := 200.0            ## il guardiano: porta la chiave
+const CHIEF_DMG := 18.0
 const ZED_TUNNELS := Vector2(0.05, 0.12)
 const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza zombie
 const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
@@ -402,6 +420,7 @@ const THINGS := {
 	"belt0": {"name": "Cintura logora", "kg": 0.3, "wear": "belt", "quick": 1},
 	"belt": {"name": "Cintura da attrezzi", "kg": 0.7, "size": Vector2i(2, 1), "wear": "belt", "quick": 3},
 	"pouch": {"name": "Marsupio", "kg": 0.4, "size": Vector2i(2, 1), "wear": "belt", "quick": 2},
+	"key": {"name": "Chiave antica", "kg": 0.1, "stack": 4, "col": Color(0.70, 0.50, 0.28), "text": "Apre una porta sigillata dei villaggi. Poi si spezza."},
 	"charm": {"name": "Ninnolo", "kg": 0.1, "col": Color(0.66, 0.36, 0.34), "text": "In una casella ocra dello zaino apre un angolo rosso."},
 	"tooth": {"name": "Dente di ragno", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"atk_speed": 0.06}},
 	"eye": {"name": "Occhio di vetro", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"crit": 0.05}},
@@ -494,7 +513,7 @@ const LEG_DROP := 0.35             ## ragni che lasciano una zampa buona
 const SHROOMS := 0.14              ## funghi da mangiare e radici, probabilita' per blocco di pavimento
 const ROOTS := 0.12
 ## Vestiti e accessori: quota di cadaveri e di casse che ne hanno (in superficie, sul fondo), e quante volte e' un accessorio.
-const WEAR_FIND := {"corpse": Vector2(0.45, 0.65), "crate": Vector2(0.12, 0.22)}
+const WEAR_FIND := {"stash": Vector2.ZERO, "corpse": Vector2(0.45, 0.65), "crate": Vector2(0.12, 0.22)}
 const WEAR_ACC := 0.3
 const WEAR_COMMON := ["glove", "glove", "knuckle", "hood", "bandana", "helmet", "gasmask", "trousers", "cargo", "boots", "coat", "belt", "pouch", "buckler", "buckler", "shield"]
 const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "charm"]

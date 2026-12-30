@@ -53,6 +53,7 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 		dati = {"tipo":s[0],"sito":s[1],"seed":s[6],"centro":o,"base":b,"innesto":o+b.z*lung,
 			"posti":pop,"letti":0,"piazza":"","ali":[],"celle":0,"fossa":false,"luce":0,"raggio":r}
 		dati.transiti=[]
+		dati.primo=gen.caches.size()
 		dati.quota=0.0
 		dati.vie=[]
 		dati.forma="nicchia"
@@ -86,7 +87,10 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 		if dati.forma=="loggia": _loggia(o,b,r)
 		for t in dati.vie:
 			if t.n>0: _passanti(t)
+		if pop>0: _segreti()
 		g.borghi.append(dati)
+	for d in g.borghi:
+		if d.posti>0: d.fuoco=_focolare(d)
 
 func _trova(s: Array, r: float, piccolo: bool, alto: bool) -> Array:
 	var tunnel: bool = s[0] == "tunnel"
@@ -391,6 +395,119 @@ func _arreda(h: Dictionary,p: Vector3,k: String,croce:=false) -> void:
 			for i in rng.randi_range(1,3):
 				h.soft.append([["jar","fire","caps","basket"][rng.randi()%4],u+AV*((1.06 if i%2 else -1.06) if croce else (i-1)*0.78),d,rng.randi()])
 
+
+const SCORTE := {
+	"cura": {"bandage":[1.0,1,2],"serum":[0.22,1,1],"cloth":[0.5,1,2]},
+	"mensa": {"ration":[0.5,1,2],"meat":[0.6,1,3],"root":[0.5,1,2],"fungus":[0.5,1,3]},
+	"mercato": {"metal":[0.6,1,3],"rubber":[0.5,1,2],"wood":[0.6,1,3],"parts":[0.4,1,2],"battery":[0.3,1,1],"lamp":[0.2,1,1]},
+	"guardia": {"bullets":[0.8,6,14],"shells":[0.6,3,6],"powder":[0.4,1,2],"club":[0.15,1,1],"blade":[0.12,1,1],"buckler":[0.10,1,1]},
+	"dormitorio": {"cloth":[1.0,1,3],"clothes":[0.35,1,1],"battery":[0.2,1,1]},
+	"scuola": {"exotic":[0.3,1,1],"powder":[0.6,1,2],"parts":[0.6,1,2]},
+}
+
+## Stanza sigillata, chiave, trappole e scorte secondo il mestiere della stanza. Con un RNG suo: la pianta e' gia' fatta.
+## Si chiude solo un vicolo cieco, con una porta sola: di li' non passa nessuna via.
+func _segreti() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([dati.seed,"segreti"])
+	var chiuse := []
+	var stanze := []      # [casa, cella, ruolo]
+	for i in dati.ali:
+		var h: Dictionary = gen.homes[i]
+		if not h.has("ingressi") or h.get("transito",false): continue
+		for c: Vector2i in h.up:
+			var ruolo: String = h.stanze.get(c,"crollo")
+			if ruolo=="crollo": continue
+			stanze.append([i,c,ruolo])
+			if ruolo in ["cella","vicolo","guardia"]: continue
+			var porte: Array = h.passaggi.filter(func(e): return e[0]==c or e[1]==c)
+			if porte.size()!=1: continue
+			var fuori: Vector2i = porte[0][1] if porte[0][0]==c else porte[0][0]
+			if not h.up.has(fuori) or fuori.x!=c.x or h.stanze.get(fuori,"")=="cella": continue
+			var intera := true
+			for d in [FR,-FR,Vector2i.LEFT,Vector2i.RIGHT]: intera = intera and h.stanze.get(c+d,"")!="crollo"
+			if intera: chiuse.append([i,c,fuori])
+	var chiusa := []
+	if not chiuse.is_empty() and g.randf()<Bal.VAULT_ODDS:
+		chiusa = chiuse[g.randi()%chiuse.size()]
+		_sigilla(chiusa,g)
+	# trappole: al centro di una stanza interna, mai negli ingressi, nei vicoli e nei passaggi coperti
+	var posti := stanze.filter(func(s): return s[1].y>0 and s[2] not in ["vicolo","cella"] and not (not chiusa.is_empty() and s[0]==chiusa[0] and s[1]==chiusa[1]))
+	for j in g.randi_range(0,1)+int(dati.posti)/45:
+		if posti.is_empty(): break
+		_trappola(posti.pop_at(g.randi()%posti.size()))
+	if not chiusa.is_empty() and g.randf()<0.5: _trappola(chiusa)
+	# scorte
+	var fatte := 0
+	for s in stanze:
+		if fatte>=2+int(dati.posti)/25 or not SCORTE.has(s[2]) or g.randf()>Bal.STASH_ODDS: continue
+		if not chiusa.is_empty() and s[0]==chiusa[0] and s[1]==chiusa[1]: continue
+		var h: Dictionary = gen.homes[s[0]]
+		var it := {}
+		var tab: Dictionary = SCORTE[s[2]]
+		for k in tab:
+			if g.randf()<tab[k][0]: it[k]=g.randi_range(tab[k][1],tab[k][2])
+		if it.is_empty(): continue
+		var tavolo: bool = s[2] in ["mensa","mercato","scuola"]
+		var p := Homes.at(s[1])+(Vector3(1.02,0.82 if s[2]!="scuola" else 0.46,0.45) if tavolo else Vector3(-1.18,0.0,-1.22))
+		var b: Basis = h.inv.transposed()
+		var w: Vector3 = h.pos+b*p
+		if tavolo:      # con le traverse i tavoli stanno altrove: se sotto non c'e' il piano, si posa in terra
+			if gen.sdf(w-SU*0.14)>0.0 or gen.sdf(w-SU*0.14)<-0.10: w=h.pos+b*(Homes.at(s[1])+Vector3(-1.18,0.0,-1.22))
+		if gen.sdf(w+SU*0.3)>-0.08: continue
+		var k := {"pos":w,"kind":"stash","tema":s[2],"items":it,"loot":[],"yaw":atan2(b.z.x,b.z.z)+g.randf_range(-0.4,0.4)}
+		if s[2]=="scuola" and g.randf()<0.12: k.schema=g.randi()
+		gen.caches.append(k)
+		fatte+=1
+
+func _sigilla(s: Array,g: RandomNumberGenerator) -> void:
+	var h: Dictionary = gen.homes[s[0]]
+	var b: Basis = h.inv.transposed()
+	var p := Homes.at(s[1])
+	var q := Homes.at(s[2])
+	var verso := (q-p).normalized()
+	var fuori: Vector3 = b*verso
+	var mezzo: Vector3 = h.pos+b*((p+q)*0.5)
+	# niente casse comuni e niente zombie chiusi dentro
+	for i in range(gen.caches.size()-1,int(dati.primo)-1,-1):
+		if (h.inv*(gen.caches[i].pos-h.pos)-p).length()<1.7: gen.caches.remove_at(i)
+	h.spots = h.spots.filter(func(x): return Vector2(x.x-p.x,x.z-p.z).length()>1.0)
+	var v := {"pos":mezzo,"yaw":atan2(fuori.x,fuori.z),"borgo":gen.borghi.size(),"home":s[0],"cella":s[1]}
+	# la chiave: in una cassa del villaggio, o addosso al guardiano
+	var casse := range(int(dati.primo),gen.caches.size()).filter(func(i): return gen.caches[i].kind=="crate")
+	var tane := []
+	for i in dati.ali:
+		for x: Vector3 in gen.homes[i].spots: tane.append(gen.homes[i].pos+(gen.homes[i].inv as Basis).transposed()*x)
+	if not casse.is_empty() and (tane.is_empty() or g.randf()<0.45):
+		gen.caches[casse[g.randi()%casse.size()]].items["key"]=1
+	elif not tane.is_empty():
+		dati.guardiano=tane[g.randi()%tane.size()]
+	var it := {"exotic":g.randi_range(1,2),Bal.WEAR_RARE[g.randi()%Bal.WEAR_RARE.size()]:1}
+	if g.randf()<0.35: it[Bal.RUNES.keys()[g.randi()%Bal.RUNES.size()]]=1
+	var k := {"pos":h.pos+b*(p-verso*1.05),"kind":"crate","vault":gen.vaults.size(),"rich":true,"items":it,"loot":[g.randi_range(1,Bal.LOOT.size()-1),g.randi_range(0,Bal.LOOT.size()-1)],"yaw":v.yaw}
+	if g.randf()<0.35: k.schema=g.randi()
+	gen.caches.append(k)
+	gen.vaults.append(v)
+
+func _trappola(s: Array) -> void:
+	var h: Dictionary = gen.homes[s[0]]
+	var b: Basis = h.inv.transposed()
+	var p := Homes.at(s[1])
+	h.spots = h.spots.filter(func(x): return Vector2(x.x-p.x,x.z-p.z).length()>1.0)
+	gen.traps.append({"pos":h.pos+b*p,"yaw":atan2(b.z.x,b.z.z),"borgo":gen.borghi.size()})
+
+## Dove si accende il fuoco quando il villaggio e' ripulito: un punto libero e piano della piazza.
+func _focolare(d: Dictionary) -> Vector3:
+	var o: Vector3 = d.centro
+	for r: float in [3.0,2.4,3.8,4.6]:
+		if r>d.raggio-1.6: continue
+		for i in 12:
+			var a := (i*5%12+0.5)*TAU/12.0
+			var p: Vector3 = o+(d.base as Basis)*Vector3(cos(a),0,sin(a))*r+SU*0.9
+			if gen.sdf(p)>-0.75: continue
+			var q: Vector3 = gen.drop(p,3.0)
+			if absf(q.y-o.y)<0.35 and gen.sdf(q+SU*1.7)<-0.6: return q
+	return Vector3.INF
 
 ## Una cassa contro il muro libero di una stanza. RNG a parte: la pianta del villaggio non cambia.
 func _cassa(h: Dictionary,p: Vector3,lato: int) -> void:

@@ -84,7 +84,7 @@ func _place() -> void:
 	rng.seed = hash([gen.seed_v, gen.level, "nemici"])
 	var last: int = gen.halls[-1].band
 	for c in gen.caches:      # munizioni nelle casse e sui cadaveri
-		if c.has("rich"): continue
+		if c.has("rich") or c.kind == "stash": continue
 		if rng.randf() < 0.8: c.items["bullets"] = rng.randi_range(8, 24)
 		if rng.randf() < 0.6: c.items["shells"] = rng.randi_range(4, 10)
 	_arm()
@@ -164,7 +164,7 @@ func _place() -> void:
 func _arm() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([gen.seed_v, gen.level, "armi"])
-	var all := gen.caches.duplicate()
+	var all := gen.caches.filter(func(c): return c.kind != "stash" and not c.has("vault"))
 	all.sort_custom(func(a, b): return a.pos.y > b.pos.y)
 	for i in all.size():
 		var it: Dictionary = all[i].items
@@ -179,9 +179,9 @@ func _arm() -> void:
 func _schemas() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([gen.seed_v, gen.level, "schemi"])
-	var all: Array = gen.caches.filter(func(c): return c.kind == "crate")
+	var all: Array = gen.caches.filter(func(c): return c.kind == "crate" and not c.has("vault"))
 	var rich: Array = all.filter(func(c): return c.has("rich"))
-	if rich.is_empty(): rich = all if not all.is_empty() else gen.caches.duplicate()
+	if rich.is_empty(): rich = all if not all.is_empty() else gen.caches.filter(func(c): return c.kind != "stash")
 	if rich.is_empty(): return
 	for i in Bal.SCHEMA_PER.x if Net.size < 0.5 else Bal.SCHEMA_PER.y:
 		if rich.is_empty(): return
@@ -893,7 +893,7 @@ func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 		p.struck(dmg, from, 1.8, false, "divorato dai ragni", 1)
 	elif kind == "zombie":
 		Sfx.at("splat", p.chest(), 0.0, 0.85)
-		p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie", 1)
+		if p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie", 1) and (dmg >= Bal.CHIEF_DMG or randf() < Bal.ZED_CUT): p.wound(Bal.ZED_BLEED)
 	elif kind == "venom":
 		if p.struck(Bal.PET_STING, from, 0.5, false, "avvelenato", 1): p.poison(dmg)      # parato: il veleno non entra
 	elif kind == "boss": p.struck(dmg, from, 6.0, false, "ucciso da un boss", 2)

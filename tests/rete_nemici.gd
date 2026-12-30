@@ -55,14 +55,17 @@ func _ready():
 	for z in E.zones.slice(0, 6):
 		for h in z.holes:
 			if absf(h[1].y) > 0.35: continue
-			await put(h[0] + h[1]*0.65 - Vector3.UP*1.1); await aim(h[0]); await tap("grab")
+			await put(h[0] + h[1]*0.65 - Vector3.UP*1.1); await aim(h[0]); p.bot["grab"] = true; await w(0.08); p.bot.erase("grab"); await w(0.1)      # tasto tenuto un attimo: "tap" vale due pressioni e farebbe mollare
 			if p.mode == 1: break
 		if p.mode == 1: break
 	ok("C in parete", p.mode == 1); p.hp = 100
-	for k in 8: Net.send_effect("snd", ["hammer1", p.chest(), 1.0]); await w(0.3); p.stamina = 100
+	var came = false      # puo' arrivare gia' durante le martellate, se la via passa vicino a piu' tane
+	for k in 8:
+		if came: break
+		Net.send_effect("snd", ["hammer1", p.chest(), 1.0]); await w(0.3); p.stamina = 100; came = not E._worms.is_empty()
 	t = 0.0
-	while E._worms.is_empty() and t < 12: await get_tree().physics_frame; t += 1.0/60; p.stamina = 100
-	ok("C le martellate chiamano il verme", not E._worms.is_empty()); await w(Bal.WORM_WARN + 0.2); ok("C verme fa cadere", p.mode != 1 and p.hp < 100, p.hp)
+	while not came and t < 12: await get_tree().physics_frame; t += 1.0/60; p.stamina = 100; came = not E._worms.is_empty()
+	ok("C le martellate chiamano il verme", came); await w(Bal.WORM_WARN + 0.2); ok("C verme fa cadere", p.mode != 1 and p.hp < 100, p.hp)
 	# esploratori: li vede sparare, ne uccide uno, raccoglie lo zaino
 	var gr = E.raiders.groups[0]; await put(gr.men[0].pos + Vector3.UP*0.3); var shots = [0]
 	Net.effect.connect(func(k, d): if k == "shot" and d[3] == 0: shots[0] += 1); await w(5); p.hp = 100

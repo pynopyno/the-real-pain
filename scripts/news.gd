@@ -6,6 +6,13 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.36", "notes": [
+		["+", "Villaggi da frugare: scorte in ogni stanza, porte sigillate con chiave e forziere."],
+		["+", "Uccisi tutti gli zombie, il villaggio diventa un rifugio. Due contratti nuovi."],
+		["-", "Lastre che scattano, ferite che sanguinano (serve una benda), un guardiano con la chiave."],
+		["+", "Scale e gradini si salgono camminando, senza saltare."],
+		["-", "Gli zombie non si fermano più sulla porta."],
+	]},
 	{"v": "0.35", "notes": [
 		["+", "Villaggi scavati nella roccia: piazze, dormitori, mercati, logge. Chi ospita sceglie quanti."],
 		["+", "Raccolte e avvisi con le icone: cosa hai preso e quanti."],

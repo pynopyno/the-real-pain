@@ -17,12 +17,12 @@ const BOOST_MAX := 2.0         ## ...fino a +200%
 const ATTR := {
 	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.05, "carry": 0.06, "block": 0.5}],
 	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
-	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
+	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Mana, forza delle rune. Impari più in fretta, sprechi meno costruendo", {"mana": 15.0, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
 	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo", {"mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
 	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, pasti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
-	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, recuperi, soccorso", {"interact": 0.06}],
+	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, serrature, trappole, soccorso", {"interact": 0.06}],
 }
 ## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
 const MAST := {
@@ -116,7 +116,7 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "clot": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
 
 var d := {}
 var _v := {}
@@ -282,6 +282,6 @@ func sheet() -> Array:
 		["Danno in mischia", pc.call("melee_dmg")], ["Danno a distanza", pc.call("gun_dmg")], ["Probabilità critico", "%d%%" % roundi((Bal.CRIT * float(exists()) + v("crit")) * 100.0)],
 		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
-		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Fortuna", pc.call("luck")],
+		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Sanguinamento", pc.call("clot", "-")], ["Fortuna", pc.call("luck")],
 		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")],
 	]

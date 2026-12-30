@@ -13,7 +13,8 @@ func _ready():
 	if foto: main._new.job = "sciamano"; main._create(func(): pass); await w(0.5); await pic("crea")
 	main.hero = Hero.new(Hero.create("Prova", "sciamano")); main._do_host(); await w(0.2); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game
 	while g.loading(): await get_tree().process_frame
-	p = g.player; p.bot = {"x": 1}; g.hud._intro = 0.0; var E = g.enemies; var G = g.gen; var M = g.magic
+	p = g.player; p.bot = {"x": 1}; p._safe = 1e6;      # gli zombie bersaglio picchiano: qui si provano le rune
+	g.hud._intro = 0.0; var E = g.enemies; var G = g.gen; var M = g.magic
 	E.director.set_physics_process(false); E.nests.clear(); E.sims.clear(); E.zones.clear(); E.zombies.men.clear(); E.raiders.groups.clear(); E.critters.all.clear(); await w(1)
 	ok("parte con bastone, runa e mana", p.count("staff") == 1 and p.count("r_fire") == 1 and p.mana == 125 and Net.objs.is_empty(), [p.mana, p.quicks, Net.objs.size()])
 	p.bag.grow(4); for k in Bal.RUNES: if p.count(k) == 0: p.add_item(k, 1)

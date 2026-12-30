@@ -42,7 +42,7 @@ func _ready():
 		var B = c.board(); if B.size() != Camp.BOARD: ok("bacheca", false, B)
 		for j in B:
 			seen[j.kind] = true; if j.cr < 20 or j.cr > 2500 or j.n < 1 or Camp.ask(j).contains("%") or Camp.pay(j) == "": ok("contratto", false, j)
-	ok("ogni tipo di contratto, stesso giorno stessa bacheca", seen.size() == 5 and c.board() == c.board(), seen.keys()); P.day = 3; P.best = 0; P.taken = []
+	ok("ogni tipo di contratto, stesso giorno stessa bacheca", seen.size() == 7 and c.board() == c.board(), seen.keys()); P.day = 3; P.best = 0; P.taken = []
 	for i in 3: c.accept(c.board()[0])
 	ok("tre al massimo, e spariscono dalla bacheca", P.jobs.size() == 3 and not c.accept(c.board()[0]) and c.board().size() == 2); c.drop(0); ok("rinuncia", P.jobs.size() == 2)
 	if dev.a.has("foto"):
