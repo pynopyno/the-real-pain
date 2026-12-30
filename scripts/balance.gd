@@ -185,7 +185,18 @@ const WEAPONS := {
 	"pistol": {"ammo": "bullets", "mag": 8, "pellets": 1, "dmg": 25.0, "head": 2.0, "spread": 0.006, "cool": 0.28, "reload": 1.3, "full": 30.0, "far": 80.0, "min": 0.6, "range": 110.0, "kick": 0.034, "loose": 0.022, "bloom": 0.45},
 	"shotgun": {"ammo": "shells", "mag": 5, "pellets": 9, "dmg": 9.0, "head": 1.5, "spread": 0.075, "cool": 0.85, "reload": 0.5, "full": 6.0, "far": 24.0, "min": 0.2, "range": 45.0, "kick": 0.085, "loose": 0.024, "bloom": 0.7},
 	"foam": {"ammo": "foamcan", "mag": 8, "pellets": 0, "dmg": 0.0, "head": 1.0, "spread": 0.0, "cool": 0.35, "reload": 1.8, "full": 1.0, "far": 2.0, "min": 1.0, "range": 16.0, "kick": 0.008, "loose": 0.0, "bloom": 0.0, "can": true},      ## una bombola = 8 grumi
+	# archi e balestre (0.38): "speed" = freccia che vola davvero, "fall" = quanto cade, "pull" = secondi per tendere
+	"bow": {"ammo": "arrow", "mag": 0, "pellets": 1, "dmg": 78.0, "head": 2.0, "spread": 0.003, "cool": 0.3, "reload": 0.0, "range": 120.0, "kick": 0.010, "loose": 0.020, "bloom": 0.15, "speed": 54.0, "fall": 7.0, "pull": 0.75},
+	"crossbow": {"ammo": "arrow", "mag": 1, "pellets": 1, "dmg": 125.0, "head": 1.8, "spread": 0.002, "cool": 0.35, "reload": 2.3, "range": 140.0, "kick": 0.045, "loose": 0.018, "bloom": 0.3, "speed": 72.0, "fall": 5.0},
 }
+const TWO := ["shotgun", "bow", "crossbow", "axe", "maul", "spear"]      ## vogliono due mani: niente scudo, borsa o parete
+const DRAW := {"pistol": 0.2, "shotgun": 0.45, "foam": 0.3, "bow": 0.35, "crossbow": 0.45}      ## secondi per estrarla
+const PULL_MIN := 0.3              ## tesa meno di cosi' la freccia non parte
+const PULL_WEAK := 0.35            ## danno di una freccia appena tesa
+const PULL_COST := 5.0             ## stamina al secondo ad arco teso
+const PULL_SPEED := 0.65           ## passo ad arco teso
+const ARROW_LIFE := 5.0
+const ARROW_BACK := Vector2(0.60, 0.75)    ## quante si riprendono: finite in un mostro, nella roccia
 
 # --- Esploratori nemici ---
 const RAIDER_GROUPS := Vector2(0.18, 0.40)  ## probabilita' per hall con una tana vicina: in alto, sul fondo
@@ -194,6 +205,18 @@ const RAIDER_WAKE := 85.0          ## metri: qui comincia la loro sparatoria coi
 const RAIDER_NEAR := 15.0          ## fin qui sono "vicini"
 const RAIDER_HIT := Vector2(0.50, 0.25)     ## precisione: vicino, lontano
 const RAIDER_DAMAGE := 0.5         ## quota del danno delle nostre armi
+## Sciamani fra i razziatori (0.38): lanciano incantesimi che si schivano, e curano i compagni
+const SHAMAN := 0.22               ## quota, dalla seconda fascia di sale
+const SHAMAN_HP := 80.0
+const HEX_REACH := 20.0
+const HEX_WIND := 0.9              ## secondi di bagliore prima del lancio: un colpo lo interrompe
+const HEX_COOL := Vector2(2.4, 3.6)
+const HEX_SPEED := 15.0
+const HEX_HIT := 0.75
+const HEX_DMG := [26.0, 9.0]       ## brace, maledizione
+const HEX_CURSE := 7.0             ## secondi: passo lento, niente mana che torna
+const HEX_SLOW := 0.72
+const HEX_HEAL := 30.0
 const RAIDER_WALK := 2.0
 const RAIDER_RUN := 4.4
 const RAIDER_MOODS := Vector3(0.30, 0.40, 0.30)  ## finiti i mostri: si accanisce, attacca, scappa
@@ -236,7 +259,9 @@ const ZED_DAMAGE := 11.0
 const ZED_STUN := 0.45
 
 # --- Armi da trovare: quota di casse e cadaveri che ne hanno. Le due piu' in alto hanno sempre una pistola ---
-const FIND := {"pistol": 0.11, "shotgun": 0.07, "foam": 0.06, "club": 0.10, "blade": 0.10}
+const FIND := {"pistol": 0.11, "shotgun": 0.07, "foam": 0.06, "club": 0.09, "blade": 0.09, "bow": 0.07, "crossbow": 0.05, "axe": 0.05, "maul": 0.04, "spear": 0.06}
+const PARTS := ["m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
+const FIND_PART := 0.10            ## quota di casse con un pezzo per le armi
 
 # --- Rocce sporgenti e crateri ---
 const ROCKS := 2.0                 ## tentativi per metro di raggio della hall
@@ -309,7 +334,7 @@ const UPGRADES := {
 }
 const STOCKS := [{}, {"cloth": 3, "wood": 1}, {"cloth": 4, "wood": 2, "metal": 2, "rubber": 1}]
 ## Ricette da imparare trovando gli schemi. Le altre si sanno gia'.
-const SCHEMAS := ["pick", "hook", "armor", "shield", "serum", "club", "blade", "battery", "foamcan"]
+const SCHEMAS := ["pick", "hook", "armor", "shield", "serum", "club", "blade", "battery", "foamcan", "bow", "crossbow", "axe", "maul"]
 const SCHEMA_PER := Vector2i(1, 2)  ## schemi per livello: corto, da mezzo in su
 const SCHEMA_PAID := 60            ## crediti se li sai gia' tutti
 
@@ -384,6 +409,22 @@ const THINGS := {
 	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
 	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 9, "text": "Fa molto male, dura poco."},
 	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 14, "text": "Più svelta della mazza."},
+	"bow": {"name": "Arco ricurvo", "kg": 1.2, "size": Vector2i(1, 3), "text": "Tieni premuto per tendere, lascia per scoccare. Destro: rinunci. Non fa rumore."},
+	"crossbow": {"name": "Balestra", "kg": 3.4, "size": Vector2i(2, 2), "text": "Una freccia alla volta: lenta da caricare, molto potente. Non fa rumore."},
+	"arrow": {"name": "Frecce", "kg": 0.05, "stack": 20, "size": Vector2i(1, 2), "col": Color(0.72, 0.62, 0.52), "text": "Per arco e balestra. Spesso si riprendono da terra."},
+	"axe": {"name": "Ascia da guerra", "kg": 3.2, "size": Vector2i(2, 3), "uses": 40, "text": "Due mani. Un colpo solo ne prende fino a tre."},
+	"maul": {"name": "Maglio", "kg": 5.0, "size": Vector2i(2, 3), "uses": 45, "text": "Due mani. Lento: chi lo prende resta stordito."},
+	"spear": {"name": "Lancia", "kg": 2.0, "size": Vector2i(1, 4), "uses": 32, "text": "Due mani. Arriva dove le lame non arrivano."},
+	# pezzi per le armi: si montano nei posti accanto all'equipaggiamento e valgono per ogni arma di quel tipo
+	"m_scope": {"name": "Lente da mira", "kg": 0.2, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"aim": 0.25}},
+	"m_barrel": {"name": "Canna rigata", "kg": 0.5, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"gun_dmg": 0.12}},
+	"m_spring": {"name": "Molla temprata", "kg": 0.2, "col": Color(0.70, 0.50, 0.28), "wear": "gun", "fx": {"reload": 0.25, "recoil": 0.15}},
+	"m_grip": {"name": "Impugnatura antica", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "gun", "fx": {"draw": 0.60, "crit": 0.04}},
+	"m_edge": {"name": "Filo d'ossidiana", "kg": 0.3, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.12, "crit": 0.03}},
+	"m_weight": {"name": "Contrappeso di piombo", "kg": 1.0, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.25, "atk_speed": -0.10}},
+	"m_wrap": {"name": "Fasciatura di cuoio", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "blade", "fx": {"atk_speed": 0.12, "guard": 0.15}},
+	"m_glyph": {"name": "Runa sul filo", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "blade", "fx": {"hit_mana": 3.0, "spell_dmg": 0.05}},
+	"veil": {"name": "Velo di cenere", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mres": 0.20}},
 	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "wear": "body", "uses": 60, "text": "Assorbono gran parte dei colpi finché reggono."},
 	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
 	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.66, 0.36, 0.34), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
@@ -408,7 +449,7 @@ const THINGS := {
 	"buckler": {"name": "Scudo di assi", "kg": 3.0, "size": Vector2i(2, 2), "wear": "shield", "uses": 140, "block": 0.80, "text": "Mano sinistra. Tieni il destro per parare, anche proiettili e sputi."},
 	"shield": {"name": "Scudo di lamiera", "kg": 5.5, "size": Vector2i(2, 3), "wear": "shield", "uses": 340, "block": 0.92, "text": "Mano sinistra. Para quasi tutto e dura a lungo, ma pesa."},
 	"helmet": {"name": "Casco da minatore", "kg": 1.2, "size": Vector2i(2, 2), "wear": "head", "fx": {"tough": 0.06, "fall": 0.10}},
-	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10, "cold": 0.15}},
+	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10, "cold": 0.15, "mres": 0.10}},
 	"bandana": {"name": "Bandana bagnata", "kg": 0.1, "wear": "head", "fx": {"heat": 0.40}},
 	"gasmask": {"name": "Maschera antigas", "kg": 0.9, "size": Vector2i(2, 1), "wear": "head", "fx": {"toxic": 0.50}},
 	"glove": {"name": "Guanto da scalata", "kg": 0.2, "wear": "hand", "fx": {"climb_cost": 0.05, "climb_speed": 0.03, "cold": 0.05}},
@@ -426,7 +467,7 @@ const THINGS := {
 	"eye": {"name": "Occhio di vetro", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"crit": 0.05}},
 	"compass": {"name": "Bussola rotta", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"luck": 0.08}},
 	"medal": {"name": "Medaglia al merito", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"hp": 8.0}},
-	"rune": {"name": "Amuleto runico", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fear": 0.15, "rest": 0.20}},
+	"rune": {"name": "Amuleto runico", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fear": 0.15, "rest": 0.20, "mres": 0.08}},
 	"copper": {"name": "Bracciale di rame", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"stamina": 7.0}},
 	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
 	"feather": {"name": "Piuma di corvo", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.15}},
@@ -469,6 +510,17 @@ const RECIPES := [
 	{"out": "club", "need": {"wood": 2, "metal": 1}},
 	{"out": "blade", "need": {"metal": 2, "cloth": 1}},
 	{"out": "staff", "need": {"wood": 3, "exotic": 1}},
+	{"out": "spear", "need": {"wood": 4, "metal": 2}},
+	{"out": "axe", "need": {"wood": 3, "metal": 5, "cloth": 1}},
+	{"out": "maul", "need": {"wood": 3, "metal": 7}},
+	{"out": "bow", "need": {"wood": 4, "cloth": 2, "rubber": 1}},
+	{"out": "crossbow", "need": {"wood": 3, "metal": 3, "parts": 1, "rubber": 1}},
+	{"out": "arrow", "n": 6, "need": {"wood": 1, "metal": 1}},
+	{"out": "m_scope", "need": {"parts": 2, "metal": 1}},
+	{"out": "m_spring", "need": {"metal": 3}},
+	{"out": "m_weight", "need": {"metal": 4}},
+	{"out": "m_wrap", "need": {"cloth": 3, "rubber": 1}},
+	{"out": "m_glyph", "need": {"exotic": 2, "metal": 1}},
 	{"out": "pick", "need": {"wood": 4, "metal": 8, "rubber": 2}},
 	{"out": "hook", "need": {"metal": 3, "cloth": 3}},
 	{"out": "buckler", "need": {"wood": 4, "metal": 1}},
@@ -536,7 +588,7 @@ const POTIONS := {
 const SIP := 1.2                   ## secondi per berla
 const ACID := {"dmg": 55.0, "r": 2.8, "v": 17.0}
 const ODD := {"corpse": Vector2(0.14, 0.05), "crate": Vector2(0.10, 0.05), "stash": Vector2.ZERO}      ## ampolle e reperti da studiare, per tipo di cassa
-const RELICS := ["ring", "idol", "claw", "shell", "horn", "seed", "nail", "mask"]
+const RELICS := ["ring", "idol", "claw", "shell", "horn", "seed", "nail", "mask", "veil"]
 const STUDY := 6.0
 const STUDY_LIT := 1.6             ## accanto a un fuoco si studia tanto piu' in fretta
 const CAVE_CUT := 0.6              ## quota del valore a cui il mercante nella grotta compra i tesori
@@ -579,14 +631,17 @@ const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casin
 const SCRAP := {
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
-	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
+	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 2}, "maul": {"wood": 1, "metal": 3}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
-const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
+	# a due mani: "land" = quando arriva, "cost" = stamina, "reach" = metri, "arc" = quanti ne prende, "stun" = stordisce
+	"axe": {"dmg": 78.0, "cool": 0.95, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "maul": {"dmg": 120.0, "cool": 1.3, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "spear": {"dmg": 58.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 # --- Parata (0.32) ---
 const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti, circa 70 gradi per lato
 const GUARD_WEAPON := 0.5          ## quota parata con la sola arma; proiettili e sputi vogliono lo scudo
+const GUARD_TWO := 0.65            ## con un'arma a due mani
 const GUARD_COST := {"weapon": 1.1, "buckler": 0.7, "shield": 0.5}     ## stamina per ogni danno fermato
 const GUARD_SPEED := 0.6           ## passo in guardia
 const CLICK := 0.2                 ## secondi: il destro piu' corto afferra o lascia, piu' lungo para o estrae l'arma in parete
@@ -650,12 +705,12 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
 	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
-	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest"]
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "staff", "pistol", "shotgun", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life"]
+const QUICK := ["machete", "club", "blade", "axe", "maul", "spear", "staff", "pistol", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Si prepara solo accanto a un fuoco.

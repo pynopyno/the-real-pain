@@ -33,6 +33,7 @@ func _ready() -> void:
 			var a := rng.randf() * TAU
 			var c: Vector3 = H.pos + Vector3(cos(a), 0, sin(a)) * H.r * rng.randf_range(0.1, 0.65)
 			var wpn := "shotgun" if rng.randf() < 0.35 else "pistol"
+			if not gr.men.is_empty() and rng.randf() < Bal.SHAMAN * 1.6: wpn = "staff"      # sta dietro a qualcuno
 			if gen.sdf(c) > -1.0: continue
 			var p := ground(gen.drop(c, H.r * 2.5) + Vector3.UP * 0.3)
 			if p == NONE or gen.water_at(p).x > 0.6: continue
@@ -40,7 +41,7 @@ func _ready() -> void:
 		if not gr.men.is_empty(): groups.append(gr)
 
 func _man_at(gr: Dictionary, p: Vector3, yaw: float, wpn: String) -> void:
-	var m := {"id": _next_id, "pos": p, "yaw": yaw, "pitch": 0.0, "hp": Bal.RAIDER_HP, "wpn": wpn, "g": gr, "gun": randf_range(0.3, 1.5), "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "aim": 0.0, "t": 0.0}
+	var m := {"id": _next_id, "pos": p, "yaw": yaw, "pitch": 0.0, "hp": Bal.SHAMAN_HP if wpn == "staff" else Bal.RAIDER_HP, "wind": 0.0, "heal": 0.0, "wpn": wpn, "g": gr, "gun": randf_range(0.3, 1.5), "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "aim": 0.0, "t": 0.0}
 	_next_id += 1
 	gr.men.append(m)
 	men[m.id] = m
@@ -50,7 +51,7 @@ func ambush(p: Vector3, n: int, nest: Dictionary) -> bool:
 	var gr := {"men": [], "mood": HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": nest, "wild": true}
 	for i in n:
 		var g := ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)) * i, 20.0) + Vector3.UP * 0.3)
-		if g != NONE: _man_at(gr, g, 0.0, "shotgun" if randf() < 0.35 else "pistol")
+		if g != NONE: _man_at(gr, g, 0.0, "staff" if i > 0 and randf() < Bal.SHAMAN else "shotgun" if randf() < 0.35 else "pistol")
 	if gr.men.is_empty(): return false
 	for m in gr.men: m.last = nest.pos
 	groups.append(gr)
@@ -144,7 +145,8 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	m.gun -= dt
 	m.t -= dt
-	var W: Dictionary = Bal.WEAPONS[m.wpn]
+	if m.wpn == "staff": _shaman(m, g, dt)
+	var W: Dictionary = Bal.WEAPONS.get(m.wpn, Bal.WEAPONS.pistol)
 	var eye: Vector3 = m.pos + Vector3.UP * 1.5
 	var dir := Vector3.ZERO
 	var sp := 0.0
@@ -155,7 +157,7 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 		look = q
 		var d := eye.distance_to(q)
 		if d < 7.0: dir = m.pos - q; sp = Bal.RAIDER_WALK * 1.3
-		if m.gun <= 0.0 and sees(eye, q):
+		if m.gun <= 0.0 and m.wpn != "staff" and sees(eye, q):
 			m.gun = randf_range(0.7, 1.3) if m.wpn == "pistol" else randf_range(1.2, 1.9)
 			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
 			_bang(m, eye, q, hit)
@@ -170,7 +172,7 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 		var mood: int = RUN if m.hp < 35.0 else g.mood
 		var side: Vector3 = (q - m.pos).cross(Vector3.UP).normalized() * m.side
 		if m.t <= 0.0: m.t = randf_range(1.0, 2.6); m.side = -m.side
-		var best := 6.0 if m.wpn == "shotgun" else 11.0
+		var best := 6.0 if m.wpn == "shotgun" else 14.0 if m.wpn == "staff" else 11.0
 		match mood:
 			HUNT:
 				# si accanisce: ti viene addosso e ti insegue anche quando sparisci
@@ -188,8 +190,9 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 					elif d < 25.0 and m.hp >= 35.0: g.mood = FIGHT
 					else: dir = m.pos - q; sp = Bal.RAIDER_RUN
 				look = NONE
-		m.aim = m.aim + dt if not T.is_empty() else 0.0
-		if mood != RUN and m.aim > 0.9 and m.gun <= 0.0 and d < (W.far if m.wpn == "shotgun" else 55.0):
+		m.aim = m.aim + dt if not T.is_empty() else minf(m.aim, 0.0)
+		if m.wind > 0.0: sp = 0.0      # lancia da fermo
+		if mood != RUN and m.wpn != "staff" and m.aim > 0.9 and m.gun <= 0.0 and d < (W.far if m.wpn == "shotgun" else 55.0):
 			m.gun = randf_range(1.3, 2.2) if m.wpn == "pistol" else randf_range(2.2, 3.2)
 			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
 			_bang(m, eye, q, hit)
@@ -204,6 +207,54 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	if Vector2(f.x, f.z).length() > 0.05:
 		m.yaw = lerp_angle(m.yaw, atan2(-f.x, -f.z), 0.45)
 		m.pitch = atan2(f.y, Vector2(f.x, f.z).length()) if look != NONE else 0.0
+
+## Lo sciamano: prima un bagliore, poi l'incantesimo verso dove sei in quel momento. Fra un lancio e l'altro cura i suoi.
+func _shaman(m: Dictionary, g: Dictionary, dt: float) -> void:
+	var eye: Vector3 = m.pos + Vector3.UP * 1.5
+	var foe: Dictionary = m.foe
+	var T: Array = m.prey
+	m.heal -= dt
+	if m.wind > 0.0:
+		m.wind -= dt
+		if m.wind > 0.0: return
+		var q := NONE
+		if not T.is_empty(): q = T[1]
+		elif not foe.is_empty(): q = foe.pos
+		if q == NONE or eye.distance_to(q) > Bal.HEX_REACH + 2.0 or not sees(eye, q): return
+		var a := eye + (q - eye).normalized() * 0.7
+		Net.send_effect("hex", [a, q + (q - a).normalized() * 3.0 if foe.is_empty() or not T.is_empty() else q, m.spell])
+		if T.is_empty(): enemies._on_struck("spider", foe.id, Bal.HEX_DMG[0] * 1.6, eye)
+		elif T[0] <= -Mates.BASE and randf() < 0.6: enemies.mates.hurt(-T[0], Bal.HEX_DMG[m.spell])
+		return
+	if m.gun > 0.0 or m.aim < 0.0: return
+	if m.heal <= 0.0:
+		for x in g.men:
+			if x.hp < 65.0 and x != m and x.pos.distance_to(m.pos) < 12.0 and sees(eye, x.pos + Vector3.UP):
+				x.hp = minf(Bal.RAIDER_HP, x.hp + Bal.HEX_HEAL)
+				m.heal = 8.0
+				m.gun = 1.2
+				Net.send_effect("mend", [eye, x.pos + Vector3.UP])
+				return
+	var q: Vector3 = T[1] if g.mood != CALM and not T.is_empty() else (foe.pos if not foe.is_empty() else NONE)
+	if g.mood == RUN or q == NONE or eye.distance_to(q) > Bal.HEX_REACH or not sees(eye, q): return
+	m.wind = Bal.HEX_WIND
+	m.gun = randf_range(Bal.HEX_COOL.x, Bal.HEX_COOL.y)
+	m.spell = int(randf() < 0.35 and not T.is_empty())
+	Net.send_effect("hex_wind", [m.id, m.spell])
+
+## Il bagliore in cima al bastone, prima del lancio.
+func glow(id: int, spell: int) -> void:
+	if not vis.has(id): return
+	var l := OmniLight3D.new()
+	l.light_color = Magic.MINT if spell else Color(0.80, 0.40, 0.16)
+	l.light_energy = 0.0
+	l.omni_range = 10.0
+	l.position = Vector3(0.2, 1.9, -0.4)
+	vis[id].add_child(l)
+	Sfx.at("hatch", vis[id].position + Vector3.UP, 0.0, 0.6, 60.0)
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 4.0, Bal.HEX_WIND)
+	tw.tween_callback(l.queue_free)
 
 ## Prossimo punto di una galleria che porta lontano da q, o NONE se non ce n'e'.
 func _way_out(m: Dictionary, q: Vector3) -> Vector3:
@@ -281,6 +332,7 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	if m.hp > 0.0:
 		m.gun = maxf(m.gun, Bal.RAIDER_STAGGER)      # perde la mira
 		m.aim = 0.0
+		m.wind = 0.0      # l'incantesimo si spezza
 		var away: Vector3 = m.pos - from if from != Vector3.INF else Vector3.ZERO
 		away.y = 0.0
 		if away.length() > 0.05: _walk(m, away.normalized(), clampf(dmg * 0.012, 0.15, 0.6), 1.0)
@@ -288,9 +340,16 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	men.erase(id)
 	g.men.erase(m)
 	Net.send_effect("raider_die", [id])
-	Net.send_effect("corpse", [m.pos, COAT, look_of(m.id), m.yaw])
+	Net.send_effect("corpse", [m.pos, Color(0.10, 0.32, 0.26) if m.wpn == "staff" else COAT, look_of(m.id), m.yaw])
 	var it := {"bullets": randi_range(10, 24)} if m.wpn == "pistol" else {"shells": randi_range(5, 12)}
-	if randf() < 0.5: it[m.wpn] = 1
+	if m.wpn == "staff":
+		it = {"exotic": 1}
+		if randf() < 0.3: it[["r_fire", "r_slide", "r_heal"][randi() % 3]] = 1
+		if randf() < 0.35: it["p_mana"] = 1
+		if randf() < 0.12: it["veil"] = 1
+	if randf() < (0.3 if m.wpn == "staff" else 0.5): it[m.wpn] = 1
+	if randf() < 0.15: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
+	if randf() < 0.12: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
 	if randf() < 0.5: it["battery"] = 1
 	if randf() < 0.5: it["bandage"] = 1
 	if randf() < 0.3: it["ration"] = 1
@@ -309,18 +368,18 @@ func packet(c: Vector3) -> PackedFloat32Array:
 		if not g.awake: continue
 		for m in g.men:
 			if out.size() < 10 * 8 and m.pos.distance_squared_to(c) < 90.0 * 90.0:
-				out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, 1 if m.wpn == "shotgun" else 0])
+				out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ["pistol", "shotgun", "staff"].find(m.wpn)])
 	return out
 
 func see(a: PackedFloat32Array) -> void:
 	var id := int(a[0])
-	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], 0, true, "shotgun" if a[7] > 0.5 else "pistol", 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
+	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], 0, true, ["pistol", "shotgun", "staff"][clampi(int(a[7]), 0, 2)], 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
 	if not vis.has(id):
 		var v := Avatar.new()
 		v.ext = s
 		v.position = s[0]
 		add_child(v)
-		v.setup(id, COAT, "", look_of(id))
+		v.setup(id, Color(0.10, 0.32, 0.26) if a[7] > 1.5 else COAT, "", look_of(id))
 		vis[id] = v
 	vis[id].ext = s
 	vis[id].apply(s)

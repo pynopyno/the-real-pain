@@ -207,10 +207,10 @@ func sing(p: Player, k: String) -> void:
 	p.mana -= c
 	p._mana_wait = Bal.MANA_WAIT
 	p._vm.strike()
-	var r := Bal.SONG_R * (1.0 + p.hero.v("reach"))
+	var r := Bal.SONG_R
 	var fans := game._avatars.keys().filter(func(id): return _singer(id) and game._avatars[id].position.distance_to(p.global_position) < r).size()
-	p.learn("canto", 6.0 + 5.0 * fans)
-	Net.send_effect("r_song", [p.chest(), k, Net.me(), 1.0 + p.hero.v("song"), Bal.SONG_TIME * (1.0 + p.hero.v("buff") + p.hero.v("song_time")), r])
+	p.learn("rune", 6.0 + 5.0 * fans)
+	Net.send_effect("r_song", [p.chest(), k, Net.me(), 1.0 + p.hero.v("song"), Bal.SONG_TIME * (1.0 + p.hero.v("buff")), r])
 
 func _singer(id: int) -> bool:
 	return Net.players.has(id) and Net.players[id].status == "cave" and game._avatars.has(id)

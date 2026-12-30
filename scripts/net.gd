@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 34
+const VERSION := 35
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -521,7 +521,7 @@ func strike(kind: String, id: int, dmg: float, from: Vector3) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _strike_req(kind: String, id: int, dmg: float, from: Vector3) -> void:
 	if multiplayer.is_server():
-		foe_struck.emit(kind, id, clampf(dmg, 0.0, 200.0), from)
+		foe_struck.emit(kind, id, clampf(dmg, 0.0, 400.0), from)
 
 ## Parata perfetta: chi ha colpito resta scoperto.
 func parry(kind: String, id: int, from: Vector3) -> void:

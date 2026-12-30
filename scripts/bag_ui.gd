@@ -12,11 +12,12 @@ const SACK := Vector2(1240, 144)
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
 	"belt1": Rect2(571, 208, 40, 40), "belt2": Rect2(615, 208, 40, 40), "legs": Rect2(582, 254, 62, 62), "feet": Rect2(582, 322, 62, 62),
+	"gun1": Rect2(488, 262, 36, 36), "gun2": Rect2(488, 304, 36, 36), "blade1": Rect2(702, 262, 36, 36), "blade2": Rect2(702, 304, 36, 36),
 	"acc1": Rect2(530, 262, 36, 36), "acc2": Rect2(530, 304, 36, 36), "acc3": Rect2(530, 346, 36, 36), "acc4": Rect2(660, 262, 36, 36), "acc5": Rect2(660, 304, 36, 36), "acc6": Rect2(660, 346, 36, 36),
 }
 const PACK := Rect2(577, 392, 72, 66)
@@ -25,7 +26,7 @@ var hud: Hud
 var game: Game
 var help := false
 var deeds := false    ## colonna di sinistra sui contratti
-var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia
+var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia, 4 armi
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
 var _m := Vector2.ZERO
 var _k := 1.0
@@ -152,7 +153,7 @@ func _press(quick: bool) -> void:
 			else: help = i == 2; deeds = false
 			return
 	if not help and not deeds:
-		for i in 3:
+		for i in 5:
 			if _tab(i).has_point(_m): tab = i; return
 		for i in Bal.RECIPES.size():
 			if _shown(i) and _row(i).has_point(_m): p().craft(i); return
@@ -251,7 +252,7 @@ func _move_worn(s: Dictionary, at: String) -> void:
 		p().toss(s.k, 1, s.d)
 
 func _tab(i: int) -> Rect2:
-	return Rect2(28 + i * 109, 70, 103, 28)
+	return Rect2(28 + [0, 88, 256, 339, 176][i], 70, [84, 84, 79, 91, 76][i], 28)
 
 func _shown(i: int) -> bool:
 	return _sheet(Bal.RECIPES[i].out) == tab
@@ -260,6 +261,7 @@ func _shown(i: int) -> bool:
 static func _sheet(k: String) -> int:
 	if Bal.FOOD.has(k): return 2
 	if k == "serum" or Bal.hot(k): return 3
+	if k in Bal.HAND_ITEMS and (Bal.WEAPONS.has(k) or Bal.MELEE.has(k)) or k in ["bullets", "shells", "foamcan", "arrow"] or Bal.info(k).get("wear", "") in ["gun", "blade"]: return 4
 	return int(k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear")))
 
 ## Riga di una ricetta nella sua scheda.
@@ -286,14 +288,14 @@ func _draw() -> void:
 	for i in 3: _txt(Vector2(HEAD[i], 56), ["Costruisci", "Contratti", "Comandi"][i], 29, Hud.BONE if i == (2 if help else int(deeds)) else Hud.DIM, hud.f_t)
 	if deeds: _deeds()
 	elif help:
-		for i in HELP.size(): _txt(Vector2(28, 108 + i * 36), HELP[i], 20)
+		for i in HELP.size(): _txt(Vector2(28, 106 + i * 34), HELP[i], 20)
 	else:
-		for i in 4:
+		for i in 5:
 			draw_rect(_tab(i), Hud.BLOOD if tab == i else Hud.ROW)
-			_txt(_tab(i).position + Vector2(10, 21), ["Attrezzi", "Vestiti", "Cucina", "Alchimia"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
+			_txt(_tab(i).position + Vector2(10, 21), ["Attrezzi", "Vestiti", "Cucina", "Alchimia", "Armi"][i], 19, Hud.BONE if tab == i else Hud.DIM, hud.f_h)
 		for i in Bal.RECIPES.size():
 			if _shown(i): _recipe(i, pl)
-		if tab >= 2: _txt(Vector2(28, 392 if tab == 2 else 430), ("Il fuoco è acceso: si cucina." if tab == 2 else "Il fuoco è acceso: si distilla.") if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
+		if tab in [2, 3]: _txt(Vector2(28, 392 if tab == 2 else 430), ("Il fuoco è acceso: si cucina." if tab == 2 else "Il fuoco è acceso: si distilla.") if pl.can_cook() else "Serve un fuoco vicino: bivacco, falò o braciere acceso.", 18, Hud.SLIME if pl.can_cook() else Hud.YEL)
 	_worn(pl)
 	_txt(Vector2(LEFT, 56), "Inventario", 32, Hud.BONE, hud.f_t)
 	_txt(Vector2(LEFT + 160, 54), "[R] riordina" + ("    [H] posa la borsa" if pl.sack else ("    [H] togli lo zaino" if pl.bag.kind else "")), 18, Hud.DIM)
@@ -418,6 +420,7 @@ func _worn(pl: Player) -> void:
 		elif r.size.x > 40:
 			var nm: String = Gear.SLOTS[id][1].split(" ")[0].to_lower()
 			_txt(r.get_center() + Vector2(-hud.f_b.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 5), nm, 14, Color(Hud.BONE, 0.35))
+		elif Gear.SLOTS[id][0] in ["gun", "blade"]: hud._icon("pistol" if Gear.SLOTS[id][0] == "gun" else "machete", r.get_center(), Color(Hud.BONE, 0.16), self, 0.55)
 	draw_rect(PACK, Hud.NIGHT)
 	draw_rect(PACK, Color(Hud.BONE, 0.8 if PACK.has_point(_m) else 0.35), false, 2.0)
 	if pl.bag.kind > 0: hud._icon("pack", PACK.get_center(), Hud.BONE, self, 1.2)
@@ -426,7 +429,7 @@ func _worn(pl: Player) -> void:
 	_txt(Vector2(488, 498), "Statistiche", 26, Hud.BONE, hud.f_t)
 	var y := 522.0
 	var rows := pl.hero.sheet()
-	for i: int in [0, 1, 16, 3, 4, 17, 5, 8, 9, 11, 12]:
+	for i: int in [0, 1, 18, 3, 4, 19, 5, 8, 21, 9, 11, 12]:
 		_txt(Vector2(488, y), rows[i][0], 17, Color(Hud.BONE, 0.75))
 		_end(LEFT - 30, y, rows[i][1], 17, Hud.BONE, hud.f_h)
 		y += 21

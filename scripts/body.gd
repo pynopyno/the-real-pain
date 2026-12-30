@@ -34,6 +34,7 @@ var breathe := false               ## fermo e vivo da solo, senza chi lo comanda
 var _ph := 0.0
 var stoop := 0.0
 var bulge := 0.0
+var both := false                  ## la sinistra aiuta la destra sul manico: ascia e maglio
 var cane := false                  ## si appoggia al bastone
 var _step := 0.0
 var _tool: Node3D                  ## attrezzo in mano: sparisce quando le mani servono
@@ -217,7 +218,7 @@ func lamp(on: bool) -> void:
 func hurt() -> void:
 	_hit = 0.45
 
-## mode: "walk", "climb", "hang", "down". vel: velocita' vista dal corpo (-Z avanti). gun: "", "pistol", "shotgun".
+## mode: "walk", "climb", "hang", "down". vel: velocita' vista dal corpo (-Z avanti). gun: "", "pistol", "shotgun", "bow", "spear", "machete".
 ## Restituisce dove sta l'impugnatura dell'arma, nello spazio del corpo.
 func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw: float, gun: String) -> Transform3D:
 	var sp := Vector2(vel.x, vel.z).length()
@@ -296,11 +297,18 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		t["a_L"] = chest + Vector3(-0.17, 0.10 + o + up, -0.52 + up * 0.5)
 		t["a_R"] = chest + Vector3(0.17, 0.13 - o + up, -0.55 + up * 0.5)
 	elif gun != "":
+		if gun == "bow":      # braccio sinistro teso, destra alla corda
+			grip.origin = chest + L * (0.50 + bulge) + Vector3(-0.10, 0.12, 0)
+			t["a_L"] = grip.origin
+		elif gun == "spear": grip.origin = chest + L * (0.16 + bulge) + Vector3(0.20, -0.14, 0)
 		if gun == "shotgun": grip.origin = chest + L * (0.26 + bulge * 0.6) + Vector3(0.13 + bulge * 0.4, 0.05, 0)
-		t["a_R"] = grip.origin - L * 0.07 + Vector3(0.0, -0.02, 0)
+		t["a_R"] = grip.origin - L * (0.18 if gun == "bow" else 0.07) + Vector3(0.0, -0.02, 0)
 		if gun == "shotgun": t["a_L"] = grip.origin + L * 0.30 + Vector3(-0.02, -0.02, 0)
 		elif gun == "machete":      # la sinistra sta in guardia
-			if mode == "walk": t["a_L"] = chest + Vector3(-0.24, -0.10, -0.30)
+			if both: t["a_L"] = grip * Vector3(-0.03, 0.22, -0.08)
+			elif mode == "walk": t["a_L"] = chest + Vector3(-0.24, -0.10, -0.30)
+		elif gun == "spear": t["a_L"] = grip.origin + L * 0.40 + Vector3(-0.10, 0, 0)
+		elif gun == "bow": pass
 		elif mode == "walk": t["a_L"] = grip.origin - L * 0.06 + Vector3(-0.04, -0.04, 0)
 	if guard > 0 and (mode == "walk" or mode == "hang" and guard != 3):
 		if guard == 1: t["a_L"] = chest + Vector3(-0.08, 0.02, -0.42 - bulge)

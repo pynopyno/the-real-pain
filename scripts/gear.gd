@@ -8,6 +8,7 @@ const SLOTS := {
 	"head": ["head", "Testa"], "body": ["body", "Corpo"], "handl": ["hand", "Mano sx: guanto o scudo"], "handr": ["hand", "Guanto dx"],
 	"belt1": ["belt", "Cintura"], "belt2": ["belt", "Marsupio"], "legs": ["legs", "Pantaloni"], "feet": ["feet", "Scarpe"],
 	"acc1": ["acc", "Accessorio"], "acc2": ["acc", "Accessorio"], "acc3": ["acc", "Accessorio"], "acc4": ["acc", "Accessorio"], "acc5": ["acc", "Accessorio"], "acc6": ["acc", "Accessorio"],
+	"gun1": ["gun", "Pezzo per armi a distanza"], "gun2": ["gun", "Pezzo per armi a distanza"], "blade1": ["blade", "Pezzo per armi da mischia"], "blade2": ["blade", "Pezzo per armi da mischia"],
 }
 const START := {"belt1": {"k": "belt0", "d": -1}}
 const QUICK := 3               ## slot rapidi senza cintura
@@ -17,8 +18,9 @@ const QUICK_MAX := 8
 const FX := {
 	"tough": "-%d%% danni subiti", "fall": "-%d%% danni da caduta", "fear": "-%d%% paura", "venom": "-%d%% veleno", "toxic": "-%d%% danni della nube",
 	"climb_cost": "-%d%% costo della scalata", "climb_speed": "+%d%% velocità di scalata", "melee_dmg": "+%d%% danno in mischia", "gun_dmg": "+%d%% danno a distanza", "carry": "+%d%% peso trasportabile",
-	"interact": "+%d%% velocità dei gesti", "speed": "%+d%% velocità a piedi", "atk_speed": "+%d%% velocità d'attacco", "luck": "+%d%% fortuna", "rest": "+%d%% riposo", "crit": "+%d%% critici", "reload": "+%d%% ricarica",
+	"interact": "+%d%% velocità dei gesti", "speed": "%+d%% velocità a piedi", "atk_speed": "%+d%% velocità d'attacco", "luck": "+%d%% fortuna", "rest": "+%d%% riposo", "crit": "+%d%% critici", "reload": "+%d%% ricarica",
 	"spell_dmg": "+%d%% forza delle rune", "mana_regen": "+%d%% mana che torna", "song": "+%d%% forza dei canti", "clot": "-%d%% sangue perso", "dark": "+%d%% vista al buio", "need": "-%d%% fame e sete", "regrow": "le ferite si chiudono da sole",
+	"aim": "mira più stretta del %d%%", "recoil": "-%d%% rinculo", "draw": "+%d%% velocità di estrazione", "guard": "-%d%% stamina per parare", "hit_mana": "+%d mana a ogni colpo in mischia", "mres": "+%d%% resistenza magica",
 	"cold": "-%d%% freddo", "heat": "-%d%% caldo", "heal": "+%d%% cure ricevute",
 }
 
@@ -40,7 +42,7 @@ func place(k: String) -> String:
 	var first := ""
 	for s in SLOTS:
 		if not takes(s, k): continue
-		if SLOTS[s][0] in ["acc", "belt"] and worn(k): return ""
+		if SLOTS[s][0] in ["acc", "belt", "gun", "blade"] and worn(k): return ""
 		if not on.has(s): return s
 		if first == "": first = s
 	return first
@@ -83,6 +85,7 @@ static func tell(k: String) -> String:
 		if P.has("time"): out.append("per %d secondi" % int(P.time))
 	for e in f:
 		if e == "hp": out.append("%+d vita" % f[e])
+		elif e == "hit_mana": out.append(FX[e] % int(f[e]))
 		elif e == "mana": out.append("+%d mana" % f[e])
 		elif not FX[e].contains("%") if FX.has(e) else false: out.append(FX[e])
 		elif FX.has(e) and f[e] < 0.0 and FX[e].begins_with("-"): out.append(("+" + FX[e].substr(1)) % roundi(-f[e] * 100.0))

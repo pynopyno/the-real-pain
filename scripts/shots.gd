@@ -7,6 +7,7 @@ var game: Game
 var enemies: Enemies
 var _webs: Array[Dictionary] = []      ## {id, a, b, t, len, hold, m}
 var _spits: Array[Dictionary] = []     ## {a, b, t, len, size, n, done}
+var _hexes: Array[Dictionary] = []    ## {a, b, t, len, kind, n, l, done}
 var _trails: Array[Dictionary] = []    ## {a, b, t, len, n, mt}
 static var _strand: CylinderMesh
 static var _wake: CylinderMesh
@@ -61,6 +62,27 @@ func spit(size: int, a: Vector3, b: Vector3) -> void:
 	n.add_child(l)
 	_spits.append({"a": a, "b": b, "t": 0.0, "len": a.distance_to(b) / Bal.SPIT_SPEED, "size": size, "n": n, "l": l, "done": false})
 
+## Incantesimo di uno sciamano nemico: lento abbastanza da scansarsi. kind: 0 brace, 1 maledizione.
+func hex(a: Vector3, b: Vector3, kind: int) -> void:
+	var c: Color = Magic.MINT if kind == 1 else Color(0.80, 0.40, 0.16)
+	Sfx.at("splat", a, 2.0, 1.7 if kind else 1.3, 70.0)
+	var n := _mesh(_blob, Magic.glow(c, 0.9))
+	n.position = a
+	n.scale = Vector3(0.34, 0.34, 0.34)
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.light_energy = 2.2
+	l.omni_range = 9.0
+	n.add_child(l)
+	_hexes.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.05, a.distance_to(b) / Bal.HEX_SPEED), "kind": kind, "n": n, "l": l, "done": false})
+
+## Cura fra razziatori: un filo di luce da chi la lancia a chi la riceve.
+func mend(a: Vector3, b: Vector3) -> void:
+	Sfx.at("teleport", a, -8.0, 1.5, 50.0)
+	var n := _mesh(_strand, Magic.glow(Magic.MINT, 2.0))
+	n.transform = _along(a, b, 1.4, a.distance_to(b))
+	get_tree().create_timer(0.5).timeout.connect(n.queue_free)
+
 ## Asse Y da a verso b: spessore e lunghezza dati.
 static func _along(a: Vector3, b: Vector3, wide: float, long: float) -> Transform3D:
 	var y := (b - a).normalized() if a.distance_to(b) > 0.01 else Vector3.UP
@@ -93,6 +115,7 @@ func held() -> bool:
 
 func _physics_process(dt: float) -> void:
 	var p := game.player if game.player and game.player.alive and not game.player.frozen else null
+	_fly_hexes(dt, p)
 	for i in range(_webs.size() - 1, -1, -1):
 		var w: Dictionary = _webs[i]
 		var alive: bool = enemies._vis.has(w.id)
@@ -151,6 +174,30 @@ func _physics_process(dt: float) -> void:
 			s.done = true; s.t = 0.0
 			s.n.basis = Basis()
 			Sfx.at("splat", s.n.position, -4.0, 1.4)
+
+func _fly_hexes(dt: float, p: Player) -> void:
+	for i in range(_hexes.size() - 1, -1, -1):
+		var s: Dictionary = _hexes[i]
+		s.t += dt
+		if s.done:
+			var fade: float = 1.0 - s.t / 0.5
+			s.l.light_energy = 3.0 * maxf(fade, 0.0)
+			s.n.scale = Vector3.ONE * (1.3 - fade * 0.9)
+			if fade <= 0.0:
+				s.n.queue_free()
+				_hexes.remove_at(i)
+			continue
+		var old: Vector3 = s.n.position
+		var k: float = minf(1.0, s.t / s.len)
+		s.n.position = s.a.lerp(s.b, k)
+		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.HEX_HIT
+		if hit and p.struck(Bal.HEX_DMG[s.kind], s.a, 1.5, false, "arso da uno sciamano", 3) and s.kind == 1:
+			p.curse = maxf(p.curse, Bal.HEX_CURSE * (1.0 - p.hero.v("mres")))
+			game.hud.say("Maledizione", "r_slide", true)
+		if hit or k >= 1.0:
+			s.done = true
+			s.t = 0.0
+			Sfx.at("splat", s.n.position, 0.0, 0.8)
 
 func _draw_web(w: Dictionary, tip: Vector3) -> void:
 	var a: Vector3 = w.a

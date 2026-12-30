@@ -351,7 +351,7 @@ func _news(list: Array) -> void:
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.add_child(mid)
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", _sb(Hud.PANEL, Color(Hud.BONE, 0.25), 36.0))
+	box.add_theme_stylebox_override("panel", _sb(Hud.PANEL, Color(Hud.BONE, 0.25), 24.0))
 	mid.add_child(box)
 	var v := _col(box, 900)
 	_lab(v, "Novità", 54, Hud.BONE, true)
@@ -700,7 +700,11 @@ func _workshop() -> void:
 	_lab(b, "Trofei", 30, Hud.BONE, true)
 	for i in 3: _lab(b, "%s: %d" % [Bal.BOSS_NAMES[i], int(profile.trophies[i])], 22, Hud.BONE if int(profile.trophies[i]) > 0 else Hud.DIM)
 	_lab(b, "Schemi   %d / %d" % [profile.know.size(), Bal.SCHEMAS.size()], 30, Hud.BONE, true)
-	for k in Bal.SCHEMAS: _lab(b, Bal.info(k).name if knows(k) else "Da trovare", 22, Hud.BONE if knows(k) else Hud.DIM)
+	var two := GridContainer.new()
+	two.columns = 2
+	two.add_theme_constant_override("h_separation", 24)
+	b.add_child(two)
+	for k in Bal.SCHEMAS: _lab(two, Bal.info(k).name if knows(k) else "Da trovare", 22, Hud.BONE if knows(k) else Hud.DIM)
 
 func _go(sz: float) -> void:
 	_summary = []

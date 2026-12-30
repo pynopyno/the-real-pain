@@ -8,7 +8,9 @@ func _ready():
 	var n0 = 0; var n1 = 0
 	for i in 400: n0 += int(Lore.reveal("odd_relic", 0.0).keys()[0] in Bal.RELICS); n1 += int(Lore.reveal("odd_relic", 0.4).keys()[0] in Bal.RELICS)
 	ok("con l'intelletto i reperti riescono meglio", n1 > n0 + 80, [n0, n1])
-	main.hero = Hero.new(Hero.create("Prova", "bardo")); ok("il bardo canta gia'", main.hero.v("song") > 0.17, main.hero.v("song"))
+	main.hero = Hero.new(Hero.create("Prova", "bardo")); ok("il bardo canta gia'", main.hero.v("song") > 0.17, main.hero.v("song")); ok("niente maestria del canto", not Hero.MAST.has("canto") and Hero.PERKS.values().all(func(x): return Hero.MAST.has(x[0])))
+	var old = Hero.create("V", "bardo"); old.m.canto = [7, 3.0]; old.m.rune = [1, 0.0]; old.at = {"forza": 5, "agilita": 6, "costituzione": 5, "destrezza": 8, "intelletto": 5, "spirito": 6, "carisma": 9, "intraprendenza": 5}; old.perks.append("voce"); old.pend = [{"m": "canto", "ep": false, "cards": ["ritmo"]}]
+	var ov = Hero.new(old); ok("un bardo della 0.37 passa alle rune", ov.level("rune") == 7 and not ov.d.m.has("canto") and ov.d.perks == ["bivacco"] and ov.d.pend.size() == 2 and ov.cards().size() > 0, [ov.d.m.rune, ov.d.pend.size(), ov.d.at])
 	main._do_host(); await w(0.2); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6; g.hud._intro = 0.0; var E = g.enemies; var G = g.gen; var M = g.magic

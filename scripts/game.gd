@@ -408,6 +408,7 @@ func _on_add(id: int) -> void:
 			n.mesh = tube(p, 0.017)
 			n.material_override = _rope_mat
 			Sfx.at("rope", p[0], 0.0)
+			if player: player.to_rope()
 		"ladder":
 			n = _ladder_node(d.a, d.b)
 			Sfx.at("ladder", d.a, 0.0)
@@ -415,6 +416,13 @@ func _on_add(id: int) -> void:
 			n = Node3D.new()
 			if d.items.size() == 1 and d.items.has("stone"):
 				for i in mini(int(d.items.stone), 4): _pebble(n).position = Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (0.09 if i else 0.0) + Vector3.UP * 0.05
+			elif d.items.size() == 1 and d.items.has("arrow"):
+				for i in mini(int(d.items.arrow), 4):
+					var q := Node3D.new()
+					ViewModel.arrow(q)
+					q.position = Vector3(0.05 * i, 0.02, 0.03 * i)
+					q.rotation.y = id * 1.7 + i * 0.5
+					n.add_child(q)
 			elif d.items.has("rope"):
 				for i in 4:
 					ViewModel.part(n, ViewModel.torus(0.12, 0.155), _rope_mat, Vector3(0, 0.04 + i * 0.03, 0))
@@ -822,6 +830,20 @@ func _on_effect(kind: String, d: Array) -> void:
 			m.position = d[0]
 			_rocks.append({"m": m, "v": d[1], "by": d[2], "t": 6.0, "hops": 0})
 			Sfx.at("throw", d[0], -4.0, 1.15)
+		"arrow":
+			var m := Node3D.new()
+			ViewModel.arrow(m)
+			add_child(m)
+			m.position = d[0]
+			_arrows.append({"m": m, "v": d[1], "by": d[2], "dmg": d[3], "g": d[4], "t": Bal.ARROW_LIFE})
+			Sfx.at("throw", d[0], -6.0, 1.5 if d[4] == "bow" else 1.1, 30.0)      # si sente poco: i mostri non si voltano
+			Sfx.at("snap", d[0], -14.0, 0.7 if d[4] == "bow" else 0.5, 20.0)
+		"arrow_hit":
+			for i in range(_arrows.size() - 1, -1, -1):
+				if _arrows[i].by == d[0] and d[0] != Net.me() and _arrows[i].m.position.distance_to(d[1]) < 12.0:
+					_arrows[i].m.queue_free()
+					_arrows.remove_at(i)
+					break
 		"swing":
 			Sfx.at("swing", d[1], -3.0, d[2])
 			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0)
@@ -845,6 +867,48 @@ func _on_effect(kind: String, d: Array) -> void:
 			if d.size() > 4: get_tree().create_timer(d[4]).timeout.connect(n.queue_free)
 
 var _rocks: Array = []      ## pietre in volo: {m, v, by, t, hops}
+
+var _arrows: Array = []     ## frecce in volo: {m, v, by, dmg, g, t}
+
+func _update_arrows(dt: float) -> void:
+	for i in range(_arrows.size() - 1, -1, -1):
+		var b: Dictionary = _arrows[i]
+		b.t -= dt
+		b.v.y -= float(Bal.WEAPONS[b.g].fall) * dt
+		var a: Vector3 = b.m.position
+		var n: Vector3 = a + b.v * dt
+		var dir := (n - a).normalized()
+		var len := a.distance_to(n)
+		var mine: bool = b.by == Net.me()
+		var t := gen.march(a, dir, len + 0.05)
+		var f := {}
+		if mine: f = enemies.trace(a, dir, t if t >= 0.0 else len + 0.05)
+		if f.is_empty() and t < 0.0 and b.t > 0.0:
+			b.m.look_at_from_position(n, n + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+			continue
+		b.m.queue_free()
+		_arrows.remove_at(i)
+		if b.t <= 0.0: continue
+		n = f.pos if not f.is_empty() else a + dir * maxf(t - 0.05, 0.0)
+		if f.is_empty():
+			Sfx.at("break_wood", n, -10.0, 1.6)
+			enemies._dust(n, gen.normal(n), 4)
+		if not mine: continue
+		var back := Bal.ARROW_BACK.y
+		var h: Hero = player.hero if player else null
+		if not f.is_empty():
+			var dmg: float = b.dmg * (Bal.WEAPONS[b.g].head * (1.0 + (h.v("head") if h else 0.0)) if f.head else 1.0)
+			Net.send_effect("arrow_hit", [b.by, n])
+			Net.send_effect("blow", [f.kind, f.id, f.pos, dir, clampf(dmg / 60.0, 0.4, 1.4)])
+			Net.strike(f.kind, f.id, dmg, a)
+			back = Bal.ARROW_BACK.x
+			if player:
+				player.hit_t = 0.18
+				player.hit_head = f.head
+				player.learn("fuoco", minf(dmg, 90.0) * Bal.XP_HIT)
+		if randf() < back:
+			Net.place("drop", {"pos": gen.drop(n - dir * 0.15, 80.0) + Vector3.UP * 0.03, "items": {"arrow": 1}, "dur": {}})
+		else: Sfx.at("snap", n, -12.0, 1.7)
 
 static func _pebble(p: Node3D) -> MeshInstance3D:
 	var s := SphereMesh.new(); s.radius = 0.075; s.height = 0.12; s.radial_segments = 6; s.rings = 3
@@ -889,6 +953,7 @@ func _update_rocks(dt: float) -> void:
 
 func _update_balls(dt: float) -> void:
 	_update_rocks(dt)
+	_update_arrows(dt)
 	for i in range(_balls.size() - 1, -1, -1):
 		var b: Dictionary = _balls[i]
 		b.t -= dt
@@ -947,9 +1012,9 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			"piton":
 				var s: float = test.call(ob.data.pos + ob.data.n * 0.1, 0.32, 3.0, -0.35)
 				if s < bs:
-					var tied: bool = p.tie.get("id", 0) == id
 					var hasr := Net.rope_on(id) != 0
-					var tx := "[E] %s il cordino" % ("Sgancia" if tied else "Aggancia")
+					var tied: bool = p.tie.get("id", 0) == (Net.rope_on(id) if hasr else id)
+					var tx := ("[Z] Sgancia" if tied else "[E] Agganciati") if hasr else "[E] %s il cordino" % ("Sgancia" if tied else "Aggancia")
 					if not hasr:
 						tx += "    [X] Recupera"
 						if p.item() == "rope" and p.count("rope") > 0: tx = "[Click] Lega la corda    " + tx
@@ -1230,36 +1295,58 @@ func _update_lines() -> void:
 			c = _avatars[id].position + Vector3.UP * 1.05
 		if tid == 0 or not Net.objs.has(tid) or piv.is_empty():
 			continue
-		seen[id] = true
-		var rope: bool = Net.objs[tid].kind == "rope"
-		var last := piv[piv.size() - 1]
-		var L := last.distance_to(c)
-		var slack := maxf(0.0, (player.tie.len - L) if mine else 0.1)
-		for i in range(1, 7):
-			var f := i / 6.0
-			var q := last.lerp(c, f) + Vector3.DOWN * sin(f * PI) * minf(slack, 2.0) * 0.45
-			piv.append(q)
-		if rope:
-			used[tid] = true
-			var tot := 0.0
-			for i in range(1, piv.size()): tot += piv[i].distance_to(piv[i - 1])
-			var rest := maxf(0.0, Bal.ROPE_LENGTH - tot)
-			var m := gen.march(c + Vector3.DOWN * 0.3, Vector3.DOWN, rest)
-			var e := rest if m < 0.0 else m
-			if e > 0.6:
-				piv.append(c + Vector3.DOWN * e * 0.5)
-				piv.append(c + Vector3.DOWN * e)
-		if not _lines.has(id):
-			var n := MeshInstance3D.new()
-			add_child(n)
-			_lines[id] = n
-		_lines[id].material_override = _rope_mat
-		_lines[id].mesh = tube(piv, 0.017 if rope else 0.010)
-		_lines[id].visible = true
+		var used_len := 0.0
+		for i in range(1, piv.size()): used_len += piv[i].distance_to(piv[i - 1])
+		var last := piv[piv.size() - 1].distance_to(c)
+		var one := {"piv": piv, "c": c, "slack": maxf(0.0, player.tie.len - last) if mine else 0.1, "at": used_len + last}
+		if Net.objs[tid].kind == "rope":
+			if not used.has(tid): used[tid] = []
+			used[tid].append(one)
+		else: _line(id, rope_line([one]), 0.010, seen)
+	# una corda e' una sola: chi ci sta sopra se la passa di mano in mano, dal piu' alto al piu' basso
+	for tid in used:
+		var pts := rope_line(used[tid])
+		var tot := 0.0
+		for i in range(1, pts.size()): tot += pts[i].distance_to(pts[i - 1])
+		var c := pts[pts.size() - 1]
+		var rest := maxf(0.0, Bal.ROPE_LENGTH - tot)
+		var m := gen.march(c + Vector3.DOWN * 0.3, Vector3.DOWN, rest)
+		var e := rest if m < 0.0 else m
+		if e > 0.6:
+			pts.append(c + Vector3.DOWN * e * 0.5)
+			pts.append(c + Vector3.DOWN * e)
+		_line(-tid, pts, 0.017, seen)
 	for id in _lines:
 		if not seen.has(id): _lines[id].visible = false
 	for id in rope_paths:
 		if _nodes.has(id): _nodes[id].visible = not used.has(id)
+
+func _line(key: int, pts: PackedVector3Array, r: float, seen: Dictionary) -> void:
+	seen[key] = true
+	if not _lines.has(key):
+		_lines[key] = MeshInstance3D.new()
+		_lines[key].material_override = _rope_mat
+		add_child(_lines[key])
+	_lines[key].mesh = tube(pts, r)
+	_lines[key].visible = true
+
+## Un filo solo che passa per le mani di tutti. who: [{piv, c, slack, at}], at = metri di corda dall'ancoraggio.
+static func rope_line(who: Array) -> PackedVector3Array:
+	who.sort_custom(func(a, b): return a.at < b.at)
+	var out := PackedVector3Array()
+	var from := -1.0
+	for w in who:
+		var acc := 0.0
+		for i in w.piv.size():
+			if i > 0: acc += w.piv[i].distance_to(w.piv[i - 1])
+			if acc > from: out.append(w.piv[i])      # gli spigoli sopra chi precede li ha gia' lui
+		var last := out[out.size() - 1]
+		var slack: float = w.slack if from < 0.0 else 0.1
+		for i in range(1, 7):
+			var f := i / 6.0
+			out.append(last.lerp(w.c, f) + Vector3.DOWN * sin(f * PI) * minf(slack, 2.0) * 0.45)
+		from = w.at
+	return out
 
 func _update_ghost() -> void:
 	_ghost.visible = false

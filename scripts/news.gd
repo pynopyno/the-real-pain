@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.38", "notes": [
+		["+", "Archi, balestre e armi a due mani, con pezzi da montare."],
+		["+", "Una corda è una sola, uguale per tutti."],
+		["-", "Via la maestria Canto: il Bardo usa rune e medicina."],
+		["-", "Sciamani fra i razziatori: colpiscili mentre lanciano."],
+	]},
 	{"v": "0.37", "notes": [
 		["+", "Pozioni al fuoco, fiale d'acido, ampolle e reperti da studiare."],
 		["+", "Il Bardo ha un liuto: tre canti che aiutano chi gli sta vicino."],

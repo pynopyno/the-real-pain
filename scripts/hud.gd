@@ -335,7 +335,7 @@ func _hands(S: Vector2, p: Player) -> void:
 	var it := p.item()
 	var n := p.count(it)
 	var col := BONE if n > 0 else Color(BONE, 0.3)
-	var two := it == "shotgun" and n > 0
+	var two := p.two()
 	_c.draw_rect(Rect2(x, y, b, b), INK)
 	_c.draw_rect(Rect2(x + b + 4, y, b, b), INK)
 	if p.sack: _icon("sack", Vector2(x + b * 0.5, y + b * 0.5), MOSS.lightened(0.35))
@@ -351,8 +351,9 @@ func _hands(S: Vector2, p: Player) -> void:
 	var cnt := str(n)
 	if p.gun() != "":
 		var W: Dictionary = Bal.WEAPONS[it]
-		cnt = "%d/%d" % [p.mags[it], p.count(W.ammo)]
-		if p.mags[it] == 0: col = RED
+		var in_it: int = p.mags.get(it, p.count(W.ammo))
+		cnt = "%d/%d" % [in_it, p.count(W.ammo)] if W.mag > 0 else str(in_it)
+		if in_it == 0: col = RED
 	elif it == "flask": cnt = str(p.sips())
 	elif p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
 	if it == "slime": cnt = "%d%%" % int(p.slime)
@@ -556,6 +557,45 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			A.call(Vector2(0, 12), 11, 3)
 			L.call(Vector2(0, 2), Vector2(0, -20), 4)
 			for s in [-1, 1]: L.call(Vector2(0, -20), Vector2(s * 13, -10), 4)
+		"bow":
+			for q: Array in [[8, -24, -6, -14], [-6, -14, -10, 0], [-10, 0, -6, 14], [-6, 14, 8, 24]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 4)
+			L.call(Vector2(8, -24), Vector2(8, 24), 1.5)
+			L.call(Vector2(-18, 0), Vector2(14, 0), 2.5)
+		"crossbow":
+			L.call(Vector2(0, -20), Vector2(0, 23), 6); L.call(Vector2(-20, -8), Vector2(0, -16), 4); L.call(Vector2(20, -8), Vector2(0, -16), 4)
+			L.call(Vector2(-20, -8), Vector2(0, 2), 1.5); L.call(Vector2(20, -8), Vector2(0, 2), 1.5)
+		"arrow":
+			for i in 2:
+				var x := -7.0 + i * 14
+				L.call(Vector2(x, 20), Vector2(x, -14), 2.5); L.call(Vector2(x - 5, -12), Vector2(x, -22), 3); L.call(Vector2(x + 5, -12), Vector2(x, -22), 3)
+				for s in [-1, 1]: L.call(Vector2(x, 14), Vector2(x + s * 5, 21), 3)
+		"axe":
+			L.call(Vector2(-8, 24), Vector2(4, -22), 4); L.call(Vector2(2, -14), Vector2(12, -18), 10)
+			for q: Array in [[12, -26, 19, -14], [19, -14, 15, -3], [15, -3, 6, -10], [12, -26, 5, -19]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 4)
+		"maul":
+			L.call(Vector2(-3, 24), Vector2(1, -10), 5); L.call(Vector2(-16, -14), Vector2(18, -17), 15)
+		"spear":
+			L.call(Vector2(-16, 22), Vector2(10, -13), 4); L.call(Vector2(8, -10), Vector2(18, -24), 8); L.call(Vector2(3, -13), Vector2(15, -5), 3)
+		"m_scope":
+			L.call(Vector2(-14, 8), Vector2(12, -8), 9); A.call(Vector2(14, -9), 9, 3)
+		"m_barrel":
+			L.call(Vector2(-18, 10), Vector2(18, -10), 8); A.call(Vector2(18, -10), 7, 3)
+		"m_spring":
+			for i in 5: L.call(Vector2(-10, 18 - i * 8), Vector2(10, 12 - i * 8), 3)
+			for i in 4: L.call(Vector2(10, 12 - i * 8), Vector2(-10, 10 - i * 8), 2)
+		"m_grip":
+			L.call(Vector2(-8, -18), Vector2(10, -18), 5); L.call(Vector2(-2, -16), Vector2(4, 18), 12)
+		"m_edge":
+			L.call(Vector2(-12, 20), Vector2(4, -20), 4); L.call(Vector2(-4, 20), Vector2(14, -12), 2); L.call(Vector2(4, -20), Vector2(14, -12), 3); L.call(Vector2(-12, 20), Vector2(-4, 20), 3)
+		"m_weight":
+			A.call(Vector2(0, -14), 6, 3); L.call(Vector2(0, -6), Vector2(0, 18), 22)
+		"m_wrap":
+			for i in 4: L.call(Vector2(-12, 14 - i * 10), Vector2(12, 6 - i * 10), 6)
+		"m_glyph":
+			A.call(Vector2.ZERO, 18, 2.5); L.call(Vector2(0, -12), Vector2(0, 12), 3); L.call(Vector2(0, -6), Vector2(8, 1), 3); L.call(Vector2(0, 2), Vector2(-8, 8), 3)
+		"veil":
+			L.call(Vector2(-16, -16), Vector2(16, -16), 3)
+			for i in 4: L.call(Vector2(-14 + i * 9, -14), Vector2(-17 + i * 11, 18 - (i % 2) * 6), 4)
 		"machete":
 			L.call(Vector2(-5, 22), Vector2(-2, 9), 7); L.call(Vector2(-2, 9), Vector2(3, -14), 8); L.call(Vector2(4, -10), Vector2(6, -21), 11)
 		"stone":
@@ -724,7 +764,11 @@ func _center(S: Vector2, p: Player) -> void:
 			for i in 4:
 				var d := Vector2.RIGHT.rotated(i * PI / 2)
 				_c.draw_line(c + d * rr, c + d * (rr + 7), Color(BONE, 0.75), 2)
-			if p.reloading > 0.0: _t(c + Vector2(0, 104), "Ricarichi…", 20, DIM, f_b, C)
+			if p.pull > 0.0:      # arco: il cerchio si chiude quando e' teso del tutto
+				_c.draw_arc(c, 20.0, -PI / 2, -PI / 2 + TAU * p.pull, 32, YEL if p.pull >= 1.0 else Color(BONE, 0.7), 3.0)
+			if p.reloading > 0.0:
+				_icon(Bal.WEAPONS[g].ammo, c + Vector2(0, 78), DIM, null, 0.6)
+				_c.draw_arc(c + Vector2(0, 78), 24.0, -PI / 2, -PI / 2 + TAU * (1.0 - clampf(p.reloading * (1.0 + p.hero.v("reload")) / Bal.WEAPONS[g].reload, 0.0, 1.0)), 30, BONE, 3.0)
 		_c.draw_circle(c, 2.2, Color(BONE, 0.8))
 		if p.guarding:      # due archi ai lati del mirino
 			for a: float in [0.0, PI]: _c.draw_arc(c, 22.0, a - 0.6, a + 0.6, 12, Color(BONE if p.shield() != "" else DIM, 0.7), 2.5)

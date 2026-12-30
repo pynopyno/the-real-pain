@@ -145,7 +145,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Prova: `equip` (`--foto=1` con finestra).
 
 ## Esploratore e maestrie (0.26, dal concept del committente)
-- `scripts/hero.gd` (`Hero`): dati puri e regole. `ATTR` 8 attributi, `MAST` 8 maestrie, `JOBS` 5 professioni, `PERKS`, `CAPS`. Tutto si somma in effetti con nome, letti con `hero.v("climb_cost")`; senza esploratore vale 0 e il gioco e' quello di prima (cosi' girano le prove: `dev.gd` mette un `Hero` vuoto senza toccare quello salvato).
+- `scripts/hero.gd` (`Hero`): dati puri e regole. `ATTR` 8 attributi, `MAST` 9 maestrie, `JOBS` 6 professioni, `PERKS`, `CAPS`. Tutto si somma in effetti con nome, letti con `hero.v("climb_cost")`; senza esploratore vale 0 e il gioco e' quello di prima (cosi' girano le prove: `dev.gd` mette un `Hero` vuoto senza toccare quello salvato).
 - Vive in `profile.hero`, **in rete non viaggia**: chi colpisce manda gia' il danno finale (`Player.power`). La vita nello stato e' in percentuale.
 - `Player.learn(maestria, esperienza)`; ogni 5 livelli una scelta di 3 carte (`pend`), al 50 epica garantita, si puo' bandire. Boost +50% per punto iniziale, massimo +200%.
 - `scripts/sheet_ui.gd`: scheda (tasto K, o pulsante nel menu e al campo), disegnata a mano come `BagUi`.
@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -235,7 +235,17 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Ferite:** `Player.wound` / `bleed`, come il veleno ma si chiudono con la benda; effetto `clot` (Costituzione).
 - `Zombies._way_out`: chi arriva a meno di 0.8 m dalla meta si ferma, quindi il punto da raggiungere sta **oltre** la porta.
 - Contratti nuovi: "village", "vault". Prove: `segreti_gen` (solo generazione, `-- SEED SEED TAGLIA`), `segreti`, `rete_segreti` (due processi).
-- **Dal concept mancano ancora:** archi e balestre, armi a due mani, pezzi per le armi, nemico con la magia e resistenza magica (0.38).
+
+## Armi del concept e sciamani (0.38)
+- **Il committente non vuole altre maestrie ne' perk nuovi** ("Non aggiungere altre skill"): le novita' passano da oggetti, attributi e maestrie che ci sono. "Canto" (0.37) e' stata tolta; `Hero._no_song` porta alle Rune chi l'aveva. Il Bardo si regge su Intelletto, Spirito, Rune e Medicina, e quelle rendono piu' forti i canti (`song`).
+- **Archi e balestre:** stanno in `Bal.WEAPONS` con `speed`; la freccia vola davvero (`Game._update_arrows`), decide chi l'ha tirata. L'arco si tende con `Player._bow` (`pull` 0..1), la balestra segue la strada di `_gun`. Le frecce che si salvano diventano un "drop". Niente `noise`: non svegliano nessuno.
+- **Due mani:** elenco `Bal.TWO`, controllo `Player.two()` / `_one_free()`. In parete si passa da soli a un'arma da una mano e poi si riprende quella di prima (`_draw_from`). In `Bal.MELEE` i campi `land`, `cost`, `reach`, `arc`, `stun`.
+- **Pezzi:** quattro posti in `Gear.SLOTS` (gun1, gun2, blade1, blade2). Valgono per tutte le armi di quel tipo, non per la singola arma: cosi' non si perdono con lei.
+- **Sciamano:** un razziatore con `wpn` "staff" (`Raiders._shaman`): bagliore, poi incantesimo che si schiva (`Shots.hex`); un colpo lo interrompe; cura i suoi. `struck(…, guard 3)` = magia: la riduce `mres`, non `tough`, e si para solo con lo scudo.
+- Le armi in mano agli altri le costruisce `Avatar._arm` quando servono; `Avatar.LIKE` dice con quale posa.
+- **Una corda e' una sola:** `Game.rope_line` fa passare un filo unico per le mani di tutti; chi e' sul cordino di un picchetto dove si lega una corda passa a quella (`Player.to_rope`). Prova `rete_corda`.
+- Prove: `armi`, `rete_armi` (due processi), `foto_armi`. Nelle prove `if foto: a; b` tiene dentro all'if **tutta** la riga.
+- Il concept e' coperto per intero, salvo cio' che il committente aggiungera'.
 
 ## Pozioni, canti, reperti, partenza e mercante (0.37)
 - **Partenza (deciso dal committente):** nessun punto da distribuire alla creazione, ogni preset razza + professione e' uguale; gli attributi crescono solo con le carte. Niente scelta delle provviste: `Main._kit_list()` = `ITEMS.kit` + `JOBS.kit` + Officina (`STOCKS`, `SUPPLIES`). Al campo si vede lo zaino di ogni giocatore: `Net.show_pack`, disegnato da `PackView`.

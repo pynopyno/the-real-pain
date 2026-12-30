@@ -79,8 +79,11 @@ var sitting := false
 var _rest_id := 0
 var _rested := {}
 
-var mags := {"pistol": 8, "shotgun": 5, "foam": 8}   # colpi in canna
+var mags := {"pistol": 8, "shotgun": 5, "foam": 8, "crossbow": 0}   # colpi in canna
 var _gun_t := 0.0
+var pull := 0.0                ## arco teso, da 0 a 1
+var _pull_off := false         ## rinunciato: si ricomincia ripremendo
+var curse := 0.0               ## secondi di maledizione: passo lento, il mana non torna
 var reloading := 0.0           # secondi che mancano
 var hit_t := 0.0               # segno di colpo a segno
 var hit_head := false
@@ -404,11 +407,12 @@ func top_mana() -> float: return Bal.MANA + hero.v("mana")
 ## Il mana torna dopo qualche secondo senza lanciare, e molto prima seduti a riposare.
 func _arcane(dt: float) -> void:
 	_mana_wait -= dt
+	curse = maxf(0.0, curse - dt)
 	feather = maxf(0.0, feather - dt)
 	ward_t -= dt
 	_brew(dt)
 	if ward_t <= 0.0: ward = 0.0
-	if _mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0:
+	if curse <= 0.0 and (_mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0):
 		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * (Bal.MANA_REST if sitting else 1.0) * dt
 	mana = clampf(mana, 0.0, top_mana())
 
@@ -504,6 +508,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	hunger = maxf(hunger, 40.0); thirst = maxf(thirst, 40.0); temp *= 0.4
 	venom = 0.0
 	bleed = 0.0
+	curse = 0.0
 	brews = {}; _mix()
 	stamina = max_stamina() * 0.5
 	_safe = Bal.REVIVE_SAFE
@@ -535,7 +540,7 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard
 	if mode == M.WALK: velocity += away * push
 	hammer = {}
 	if not held_up: spend(12.0 if drop and not firm else 6.0)
-	v *= 1.0 - hero.v("tough")
+	v *= 1.0 - hero.v("mres" if guard == 3 else "tough")      # 3 = magia
 	var held := minf(ward, v)
 	ward -= held
 	v -= held
@@ -565,7 +570,7 @@ var _broken := 0.0
 ## Lo scudo al braccio, "" se manca o se la sinistra serve ad altro.
 func shield() -> String:
 	var k: String = gear.on.handl.k if gear.on.has("handl") else ""
-	return k if Bal.info(k if k != "" else "glove").has("block") and sack == null and not gun() in ["shotgun", "foam"] else ""
+	return k if Bal.info(k if k != "" else "glove").has("block") and sack == null and gun() != "foam" and not two() else ""
 
 ## Con cosa si para: scudo, arma da mischia, o niente.
 func guard_with() -> String:
@@ -603,6 +608,14 @@ func _right(dt: float) -> void:
 			_rmb = -1.0
 	held = down and _rmb >= Bal.CLICK and not _rmb_used
 
+## In mano c'e' un'arma a due mani.
+func two() -> bool:
+	return item() in Bal.TWO and count(item()) > 0
+
+## Una mano regge gia' qualcosa: la parete, la scala o la borsa.
+func _one_free() -> bool:
+	return mode in [M.CLIMB, M.LADDER] or sack != null
+
 func _armed() -> bool:
 	return gun() != "" or (Bal.MELEE.has(item()) and count(item()) > 0)
 
@@ -611,7 +624,7 @@ func _draw(iv: Vector2, dt: float) -> void:
 	_draw_t = maxf(0.0, _draw_t - dt)
 	var on := mode == M.CLIMB and hammer.is_empty()
 	if on and held and not drawn:
-		if not _armed():
+		if not _armed() or two():      # in parete serve un'arma da una mano
 			_draw_from = hand
 			_select(Bal.HAND_ITEMS.find("pistol" if count("pistol") > 0 else melee()))
 		if _armed():
@@ -649,7 +662,7 @@ func _guard(dt: float) -> void:
 ## Quanto danno passa la guardia. Uguale a v se non c'era, o se il colpo arriva di lato o alle spalle.
 func _parried(v: float, from: Vector3, guard: int) -> float:
 	var by := guard_with()
-	if not guarding or by == "" or (guard == 2 and by == "weapon"): return v
+	if not guarding or by == "" or (guard >= 2 and by == "weapon"): return v
 	var to := from - chest()
 	var look := -cam.global_basis.z
 	if Vector2(to.x, to.z).length() > 0.3:      # conta il giro, non l'altezza: un ragno arriva da terra
@@ -669,7 +682,7 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 			var f: Dictionary = game.enemies.aimed(cam.global_position, (from - cam.global_position).normalized(), 4.0)
 			if not f.is_empty(): Net.parry(f.kind, f.id, chest())
 		return 0.0
-	var share: float = Bal.GUARD_WEAPON if by == "weapon" else float(Bal.info(by).block)
+	var share: float = (Bal.GUARD_TWO if two() else Bal.GUARD_WEAPON) if by == "weapon" else float(Bal.info(by).block)
 	var held := minf(v, v * share + hero.v("block"))
 	var cost: float = held * Bal.GUARD_COST[by] * (1.0 - hero.v("guard"))
 	_vm.jolt()
@@ -1011,10 +1024,11 @@ func _walk(iv: Vector2, dt: float) -> void:
 		if crouched:
 			sp = Bal.CROUCH
 		elif guarding: sp *= Bal.GUARD_SPEED
+		elif pull > 0.0: sp *= Bal.PULL_SPEED
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
 			spend(Bal.SPRINT_COST * (1.0 + load_f()) * dt)
-		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 - 0.08 * cold()) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
+		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 - 0.08 * cold()) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0)) * (Bal.HEX_SLOW if curse > 0.0 else 1.0)
 		if load_f() > 1.0:
 			sp *= 0.4
 		if flow == Vector3.ZERO:
@@ -1548,6 +1562,17 @@ func clip_cord(id: int) -> void:
 	tie = {"kind": "cord", "id": id, "piv": PackedVector3Array([Net.objs[id].data.pos + Net.objs[id].data.n * 0.12]), "len": Bal.CORD_LENGTH, "max": Bal.CORD_LENGTH}
 	_fix_len()
 	Sfx.at("clip", chest(), -4.0)
+	to_rope()
+
+## Dal picchetto dove sono agganciato pende una corda: si sta tutti su quella, il cordino non serve piu'.
+func to_rope() -> void:
+	if tie.get("kind", "") != "cord": return
+	var r := Net.rope_on(tie.id)
+	if r == 0: return
+	tie.kind = "rope"
+	tie.id = r
+	tie.max = Bal.ROPE_LENGTH
+	_fix_len()
 
 ## Aggancia alla corda nel punto s (metri dall'ancoraggio).
 func grab_rope(id: int, s: float) -> void:
@@ -1918,6 +1943,8 @@ func _select(i: int) -> void:
 		hand = i
 		reloading = 0.0
 		hammer = {}
+		pull = 0.0
+		if _back < 0: _gun_t = maxf(_gun_t, Bal.DRAW.get(item(), 0.0) / (1.0 + hero.v("draw")))      # tempo di estrarla
 		_vm.swap()
 		Sfx.play("pickup", -16.0, 1.3)
 
@@ -1991,7 +2018,7 @@ func _interact() -> void:
 			if tie.get("id", 0) != target.id:
 				grab_rope(target.id, target.s)
 		"piton":
-			if tie.get("id", 0) == target.id: untie()
+			if not tie.is_empty() and tie.id in [target.id, Net.rope_on(target.id)]: untie()
 			else: clip_cord(target.id)
 		"ladder": grab_ladder(target.id)
 		"cache": Net.open_cache(target.id)
@@ -2151,6 +2178,19 @@ func _gun(dt: float, use: bool) -> void:
 	var g := gun()
 	if g == "": return
 	var W: Dictionary = Bal.WEAPONS[g]
+	if g in ["bow", "crossbow"] and _one_free():
+		pull = 0.0
+		if use:
+			if sack: game.hud.say("Due mani: [H] posa la borsa", g, true)
+			else:
+				if _draw_from < 0: _draw_from = hand
+				_select(Bal.HAND_ITEMS.find("pistol" if count("pistol") > 0 else melee()))
+				_draw_t = 0.8
+				if gun() == "": _blow()
+		return
+	if W.has("pull"):
+		_bow(dt, W, use)
+		return
 	var one := g == "shotgun"        # la pompa si ricarica una cartuccia alla volta
 	if reloading > 0.0:
 		reloading -= dt
@@ -2161,6 +2201,7 @@ func _gun(dt: float, use: bool) -> void:
 			if one and mags[g] < W.mag and count(W.ammo) > 0: _reload(g)
 			elif one: Sfx.play("pump", -8.0)
 	if tapped("reload") and reloading <= 0.0: _reload(g)
+	if g == "crossbow" and mags[g] <= 0 and reloading <= 0.0 and _gun_t <= 0.0 and count(W.ammo) > 0: _reload(g)      # in mano si carica da sola
 	if not use or _gun_t > 0.0 or mode == M.MANTLE or _blow_t > 0.0:
 		return
 	if mags[g] <= 0:
@@ -2178,8 +2219,53 @@ func _gun(dt: float, use: bool) -> void:
 	_gun_t = W.cool
 	_draw_t = 0.8
 	sitting = false
-	if g != "foam": _fire(W, g)
+	if g == "crossbow": _shoot_arrow(W, g, 1.0)
+	elif g != "foam": _fire(W, g)
 	if mags[g] <= 0: _reload(g)
+
+## L'arco si tende tenendo premuto e scocca lasciando. Il destro rinuncia; senza fiato la corda cede.
+func _bow(dt: float, W: Dictionary, use: bool) -> void:
+	if not game.input_ok() and bot.is_empty() or mode == M.MANTLE or _blow_t > 0.0 or wheel_open():
+		pull = 0.0
+		return
+	if count(W.ammo) <= 0:
+		pull = 0.0
+		if use: game.hud.say("Finite", W.ammo, true)
+		return
+	var down := key("use")
+	if not down: _pull_off = false
+	if pull > 0.0 and key("grab"):
+		pull = 0.0
+		_pull_off = true
+	if down and not _pull_off and _gun_t <= 0.0:
+		if pull == 0.0: Sfx.play("rope", -10.0, 0.7)
+		sitting = false
+		pull = minf(1.0, pull + dt / W.pull * (1.0 + hero.v("reload")))
+		if pull >= 1.0: spend(Bal.PULL_COST * dt)
+		if stamina <= 0.0:
+			pull = 0.0
+			_pull_off = true
+			game.hud.say("Senza fiato", "lungs", true)
+	elif not down and pull > 0.0:
+		var k := pull
+		pull = 0.0
+		if k < Bal.PULL_MIN: return
+		_gun_t = W.cool
+		bag.remove(W.ammo)
+		_shoot_arrow(W, "bow", k)
+
+## Parte una freccia: vola davvero, la seguono tutti, se colpisce lo decide chi l'ha tirata.
+func _shoot_arrow(W: Dictionary, g: String, k: float) -> void:
+	var b := cam.global_basis
+	var a := randf() * TAU
+	var r := sqrt(randf()) * spread(W)
+	var d := (-b.z + b.x * cos(a) * r + b.y * sin(a) * r).normalized()
+	var dmg: float = W.dmg * lerpf(Bal.PULL_WEAK, 1.0, k) * power("gun_dmg")
+	Net.send_effect("arrow", [cam.global_position + d * 0.4, d * W.speed * lerpf(0.5, 1.0, k) + velocity * 0.3, Net.me(), dmg, g])
+	_vm.recoil(0.7 if g == "crossbow" else 0.35, false)
+	_rc_to += Vector2(W.kick * (1.0 - hero.v("recoil")), randf_range(-0.3, 0.3) * W.kick)
+	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
+	_draw_t = 0.8
 
 ## Un grumo di schiuma: vola ad arco e si indurisce dove tocca.
 func _foam() -> bool:
@@ -2284,27 +2370,31 @@ func _fire(W: Dictionary, g: String) -> void:
 
 ## La migliore arma da mischia che ho, o il martello.
 func melee() -> String:
-	if Bal.MELEE.has(item()) and count(item()) > 0: return item()
+	var one := _one_free()
+	if Bal.MELEE.has(item()) and count(item()) > 0 and not (one and item() in Bal.TWO): return item()
 	for k in Bal.MELEE:
-		if count(k) > 0: return k
+		if count(k) > 0 and not (one and k in Bal.TWO): return k
 	return "piton"
 
 func _blow() -> void:
 	if _blow_t > 0.0 or mode == M.MANTLE:
 		return
-	if stamina < Bal.HAMMER_STAMINA:
-		game.hud.say("Senza fiato", "lungs", true)
-		return
 	var mk := melee()
 	var M_: Dictionary = Bal.MELEE.get(mk, {"dmg": Bal.HAMMER_DAMAGE, "cool": Bal.HAMMER_COOL})
+	var cost: float = M_.get("cost", Bal.HAMMER_STAMINA)
+	if stamina < cost:
+		game.hud.say("Senza fiato", "lungs", true)
+		return
+	pull = 0.0
+	if mode == M.CLIMB and two() and _draw_from < 0 and mk != item(): _draw_from = hand      # finito il colpo la si riprende
 	_select(Bal.HAND_ITEMS.find(mk))
 	hammer = {}
 	_blow_t = M_.cool / (1.0 + hero.v("atk_speed"))
-	spend(Bal.HAMMER_STAMINA)
+	spend(cost)
 	_vm.strike()
 	game.enemies.shots.cut()
-	_swing = {"t": Bal.BLOW_LAND, "mk": mk, "dmg": M_.dmg}
-	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 1.0), _vm._combo])
+	_swing = {"t": M_.get("land", Bal.BLOW_LAND), "mk": mk, "dmg": M_.dmg}
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 0.65 if mk in ["axe", "maul"] else 1.0), _vm._combo])
 
 var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
 
@@ -2315,7 +2405,9 @@ func _impact() -> void:
 	_swing = {}
 	var o := cam.global_position
 	var d := -cam.global_basis.z
-	var f: Dictionary = game.enemies.aimed(o, d, Bal.HAMMER_REACH)
+	var M_: Dictionary = Bal.MELEE.get(mk, {})
+	var reach: float = M_.get("reach", Bal.HAMMER_REACH)
+	var f: Dictionary = game.enemies.aimed(o, d, reach)
 	if f.is_empty() and target.get("dig", 0) != 0:
 		_vm.land(0.05)
 		_dig(target.dig)
@@ -2339,6 +2431,7 @@ func _impact() -> void:
 	learn("melee", minf(dmg, 90.0) * Bal.XP_HIT)
 	stamina = minf(max_stamina(), stamina + hero.v("hit_sta"))
 	hp = minf(max_hp(), hp + hero.v("hit_hp"))
+	mana = minf(top_mana(), mana + hero.v("hit_mana"))
 	# il colpo si sente: la lama si ferma un istante nella carne, la vista segue il fendente
 	_vm.land(Bal.BLOW_STOP)
 	shake = maxf(shake, 0.42)
@@ -2347,9 +2440,24 @@ func _impact() -> void:
 	hit_head = false
 	Net.send_effect("blow", [f.kind, f.id, f.pos, d, clampf(dmg / 45.0, 0.5, 1.3)])
 	Net.strike(f.kind, f.id, dmg, o)
+	if M_.has("stun"): Net.parry(f.kind, f.id, chest())
+	for x in (_beside_him(f, o, d, reach, M_.arc - 1) if M_.has("arc") else []):
+		Net.send_effect("blow", [x.kind, x.id, x.pos, d, 0.8])
+		Net.strike(x.kind, x.id, dmg * 0.7, o)
 	if Bal.info(mk).has("uses") and bag.wear(mk):
 		game.hud.say("In pezzi", mk, true)
 		Sfx.play("snap", -2.0)
+
+## Gli altri mostri che il fendente largo incontra, dal piu' vicino.
+func _beside_him(f: Dictionary, o: Vector3, d: Vector3, reach: float, most: int) -> Array:
+	var out := []
+	for x in game.magic.near(o + d * reach * 0.6, reach * 0.8):
+		var v: Vector3 = x.pos - o
+		if x.kind == f.kind and x.id == f.id or v.length() > reach + 0.5 or v.normalized().dot(d) < 0.35: continue
+		if gen.march(o, v.normalized(), v.length() - 0.5) >= 0.0: continue
+		out.append(x)
+	out.sort_custom(func(a, b): return a.pos.distance_squared_to(o) < b.pos.distance_squared_to(o))
+	return out.slice(0, most)
 
 var _dug := {}      ## cumulo -> colpi gia' dati
 

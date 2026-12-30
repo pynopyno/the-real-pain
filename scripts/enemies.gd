@@ -172,6 +172,9 @@ func _arm() -> void:
 		if i < 2: it["pistol"] = 1
 		if it.has("pistol"): it["bullets"] = it.get("bullets", 0) + 16
 		if it.has("shotgun"): it["shells"] = it.get("shells", 0) + 8
+		if it.has("bow") or it.has("crossbow"): it["arrow"] = it.get("arrow", 0) + 12
+		elif g.randf() < 0.18: it["arrow"] = g.randi_range(4, 9)
+		if g.randf() < Bal.FIND_PART: it[Bal.PARTS[g.randi() % Bal.PARTS.size()]] = 1
 		if it.has("foam"): it["foamcan"] = 1
 		elif g.randf() < 0.12: it["foamcan"] = 1
 
@@ -734,6 +737,10 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 	elif kind == "zombie" and zombies.men.has(id):
 		zombies.men[id].stun = maxf(zombies.men[id].stun, Bal.PARRY_STUN)
 		zombies.men[id].wind = 0.0
+	elif kind == "raider" and raiders.men.has(id):
+		raiders.men[id].aim = -Bal.PARRY_STUN
+		raiders.men[id].gun = Bal.PARRY_STUN
+		raiders.men[id].wind = 0.0
 	elif kind == "critter" and critters.all.has(id): critters.all[id].cool = maxf(critters.all[id].cool, Bal.PARRY_STUN * 2.0)
 
 func _die(id: int, p: Vector3) -> void:
@@ -955,6 +962,9 @@ func _on_effect(kind: String, d: Array) -> void:
 				_vis[d[0]].tell = Bal.SHOT_AIM + 0.15
 				Sfx.at("hatch", _vis[d[0]].n.position, -6.0, 1.7)
 		"raider_die": raiders.gone(d[0])
+		"hex_wind": raiders.glow(d[0], d[1])
+		"hex": shots.hex(d[0], d[1], d[2])
+		"mend": shots.mend(d[0], d[1])
 		"zombie_die":
 			zombies.moan(d[0], 5.0)
 			zombies.gone(d[0])

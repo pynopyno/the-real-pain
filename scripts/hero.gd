@@ -15,33 +15,34 @@ const BOOST_MAX := 2.0         ## ...fino a +200%
 ## Attributi: [nome, cosa fa, {effetto: quanto per punto oltre BASE}]
 const ATTR := {
 	"forza": ["Forza", "Danno in mischia, peso trasportabile, colpi parati", {"melee_dmg": 0.05, "carry": 0.06, "block": 0.5}],
-	"agilita": ["Agilità", "Passo, scalata, danno delle armi da fuoco", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
+	"agilita": ["Agilità", "Passo, scalata, danno a distanza", {"speed": 0.012, "climb_speed": 0.02, "climb_cost": 0.025, "gun_dmg": 0.03}],
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
-	"destrezza": ["Destrezza", "Velocità d'attacco, critici, ricarica, cadute, lanci", {"atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
-	"intelletto": ["Intelletto", "Mana, forza delle rune. Studi meglio i reperti, impari più in fretta, sprechi meno", {"mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
-	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo", {"mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
-	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, canti più forti, effetti che durano di più", {"song": 0.05, "rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
+	"destrezza": ["Destrezza", "Velocità d'attacco, critici, estrazione, ricarica e tiro con l'arco, cadute, lanci", {"draw": 0.06, "atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.05, "throw": 0.06}],
+	"intelletto": ["Intelletto", "Mana, forza delle rune. Canti più forti. Studi meglio i reperti, impari più in fretta, sprechi meno", {"song": 0.03, "mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
+	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo, resistenza alla magia, canti più forti", {"song": 0.03, "mres": 0.04, "mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
+	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, effetti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, serrature, trappole, soccorso", {"interact": 0.06}],
 }
 ## Maestrie: [nome, come si allena, {effetto: quanto per livello}]
 const MAST := {
 	"melee": ["Armi in mischia", "colpendo i mostri con le lame", {"melee_dmg": 0.01}],
-	"fuoco": ["Armi da fuoco", "sparando ai mostri", {"gun_dmg": 0.01}],
-	"rune": ["Rune", "lanciando rune e toccando gli altari", {"spell_dmg": 0.01}],
+	"fuoco": ["Armi a distanza", "sparando e tirando frecce ai mostri", {"gun_dmg": 0.01}],
+	"rune": ["Rune", "lanciando rune, cantando e toccando gli altari", {"spell_dmg": 0.01, "song": 0.01}],
 	"medicina": ["Medicina", "curandoti e rianimando", {"heal": 0.01}],
 	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
 	"mining": ["Mining", "rompendo ciò che trovi in terra", {"dig_luck": 0.005}],
 	"cucina": ["Cucina", "cucinando e mangiando", {"food": 0.02}],
 	"alchimia": ["Alchimia", "con pozioni, siero e melma", {"slime": 0.01, "brew": 0.01}],
-	"canto": ["Canto", "cantando, meglio in compagnia", {"song": 0.01}],
 	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.004}],
 }
+const BARD := {"intelletto": 3, "spirito": 3, "destrezza": 1, "carisma": 1}
+const BARD_OLD := {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}      ## fino alla 0.37
 ## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre al machete, che hanno tutti).
 const JOBS := {
 	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
 	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
 	"sciamano": {"name": "Sciamano", "text": "Attaccante magico. Parte con un bastone e la runa della brace.", "at": {"intelletto": 4, "spirito": 3, "carisma": 1}, "m": {"rune": 4, "alchimia": 1}, "perk": "vena", "kit": {"staff": 1, "r_fire": 1}},
-	"bardo": {"name": "Bardo", "text": "Armi corte e bivacchi. Coi suoi canti il gruppo vale di più. Parte con lama e liuto.", "at": {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}, "m": {"melee": 2, "foraging": 2, "canto": 3}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1, "lute": 1}},
+	"bardo": {"name": "Bardo", "text": "Rune, cure e bivacchi. Coi suoi canti il gruppo vale di più. Parte con lama e liuto.", "at": BARD, "m": {"rune": 3, "medicina": 2}, "perk": "bivacco", "kit": {"blade": 1, "fire": 1, "lute": 1}},
 	"medico": {"name": "Medico", "text": "Pronto soccorso e alchimia. Parte con bende, un siero e una pozione.", "at": {"spirito": 3, "intelletto": 2, "intraprendenza": 2, "costituzione": 1}, "m": {"medicina": 4, "alchimia": 2}, "perk": "mani", "kit": {"bandage": 2, "serum": 1, "p_life": 1}},
 	"cuoco": {"name": "Cuoco", "text": "I suoi pasti danno più forza. Parte con carne da cucinare.", "at": {"carisma": 3, "costituzione": 2, "intraprendenza": 2, "forza": 1}, "m": {"cucina": 4, "foraging": 2}, "perk": "porzioni", "kit": {"meat": 6}},
 }
@@ -69,12 +70,12 @@ const PERKS := {
 	"slancio": ["melee", 1, "Slancio", "Ogni colpo a segno ridà 4 di stamina", {"hit_sta": 4.0}],
 	"sete": ["melee", 2, "Sete di sangue", "Ogni colpo a segno in mischia ridà 2 di vita", {"hit_hp": 2.0}],
 	"carnefice": ["melee", 2, "Carnefice", "+30% danno in mischia", {"melee_dmg": 0.30}],
-	"canna": ["fuoco", 0, "Canna pulita", "+10% danno delle armi da fuoco", {"gun_dmg": 0.10}],
+	"canna": ["fuoco", 0, "Canna pulita", "+10% danno a distanza", {"gun_dmg": 0.10}],
 	"mano": ["fuoco", 0, "Mano lesta", "+25% velocità di ricarica", {"reload": 0.25}],
 	"freddo": ["fuoco", 0, "Sangue freddo", "Mira più stretta del 25%", {"aim": 0.25}],
 	"testa": ["fuoco", 1, "Alla testa", "+35% danno alla testa", {"head": 0.35}],
 	"spalla": ["fuoco", 1, "Spalla ferma", "Rinculo ridotto del 40%", {"recoil": 0.40}],
-	"falco": ["fuoco", 2, "Occhio di falco", "+25% danno delle armi da fuoco e +10% critici", {"gun_dmg": 0.25, "crit": 0.10}],
+	"falco": ["fuoco", 2, "Occhio di falco", "+25% danno a distanza e +10% critici", {"gun_dmg": 0.25, "crit": 0.10}],
 	"vena": ["rune", 0, "Vena profonda", "+25 al mana massimo", {"mana": 25.0}],
 	"respiro": ["rune", 0, "Respiro lento", "Il mana ritorna il 35% più in fretta", {"mana_regen": 0.35}],
 	"segno": ["rune", 0, "Segno sicuro", "+12% forza delle rune", {"spell_dmg": 0.12}],
@@ -111,10 +112,6 @@ const PERKS := {
 	"mutazione": ["alchimia", 2, "Mutazione", "+25 vita, +15 stamina", {"hp": 25.0, "stamina": 15.0}],
 	"dosi": ["alchimia", 0, "Dosi precise", "Le pozioni durano il 40% in più", {"brew_time": 0.40}],
 	"doppia": ["alchimia", 1, "Doppia distillazione", "Una preparazione su tre dà una pozione in più", {"twin": 0.34}],
-	"voce": ["canto", 0, "Voce piena", "I canti arrivano il 40% più lontano", {"reach": 0.40}],
-	"ritmo": ["canto", 0, "Buon ritmo", "+12% forza dei canti", {"song": 0.12}],
-	"strofa": ["canto", 1, "Un'altra strofa", "I canti durano il 50% in più", {"song_time": 0.50}],
-	"leggenda": ["canto", 2, "Leggenda", "+40% forza dei canti", {"song": 0.40}],
 	"misura": ["crafting", 0, "Prendi le misure", "+10% di risparmiare un materiale costruendo", {"save": 0.10}],
 	"attrezzi": ["crafting", 0, "Attrezzi in ordine", "+15% velocità di ogni gesto", {"interact": 0.15}],
 	"fionda": ["crafting", 0, "Braccio da lancio", "+30% danno delle pietre", {"throw": 0.30}],
@@ -122,7 +119,7 @@ const PERKS := {
 	"butta": ["crafting", 2, "Non si butta niente", "+30% di risparmiare un materiale costruendo", {"save": 0.30}],
 }
 ## Limiti: nessun effetto deve poter azzerare un costo.
-const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "clot": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
+const CAPS := {"climb_cost": 0.6, "tough": 0.6, "fall": 0.8, "aim": 0.6, "recoil": 0.8, "save": 0.7, "slime": 0.7, "fear": 0.8, "venom": 0.8, "clot": 0.8, "luck": 0.8, "dig_luck": 0.6, "speed": 0.2, "crit": 0.6, "mres": 0.75, "guard": 0.8, "climb_speed": 0.6, "toxic": 0.8, "need": 0.6, "cold": 0.85, "heat": 0.85, "price": 0.4}
 
 var d := {}
 var _v := {}
@@ -135,8 +132,22 @@ func _init(data := {}) -> void:
 	if exists():      # esploratori creati prima di una maestria nuova
 		for k in MAST:
 			if not d.m.has(k): d.m[k] = [0, 0.0]
+		if d.m.has("canto"): _no_song()
 	at_camp()
 	refresh()
+
+## La maestria del canto della 0.37 non c'e' piu': cio' che valeva passa alle rune, le sue carte si scelgono di nuovo li'.
+func _no_song() -> void:
+	if int(d.m.canto[0]) > int(d.m.rune[0]): d.m.rune = d.m.canto
+	d.m.erase("canto")
+	for id in d.perks.duplicate():
+		if PERKS.has(id): continue
+		d.perks.erase(id)
+		d.pend.append({"m": "rune", "ep": false, "cards": []})
+	for P in d.pend:
+		if P.m == "canto": P.merge({"m": "rune", "cards": []}, true)
+	if d.job == "bardo":
+		for k in ATTR: d.at[k] = maxi(0, int(d.at.get(k, BASE)) + int(BARD.get(k, 0)) - int(BARD_OLD.get(k, 0)))
 
 func exists() -> bool:
 	return d.has("job") and JOBS.has(d.job)
@@ -299,5 +310,5 @@ func sheet() -> Array:
 		["Velocità d'attacco", pc.call("atk_speed")], ["Ricarica", pc.call("reload")], ["Danni subiti", pc.call("tough", "-")],
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
 		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Sanguinamento", pc.call("clot", "-")], ["Fortuna", pc.call("luck")],
-		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")], ["Forza dei canti", pc.call("song")],
+		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", pc.call("spell_dmg")], ["Forza dei canti", pc.call("song")], ["Resistenza magica", pc.call("mres")], ["Estrazione", pc.call("draw")],
 	]

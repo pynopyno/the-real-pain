@@ -16,6 +16,6 @@ func _ready():
 	while main.game == null: await get_tree().process_frame
 	g = main.game
 	while g.loading(): await get_tree().process_frame
-	p = g.player; await w(3); p.global_position = g.gen.start_pos + Vector3(0, 0.3, -1.0); await w(1); p._select(Bal.HAND_ITEMS.find("s_war")); await w(0.3); p._blow_t = 0; var x0 = p.hero.d.m.canto[1]; g.magic.sing(p, "s_war"); await w(0.5)
-	ok("C canta, e in compagnia impara di piu'", p.songs.has("s_war") and p.hero.d.m.canto[1] - x0 >= 11, p.hero.d.m.canto)
+	p = g.player; await w(3); p.global_position = g.gen.start_pos + Vector3(0, 0.3, -1.0); await w(1); p._select(Bal.HAND_ITEMS.find("s_war")); await w(0.3); p._blow_t = 0; var x0 = p.hero.d.m.rune[1]; g.magic.sing(p, "s_war"); await w(0.5)
+	ok("C canta, e in compagnia impara di piu'", p.songs.has("s_war") and p.hero.d.m.rune[1] - x0 >= 11, p.hero.d.m.rune)
 	print("C FALLITI ", fails); await w(6); get_tree().quit()

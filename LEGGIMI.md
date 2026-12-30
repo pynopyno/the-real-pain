@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.37
+# The Real Pain, prototipo 0.38
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -65,13 +65,13 @@ In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemi
 
 ## Il tuo esploratore (K)
 - Prima di partire lo crei: nome, **razza**, una di sei **professioni** (guerriero, veterano, sciamano, bardo, medico, cuoco). Non ci sono punti da distribuire: stessa razza e professione partono uguali, poi si cresce solo giocando. Ognuna parte col machete e con qualcosa di suo.
-- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, preparare pozioni, cantare, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
+- Le **maestrie** crescono facendo le cose: colpire, sparare, curare, frugare, rompere, cucinare, preparare pozioni, lanciare rune e cantare, costruire. Quelle della professione crescono fino a tre volte piu' in fretta.
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
 - **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
 
 ## Razze
 Si scelgono creando l'esploratore, insieme alla professione.
-- **Umano:** un punto attributo in piu' e +10% esperienza. Nessun peso.
+- **Umano:** +15% esperienza. Nessun peso.
 - **Goblino:** gli zombie lo notano da meta' distanza. Svelto, fortunato, digerisce la carne cruda. -20 vita, porta meno, si spaventa facilmente.
 - **Troll:** le ferite si chiudono da sole e i colpi non lo staccano dalla parete. +40 vita, piu' forte. Scalare gli costa il 25% in piu', ha piu' fame e sete, patisce il caldo.
 - **Uomo talpa:** da fermo sente i mostri entro 22 m, anche oltre la roccia (cerchi che pulsano). Vede meglio al buio, rompe tutto con un colpo. Miope: spara peggio.
@@ -93,6 +93,17 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.
 
+## Armi a distanza, a due mani e pezzi
+- **Arco:** tieni il clic per tendere, lascia per scoccare. Piu' e' teso, piu' fa male e va lontano; a corda tesa costa fiato. Il tasto destro rinuncia.
+- **Balestra:** un colpo solo e molto forte, si ricarica da sola ma lentamente. Arco e balestra usano le stesse **frecce** (1 legno e 1 metallo ne danno 6), non fanno rumore, e spesso le frecce si riprendono da terra.
+- **Ascia:** prende fino a tre nemici. **Maglio:** lento, stordisce. **Lancia:** arriva piu' lontano di ogni lama.
+- Le armi a due mani non vanno con scudo o borsa. In parete passi da solo a un'arma da una mano.
+- **Pezzi per le armi:** quattro caselle ai lati dell'equipaggiamento, due per le armi a distanza e due per la mischia. Valgono per qualunque arma di quel tipo. Si trovano, si comprano, e alcuni si costruiscono: Tab, **Armi**.
+- Schema da trovare per arco, balestra, ascia e maglio.
+
+## Sciamani
+Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Curano anche i compagni. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
+
 ## Zaino di partenza
 La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, machete, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
 
@@ -107,7 +118,7 @@ Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in bass
 ## Canti
 - Chi ha un **liuto** sceglie il canto con **B** e lo canta col clic (14 mana). L'aura lo segue: aiuta lui e i compagni entro 14 metri per circa 45 secondi. Un canto alla volta.
 - **Marcia dei vivi**: passo e scalata. **Canto di rissa**: danni. **Ninna nanna**: ferite e paura.
-- I primi due svegliano gli zombie entro 18 metri. Il **Bardo** parte col liuto; gli altri possono costruirlo. Il Carisma rende i canti piu' forti e lunghi.
+- I primi due svegliano gli zombie entro 18 metri. Il **Bardo** parte col liuto; gli altri possono costruirlo. Intelletto, Spirito e la maestria nelle Rune li rendono piu' forti, il Carisma piu' lunghi.
 
 ## Oggetti da identificare
 **Ampolle senza nome** e **reperti incrostati** si studiano tenendoli in mano e premendo il clic, meglio accanto a un fuoco. Con piu' Intelletto si fa prima e il reperto si rovina meno. Alcuni reperti aiutano ma hanno un prezzo. Anche il mercante ti dice cosa sono, a pagamento.

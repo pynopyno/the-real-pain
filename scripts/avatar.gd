@@ -57,12 +57,6 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_beam.rotation.x = PI / 2
 	_beam.position.z = -4.0
 	_light.add_child(_beam)
-	for k in ([] if zed else ["pistol", "shotgun", "machete"]):
-		var g := Node3D.new()
-		ViewModel.build_gun(g, k)
-		g.visible = false
-		_body.add_child(g)
-		_guns[k] = g
 	_tag = Label3D.new()
 	_tag.text = n
 	_tag.font = load("res://assets/fonts/body.woff2")
@@ -81,6 +75,18 @@ func flinch(dir: Vector3, force: float) -> void:
 	_fl_dir = Vector3(dir.x, 0.0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
 	_fl = clampf(force, 0.3, 1.2)
 	_man.hurt()
+
+## Armi che si vedono in mano agli altri, e come si reggono.
+const LIKE := {"pistol": "pistol", "shotgun": "shotgun", "crossbow": "shotgun", "bow": "bow", "spear": "spear",
+	"machete": "machete", "club": "machete", "blade": "machete", "staff": "machete", "axe": "machete", "maul": "machete"}
+## Si costruiscono quando servono.
+func _arm(k: String) -> void:
+	if zed or _guns.has(k) or not LIKE.has(k): return
+	var g := Node3D.new()
+	ViewModel.build_gun(g, k)
+	g.visible = false
+	_body.add_child(g)
+	_guns[k] = g
 
 func swing(n := 0) -> void:
 	_man.swing = 0.0
@@ -115,8 +121,9 @@ func _process(dt: float) -> void:
 	_was = position
 	var gun := ""
 	var both: bool = s.size() > 12 and int(s[12]) >= 100      # in parete con tutte e due le mani
+	_arm(str(s[5]))
 	for w in _guns:
-		_guns[w].visible = not down and not both and s[5] == w and (w != "shotgun" or m == Player.M.WALK and not hanging)
+		_guns[w].visible = not down and not both and s[5] == w and (not w in Bal.TWO or m == Player.M.WALK and not hanging)
 		if _guns[w].visible: gun = w
 	var mode := "climb" if m == Player.M.CLIMB or m == Player.M.LADDER else ("hang" if hanging else "walk")
 	if down: mode = "down"
@@ -126,11 +133,12 @@ func _process(dt: float) -> void:
 		_man.lunge = move_toward(_man.lunge, 1.0 if s[5] == "lunge" else 0.0, dt * (3.0 if s[5] == "lunge" else 9.0))
 	var sh: int = int(s[12]) % 100 if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
 	_man.guard = 0 if down else ([0, 3, 3][sh % 10] if sh < 10 else (2 if sh == 10 else 1))
+	_man.both = gun in ["axe", "maul"]
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
 	if float(s[6]) < _hp - 3.0: _man.hurt()
 	_hp = float(s[6])
-	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, gun)
+	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, LIKE.get(gun, gun))
 	if _guns.has(gun): _guns[gun].transform = grip
 	if s.size() > 11 and s[11] and _sack == null:
 		_sack = ViewModel.part(_body, ViewModel.box(Vector3(0.24, 0.42, 0.36)), ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(-0.42, 0.55, 0.05))
