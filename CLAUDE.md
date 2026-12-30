@@ -111,7 +111,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Rune e bastone sono oggetti normali (`THINGS`, `HAND_ITEMS`), le rune non si consumano. Ventaglio `rune`, tasto B.
 - In rete: effetti "r_*" in `Net.effect` (li smista `Game._on_effect`). I danni li decide chi lancia (`_wound` -> `Net.strike`); cure, piuma e scorza se le applica chi riceve, se e' nel raggio. Altari: `Net.open_cache(Bal.ALTAR + i)`.
 - Gli altari (`CaveGen.altars`) hanno il loro seme e nessun corpo: non chiudono mai un passaggio. Almeno uno per livello.
-- Runa nuova: riga in `RUNES`, `THINGS`, `HAND_ITEMS`, `WHEELS.rune`, `GLYPH`, `Camp.PRICE`, un ramo in `cast` ed `effect`, e in `Player._use`.
+- Runa nuova: riga in `RUNES`, `THINGS`, `HAND_ITEMS`, `WHEELS.rune`, `GLYPH`, `Camp.PRICE`, un ramo in `cast` ed `effect`.
 - I bot non usano rune. Una maestria nuova si aggiunge da sola agli esploratori salvati (`Hero._init`).
 - Prove: `tests/magia.gd` (`--foto=1` con finestra: ma_*), `tests/rete_magia.gd` (due processi).
 
@@ -274,6 +274,10 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `d` di un ingrediente = livello di foraging di chi l'ha trovato; unendo pile si fa la media (`Bag.blend`).
 - `liquids.gd`: pozze da `CaveGen.liquids`; i quarti presi sono indici di `Net.opened` da `Bal.LIQ`. Pentola a terra: oggetto di rete "pot", porzioni date dall'host (`Net.serve`).
 - Prove: `cucina` (`--foto=1` con finestra: cu_*), `rete_cucina` (due processi).
+
+## Rune da caricare e mana (0.44, richieste del committente)
+- `Player._charge()`: `charge` 0→1 in `Bal.RUNES[k].cast` secondi col click tenuto, parte lasciando solo a 1; mana pagato al lancio. `Player.rune()` = quella in mano, o col bastone l'ultima scelta (`_rune`). Sotto `STAFF_TAP` il bastone colpisce. Una runa nuova deve avere `cast`. Canti e acido restano immediati.
+- **Mana:** `MANA_REGEN` = un ventesimo di `STAMINA_REGEN`, piu' 15% per punto di Spirito. La maestria Rune non lo tocca piu' (solo l'attesa). Seduti al fuoco e altari come prima.
 
 ## Armi a gradini, mira, durezza (0.43, richieste del committente)
 - Chiavi `pistol`, `pistol2`, `pistol3`, `shotgun`, `shotgun2`, `shotgun3`: `Bal.kin()` da' il tipo. **Non confrontare mai con "pistol" o "shotgun" senza `kin`.** `WEAPONS[k].lv` = livello di `fuoco` richiesto (`Player.can_shoot`), senza esploratore vale `Bal.NOBODY`. Arco e balestra restano forti: non toccarli.

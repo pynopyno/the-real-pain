@@ -19,7 +19,7 @@ const ATTR := {
 	"costituzione": ["Costituzione", "Vita, stamina, resistenza a colpi, veleno, sangue perso, fame, freddo e caldo", {"hp": 6.0, "stamina": 3.0, "tough": 0.02, "venom": 0.06, "clot": 0.06, "need": 0.05, "cold": 0.04, "heat": 0.04}],
 	"destrezza": ["Destrezza", "Velocità d'attacco, critici, estrazione, ricarica e tiro con l'arco, cadute, lanci", {"draw": 0.06, "atk_speed": 0.03, "crit": 0.02, "reload": 0.05, "fall": 0.01, "throw": 0.06}],
 	"intelletto": ["Intelletto", "Mana, forza delle rune. Canti più forti. Studi meglio i reperti, impari più in fretta, sprechi meno", {"song": 0.03, "mana": 15.0, "lore": 0.06, "spell_dmg": 0.04, "spell_crit": 0.01, "xp": 0.04, "save": 0.02}],
-	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo, resistenza alla magia, canti più forti", {"song": 0.03, "mres": 0.04, "mana_regen": 0.08, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
+	"spirito": ["Spirito", "Mana che ritorna, altari e teletrasporto più rapidi, cure ricevute, riposo, sangue freddo, resistenza alla magia, canti più forti", {"song": 0.03, "mres": 0.04, "mana_regen": 0.15, "touch": 0.06, "heal": 0.05, "rest": 0.08, "fear": 0.06}],
 	"carisma": ["Carisma", "Fortuna: carte rare e bottino. Prezzi migliori, effetti che durano di più", {"rare": 0.04, "luck": 0.02, "buff": 0.06, "price": 0.03}],
 	"intraprendenza": ["Intraprendenza", "Velocità di ogni gesto: cure, serrature, trappole, soccorso", {"interact": 0.06}],
 }
@@ -40,7 +40,7 @@ const MAST := {
 const SKILL := {
 	"melee_dmg": ["melee", 0.75, 1.40], "atk": ["melee", 0.90, 1.20],
 	"gun_dmg": ["fuoco", 0.80, 1.35], "spread": ["fuoco", 2.40, 0.65], "kick": ["fuoco", 2.60, 0.65], "reload": ["fuoco", 0.75, 1.30],
-	"spell_dmg": ["rune", 0.55, 1.55], "mana_regen": ["rune", 0.35, 1.70], "mana_wait": ["rune", 1.60, 0.70], "song": ["rune", 0.60, 1.50], "last": ["rune", 0.60, 1.30],
+	"spell_dmg": ["rune", 0.55, 1.55], "mana_wait": ["rune", 1.60, 0.70], "song": ["rune", 0.60, 1.50], "last": ["rune", 0.60, 1.30],
 	"heal": ["medicina", 0.70, 1.35], "care": ["medicina", 0.80, 1.50],
 	"food": ["cucina", 0.75, 1.35], "brew": ["alchimia", 0.75, 1.35],
 }
@@ -346,5 +346,5 @@ func sheet() -> Array:
 		["Cure ricevute", pc.call("heal")], ["Velocità interazione", pc.call("interact")], ["Velocità di scalata", pc.call("climb_speed")],
 		["Costo della scalata", pc.call("climb_cost", "-")], ["Danno parato in più", "%.1f" % v("block")], ["Danni da caduta", pc.call("fall", "-")], ["Veleno", pc.call("venom", "-")], ["Sanguinamento", pc.call("clot", "-")], ["Fortuna", pc.call("luck")],
 		["Mana massimo", str(int(Bal.MANA + v("mana")))], ["Forza delle rune", both.call("spell_dmg", "spell_dmg")], ["Forza dei canti", both.call("song", "song")], ["Resistenza magica", pc.call("mres")], ["Estrazione", pc.call("draw")],
-		["Mana al secondo", "%.1f" % (Bal.MANA_REGEN * (1.0 + v("mana_regen")) * skill("mana_regen"))], ["Ampiezza della mira", "%d%%" % roundi((1.0 - v("aim")) * skill("spread") * 100.0)],
+		["Mana al secondo", "%.2f" % (Bal.MANA_REGEN * (1.0 + v("mana_regen")))], ["Ampiezza della mira", "%d%%" % roundi((1.0 - v("aim")) * skill("spread") * 100.0)],
 	]

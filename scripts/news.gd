@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.44", "notes": [
+		["+", "Le rune si caricano tenendo premuto: quando la barra è piena, lascia."],
+		["+", "Col bastone in mano: un clic colpisce, tenuto premuto lancia la runa."],
+		["-", "Il mana torna molto più piano. Lo Spirito lo accelera."],
+	]},
 	{"v": "0.43", "notes": [
 		["+", "Tre pistole e tre pompe a livelli. Tieni il destro per mirare."],
 		["-", "Armi, rune e bonus più deboli: cadere fa male anche con la piuma."],

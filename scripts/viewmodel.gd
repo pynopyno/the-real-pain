@@ -643,7 +643,34 @@ func recoil(force := 1.0, flash := true) -> void:
 func _pace() -> float:
 	return Bal.BLOW_LAND / float(Bal.MELEE.get(player.item(), {}).get("land", Bal.BLOW_LAND))
 
+var _orb: MeshInstance3D      ## luce che cresce sulla runa o in cima al bastone mentre si carica
+var _orb_l: OmniLight3D
+func _charging() -> void:
+	var on := player.charge > 0.0 and _items.has(_shown)
+	if _orb == null:
+		if not on: return
+		var s := SphereMesh.new()
+		s.radius = 0.03
+		s.height = 0.06
+		s.radial_segments = 6
+		s.rings = 3
+		_orb = part(right, s, Magic.glow(Magic.MINT, 2.5), Vector3.ZERO)
+		_orb_l = OmniLight3D.new()
+		_orb_l.omni_range = 6.0
+		_orb.add_child(_orb_l)
+	_orb.visible = on
+	if not on: return
+	var c := Magic.tint(player.rune())
+	var m: StandardMaterial3D = _orb.material_override
+	m.albedo_color = c * 0.5
+	m.emission = c * 2.5
+	_orb_l.light_color = c
+	_orb_l.light_energy = player.charge * 0.9
+	_orb.position = _items[_shown].transform * (Vector3(0, 0.66, -0.27) if _shown == "staff" else Vector3(-0.01, 0.12, -0.13))
+	_orb.scale = Vector3.ONE * (0.25 + 0.75 * player.charge) * (1.15 + 0.15 * sin(Time.get_ticks_msec() * 0.02) if player.charge >= 1.0 else 1.0)
+
 func _process(dt: float) -> void:
+	_charging()
 	if _stick > 0.0: _stick -= dt
 	else:
 		_swing = maxf(0.0, _swing - dt * (3.2 if player.item() == "spear" else 4.5))

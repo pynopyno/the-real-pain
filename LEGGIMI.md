@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.43
+# The Real Pain, prototipo 0.44
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -44,7 +44,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | Spazio in parete | slancio nella direzione in cui ti muovi |
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
-| B | rune: un tocco prende l'ultima usata, tenuto premuto apre il ventaglio. Si lanciano col click |
+| B | rune: un tocco prende l'ultima usata, tenuto premuto apre il ventaglio. Si caricano tenendo premuto il click e partono lasciandolo |
 | G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
 | Click | spara, o usa l'oggetto in mano (cibo, borraccia e benda: tieni premuto) |
@@ -72,7 +72,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 |---|---|---|
 | Armi a distanza | mira larghissima, rinculo piu' che doppio, ricarica lenta | mira stretta, poco rinculo |
 | Armi in mischia | un quarto di danno in meno, colpi lenti | fino al 40% in piu', colpi svelti |
-| Rune | meta' effetto, il mana torna a un terzo della velocita' | una volta e mezza, mana svelto |
+| Rune | meta' effetto, il mana aspetta di piu' prima di tornare | una volta e mezza, il mana riparte prima |
 | Medicina | bende deboli e lente | bende forti, soccorso svelto |
 | Cucina, Alchimia | pasti e pozioni deboli | piu' di un terzo in piu' |
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
@@ -161,11 +161,12 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Officina:** migliorie permanenti e schemi.
 
 ## Magia
-- Ogni **runa** e' una pietra che si tiene in mano e si lancia col click. Non si consuma: consuma **mana**.
+- Ogni **runa** e' una pietra che si tiene in mano e si carica **tenendo premuto** il click. In basso, sopra gli slot rapidi, si riempie una barra: quando e' piena si accende, e lasciando parte. Prima non parte niente e non spendi mana; il destro rinuncia. Non si consuma: consuma **mana**.
+- Piu' la runa conta, piu' ci mette: Lume 0,5 secondi, Piuma 0,6, Brace 0,9, Scorza 1,2, Soffio 1,5, Frana 1,6.
 - **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) fa cadere piu' piano per un po': un volo da 9 metri fa un terzo di danno in meno, da molto in alto si muore lo stesso. **Scorza** (36) assorbe i colpi.
 - Soffio e Scorza valgono per intero **una volta al minuto per persona**, chiunque li lanci: subito dopo fanno quasi niente. Per le ferite servono anche bende, pozioni e riposo.
-- Il mana torna dopo qualche secondo senza lanciare (piu' in fretta se sei pratico di Rune), e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare prima.
-- Il **bastone runico** rinforza le rune del 20% finche' lo porti. Si costruisce con legno e materiale esotico.
+- Il mana torna dopo qualche secondo senza lanciare (piu' in fretta se sei pratico di Rune), e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare piu' in fretta. Torna a un ventesimo della velocita' del fiato: circa 0,85 al secondo, il 15% in piu' per ogni punto di Spirito.
+- Il **bastone runico** rinforza le rune del 20% finche' lo porti. Tenendolo in mano un click colpisce, tenuto premuto carica l'ultima runa scelta con **B**. Si costruisce con legno e materiale esotico.
 - Gli **altari runici** nelle sale danno una runa a chi li tocca (E tenuto premuto) e riempiono il mana a chi e' vicino. Valgono una volta. Le rune le vende anche il mercante.
 - Lo **Sciamano** parte col bastone e la runa della brace.
 

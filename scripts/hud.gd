@@ -340,7 +340,7 @@ func quick_at(q: Vector2) -> int:
 func _hands(S: Vector2, p: Player) -> void:
 	var b := 72.0
 	var x := S.x * 0.5 - b - 2.0
-	var y := S.y - 58.0 - b - 8.0
+	var y := S.y - 58.0 - b - 22.0
 	var it := p.item()
 	var n := p.count(it)
 	var col := BONE if n > 0 else Color(BONE, 0.3)
@@ -369,6 +369,14 @@ func _hands(S: Vector2, p: Player) -> void:
 	if it == "fist": cnt = ""
 	if it == "slime": cnt = "%d%%" % int(p.slime)
 	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
+	if p.charge > 0.0:      # runa che si carica: barra appena sopra gli slot rapidi, accesa quando e' pronta
+		var rk := p.rune()
+		var tone := Magic.tint(rk)
+		var bar := Rect2(S.x * 0.5 - 144.0, S.y - 74.0, 288.0, 9.0)
+		_c.draw_rect(bar.grow(2.0), Color(NIGHT, 0.85))
+		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.charge, bar.size.y)), tone.lightened(0.25) if p.charge >= 1.0 else Color(tone, 0.6))
+		if p.charge >= 1.0: _c.draw_rect(bar.grow(3.0), BONE, false, 2.0)
+		_icon(rk, bar.position + Vector2(-20, 4), tone, null, 0.55)
 	for i in Gear.QUICK_MAX:
 		var r := _quick_rect(i)
 		if i >= p.gear.quick():
@@ -842,7 +850,7 @@ func _center(S: Vector2, p: Player) -> void:
 				coin(_c, c + Vector2(f_h.get_string_size(p.target.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x * 0.5 + 20, 40), 9.0)
 			_t(c + Vector2(0, 48), p.target.name, 25, BONE, f_h, C)
 			_t(c + Vector2(0, 74), p.target.text, 21, DIM, f_b, C)
-	var y := S.y - 158.0
+	var y := S.y - 172.0
 	var info := ""
 	if not p.tie.is_empty():
 		var out: float = p.tie_used() + p.tie.piv[p.tie.piv.size() - 1].distance_to(p.chest())

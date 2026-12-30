@@ -213,7 +213,9 @@ static func numbers(k: String) -> Array:
 	elif Bal.MELEE.has(k):
 		out.append(["Danno", "%d" % Bal.MELEE[k].dmg])
 		out.append(["Un colpo ogni", "%s s" % String.num(Bal.MELEE[k].cool, 1)])
-	elif Bal.RUNES.has(k) and Bal.RUNES[k].has("dmg"): out.append(["Danno", "%d" % Bal.RUNES[k].dmg])
+	elif Bal.RUNES.has(k):
+		if Bal.RUNES[k].has("dmg"): out.append(["Danno", "%d" % Bal.RUNES[k].dmg])
+		out.append(["Carica", "%s s" % String.num(Bal.RUNES[k].cast, 1)])
 	elif k == "acid": out.append(["Danno", "%d" % Bal.ACID.dmg])
 	var b: float = Bal.info(k).get("block", 0.0) if k != "pack" else 0.0
 	if b > 0.0: out.append(["Para", "%d%%" % roundi(b * 100.0)])

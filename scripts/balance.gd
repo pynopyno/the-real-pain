@@ -439,7 +439,7 @@ const THINGS := {
 	"shotgun": {"name": "Pompa logora", "kg": 3.2, "size": Vector2i(3, 1), "text": "Tre cartucce, lenta da caricare. Serve solo da vicino e vuole due mani."},
 	"shotgun2": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Forte entro 4 metri, oltre 14 fa poco. Vuole due mani."},
 	"shotgun3": {"name": "Pompa da guerra", "kg": 4.2, "size": Vector2i(3, 1), "text": "Devastante da vicino, scalcia moltissimo. Vuole due mani."},
-	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mischia fa poco male."},
+	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mano: un clic colpisce, tenuto premuto carica l'ultima runa scelta."},
 	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
 	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
 	"r_light": {"name": "Runa del lume", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "12 mana. Un lume resta sospeso dove miri, anche a 24 metri. I ragni lo evitano."},
@@ -719,7 +719,7 @@ const RIPOSTE := 0.5               ## danno in piu' del primo colpo dopo una par
 const GUARD_BROKEN := 1.2          ## senza fiato la guardia cede per un po'
 # --- Magia ---
 const MANA := 40.0                 ## mana di chiunque; l'Intelletto ne aggiunge 15 a punto (concept)
-const MANA_REGEN := 2.6            ## al secondo, solo dopo MANA_WAIT secondi senza lanciare
+const MANA_REGEN := STAMINA_REGEN / 20.0      ## al secondo, solo dopo MANA_WAIT secondi senza lanciare: un ventesimo del fiato (0.44). Lo alza lo Spirito
 const MANA_WAIT := 5.0
 const MANA_REST := 3.0             ## seduti a un fuoco torna tanto piu' in fretta, e subito
 const RUNE_REST := 60.0            ## secondi perche' un altro soffio, o un'altra scorza, valga di nuovo per intero sulla stessa persona
@@ -733,14 +733,15 @@ const FEATHER_FALL := 0.75         ## con la piuma si precipita con tre quarti d
 const ALTAR := 200000              ## indici degli altari in Net.opened
 const ALTAR_R := 12.0
 const ALTARS := Vector3(0.30, 0.06, 4.0)     ## probabilita' per hall, per sala, quanti al massimo. Uno c'e' sempre
-## mana, attesa dopo il lancio; dmg danno, r raggio o portata, hp vita o scorza, time secondi
+const STAFF_TAP := 0.2             ## col bastone in mano: sotto questi secondi e' una bastonata, oltre si carica la runa
+## mana, attesa dopo il lancio; cast secondi di carica col mouse premuto, piu' lunghi piu' la runa conta; dmg danno, r raggio o portata, hp vita o scorza, time secondi
 const RUNES := {
-	"r_fire": {"mana": 10.0, "cool": 0.55, "dmg": 34.0, "r": 2.4},
-	"r_slide": {"mana": 24.0, "cool": 0.9, "dmg": 42.0, "r": 7.0},
-	"r_light": {"mana": 12.0, "cool": 0.6, "r": 24.0, "time": 90.0},
-	"r_heal": {"mana": 45.0, "cool": 1.6, "hp": 17.0, "r": 6.0},
-	"r_feather": {"mana": 26.0, "cool": 0.8, "r": 8.0, "time": 14.0},
-	"r_bark": {"mana": 36.0, "cool": 1.0, "hp": 18.0, "r": 6.0, "time": 30.0},
+	"r_fire": {"mana": 10.0, "cool": 0.55, "cast": 0.9, "dmg": 34.0, "r": 2.4},
+	"r_slide": {"mana": 24.0, "cool": 0.9, "cast": 1.6, "dmg": 42.0, "r": 7.0},
+	"r_light": {"mana": 12.0, "cool": 0.6, "cast": 0.5, "r": 24.0, "time": 90.0},
+	"r_heal": {"mana": 45.0, "cool": 1.6, "cast": 1.5, "hp": 17.0, "r": 6.0},
+	"r_feather": {"mana": 26.0, "cool": 0.8, "cast": 0.6, "r": 8.0, "time": 14.0},
+	"r_bark": {"mana": 36.0, "cool": 1.0, "cast": 1.2, "hp": 18.0, "r": 6.0, "time": 30.0},
 }
 const CRIT := 0.05                 ## probabilita' di critico di un esploratore, prima di attributi e perk
 const CRIT_MULT := 1.75

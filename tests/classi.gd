@@ -9,7 +9,7 @@ func _ready():
 		var h = Hero.new(Hero.create("P", j)); var q = {}; for r in h.sheet(): q[r[0]] = r[1]
 		print("  %-11s %s  %s  %s  %s   %s %s %s  %s  %s" % [j, q["Vita massima"], q["Stamina massima"], q["Mana massimo"], q["Mana al secondo"], q["Danno in mischia"], q["Danno a distanza"], q["Forza delle rune"], q["Ampiezza della mira"], q["Peso trasportabile"]])
 	var tot = Hero.JOBS.keys().map(func(j): return Hero.new(Hero.create("P", j)).total()); ok("tutti partono dallo stesso livello", tot.all(func(x): return x == Bal.FOES_FROM), tot)
-	for x in [["melee", "melee_dmg", 1.6], ["fuoco", "gun_dmg", 1.5], ["rune", "spell_dmg", 2.2], ["rune", "mana_regen", 3.0], ["medicina", "heal", 1.5]]:
+	for x in [["melee", "melee_dmg", 1.6], ["fuoco", "gun_dmg", 1.5], ["rune", "spell_dmg", 2.2], ["medicina", "heal", 1.5]]:
 		var a = pro(x[0], 0).skill(x[1]); var b = pro(x[0], 30).skill(x[1]); ok("escursione %s" % x[1], b / a >= x[2], [a, b])
 	ok("senza esploratore neutro", Hero.new().skill("spread") == 1.0)
 	# chi c'era gia'

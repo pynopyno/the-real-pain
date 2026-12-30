@@ -472,7 +472,7 @@ func _arcane(dt: float) -> void:
 	_brew(dt)
 	if ward_t <= 0.0: ward = 0.0
 	if curse <= 0.0 and (_mana_wait <= 0.0 or sitting or hero.v("flow") > 0.0):
-		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * hero.skill("mana_regen") * (Bal.MANA_REST if sitting else 1.0) * dt
+		mana += Bal.MANA_REGEN * (1.0 + hero.v("mana_regen")) * (Bal.MANA_REST if sitting else 1.0) * dt
 	mana = clampf(mana, 0.0, top_mana())
 
 var brews := {}                ## pozioni in corso: {quale: {t, fx}}
@@ -556,7 +556,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	mode = M.WALK
 	wheel = {}; hammer = {}; untie(); _release_time = 0.; _exit_key=0.; target = {}; _mantle = {}; _ladder = {}
 	hold = {"what": "", "t": 0.0, "need": 1.0}
-	reloading = 0.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
+	reloading = 0.0; charge = 0.0; _staff_t = -1.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
 	sitting = false
 	crouched = true      # si rialza da solo se sopra c'e' posto
 	cap.height = 1.0
@@ -1947,6 +1947,9 @@ func _actions(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt)
 	spell_t = maxf(0.0, spell_t - dt * 2.2)
 	_gun(dt, use)
+	if rune() != "":
+		_charge(dt)
+		use = false
 	if _back >= 0 and _blow_t < -0.1:
 		_select(_back)
 		_back = -1
@@ -2109,6 +2112,8 @@ func _select(i: int) -> void:
 		reloading = 0.0
 		hammer = {}
 		pull = 0.0
+		charge = 0.0
+		_staff_t = -1.0
 		if _back < 0: _gun_t = maxf(_gun_t, Bal.DRAW.get(item(), 0.0) / (1.0 + hero.v("draw")))      # tempo di estrarla
 		_vm.swap()
 		Sfx.play("pickup", -16.0, 1.3)
@@ -2268,7 +2273,6 @@ func _use() -> void:
 			Sfx.play("ladder", -14.0, 0.8)
 		"slime": _throw_slime()
 		"stone": _throw_stone()
-		"r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark": game.magic.cast(self, item())
 		"s_march", "s_war", "s_rest": game.magic.sing(self, item())
 		"acid": game.magic.hurl(self)
 		"flask":
@@ -2418,6 +2422,58 @@ func _gun(dt: float, use: bool) -> void:
 	if g == "crossbow": _shoot_arrow(W, g, 1.0)
 	elif g != "foam": _fire(W, g)
 	if mags[g] <= 0: _reload(g)
+
+var charge := 0.0             ## runa che si carica, da 0 a 1: a 1 parte lasciando il tasto (0.44)
+var _staff_t := -1.0           ## da quanto e' premuto col bastone in mano; -1 = no
+var _charge_off := false      ## rinunciato, o manca il mana: si aspetta che il tasto torni su
+
+## La runa che il click lancia: quella in mano, o col bastone l'ultima scelta fra quelle che si hanno. "" = nessuna.
+func rune() -> String:
+	if Bal.RUNES.has(item()): return item() if count(item()) > 0 else ""
+	if item() != "staff" or count("staff") <= 0: return ""
+	if Bal.RUNES.has(_rune) and count(_rune) > 0: return _rune
+	for k: String in Bal.RUNES:
+		if count(k) > 0: return k
+	return ""
+
+## Una runa si carica tenendo premuto e parte lasciando, solo se e' pronta. Il destro rinuncia. Il mana si paga al lancio.
+func _charge(dt: float) -> void:
+	var down := key("use")
+	if not down: _charge_off = false
+	if mode == M.MANTLE or wheel_open() or not game.input_ok() and bot.is_empty():
+		charge = 0.0
+		_staff_t = -1.0
+		_charge_off = down
+		return
+	if (charge > 0.0 or _staff_t >= 0.0) and key("grab"):
+		charge = 0.0
+		_staff_t = -1.0
+		_charge_off = down
+		return
+	var k := rune()
+	if not down:
+		var ready := charge >= 1.0
+		var tap := _staff_t >= 0.0 and _staff_t < Bal.STAFF_TAP
+		charge = 0.0
+		_staff_t = -1.0
+		if ready: game.magic.cast(self, k)
+		elif tap: _blow()
+		return
+	if _charge_off or _blow_t > 0.0: return
+	if item() == "staff":      # un tocco e' una bastonata: la carica comincia dopo
+		_staff_t = maxf(_staff_t, 0.0) + dt
+		if _staff_t < Bal.STAFF_TAP: return
+	if charge <= 0.0:
+		if mana < Magic.cost(self, k):
+			game.hud.say("Mana: serve %d" % int(Magic.cost(self, k)), k, true)
+			Sfx.play("empty", -12.0, 0.8)
+			_charge_off = true
+			_staff_t = -1.0
+			return
+		Sfx.play("teleport", -24.0, 1.8)
+	var was := charge
+	charge = minf(1.0, charge + dt / float(Bal.RUNES[k].cast))
+	if charge >= 1.0 and was < 1.0: Sfx.play("clip", -8.0, 1.5)
 
 ## L'arco si tende tenendo premuto e scocca lasciando. Il destro rinuncia; senza fiato la corda cede.
 func _bow(dt: float, W: Dictionary, use: bool) -> void:
