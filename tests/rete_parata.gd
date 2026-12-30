@@ -22,7 +22,7 @@ func _ready():
 		await until(func(): return seen.any(func(x): return x[0] == "test_su")); z.stun = 0.0; z.wind = 0.0; z.cool = 5.0; Net.hit_player(o, "zombie", 11.0, z.pos + Vector3.UP * 1.2)
 		ok("H zombie scoperto dalla parata dell'ospite", await until(func(): return z.stun > 1.0, 6.0), z.stun); ok("H sente la parata", seen.any(func(x): return x[0] == "parry" and x[1][2]))
 	else:
-		p.add_item("buckler", 1); p.bot["grab"] = true; await until(func(): return seen.any(func(x): return x[0] == "test_zed"))
+		p.equip("handl", "buckler", float(Bal.info("buckler").uses)); p.bot["grab"] = true; await until(func(): return seen.any(func(x): return x[0] == "test_zed"))
 		var at = seen.filter(func(x): return x[0] == "test_zed")[0][1][1]; await aim(at + Vector3.UP * 1.2); p.bot.erase("grab"); await w(1.0); p._safe = 0; p.hp = p.max_hp()
 		# la rete ha il suo ritardo: qui interessa il giro dei messaggi, si tiene fresca l'alzata finche' il colpo arriva
 		p.bot["grab"] = true; await w(0.25); Net.send_effect("test_su", [])

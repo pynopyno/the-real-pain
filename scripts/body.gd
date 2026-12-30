@@ -323,6 +323,9 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		var o := Vector3(0, maxf(0.0, sin(_step)) * 0.09, -cos(_step) * 0.13) * on
 		_tool.position = _to.basis * o
 		t["a_R"] = Vector3(0.288, 1.0, -0.345) * size + o
+	if gun == "" and swing >= 0.0 and swing < 0.34 and mode == "walk":      # un pugno, ora di destro ora di sinistro
+		var out := sin(PI * swing / 0.34)
+		t["a_L" if cut == 1 else "a_R"] = chest + L * (0.22 + 0.42 * out) + Vector3(-0.08 if cut == 1 else 0.08, 0.06, 0)
 	_reach("a_L", t["a_L"], Vector3(-1, -0.9, 0.25), dt)
 	_reach("a_R", t["a_R"], Vector3(1, -0.9, 0.25), dt)
 	_reach("l_L", t["l_L"], Vector3(-0.35, 0.1, -1), dt, low)

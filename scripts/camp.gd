@@ -8,9 +8,9 @@ const JOBS_MAX := 3
 const BOARD := 5                   ## contratti nuovi a ogni spedizione conclusa
 const SELL := 0.25                 ## quota del prezzo che il mercante paga per la roba; i tesori li paga per intero
 const PRICE := {
-	"metal": 8, "cloth": 7, "wood": 7, "rubber": 9, "parts": 11, "powder": 9, "exotic": 90, "bullets": 1, "shells": 3, "foamcan": 60,
+	"metal": 8, "cloth": 7, "wood": 7, "rubber": 9, "parts": 11, "powder": 9, "exotic": 90, "fiber": 3, "bullets": 1, "shells": 3, "foamcan": 60,
 	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "roast": 22, "soup": 26, "stew": 40, "grill": 20, "skewer": 28, "tea": 24,
-	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "club": 40, "blade": 45,
+	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "machete": 60, "pickaxe": 55, "club": 40, "blade": 45,
 	"pistol": 160, "shotgun": 260, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
 	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160, "key": 30,
@@ -21,10 +21,10 @@ const PRICE := {
 }
 const COUNTER := [["metal", 3], ["cloth", 3], ["wood", 3], ["rubber", 3], ["parts", 3], ["powder", 3], ["meat", 3], ["fungus", 3], ["bandage", 1], ["battery", 1], ["bullets", 12], ["shells", 5], ["arrow", 8], ["flask", 1]]
 const OFFERS := 5
-const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
+const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "foam", "foamcan", "serum", "hook", "pick", "machete", "pickaxe", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
 	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "lute", "odd_relic", "bow", "crossbow", "axe", "maul", "spear", "veil", "m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
-const SCRAPS := ["metal", "cloth", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "clothes"]
+const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "clothes"]
 
 ## Cosa si chiede: nome al singolare e al plurale.
 const PREY := {"spider": ["ragno", "ragni"], "zombie": ["zombie", "zombie"], "raider": ["razziatore", "razziatori"], "critter": ["bestia", "bestie"], "boss": ["boss", "boss"]}
@@ -219,7 +219,7 @@ func cost(k: String, n := 1) -> int:
 func worth(k: String, n := 1) -> int:
 	var v := int(Bal.info(k).get("val", 0))
 	if v > 0: return floori(v * n * (1.0 + deal()))
-	if Bal.ITEMS.has(k) or k in ["flask", "machete", "belt0"] or Hero.JOBS.values().any(func(j): return j.kit.has(k)): return 0
+	if Bal.ITEMS.has(k) or k in ["flask", "belt0"] or Hero.JOBS.values().any(func(j): return j.kit.has(k)): return 0
 	return floori(PRICE.get(k, 0) * n * SELL * (1.0 + deal()))
 
 ## Il mercante nella grotta paga meno i tesori: chi li porta fuori guadagna di piu'.

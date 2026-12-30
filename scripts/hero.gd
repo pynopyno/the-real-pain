@@ -30,14 +30,14 @@ const MAST := {
 	"rune": ["Rune", "lanciando rune, cantando e toccando gli altari", {"spell_dmg": 0.01, "song": 0.01}],
 	"medicina": ["Medicina", "curandoti e rianimando", {"heal": 0.01}],
 	"foraging": ["Foraging", "frugando casse, mucchi e piante", {"luck": 0.005}],
-	"mining": ["Mining", "rompendo ciò che trovi in terra", {"dig_luck": 0.005}],
+	"mining": ["Mining", "aprendo vene di minerale col piccone", {"dig_luck": 0.005}],
 	"cucina": ["Cucina", "cucinando e mangiando", {"food": 0.02}],
 	"alchimia": ["Alchimia", "con pozioni, siero e melma", {"slime": 0.01, "brew": 0.01}],
 	"crafting": ["Crafting", "costruendo e smontando", {"save": 0.004}],
 }
 const BARD := {"intelletto": 3, "spirito": 3, "destrezza": 1, "carisma": 1}
 const BARD_OLD := {"destrezza": 3, "carisma": 3, "agilita": 1, "spirito": 1}      ## fino alla 0.37
-## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre al machete, che hanno tutti).
+## Professioni: attributi in piu', livelli iniziali, perk di partenza e cosa si porta (oltre alla borraccia; le mani nude ci sono sempre).
 const JOBS := {
 	"guerriero": {"name": "Guerriero", "text": "Attaccante in mischia. Parte con una mazza chiodata.", "at": {"forza": 3, "costituzione": 3, "destrezza": 1, "agilita": 1}, "m": {"melee": 4, "mining": 1}, "perk": "pelle", "kit": {"club": 1}},
 	"veterano": {"name": "Veterano", "text": "Attaccante con armi da fuoco. Parte con una pistola e pochi colpi.", "at": {"agilita": 3, "destrezza": 3, "costituzione": 1, "intraprendenza": 1}, "m": {"fuoco": 4, "crafting": 1}, "perk": "freddo", "kit": {"pistol": 1, "bullets": 16}},
@@ -95,7 +95,7 @@ const PERKS := {
 	"ragno": ["foraging", 1, "Dita di ragno", "+10% velocità di scalata", {"climb_speed": 0.10}],
 	"fiuto": ["foraging", 2, "Fiuto", "+30% di trovare materiale in più", {"luck": 0.30}],
 	"braccia": ["mining", 0, "Braccia forti", "+15% peso trasportabile", {"carry": 0.15}],
-	"setaccio": ["mining", 0, "Setaccio", "+12% di ricavare qualcosa dalla spazzatura", {"dig_luck": 0.12}],
+	"setaccio": ["mining", 0, "Setaccio", "+12% di ricavare di più da vene e spazzatura", {"dig_luck": 0.12}],
 	"presa": ["mining", 0, "Presa salda", "Scalare costa il 10% in meno", {"climb_cost": 0.10}],
 	"colpo": ["mining", 1, "Un colpo solo", "Rompi qualunque oggetto con un colpo", {"dig": 1.0}],
 	"polmoni": ["mining", 1, "Polmoni di miniera", "+15 alla stamina massima", {"stamina": 15.0}],

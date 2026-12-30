@@ -413,22 +413,8 @@ func _on_add(id: int) -> void:
 			n = _ladder_node(d.a, d.b)
 			Sfx.at("ladder", d.a, 0.0)
 		"drop":
-			n = Node3D.new()
-			if d.items.size() == 1 and d.items.has("stone"):
-				for i in mini(int(d.items.stone), 4): _pebble(n).position = Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (0.09 if i else 0.0) + Vector3.UP * 0.05
-			elif d.items.size() == 1 and d.items.has("arrow"):
-				for i in mini(int(d.items.arrow), 4):
-					var q := Node3D.new()
-					ViewModel.arrow(q)
-					q.position = Vector3(0.05 * i, 0.02, 0.03 * i)
-					q.rotation.y = id * 1.7 + i * 0.5
-					n.add_child(q)
-			elif d.items.has("rope"):
-				for i in 4:
-					ViewModel.part(n, ViewModel.torus(0.12, 0.155), _rope_mat, Vector3(0, 0.04 + i * 0.03, 0))
-			else:
-				ViewModel.part(n, ViewModel.box(Vector3(0.36, 0.2, 0.24)), ViewModel.mat(Color(0.27, 0.29, 0.17), 0.9), Vector3(0, 0.1, 0), Vector3(0, 0.5, 0))
-				ViewModel.part(n, ViewModel.box(Vector3(0.38, 0.03, 0.06)), ViewModel.mat(Color(0.75, 0.6, 0.25), 0.5), Vector3(0, 0.19, 0), Vector3(0, 0.5, 0))
+			n = ItemModel.pile(d.items, id)
+			_unlaid[id] = true
 			n.position = d.pos
 		"foam":
 			n = _foam_node()
@@ -463,9 +449,8 @@ func _on_add(id: int) -> void:
 			n = Node3D.new()
 			n.position = d.pos
 			n.rotation.y = id * 1.7
-			var cl := ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95)
-			ViewModel.part(n, ViewModel.box(Vector3(0.46, 0.5, 0.28)), cl, Vector3(0, 0.2, 0), Vector3(-1.2, 0, 0.1))
-			ViewModel.part(n, ViewModel.box(Vector3(0.36, 0.22, 0.12)), ViewModel.mat(Color(0.33, 0.24, 0.14), 0.9), Vector3(0, 0.36, 0.06), Vector3(-1.2, 0, 0.1))
+			n.add_child(ItemModel.make("sack" if str(d.get("name", "")).begins_with("Borsa") else "oldpack"))
+			_unlaid[id] = true
 	if n:
 		add_child(n)
 		_nodes[id] = n
@@ -693,8 +678,11 @@ func _shatter(D: Dictionary, amount: int) -> void:
 func _pop(at: Vector3, it: Dictionary) -> void:
 	var j := 0
 	for k in it:
-		var c: Color = Bal.info(k).get("col", Color(0.8, 0.75, 0.6))
-		var m := ViewModel.part(self, ViewModel.box(Vector3.ONE * 0.09), ViewModel.mat(c, 0.6, c * 0.5), at + Vector3.UP * 0.2)
+		var m := ItemModel.make(k)
+		var z := m.mesh.get_aabb().size
+		m.scale = Vector3.ONE * clampf(0.20 / maxf(z.x, maxf(z.y, z.z)), 0.3, 1.6)
+		m.position = at + Vector3.UP * 0.2
+		add_child(m)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var up := at + Vector3(randf_range(-0.35, 0.35), 0.85, randf_range(-0.35, 0.35))
 		var tw := m.create_tween()
@@ -728,6 +716,8 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		if c.by == Net.me() and player and player.alive:
 			var it := dig_loot(D)
 			if it.is_empty() and not D.kind in ["stone", "grass"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
+			elif Bal.VEIN_KINDS.has(D.kind) and randf() < player.hero.v("dig_luck") * 2.0: it[it.keys()[0]] += 1
+			elif D.kind == "grass" and randf() < Bal.FIBER: it = {"fiber": 1}
 			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else (5.0 if D.kind in Junk.PICK else 2.0))
 			if it.is_empty(): return
 			_pop(D.pos, it)
@@ -1090,6 +1080,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 				bs = s
 				if D.kind == "stone": best = {"type": "stone", "id": D.id, "name": "Pietra", "text": "[E] Raccogli"}
 				elif D.kind in Junk.PICK: best = {"type": "herb", "id": D.id, "name": D.name, "text": "[E] Raccogli"}
+				elif Bal.VEIN_KINDS.has(D.kind): best = {"type": "vein", "id": D.id, "dig": D.id, "vein": true, "name": D.name, "text": "[Click] Scava" if p.count("pickaxe") > 0 else "Serve il piccone"}
 				else: best = {"type": "dig", "id": D.id, "dig": D.id, "name": D.name, "text": dig, "mute": not D.loot}
 	for i in gen.braziers.size():
 		if Net.lit.has(i) or absf(gen.braziers[i].y - o.y) > 5.0:
@@ -1220,6 +1211,7 @@ func _process(dt: float) -> void:
 		_far_t = 0.25
 		_cull_far(fp)
 	_update_balls(dt)
+	if not _unlaid.is_empty() and Engine.get_process_frames() % 8 == 0: _lay_down()
 	_update_lines()
 	_update_ghost()
 	var t := Time.get_ticks_msec() * 0.001
@@ -1275,6 +1267,29 @@ func _spect_cam(dt: float) -> void:
 		_scam.position = gen.start_pos + Vector3.UP * 3.0
 
 ## Corde in uso: tese dagli spigoli al giocatore.
+var _unlaid := {}      ## roba caduta che non tocca ancora terra
+
+## Il punto deciso dal seed e' approssimato e la roba restava sospesa: appena la roccia vicina e' solida la si appoggia, pezzo per pezzo.
+func _lay_down() -> void:
+	if player == null: return
+	for id in _unlaid.keys():
+		if not _nodes.has(id) or not Net.objs.has(id):
+			_unlaid.erase(id)
+			continue
+		var n: Node3D = _nodes[id]
+		if n.position.distance_to(focus_pos()) > 24.0: continue
+		var h := player.ray(n.position + Vector3.UP * 0.4, n.position + Vector3.DOWN * 1.2)
+		if h.is_empty(): continue
+		_unlaid.erase(id)
+		n.position = h.position
+		Net.objs[id].data.pos = h.position      # si mira a dove sta davvero
+		for m: Node3D in n.get_children():
+			var at := n.position + n.basis * Vector3(m.position.x, 0, m.position.z)
+			var f := player.ray(at + Vector3.UP * 0.35, at + Vector3.DOWN * 0.45)
+			if f.is_empty() or f.normal.y < 0.6: continue
+			m.position.y = f.position.y - n.position.y - 0.005
+			m.basis = Basis(Quaternion(Vector3.UP, n.basis.inverse() * f.normal)) * m.basis
+
 func _update_lines() -> void:
 	var used := {}
 	var seen := {}

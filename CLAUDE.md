@@ -150,14 +150,14 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `Player.learn(maestria, esperienza)`; ogni 5 livelli una scelta di 3 carte (`pend`), al 50 epica garantita, si puo' bandire. Boost +50% per punto iniziale, massimo +200%.
 - `scripts/sheet_ui.gd`: scheda (tasto K, o pulsante nel menu e al campo), disegnata a mano come `BagUi`.
 - **Morte (decisione del committente):** muore l'esploratore (livelli, perk, bottino); crediti, schemi e Officina restano. Rianimato in tempo, resta. `d.down` si salva alla morte, `Main._bury()` lo seppellisce al campo, nel menu, a inizio livello e all'avvio.
-- **Partenza (decisione del committente):** machete a tutti piu' l'arma o gli attrezzi della professione (`JOBS.kit`); il veterano ha la pistola.
+- **Partenza (decisione del committente):** mani nude per tutti (0.39) piu' l'arma o gli attrezzi della professione (`JOBS.kit`); il veterano ha la pistola.
 - **Tappe ancora da fare, d'accordo col committente:** bisogni e cucina (fame, sete, freddo, caldo, moodle), campo base e quest (magazzino, mercante, storia), magia (mana, sciamano, rune), altre razze (goblino, troll, uomo talpa). Prova: `esploratore` (`--foto=1` con finestra).
 - **Fendenti:** pose in `ViewModel.CUTS` (prima persona) e `Body.CUTS` (da fuori), tre in sequenza, scia in `_sweep`. La terza posa cade a `BLOW_LAND`. Foto: `foto_swing`.
 - **Sassi:** `Bal.PEBBLES`, modelli `cob*`, senza urto. Un masso `rock*` ha 240 vertici, un sasso 60-75: non usare i massi per i sassi piccoli.
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -196,7 +196,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 ## Zombie e partenza (0.16)
 - **Nube:** `Net.cloud` (0 facile, 1 medio, 2 difficile, 3 spenta per prove, `Bal.CLOUDS` = moltiplicatori di attesa e durata), scelta dall'host, viaggia con `_level` e `_full`.
 - `Zombies`: come `Raiders` (host, `gen.sdf()`, `Avatar` con `zed`), id da 30000, numeri `ZED_*`. Fermi in hall, sale e gallerie, piu' le orde del regista (fase `zombies`, contano nella scorta di zona). Sono gli stessi quattro corpi: `zombie.gdshader` li scurisce e li vira al verde (il corpo lo usa se il colore e' `Body.ZED`). Dalla 0.33 stanno soprattutto nelle case (`ZED_HOMES`), dove restano vicino al loro posto (`lair`).
-- **Partenza:** `START_MELEE` (machete) sempre, piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il machete finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
+- **Partenza:** mani nude (`fist`, 0.39), piu' cio' che c'e' in `ITEMS` entro `KIT_POINTS`. Armi, munizioni e schiuma stanno in `THINGS` e si trovano (`Enemies._arm`, `Bal.FIND`). I bot usano il machete finche' un giocatore non impugna un'arma da fuoco (`Mates.armed`).
 
 ## Cadaveri
 - `Game._corpse`: steso lungo il pendio; `live` mostra la caduta. `Body.fall` funziona solo dentro la scena (altrimenti aspetta `ready`): prima restavano in piedi.
@@ -235,6 +235,16 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Ferite:** `Player.wound` / `bleed`, come il veleno ma si chiudono con la benda; effetto `clot` (Costituzione).
 - `Zombies._way_out`: chi arriva a meno di 0.8 m dalla meta si ferma, quindi il punto da raggiungere sta **oltre** la porta.
 - Contratti nuovi: "village", "vault". Prove: `segreti_gen` (solo generazione, `-- SEED SEED TAGLIA`), `segreti`, `rete_segreti` (due processi).
+
+## Oggetti a terra, fibra, magia a segno (0.39)
+- **Mai piu' scatole:** `scripts/item_model.gd` disegna ogni oggetto (`ItemModel.make`, `pile`). Un oggetto nuovo in `Bal` va aggiunto a `_draw`: la prova `modelli` ferma chi lo dimentica, e con `--foto=1` li mostra tutti.
+- `Game._lay_down` appoggia la roba caduta con un raggio sulla roccia vera: `gen.drop` e' approssimato e la lasciava a 35 cm da terra.
+- **Icone:** `scripts/item_icon.gd` fotografa i modelli all'avvio in un foglio unico; `Hud.draw_icon` lo usa e ripiega sul disegno vettoriale quando manca (headless, canti, simboli che non sono oggetti). Prova `icone`, in finestra.
+- **Mani nude (decisione del committente):** `fist` c'e' sempre (`Player.count`), non sta nello zaino, e' l'ultima di `Bal.MELEE`. Il machete si trova o si compra. Nelle prove che lo usano va aggiunto a mano.
+- **Vene (decisione del committente):** il mining si fa solo su `Bal.VEIN_KINDS` e solo col piccone (`pickaxe`, da non confondere con `pick`, la piccozza). `Player.vein()`, `Junk.loot`; nascono in `CaveWorld._plants`, senza urto. Mining sale solo con le vene. Prova `miniera`.
+- **Fibra:** `Bal.FIBER`, decisa da chi taglia; due fanno una stoffa.
+- **Magia a segno:** tutto passa da `Magic._wound` (segno `spell_t`, suono `spell_hit` una volta per lancio, scintille `sear` per tutti col sesto valore di "blow"). Una magia nuova che fa danno deve passare di li'.
+- I suoni si rigenerano tutti insieme: dopo `genera_suoni.py` rimettere con git quelli che non si volevano toccare.
 
 ## Armi del concept e sciamani (0.38)
 - **Il committente non vuole altre maestrie ne' perk nuovi** ("Non aggiungere altre skill"): le novita' passano da oggetti, attributi e maestrie che ci sono. "Canto" (0.37) e' stata tolta; `Hero._no_song` porta alle Rune chi l'aveva. Il Bardo si regge su Intelletto, Spirito, Rune e Medicina, e quelle rendono piu' forti i canti (`song`).

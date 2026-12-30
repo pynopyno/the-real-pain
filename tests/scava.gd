@@ -7,12 +7,12 @@ func _ready():
 	p = g.player; var W = g.world; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.raiders.set_physics_process(false); g.enemies.director.set_physics_process(false); await w(2)
 	var all = []; for k in W.digs: all += W.digs[k]
 	var ids = {}; var kinds = {}; for d in all: ids[d.id] = 1; kinds[d.kind] = kinds.get(d.kind, 0) + 1
-	print("  attorno ", all.size(), " utili ", all.filter(func(d): return d.loot and d.kind != "stone").size(), " firma ", hash(ids.keys().reduce(func(a, b): return a ^ b)), " ", kinds); ok("numeri tutti diversi", ids.size() == all.size() and all.size() > 20); ok("molta varieta'", kinds.size() > 12, kinds.size()); ok("mai piu' di due colpi", all.all(func(d): return d.hp <= 2))
+	print("  attorno ", all.size(), " utili ", all.filter(func(d): return d.loot and d.kind != "stone").size(), " firma ", hash(ids.keys().reduce(func(a, b): return a ^ b)), " ", kinds); ok("numeri tutti diversi", ids.size() == all.size() and all.size() > 20); ok("molta varieta'", kinds.size() > 12, kinds.size()); ok("mai piu' di due colpi", all.all(func(d): return d.hp <= 2 or Bal.VEIN_KINDS.has(d.kind)))
 	for k in W.digs: for d in W.digs[k]: ok("numero e blocco", W.dig(d.id) == d) if W.dig(d.id) != d else null
 	all = all.filter(func(d): return d.pile < 0 and not d.rest and g.gen.sdf(d.pos + Vector3.UP * 1.4) < -0.6); all.sort_custom(func(a, b): return a.pos.distance_to(p.global_position) < b.pos.distance_to(p.global_position))
 	var seen = 0; var broke = 0; var right = 0; var stones = 0; var got = {}; var many = {}
 	for d in all:
-		if Net.opened.has(d.id) or many.get(d.kind, 0) >= 3 or seen > 34: continue
+		if Net.opened.has(d.id) or Bal.VEIN_KINDS.has(d.kind) or many.get(d.kind, 0) >= 3 or seen > 34: continue
 		await put(g.gen.drop(d.pos + Vector3(0.9, 1.0, 0)) + Vector3.UP * 0.2); p.bag = Bag.new(3); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); await aim(d.pos + Vector3.UP * 0.1); await w(0.2)
 		if p.target.get("id", 0) != d.id or not p.target.type in ["dig", "stone"]: continue
 		many[d.kind] = many.get(d.kind, 0) + 1
@@ -20,7 +20,7 @@ func _ready():
 		seen += 1
 		for i in d.hp: await tap("use" if seen % 2 else "melee"); await w(0.7)
 		broke += int(Net.opened.has(d.id)); var n = 0; for s in p.bag.st: if s.k != "machete": n += 1; got[s.k] = got.get(s.k, 0) + s.n
-		right += int((n > 0) == d.loot)
+		n *= int(d.kind != "grass" or not p.count("fiber")); right += int((n > 0) == d.loot)      # dall'erba, ogni tanto, esce una fibra
 		if (n > 0) != d.loot: print("   ? ", d.kind, " ", d.loot, " ", p.bag.st)
 	ok("rotti nei colpi previsti", seen > 12 and broke == seen, [broke, seen, many]); ok("solo i fortunati danno qualcosa", right == seen, [right, got]); ok("pietre raccolte", stones == many.get("stone", 0) and stones > 0, stones)
 	for i in g.gen.piles.size():

@@ -25,7 +25,7 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6; g.hud._intro = 0.0; E = g.enemies; var G = g.gen
 	E.director.set_physics_process(false); E.nests.clear(); E.sims.clear(); E.zones.clear(); E.zombies.men.clear(); E.raiders.groups.clear(); E.raiders.men.clear(); E.critters.all.clear(); await w(1)
-	p.bag.grow(5); p.bag.st = p.bag.st.filter(func(s): return s.k in ["machete"]); for x in [["bow", 1], ["arrow", 20], ["axe", 1], ["spear", 1]]: p.add_item(x[0], x[1])
+	p.bag.grow(5); p.bag.st = p.bag.st.filter(func(s): return s.k in ["machete"]); for x in [["machete", int(p.count("machete") == 0)], ["bow", 1], ["arrow", 20], ["axe", 1], ["spear", 1]]: p.add_item(x[0], x[1])
 	ok("ci stanno", p.count("bow") == 1 and p.count("arrow") == 20 and p.count("axe") == 1 and p.count("spear") == 1, p.bag.data())
 	var o = p.global_position; var f = Vector3(-sin(p.yaw), 0, -cos(p.yaw)); var s = f.cross(Vector3.UP)
 	# arco

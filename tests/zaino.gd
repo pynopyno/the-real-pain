@@ -22,7 +22,7 @@ func _ready():
 	p = g.player; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.raiders.set_physics_process(false); g.enemies.director.set_physics_process(false); await w(1)
 	var G = g.gen; p.bot = {"x": 1}
 	main.profile.know = Bal.SCHEMAS.duplicate()
-	ok("dotazione caricata", p.count("piton") == Bal.ITEMS.piton.kit and p.count("machete") == 1 and p.item() == "machete" and p.bag.kind == 0 and p.count("pistol") + p.count("shotgun") + p.count("foam") + p.count("bullets") == 0 and not overlaps(p.bag), total(p.bag))
+	ok("dotazione caricata", p.count("piton") == Bal.ITEMS.piton.kit and p.count("machete") == 0 and p.item() == "fist" and p.bag.kind == 0 and p.count("pistol") + p.count("shotgun") + p.count("foam") + p.count("bullets") == 0 and not overlaps(p.bag), total(p.bag))
 	# costruzione: ogni ricetta
 	p.bag = Bag.new(3); p.sack = Bag.new(10)
 	for i in Bal.RECIPES.size():

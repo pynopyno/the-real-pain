@@ -141,6 +141,9 @@ func cast(p: Player, k: String) -> void:
 	p._vm.strike()
 	var o := p.cam.global_position
 	var d := -p.cam.global_basis.z
+	if R.has("dmg"):      # il contraccolpo di un'arma, piu' morbido
+		p._rc_to += Vector2(0.022 if k == "r_fire" else 0.040, randf_range(-0.012, 0.012))
+		p.shake = maxf(p.shake, 0.22 if k == "r_fire" else 0.5)
 	var crit := (Bal.STAFF if p.have("staff") > 0 else 1.0)
 	match k:
 		"r_fire": Net.send_effect("r_fire", [o + d * 0.5 + p.cam.global_basis * Vector3(0.18, -0.14, 0), d * Bal.BOLT_SPEED, Net.me(), R.dmg * crit * p.power("spell_dmg")])
@@ -149,7 +152,7 @@ func cast(p: Player, k: String) -> void:
 			for f in near(o + d * R.r * 0.5, R.r * 0.75):
 				var v: Vector3 = f.pos - o
 				if v.length() > R.r or v.length() > 1.0 and v.normalized().dot(d) < 0.55 or not _clear(o, f.pos): continue
-				_wound(p, f, R.dmg * crit * p.power("spell_dmg"), v.normalized(), 1.4)
+				_wound(p, f, R.dmg * crit * p.power("spell_dmg"), v.normalized(), 1.4, WARM)
 		"r_light":
 			var t := game.gen.march(o, d, R.r)
 			Net.send_effect("r_light", [o + d * 0.6, o + d * maxf((t if t >= 0.0 else R.r) - 0.7, 0.3), Net.me(), R.time * lasting(p)])
@@ -158,12 +161,47 @@ func cast(p: Player, k: String) -> void:
 		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * might(p), Net.me(), R.time * lasting(p)])
 	if not R.has("dmg"): p.learn("rune", R.mana * 0.15)
 
-func _wound(p: Player, f: Dictionary, dmg: float, dir: Vector3, force: float) -> void:
-	Net.send_effect("blow", [f.kind, f.id, f.pos, dir, force])
+func _wound(p: Player, f: Dictionary, dmg: float, dir: Vector3, force: float, c: Color) -> void:
+	Net.send_effect("blow", [f.kind, f.id, f.pos, dir, force, c])
 	Net.strike(f.kind, f.id, dmg, p.cam.global_position)
 	p.learn("rune", minf(dmg, 90.0) * Bal.XP_HIT)
-	p.hit_t = 0.18
-	p.hit_head = f.get("head", false)
+	p.hit_head = f.get("head", false) or p.hit_head and p.spell_t >= 1.0      # piu' bersagli insieme: basta una testa
+	if p.spell_t < 1.0: Sfx.play("spell_hit", -3.0, (1.25 if p.hit_head else 1.0) * randf_range(0.97, 1.03))      # un suono solo per lancio, e lo sente chi ha colpito
+	p.spell_t = 1.0
+	p.spell_col = c
+	p.shake = maxf(p.shake, 0.18)
+
+## Addosso al mostro colpito, per tutti: scintille del colore della runa e un bagliore che lo stacca dal buio.
+func sear(at: Vector3, c: Color) -> void:
+	var q := CPUParticles3D.new()
+	q.one_shot = true
+	q.explosiveness = 0.9
+	q.amount = 18
+	q.lifetime = 0.7
+	var m := BoxMesh.new()
+	m.size = Vector3.ONE * 0.045
+	m.material = glow(c, 2.4)
+	q.mesh = m
+	q.direction = Vector3.UP
+	q.spread = 85.0
+	q.initial_velocity_min = 1.5
+	q.initial_velocity_max = 4.5
+	q.gravity = Vector3(0, -5, 0)
+	q.scale_amount_curve = _fade()
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = at
+	add_child(q)
+	q.emitting = true
+	q.finished.connect(q.queue_free)
+	_flash(at + Vector3.UP * 0.3, c, 2.2)
+
+static var _shrink: Curve
+static func _fade() -> Curve:
+	if _shrink == null:
+		_shrink = Curve.new()
+		_shrink.add_point(Vector2(0, 1))
+		_shrink.add_point(Vector2(1, 0))
+	return _shrink
 
 func _clear(a: Vector3, b: Vector3) -> bool:
 	var l := a.distance_to(b)
@@ -365,10 +403,10 @@ func _fly(b: Dictionary, dt: float) -> bool:
 	Net.send_effect("r_splash" if acid else "r_burst", [at, Net.me()])
 	var p := game.player
 	if p == null: return false
-	if not f.is_empty(): _wound(p, f, b.dmg * (1.4 if f.head else 1.0), dir, 1.0)
+	if not f.is_empty(): _wound(p, f, b.dmg * (1.4 if f.head else 1.0), dir, 1.0, MINT if acid else WARM)
 	for o in near(at, Bal.ACID.r if acid else Bal.RUNES.r_fire.r):
 		if not f.is_empty() and o.kind == f.kind and o.id == f.id or not _clear(at - dir * 0.2, o.pos): continue
-		_wound(p, o, b.dmg * (0.7 if acid else 0.5), (o.pos - at).normalized(), 0.6)
+		_wound(p, o, b.dmg * (0.7 if acid else 0.5), (o.pos - at).normalized(), 0.6, MINT if acid else WARM)
 	return false
 
 ## Luci accese, per la paura e per i ragni.

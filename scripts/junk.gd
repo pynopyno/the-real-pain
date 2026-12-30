@@ -138,6 +138,9 @@ static func info(k: String) -> Array:
 		"heap": return ["Rifiuti", "plastic", 2, 0.9, Bal.JUNK]
 		"grass": return ["Erba alta", "leaf", 1, 0.7, {}]
 		"bush": return ["Cespuglio", "leaf", 1, 0.5, {"cloth": 5, "wood": 1}]
+		"v_iron": return ["Vena di ferro", "stone", 3, 0.5, {"metal": 1}]
+		"v_salt": return ["Vena di salnitro", "stone", 3, 0.5, {"powder": 1}]
+		"v_gem": return ["Vena di cristallo", "stone", 4, 0.5, {"exotic": 1}]
 		"stone": return ["Pietra", "stone", 1, 0.3, {"stone": 1}]
 		"shroom": return ["Funghi di grotta", "leaf", 1, 0.35, {"fungus": 1}]
 		"root": return ["Radici amare", "leaf", 1, 0.35, {"root": 1}]
@@ -195,6 +198,8 @@ static func _add(m: Mesh, t: Transform3D, v: PackedVector3Array, n: PackedVector
 static func loot(D: Dictionary) -> Dictionary:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([Net.seed_v, Net.level, "scavo", D.id])
+	if D.kind == "v_iron": return {"metal": g.randi_range(3, 5)}
+	if D.kind == "v_salt": return {"powder": g.randi_range(3, 5)}
 	var tab: Dictionary = info(D.kind)[4]
 	var tot := 0.0
 	for k in tab: tot += tab[k]
@@ -205,6 +210,6 @@ static func loot(D: Dictionary) -> Dictionary:
 	return {}
 
 static func lucky(g: CaveGen, id: int, kind: String) -> bool:
-	if kind in PICK: return true
+	if kind in PICK or Bal.VEIN_KINDS.has(kind): return true
 	if info(kind)[4].is_empty(): return false
 	return (hash([g.seed_v, g.level, id]) & 0xffff) / 65536.0 < Bal.LOOTS[Net.loot]

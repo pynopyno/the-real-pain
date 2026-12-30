@@ -998,6 +998,34 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 			else:
 				out.plant.append(["spike", Color(0.40, 0.33, 0.22), Transform3D(_upright(w[1], a) * Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3(sc * 0.35, sc * 0.9, sc * 0.35)), w[0]), z])
 				out.plant.append(["leaves", LEAF[2].darkened(er.randf() * 0.2), Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.45, 0.22, 0.45)), w[0] + Vector3.UP * sc * 0.8), z])
+	# vene di minerale: tre pietre accostate coi noduli in vista, si staccano una per colpo. Basse e senza urto: non chiudono la via
+	var mr := RandomNumberGenerator.new()
+	mr.seed = hash([g.seed_v, g.level, k, "vene"])
+	if mr.randf() < Bal.VEINS * wide:
+		var q := gr.flat(v[floors[mr.randi() % floors.size()]], 0.2)
+		if not q.is_empty() and not g.statue_near(org + q[0], 0.8) and (g.start_pos - org).distance_to(q[0]) > 7.0:
+			var x := mr.randf()
+			var kind := "v_iron"
+			for u: String in Bal.VEIN_KINDS:
+				kind = u
+				x -= Bal.VEIN_KINDS[u]
+				if x <= 0.0: break
+			var ore: Color = {"v_iron": Color(0.62, 0.30, 0.10, 0.10), "v_salt": Color(0.74, 0.70, 0.56, 0.10), "v_gem": Color(0.20, 0.72, 0.50, 0.45)}[kind]
+			var z := _dig(out, k, kind, q[0], 0.5)
+			out.digs[z].tint = Color(ore.r, ore.g, ore.b)
+			var yaw := mr.randf() * TAU
+			for t in 3:
+				var a := yaw + t * TAU / 3.0
+				var w := gr.at(q[0] + Vector3(cos(a), 0, sin(a)) * 0.21)
+				if w.is_empty(): continue
+				var r := mr.randf_range(0.24, 0.31)
+				var mid: Vector3 = w[0] + Vector3.UP * r * 0.55
+				out.plant.append(["cob%d" % t, Color(0.17, 0.16, 0.17), Transform3D(Basis(Vector3.UP, mr.randf() * TAU) * Basis.from_scale(Vector3(r, r * 1.25, r)), mid), z])
+				for j in 4:      # i noduli sporgono di lato e in cima
+					var n := Vector3(cos(a + (j - 1) * 0.8), 0.35 + mr.randf() * 0.5, sin(a + (j - 1) * 0.8)).normalized() if j < 3 else Vector3(0.1, 1, 0.1).normalized()
+					var at := mid + n * Vector3(r, r * 1.25, r) * 0.80
+					if kind == "v_gem": out.plant.append(["spike", ore, Transform3D(_upright(n, mr.randf() * TAU) * Basis.from_scale(Vector3(0.05, mr.randf_range(0.14, 0.26), 0.05)), at), z])
+					else: out.plant.append(["cob%d" % (3 + j % 3), ore, Transform3D(_upright(n, mr.randf() * TAU) * Basis.from_scale(Vector3(1.0, 0.6, 1.0) * mr.randf_range(0.07, 0.12)), at), z])
 	# aiuole luminose, rare e piccole
 	if floors.size() > 20 and rng.randf() < Bal.GLADES:
 		var q := gr.at(v[pick.call()])

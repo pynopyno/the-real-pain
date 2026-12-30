@@ -33,6 +33,7 @@ func _ready() -> void:
 	Bag.pockets = up("pockets")
 	layer.layer = 10
 	add_child(layer)
+	add_child(ItemIcon.new())
 	_theme()
 	_apply_opts()
 	Net.level_started.connect(_on_level)
@@ -550,9 +551,9 @@ func _do_join(ip: String) -> void:
 	_joining = _err == ""
 	_to_menu()
 
-## Sempre la stessa: machete e borraccia, la dotazione di base, quella della professione e cio' che da' l'Officina.
+## Sempre la stessa: borraccia, la dotazione di base, quella della professione e cio' che da' l'Officina.
 func _kit_list() -> Array:
-	var sum := {Bal.START_MELEE: 1, "flask": 1}
+	var sum := {"flask": 1}
 	var more := [{}, Hero.JOBS[hero.d.job].kit if hero.exists() else {}, Bal.STOCKS[up("stock")], Bal.SUPPLIES[up("points")]]      # se non entra tutto, stoffa e legno prima: con quelli si fa lo zaino
 	for k in Bal.ITEMS:
 		if int(Bal.ITEMS[k].kit) > 0: more[0][k] = int(Bal.ITEMS[k].kit)
@@ -644,10 +645,10 @@ func _lobby() -> void:
 		var hr := _row(b, 14)
 		_lab(hr, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 400
 		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 220)
-		_lab(b, "Porta con sé: machete, %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. La dotazione completa ciò che manca.", 20, Color(Hud.BONE, 0.6))
+		_lab(b, "Porta con sé: %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. La dotazione completa ciò che manca.", 20, Color(Hud.BONE, 0.6))
 	else:
 		_btn(b, "Crea un esploratore per la prossima spedizione", func(): _create(_new_ready))
-		_lab(b, "Parti con un machete e le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
+		_lab(b, "Parti a mani nude con le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
 	var left: Array = packed()[1]
 	if not left.is_empty(): _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(left.reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
 	_lab(b, "Zaini di partenza", 30, Hud.BONE, true)
@@ -770,7 +771,8 @@ func load_player(p: Player) -> void:
 		p.fill_flask()
 		p.fill_quick()
 		for s in pk[1]: p.toss.call_deferred(s.k, s.n)      # al bivacco, quando il livello c'e'
-		p.hand = Bal.HAND_ITEMS.find(Bal.START_MELEE)
+		var arms := Bal.QUICK.filter(func(k): return (Bal.MELEE.has(k) or Bal.WEAPONS.has(k)) and p.count(k) > 0)
+		p.hand = Bal.HAND_ITEMS.find(arms[0] if not arms.is_empty() else "fist")
 		p.hp = p.max_hp()
 		p.stamina = p.max_stamina()
 		p.mana = p.top_mana()

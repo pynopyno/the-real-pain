@@ -16,6 +16,7 @@ func _ready():
 	await w(1); var f = -p.cam.global_basis.z; f.y = 0; f = f.normalized(); var front = p.chest() + f * 1.5; var back = p.chest() - f * 1.5
 	# con l'arma
 	fresh(); p.struck(20, front, 0, false, "prova", 1); var full = p.max_hp() - p.hp
+	await up(); fresh(); p.struck(20, front, 0, false, "prova", 1); ok("a mani nude si para poco", p.guarding and absf(p.max_hp() - p.hp - full * 0.75) < 1.0, p.max_hp() - p.hp); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); await w(0.5)
 	await up(); ok("guardia alzata", p.guarding and p.guard_with() == "weapon" and p.mode == Player.M.WALK, [p.guarding, p.mode]); await pic("arma")
 	fresh(); front = p.chest() + f * 1.5; back = p.chest() - f * 1.5; p.struck(20, front, 0, false, "prova", 1); var half = p.max_hp() - p.hp; ok("l'arma ferma meta'", half < full * 0.6 and half > full * 0.3, [full, half]); ok("costa fiato", p.stamina < p.max_stamina() - 8, p.stamina)
 	fresh(); p.struck(20, back, 0, false, "prova", 1); ok("alle spalle no", absf(p.max_hp() - p.hp - full) < 0.1)
@@ -30,7 +31,7 @@ func _ready():
 	fresh(); p.stamina = 3; p.struck(26, front, 0, false, "prova", 2); await w(0.1); ok("senza fiato la guardia cede", not p.guarding and p.max_hp() - p.hp > 12, [p.guarding, p.hp]); p.stamina = 100; await w(0.6); ok("per un po'", not p.guarding); await w(1.0); ok("poi torna", p.guarding)
 	p.gear.on.handl.d = 5.0; fresh(); p.struck(20, front, 0, false, "prova", 1); ok("si spezza", not p.gear.on.has("handl") and p.shield() == ""); p.gear.on["handl"] = {"k": "shield", "d": 340.0}; p.geared()
 	p.bag.add("pistol", 1); p._select(Bal.HAND_ITEMS.find("pistol")); p.mags["pistol"] = 5; await up(); ok("scudo e pistola insieme", p.guarding and p.gun() == "pistol"); await pic("lamiera_pistola")
-	p._select(Bal.HAND_ITEMS.find("machete")); await w(0.5)
+	p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); await w(0.5)
 	# in guardia si va piano
 	p.bot["fwd"] = true; p.bot["sprint"] = true; await w(0.4); var sp = Vector2(p.velocity.x, p.velocity.z).length(); p.bot.erase("fwd"); p.bot.erase("sprint"); ok("in guardia niente corsa", sp < Bal.WALK * 0.75, sp)
 	# parata perfetta

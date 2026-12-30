@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.39", "notes": [
+		["-", "Si parte a mani nude: il machete va trovato."],
+		["+", "Vene di minerale: si aprono solo col piccone."],
+		["+", "Modelli e icone veri per ogni oggetto, fibra dall'erba."],
+		["+", "Le magie a segno si vedono e si sentono."],
+	]},
 	{"v": "0.38", "notes": [
 		["+", "Archi, balestre e armi a due mani, con pezzi da montare."],
 		["+", "Una corda è una sola, uguale per tutti."],

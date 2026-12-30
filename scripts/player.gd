@@ -87,6 +87,8 @@ var curse := 0.0               ## secondi di maledizione: passo lento, il mana n
 var reloading := 0.0           # secondi che mancano
 var hit_t := 0.0               # segno di colpo a segno
 var hit_head := false
+var spell_t := 0.0             # lo stesso per la magia, da 1 a 0, col suo colore
+var spell_col := Color.WHITE
 var _back := -1                # arma da riprendere dopo una martellata
 var _blow_t := 0.0
 var hammer := {}               # minigioco del picchetto
@@ -198,7 +200,7 @@ func item() -> String:
 	return Bal.HAND_ITEMS[hand]
 
 func count(k: String) -> int:
-	if k == "slime": return 1      # la borsa di melma c'e' sempre
+	if k in ["slime", "fist"]: return 1      # la borsa di melma e le mani ci sono sempre
 	if Bal.SONGS.has(k): return mini(1, bag.count("lute"))      # chi ha il liuto sa i canti
 	return bag.count(k)
 
@@ -682,7 +684,7 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 			var f: Dictionary = game.enemies.aimed(cam.global_position, (from - cam.global_position).normalized(), 4.0)
 			if not f.is_empty(): Net.parry(f.kind, f.id, chest())
 		return 0.0
-	var share: float = (Bal.GUARD_TWO if two() else Bal.GUARD_WEAPON) if by == "weapon" else float(Bal.info(by).block)
+	var share: float = (Bal.GUARD_TWO if two() else Bal.GUARD_FIST if item() == "fist" else Bal.GUARD_WEAPON) if by == "weapon" else float(Bal.info(by).block)
 	var held := minf(v, v * share + hero.v("block"))
 	var cost: float = held * Bal.GUARD_COST[by] * (1.0 - hero.v("guard"))
 	_vm.jolt()
@@ -1782,6 +1784,7 @@ func _actions(dt: float) -> void:
 		if _swing.t <= 0.0: _impact()
 	var use := tapped("use") and not wheel_open()
 	hit_t = maxf(0.0, hit_t - dt)
+	spell_t = maxf(0.0, spell_t - dt * 2.2)
 	_gun(dt, use)
 	if _back >= 0 and _blow_t < -0.1:
 		_select(_back)
@@ -2368,18 +2371,19 @@ func _fire(W: Dictionary, g: String) -> void:
 	_bloom = minf(_bloom + W.bloom, Bal.AIM_MAX)
 	shake = maxf(shake, 0.3 if g == "pistol" else 0.55)
 
-## La migliore arma da mischia che ho, o il martello.
+## La migliore arma da mischia che ho, o le mani.
 func melee() -> String:
 	var one := _one_free()
 	if Bal.MELEE.has(item()) and count(item()) > 0 and not (one and item() in Bal.TWO): return item()
 	for k in Bal.MELEE:
 		if count(k) > 0 and not (one and k in Bal.TWO): return k
-	return "piton"
+	return "fist"
 
 func _blow() -> void:
 	if _blow_t > 0.0 or mode == M.MANTLE:
 		return
 	var mk := melee()
+	if vein() and count("pickaxe") > 0: mk = "pickaxe"      # davanti a una vena il piccone esce da solo
 	var M_: Dictionary = Bal.MELEE.get(mk, {"dmg": Bal.HAMMER_DAMAGE, "cool": Bal.HAMMER_COOL})
 	var cost: float = M_.get("cost", Bal.HAMMER_STAMINA)
 	if stamina < cost:
@@ -2410,7 +2414,15 @@ func _impact() -> void:
 	var f: Dictionary = game.enemies.aimed(o, d, reach)
 	if f.is_empty() and target.get("dig", 0) != 0:
 		_vm.land(0.05)
+		if vein() and mk != "pickaxe":      # la vena resiste a tutto il resto
+			var at: Vector3 = game.world.dig(target.dig).pos + Vector3.UP * 0.2
+			Net.send_effect("clank", [at, (o - at).normalized()])
+			game.hud.say("Serve il piccone", "pickaxe", true)
+			return
 		_dig(target.dig)
+		if mk == "pickaxe" and bag.wear(mk):
+			game.hud.say("In pezzi", mk, true)
+			Sfx.play("snap", -2.0)
 		return
 	if f.is_empty():
 		var fo := gen.foam_near(o + d * 1.6, 0.4)
@@ -2459,6 +2471,10 @@ func _beside_him(f: Dictionary, o: Vector3, d: Vector3, reach: float, most: int)
 	out.sort_custom(func(a, b): return a.pos.distance_squared_to(o) < b.pos.distance_squared_to(o))
 	return out.slice(0, most)
 
+## Sto guardando una vena di minerale?
+func vein() -> bool:
+	return target.get("vein", false)
+
 var _dug := {}      ## cumulo -> colpi gia' dati
 
 func _dig(id: int) -> void:
@@ -2471,7 +2487,7 @@ func _dig(id: int) -> void:
 	if _dug[id] < D.hp:
 		Net.send_effect("chip", [id, float(_dug[id]) / D.hp])      # il cumulo cala a ogni colpo, per tutti
 		return
-	if not D.kind in ["stone", "grass"]: learn("mining", 2.0 + D.hp)
+	if D.kind in Bal.VEIN_KINDS: learn("mining", 14.0)
 	if target.type == "heap": Net.open_cache(Bal.HEAP + target.id)       # non si perde cio' che c'era da frugare
 	Net.open_cache(id)
 	for x in game.world.grass_near(D.pos, 0.9): Net.open_cache(x)      # il fendente falcia anche l'erba accanto

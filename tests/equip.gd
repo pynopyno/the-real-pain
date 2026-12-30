@@ -22,11 +22,11 @@ func _ready():
 	main._set_hero(Hero.create("Prova", "veterano")); main._do_host(); await w(0.2); Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
-	await w(1.0); ok("parte con la cintura e 4 slot", p.gear.worn("belt0") and p.gear.quick() == 4 and p.bag.cells.size() == 16 and p.quicks.slice(0, 3) == ["machete", "pistol", "bandage"] and p.quicks[3] in ["flask", "ration"], p.quicks); ok("niente a terra", Net.objs.is_empty(), Net.objs.values().map(func(o): return o.data.get("items")))
-	p.bot = {"x": 1, "tap_slot2": true}; await w(0.2); ok("tasto 2: pistola", p.item() == "pistol"); p.bot = {"x": 1, "tap_slot7": true}; await w(0.2); ok("slot chiuso", p.item() == "pistol")
+	await w(1.0); ok("parte con la cintura e 4 slot", p.gear.worn("belt0") and p.gear.quick() == 4 and p.bag.cells.size() == 16 and p.quicks.slice(0, 2) == ["pistol", "bandage"] and p.quicks[2] in ["flask", "ration"], p.quicks); ok("niente a terra", Net.objs.is_empty(), Net.objs.values().map(func(o): return o.data.get("items")))
+	p.bot = {"x": 1, "tap_slot2": true}; await w(0.2); p.bot = {"x": 1, "tap_slot1": true}; await w(0.2); ok("tasto 1: pistola", p.item() == "pistol"); p.bot = {"x": 1, "tap_slot7": true}; await w(0.2); ok("slot chiuso", p.item() == "pistol")
 	var U = g.hud.ui
 	var use = func(k): p.use_from(p.bag, only(p.bag.st, k)[0], U)
-	p.bag.grow(2); p.add_item("belt", 1); use.call("belt"); ok("seconda cintura: altre 4 caselle e 7 slot", p.gear.on.belt2.k == "belt" and p.bag.cells.size() == 56 and p.gear.quick() == 7); p.add_item("pouch", 1); use.call("pouch"); ok("8 slot al massimo", p.gear.quick() == 8 and p.count("belt0") == 1, p.gear.on)
+	p.bag.grow(2); p.bag.add("machete", 1); p.add_item("belt", 1); use.call("belt"); ok("seconda cintura: altre 4 caselle e 7 slot", p.gear.on.belt2.k == "belt" and p.bag.cells.size() == 56 and p.gear.quick() == 7); p.add_item("pouch", 1); use.call("pouch"); ok("8 slot al massimo", p.gear.quick() == 8 and p.count("belt0") == 1, p.gear.on)
 	var c0 = p.hero.v("climb_cost"); for i in 2: p.add_item("glove", 1); use.call("glove")
 	ok("due guanti", p.gear.on.has("handl") and p.gear.on.has("handr") and is_equal_approx(p.hero.v("climb_cost") - c0, 0.10))
 	p.add_item("medal", 2); var h0 = p.max_hp(); use.call("medal"); ok("accessorio", p.max_hp() == h0 + 8); use.call("medal"); ok("non due uguali", p.max_hp() == h0 + 8 and p.count("medal") == 1)
@@ -59,7 +59,7 @@ func _ready():
 	ok("a casa: vestiti, zaino e oggetti restano, il bottino va nel deposito", main.hero.d.gear.keys() == keep and main.hero.d.bag[0] == 5 and main.profile.credits == cr and main.camp.count("L2") >= 1 and not main.hero.d.bag.slice(1).any(func(s): return s[0] == "L2") and main.hero.d.bag.slice(1).any(func(s): return s[0] == "charm"))
 	main.hero = Hero.new(JSON.parse_string(JSON.stringify(main.hero.d))); main.profile.hero = main.hero.d; ok("al campo la scheda conta i vestiti", main.hero.v("climb_cost") >= 0.10); await w(6.5)
 	main._lobby(); await w(0.3); if dev.a.has("foto"): await dev.shot("eq_campo"); main._sheet(); await w(0.3); await dev.shot("eq_scheda")
-	var pk = main.packed(); ok("la nuova dotazione completa, non raddoppia", pk[0].count("machete") == 1 and pk[0].count("pistol") == 1 and pk[0].count("piton") >= 18 and pk[0].count("bullets") >= bl + 5 and holes(pk[0]).is_empty(), pk[0].count("piton"))
+	var pk = main.packed(); ok("la nuova dotazione completa, non raddoppia", pk[0].count("machete") <= 1 and pk[0].count("pistol") == 1 and pk[0].count("piton") >= 18 and pk[0].count("bullets") >= bl + 5 and holes(pk[0]).is_empty(), pk[0].count("piton"))
 	Net.start_expedition(1001, 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	await w(0.5); p = g.player; ok("si riparte con tutto addosso", p.gear.on.keys().size() == keep.size() and p.bag.kind == 5 and p.gear.quick() == 8 and p.quicks[5] == "rope" and holes(p.bag).is_empty(), p.quicks)

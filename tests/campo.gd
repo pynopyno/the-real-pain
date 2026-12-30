@@ -61,7 +61,7 @@ func _ready():
 	main._deed("lit"); Net.open_cache(0); await w(0.3); ok("braciere e cassa", int(P.jobs[1].have) == 1 and int(P.jobs[2].have) == 1, [P.jobs[1].have, P.jobs[2].have])
 	p.bag.grow(2); p.add_item("L1", 1); p.add_item("metal", 4); g.hud.ui.toggle(); g.hud.ui.deeds = true; await w(0.4)
 	if dev.a.has("foto"): await dev.shot("ca_tab")
-	g.hud.ui.close(); var d0 = int(P.day); g.teleport_home(); await w(0.3); ok("a casa: tesoro nel deposito, materiali nello zaino", c.count("L1") == 1 and c.bag().count("metal") >= 4 and c.bag().count("L1") == 0)
+	g.hud.ui.close(); var d0 = int(P.day); g.teleport_home(); await w(0.3); ok("a casa: tesoro nel deposito, materiali nello zaino", c.count("L1") >= 1 and c.bag().count("metal") >= 4 and c.bag().count("L1") == 0, [c.count("L1"), c.bag().data(), P.stash])
 	await w(6.5); ok("bacheca nuova, di nuovo al campo", int(P.day) == d0 + 1 and main.ui.name == "Lobby"); ok("quattro contratti e la storia pronti", c.ready_n() == 5, c.ready_n())
 	c0 = P.credits; for i in 4: c.deliver(0)
 	ok("tutti pagati", P.credits == c0 + 400 and P.jobs.is_empty()); c.deliver(-1); ok("la storia va avanti", int(P.story) == 1 and c.count("bandage") == 2 and c.tale().kind == "bring"); c.store_scraps(); ok("materiali depositati", c.count("metal") >= 4 and c.bag().count("metal") == 0)

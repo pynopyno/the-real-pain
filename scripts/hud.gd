@@ -346,7 +346,7 @@ func _hands(S: Vector2, p: Player) -> void:
 		_c.draw_rect(Rect2(x + 6, y + b - 9, (b - 12) * clampf(h.d / float(Bal.info(h.k).uses), 0.0, 1.0), 3), YEL)
 	else: _palm(Vector2(x + b * 0.5, y + b * 0.52), 1.0)
 	var xr := x + b + 4
-	if n > 0 or it != "piton": _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
+	if it != "fist" and (n > 0 or it != "piton"): _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
 	else: _palm(Vector2(xr + b * 0.5, y + b * 0.52), -1.0)
 	var cnt := str(n)
 	if p.gun() != "":
@@ -356,6 +356,7 @@ func _hands(S: Vector2, p: Player) -> void:
 		if in_it == 0: col = RED
 	elif it == "flask": cnt = str(p.sips())
 	elif p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
+	if it == "fist": cnt = ""
 	if it == "slime": cnt = "%d%%" % int(p.slime)
 	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in Gear.QUICK_MAX:
@@ -413,6 +414,11 @@ func _icon(k: String, c: Vector2, col: Color, o: CanvasItem = null, sc := 1.0) -
 
 ## Il disegno di un oggetto, su qualunque superficie (anche nelle schermate del campo).
 static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.0) -> void:
+	if ItemIcon.paint(o, k, c, col, sc): return
+	if k == "fist":      # un pugno chiuso
+		for i in 4: o.draw_rect(Rect2(c + Vector2(-14 + i * 7, -9) * sc, Vector2(6, 10) * sc), col)
+		o.draw_rect(Rect2(c + Vector2(-14, 2) * sc, Vector2(27, 10) * sc), col)
+		return
 	if Magic.GLYPH.has(k):      # una tavoletta col segno
 		var pts := PackedVector2Array()
 		for v: Vector2 in [Vector2(-13, -17), Vector2(9, -18), Vector2(14, -12), Vector2(13, 17), Vector2(-11, 18), Vector2(-15, 11), Vector2(-13, -17)]: pts.append(c + v * sc)
@@ -504,6 +510,10 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			L.call(Vector2(-16, 12), Vector2(-4, 3), 4); A.call(Vector2(4, -3), 8, 10); A.call(Vector2(-17, 13), 2, 5)
 		"cloth":
 			for i in 3: L.call(Vector2(-15, -10 + i * 9), Vector2(15, -7 + i * 9), 7)
+		"fiber":
+			for i in 5: L.call(Vector2((i - 2) * 2, 4), Vector2((i - 2) * 8, -17 + absi(i - 2) * 3), 3)
+			for i in 3: L.call(Vector2((i - 1) * 2, 4), Vector2((i - 1) * 7, 17), 3)
+			L.call(Vector2(-7, 4), Vector2(7, 4), 5)
 		"powder":
 			for i in 4: B.call(Vector2(-15 + i * 4, 10 - i * 6), Vector2(30 - i * 8, 5))
 		"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew":      # ampolla, col suo segno dentro
@@ -738,7 +748,7 @@ func _fan(c: Vector2, p: Player) -> void:
 
 ## Il simbolo di cio' che si guarda.
 const AIMED := {"rope": "rope", "ladder": "ladder", "body": "heart", "bag": "pack", "cache": "crate", "vault": "key", "trap": "trap", "heap": "crate", "pool": "slime", "stone": "stone", "herb": "root",
-	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "shop": "pouch", "water": "water"}
+	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "shop": "pouch", "water": "water", "vein": "pickaxe"}
 func _center(S: Vector2, p: Player) -> void:
 	var c := S * 0.5
 	if p.wheel_open():
@@ -773,7 +783,15 @@ func _center(S: Vector2, p: Player) -> void:
 		if p.guarding:      # due archi ai lati del mirino
 			for a: float in [0.0, PI]: _c.draw_arc(c, 22.0, a - 0.6, a + 0.6, 12, Color(BONE if p.shield() != "" else DIM, 0.7), 2.5)
 		if p.guard_fx > 0.0: _c.draw_arc(c, 22.0 + (1.0 - p.guard_fx) * 40.0, 0, TAU, 40, Color(YEL, p.guard_fx), 4.0)
-		if p.hit_t > 0.0:
+		if p.spell_t > 0.0:      # la magia ha preso: segno piu' grande, del suo colore, che si apre
+			var far := 13.0 + (1.0 - p.spell_t) * 9.0
+			var tone := Color(RED if p.hit_head else p.spell_col.lerp(BONE, 0.55), minf(1.0, p.spell_t * 2.0))
+			for i in 4:
+				var d := Vector2.RIGHT.rotated(PI / 4 + i * PI / 2)
+				_c.draw_line(c + d * far, c + d * (far + (20 if p.hit_head else 14)), Color(0, 0, 0, tone.a * 0.75), 10)
+				_c.draw_line(c + d * far, c + d * (far + (20 if p.hit_head else 14)), tone, 5)
+			_c.draw_arc(c, far + 8.0, 0, TAU, 32, Color(p.spell_col, p.spell_t * 0.5), 2.0)
+		elif p.hit_t > 0.0:
 			for i in 4:
 				var d := Vector2.RIGHT.rotated(PI / 4 + i * PI / 2)
 				_c.draw_line(c + d * 7, c + d * (17 if p.hit_head else 13), RED if p.hit_head else BONE, 3)

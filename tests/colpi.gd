@@ -6,7 +6,7 @@ func _ready():
 	p = g.player; p.bot = {"x": 1}; var E = g.enemies; var G = g.gen; var W = g.world
 	E.director.set_physics_process(false); E.nests.clear(); E.sims.clear(); E.zones.clear(); E.zombies.men.clear(); E.raiders.groups.clear(); E.critters.all.clear()
 	await w(1); p.hp = 100
-	ok("si parte col machete", p.item() == "machete" and p.count("machete") == 1)
+	ok("si parte a mani nude", p.item() == "fist" and p.count("machete") == 0); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.fill_quick()
 	var at = G.drop(p.global_position + Vector3(-sin(p.yaw), 0.5, -cos(p.yaw)) * 1.7) 
 	# zombie
 	var send = func(): await get_tree().physics_frame

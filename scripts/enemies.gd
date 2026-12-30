@@ -972,6 +972,7 @@ func _on_effect(kind: String, d: Array) -> void:
 		"spider_die": _die(d[0], d[1])
 		"blow":
 			felt(d)
+			if d.size() > 5: game.magic.sear(d[2], d[5])
 			_dust(d[2], (d[3] as Vector3).cross(Vector3.UP) * (0.8 if randf() < 0.5 else -0.8) + Vector3.UP * 0.5, 14, blood_of(d[0], d[1]), true)      # schizza di lato, col fendente
 			Sfx.at("hit_shell" if d[0] in ["spider", "worm"] or d[0] == "boss" and d[1] != Bosses.BASE + Bosses.GIANT else "hit_flesh", d[2], 5.0, randf_range(0.9, 1.1) * (0.7 if d[0] == "boss" else 1.0))
 		"felt": felt(d)

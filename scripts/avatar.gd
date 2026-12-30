@@ -78,7 +78,7 @@ func flinch(dir: Vector3, force: float) -> void:
 
 ## Armi che si vedono in mano agli altri, e come si reggono.
 const LIKE := {"pistol": "pistol", "shotgun": "shotgun", "crossbow": "shotgun", "bow": "bow", "spear": "spear",
-	"machete": "machete", "club": "machete", "blade": "machete", "staff": "machete", "axe": "machete", "maul": "machete"}
+	"machete": "machete", "club": "machete", "blade": "machete", "staff": "machete", "axe": "machete", "maul": "machete", "pickaxe": "machete"}
 ## Si costruiscono quando servono.
 func _arm(k: String) -> void:
 	if zed or _guns.has(k) or not LIKE.has(k): return

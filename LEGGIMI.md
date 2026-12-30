@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.38
+# The Real Pain, prototipo 0.39
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -33,7 +33,7 @@ Quando raccogli qualcosa vedi a destra freccia, icona, nome e quantita'. In ross
 Se scalando trovi una sporgenza continua a salire: il personaggio si stacca, afferra il bordo e la scavalca, spendendo un po' di stamina. Funziona anche in discesa. Davanti a buchi e finestre si tira dritto, senza finirci dentro.
 
 ## Si parte quasi senza niente
-In mano hai un **machete**, che non si rompe: uno o due colpi bastano per i nemici piu' deboli. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
+Parti a **mani nude**: due pugni bastano per i nemici piu' deboli, e a pugni si rompe la spazzatura per trovare oggetti. Chi ha una professione da combattimento porta la sua arma. Il **machete** si trova nelle casse o dal mercante. Prima di scendere scegli solo attrezzi da scalata, cibo, bende e batterie. **Pistola, pompa e sparaschiuma si trovano strada facendo**: casse, resti di esploratori, mucchi di rifiuti, esploratori nemici uccisi. Le due casse o i due cadaveri piu' in alto del livello hanno sempre una pistola.
 
 ## Comandi
 | Tasto | Azione |
@@ -101,11 +101,20 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Pezzi per le armi:** quattro caselle ai lati dell'equipaggiamento, due per le armi a distanza e due per la mischia. Valgono per qualunque arma di quel tipo. Si trovano, si comprano, e alcuni si costruiscono: Tab, **Armi**.
 - Schema da trovare per arco, balestra, ascia e maglio.
 
+## Vene di minerale
+Certe pietre scure hanno noduli in vista: ferro (color ruggine), salnitro (chiaro), cristallo (verde, luminoso). Si aprono solo col **piccone**, in tre o quattro colpi: legno 2 e metallo 3, senza schema, dalla scheda degli attrezzi. Regge 60 colpi ed esce da solo quando colpisci una vena. Non e' la piccozza, che serve per scalare. La maestria Mining cresce solo cosi'.
+
+## Fibra
+Tagliando l'erba alta, una volta su dieci esce una **fibra**. Due fibre fanno una stoffa: Tab, scheda degli attrezzi.
+
+## Quando una magia va a segno
+Il mirino si apre in una croce chiara del colore della runa (rossa se hai preso la testa), senti un colpo secco e il mostro si copre di scintille. Se non succede niente di tutto questo, hai mancato.
+
 ## Sciamani
 Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Curano anche i compagni. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
 
 ## Zaino di partenza
-La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, machete, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
+La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
 
 ## Il mercante nella grotta
 Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in basso. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.

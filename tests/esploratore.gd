@@ -34,7 +34,7 @@ func _ready():
 	Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
-	await w(1.0); ok("parte con la pistola e il machete", p.count("pistol") == 1 and p.count("machete") == 1 and p.count("bullets") == 16 and p.item() == "machete")
+	await w(1.0); ok("parte con la pistola in mano", p.count("pistol") == 1 and p.count("machete") == 0 and p.count("bullets") == 16 and p.item() == "pistol")
 	ok("vita dalla costituzione", p.hp == 106.0 and p.max_hp() == 106.0, p.hp); p.hp = 50; p.heal(38.0); ok("cura", p.hp > 87.9, p.hp)
 	p.struck(10.0, p.chest() + Vector3.FORWARD, 0.0, false, "prova"); ok("danno ridotto", p.hp > 78.0 and p.hp < 79.0, p.hp)
 	p.bag.add("ration", 1); p.fatigue = 40.0; p._hold_done("ration"); ok("stomaco pieno", p.fed == 120.0 and p.top_stamina() == 113.0 and main.hero.d.m.cucina[1] > 0.0)

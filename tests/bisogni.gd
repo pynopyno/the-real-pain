@@ -34,7 +34,7 @@ func _ready():
 	# cucina
 	for k in ["roast", "soup", "tea"]: ok("si puo' fare " + k, p.can_craft(rec(k))); p.craft(rec(k)); ok("cotto " + k, p.count(k) == 1)
 	ok("l'acqua viene dalla borraccia", p.sips() == 2, p.sips()); p._select(Bal.HAND_ITEMS.find("soup")); await w(0.5); p.hunger = 40; p.thirst = 40; p.temp = -60; var c0 = p.hero.v("climb_speed")
-	p.bot = {"x": 1, "use": true}; await w(3.2); p.bot = {"x": 1}; await w(0.4); ok("mangiata tenendo premuto, poi torna la lama", p.count("soup") == 0 and p.meal == "soup" and p.item() == "machete", [p.item(), p.meal]); ok("sazia, disseta, scalda e fa scalare meglio", p.hunger > 63 and p.thirst > 63 and p.temp > -25 and is_equal_approx(p.hero.v("climb_speed") - c0, 0.15), [p.hunger, p.thirst, p.temp])
+	p.bot = {"x": 1, "use": true}; await w(3.2); p.bot = {"x": 1}; await w(0.4); ok("mangiata tenendo premuto, poi mani libere", p.count("soup") == 0 and p.meal == "soup" and p.item() == "fist", [p.item(), p.meal]); ok("sazia, disseta, scalda e fa scalare meglio", p.hunger > 63 and p.thirst > 63 and p.temp > -25 and is_equal_approx(p.hero.v("climb_speed") - c0, 0.15), [p.hunger, p.thirst, p.temp])
 	p.consume("roast"); ok("un pasto per volta", p.meal == "roast" and is_equal_approx(p.hero.v("climb_speed"), c0) and p.hero.v("melee_dmg") == 0.15); p.fed = 0.2; await w(0.5); ok("il pasto finisce", p.meal == "" and p.hero.v("melee_dmg") == 0.0)
 	p.venom = 0; p.consume("meat"); ok("carne cruda: veleno", p.venom > 0); p.venom = 0; p.consume("flask"); ok("un sorso", p.sips() == 1); p.drink_here(); ok("riempita", p.sips() == 4 and p.thirst == 100.0)
 	# acqua vera

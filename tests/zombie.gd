@@ -9,7 +9,7 @@ func _ready():
 	var top = G.caches.duplicate(); top.sort_custom(func(a, b): return a.pos.y > b.pos.y); var n = {}
 	for c in G.caches: for k in Bal.FIND: n[k] = n.get(k, 0) + int(c.items.has(k))
 	ok("pistola nelle prime due casse", top[0].items.has("pistol") and top[1].items.has("pistol"), n); print("  prime casse a ", top[0].pos.y, " e ", top[1].pos.y)
-	ok("si parte col machete in mano", p.item() == "machete" and p.count("pistol") == 0 and p.gun() == "")
+	ok("si parte a mani nude", p.item() == "fist" and p.count("pistol") == 0 and p.gun() == ""); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.fill_quick()
 	E.nests.clear(); E.sims.clear(); E.zones.clear(); Z.men.clear()
 	# un posto piano e largo
 	var at = null

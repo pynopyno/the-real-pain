@@ -259,7 +259,7 @@ const ZED_DAMAGE := 11.0
 const ZED_STUN := 0.45
 
 # --- Armi da trovare: quota di casse e cadaveri che ne hanno. Le due piu' in alto hanno sempre una pistola ---
-const FIND := {"pistol": 0.11, "shotgun": 0.07, "foam": 0.06, "club": 0.09, "blade": 0.09, "bow": 0.07, "crossbow": 0.05, "axe": 0.05, "maul": 0.04, "spear": 0.06}
+const FIND := {"machete": 0.10, "pistol": 0.11, "shotgun": 0.07, "foam": 0.06, "club": 0.09, "blade": 0.09, "bow": 0.07, "crossbow": 0.05, "axe": 0.05, "maul": 0.04, "spear": 0.06}
 const PARTS := ["m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
 const FIND_PART := 0.10            ## quota di casse con un pezzo per le armi
 
@@ -370,7 +370,8 @@ const PET_VENOM := [14.0, 20.0]    ## vita persa piano: scorpione, serpente
 const PET_STING := 3.0             ## vita persa subito
 const VENOM_RATE := 1.0            ## al secondo
 const VENOM_MAX := 40.0
-const START_MELEE := "machete"         ## l'arma con cui si parte: tutto il resto si trova o si costruisce
+## Si parte a mani nude (0.39): "fist" c'e' sempre, non pesa e non sta nello zaino. Le armi si trovano, si costruiscono o le da' la professione.
+const FIST := {"name": "Mani nude", "kg": 0.0, "text": "Bastano per la spazzatura e per i mostri più piccoli."}
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
 	"piton": {"name": "Picchetto", "kg": 0.4, "kit": 18, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
@@ -383,6 +384,7 @@ const ITEMS := {
 ## Cio' che si trova o si costruisce.
 const THINGS := {
 	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "text": "Per i mostri e per tutto ciò che trovi in terra. Non si rompe."},
+	"pickaxe": {"name": "Piccone", "kg": 2.2, "size": Vector2i(2, 2), "uses": 60, "text": "Rompe le vene di minerale nella roccia. Regge 60 colpi. Come arma è lento."},
 	"pistol": {"name": "Pistola", "kg": 1.1, "size": Vector2i(2, 1), "text": "Si usa anche in parete, con una mano sola."},
 	"shotgun": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Vuole due mani libere."},
 	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mischia fa poco male."},
@@ -403,6 +405,7 @@ const THINGS := {
 	"parts": {"name": "Parti elettriche", "kg": 0.2, "stack": 6, "col": Color(0.20, 0.58, 0.50)},
 	"metal": {"name": "Scarti metallici", "kg": 0.5, "stack": 6, "col": Color(0.56, 0.62, 0.62)},
 	"cloth": {"name": "Stoffa", "kg": 0.15, "stack": 8, "col": Color(0.72, 0.62, 0.52)},
+	"fiber": {"name": "Fibra", "kg": 0.05, "stack": 10, "col": Color(0.52, 0.52, 0.30), "text": "Sta nell'erba alta, una volta su dieci. Due fanno una stoffa."},
 	"powder": {"name": "Polvere da sparo", "kg": 0.1, "stack": 8, "col": Color(0.72, 0.42, 0.24)},
 	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
 	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
@@ -498,6 +501,7 @@ const THINGS := {
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
 const RECIPES := [
 	{"out": "bandage", "need": {"cloth": 2}},
+	{"out": "cloth", "need": {"fiber": 2}},
 	{"out": "fire", "need": {"wood": 3, "cloth": 1}},
 	{"out": "bullets", "n": 12, "need": {"metal": 1, "powder": 1}},
 	{"out": "shells", "n": 5, "need": {"metal": 1, "powder": 1, "cloth": 1}},
@@ -521,6 +525,7 @@ const RECIPES := [
 	{"out": "m_weight", "need": {"metal": 4}},
 	{"out": "m_wrap", "need": {"cloth": 3, "rubber": 1}},
 	{"out": "m_glyph", "need": {"exotic": 2, "metal": 1}},
+	{"out": "pickaxe", "need": {"wood": 2, "metal": 3}},
 	{"out": "pick", "need": {"wood": 4, "metal": 8, "rubber": 2}},
 	{"out": "hook", "need": {"metal": 3, "cloth": 3}},
 	{"out": "buckler", "need": {"wood": 4, "metal": 1}},
@@ -631,16 +636,18 @@ const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casin
 const SCRAP := {
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
-	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 2}, "maul": {"wood": 1, "metal": 3}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
+	"pistol": {"metal": 2, "parts": 1}, "shotgun": {"metal": 3, "wood": 1}, "club": {"wood": 1}, "blade": {"metal": 1}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 2}, "maul": {"wood": 1, "metal": 3}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "pickaxe": {"metal": 1, "wood": 1}, "machete": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
 const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 36.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
 	# a due mani: "land" = quando arriva, "cost" = stamina, "reach" = metri, "arc" = quanti ne prende, "stun" = stordisce
-	"axe": {"dmg": 78.0, "cool": 0.95, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "maul": {"dmg": 120.0, "cool": 1.3, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "spear": {"dmg": 58.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
+	"axe": {"dmg": 78.0, "cool": 0.95, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "maul": {"dmg": 120.0, "cool": 1.3, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "spear": {"dmg": 58.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7},
+	"pickaxe": {"dmg": 42.0, "cool": 0.85, "land": 0.18, "cost": 9.0}, "fist": {"dmg": 25.0, "cool": 0.42, "cost": 4.0, "reach": 2.2}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 # --- Parata (0.32) ---
 const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti, circa 70 gradi per lato
 const GUARD_WEAPON := 0.5          ## quota parata con la sola arma; proiettili e sputi vogliono lo scudo
+const GUARD_FIST := 0.25           ## a mani nude si para poco
 const GUARD_TWO := 0.65            ## con un'arma a due mani
 const GUARD_COST := {"weapon": 1.1, "buckler": 0.7, "shield": 0.5}     ## stamina per ogni danno fermato
 const GUARD_SPEED := 0.6           ## passo in guardia
@@ -686,6 +693,8 @@ const RARE := 0.12                 ## quota di mucchi con qualcosa di interessan
 const DIG := 1 << 40               ## indici della spazzatura scavata in Net.opened, vedi CaveWorld.digs
 ## Tutto si rompe (vedi Junk: al massimo due colpi), ma solo questa quota contiene qualcosa. I mucchi da frugare sempre. La sceglie l'host nella sandbox.
 const LOOTS := [0.12, 0.25, 0.5, 1.0]
+const VEINS := 0.18                ## vene di minerale, probabilita' per blocco di pavimento: si aprono solo col piccone
+const VEIN_KINDS := {"v_iron": 0.55, "v_salt": 0.30, "v_gem": 0.15}
 const PEBBLES := 22.0              ## gruppi di sassi sciolti per blocco di pavimento
 const STONES := 0.55               ## probabilita' di una pietra da lancio per blocco di pavimento
 const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
@@ -700,17 +709,18 @@ const STONE_DAMAGE := 26.0
 const STONE_COOL := 0.45
 const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre quelli delle casse
 ## Pesi di cio' che si trova frugando.
+const FIBER := 0.1                 ## quanta erba tagliata lascia una fibra
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
 	"flask", "fire", "roast", "grill", "skewer", "soup", "stew", "tea", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
-	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear"]
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "axe", "maul", "spear", "staff", "pistol", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life"]
+const QUICK := ["machete", "club", "blade", "axe", "maul", "spear", "staff", "pistol", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life", "pickaxe"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Si prepara solo accanto a un fuoco.
@@ -720,6 +730,7 @@ static func cast(k: String) -> bool: return RUNES.has(k) or SONGS.has(k) or k ==
 
 ## Scheda di un oggetto qualsiasi. I bottini sono "L0", "L1"...
 static func info(k: String) -> Dictionary:
+	if k == "fist": return FIST
 	if ITEMS.has(k): return ITEMS[k]
 	if THINGS.has(k): return THINGS[k]
 	return LOOT[int(k.substr(1))]

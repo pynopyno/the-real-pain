@@ -260,6 +260,7 @@ func _shown(i: int) -> bool:
 ## In quale scheda sta una ricetta.
 static func _sheet(k: String) -> int:
 	if Bal.FOOD.has(k): return 2
+	if k == "pickaxe": return 0
 	if k == "serum" or Bal.hot(k): return 3
 	if k in Bal.HAND_ITEMS and (Bal.WEAPONS.has(k) or Bal.MELEE.has(k)) or k in ["bullets", "shells", "foamcan", "arrow"] or Bal.info(k).get("wear", "") in ["gun", "blade"]: return 4
 	return int(k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear")))
