@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 31
+const VERSION := 32
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -36,6 +36,8 @@ var states := {}         ## id -> ultimo pacchetto di stato
 var running := false
 var level := 0
 var size := 1.0          ## lunghezza del livello in corso, vedi Bal.SIZES
+var borghi := Bal.BORGHI          ## villaggi nella roccia, li sceglie l'host
+var limite_borghi := Bal.BORGHI_MAX
 var sandbox := false     ## vero: la lunghezza e' quella scelta e non cresce
 var bots := 0            ## compagni bot, conta solo per l'host
 var hope: Callable       ## solo host: vero se un bot sta andando a rialzare qualcuno (vedi Mates)
@@ -147,9 +149,9 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 	if running:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, mob, cloud, loot)
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, mob, cloud, loot, borghi, limite_borghi)
 	_push()
-	_say.rpc(n.left(18) + " si è unito.")
+	_say.rpc("man|" + n.left(18) + " si è unito")
 
 @rpc("authority", "reliable")
 func _refuse(r: String) -> void:
@@ -157,7 +159,9 @@ func _refuse(r: String) -> void:
 	failed.emit(r)
 
 @rpc("authority", "reliable")
-func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int) -> void:
+func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, dens: Vector4i, tetto: int) -> void:
+	borghi = dens
+	limite_borghi = tetto
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	players = pl; seed_v = s; level = l; _elapsed = e; objs = o; opened = op; lit = li
@@ -178,7 +182,7 @@ func _players(p: Dictionary) -> void:
 func _on_left(id: int) -> void:
 	states.erase(id)
 	if multiplayer.is_server() and players.has(id):
-		_say.rpc(players[id].name + " si è disconnesso.")
+		_say.rpc("door|" + players[id].name + " si è disconnesso")
 		players.erase(id)
 		_push()
 		_check_progress()
@@ -205,10 +209,12 @@ func _begin(s: int, l: int) -> void:
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
 	_push()
-	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, mob, cloud, loot)
+	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, mob, cloud, loot, borghi, limite_borghi)
 
 @rpc("authority", "call_local", "reliable")
-func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int) -> void:
+func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, dens: Vector4i, tetto: int) -> void:
+	borghi = dens
+	limite_borghi = tetto
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; mob = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
 	seed_v = s; level = l; _elapsed = 0.0
@@ -241,7 +247,7 @@ func _leave_req(status: String, loot: int, dep: float) -> void:
 	players[id].depth = dep
 	states.erase(id)
 	_push()
-	_say.rpc(players[id].name + (" è tornato in superficie." if status == "out" else " è morto."))
+	_say.rpc(("door|%s è in superficie" if status == "out" else "skull|%s è morto") % players[id].name)
 	_check_progress()
 
 ## Il corpo di un giocatore morto, 0 se non c'e'.
@@ -277,7 +283,7 @@ func raise_up(body: int, by: String) -> void:
 	players[who].ready = false
 	_push()
 	_revived.rpc_id(who, pos, bags, by)
-	_say.rpc("%s ha rianimato %s." % [by, players[who].name])
+	_say.rpc("heart|%s ha rianimato %s" % [by, players[who].name])
 
 @rpc("authority", "call_local", "reliable")
 func _revived(pos: Vector3, bags: Dictionary, by: String) -> void:

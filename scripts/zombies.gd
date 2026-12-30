@@ -148,6 +148,7 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		if not z.see:
 			if z.has("nest") and not z.has("met"): goal = enemies.director.way_on(z, z.nest, eye)
 			elif z.who > 0: goal = enemies.director.trail_to(z.who, eye, z.last)
+			if not enemies.raiders.sees(eye, goal + Vector3.UP * 0.2): goal = _way_out(z.pos, goal)
 			if z.lost > Bal.ZED_LOST and not z.has("nest"): z.mood = IDLE; z.who = 0; z.home = z.pos
 		if z.see and not prey.is_empty() and _reach(z, prey, Bal.ZED_REACH):
 			speed = 0.0
@@ -171,6 +172,48 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 		var v: Vector3 = z.pos - men[id].pos
 		if id != z.id and v.length_squared() < 0.9: dir += Vector3(v.x, 0, v.z).normalized() * 0.7 if v.length() > 0.05 else Vector3(z.side, 0, 0)
 	if dir.length() > 0.05: enemies.raiders._walk(z, dir.normalized(), speed, dt)
+
+## Dentro un villaggio si passa di stanza in stanza dalle porte: il prossimo punto verso g, o g stesso se non serve.
+func _way_out(p: Vector3, g: Vector3) -> Vector3:
+	for i: int in gen._hi.get(CaveGen.cell(p), []):
+		var h: Dictionary = gen.homes[i]
+		if not h.has("borgo") or h.passaggi.is_empty(): continue
+		var here := _room(h, p)
+		if not h.up.has(here): continue
+		var to := _room(h, g)
+		var b := (h.inv as Basis).inverse()
+		# a ritroso non serve: si allarga la ricerca dalla stanza in cui sta, ricordando la prima porta
+		var first := {here: here}
+		var q: Array[Vector2i] = [here]
+		var best := here
+		var bd := 1e9
+		while not q.is_empty():
+			var c: Vector2i = q.pop_front()
+			if c == to and h.up.has(c):
+				best = c
+				break
+			if not h.up.has(c):      # una porta verso fuori: vince la piu' vicina alla preda
+				var d := g.distance_to(h.pos + b * Homes.at(c))
+				if d < bd:
+					bd = d
+					best = c
+				continue
+			for e: Array in h.passaggi:
+				var n: Vector2i = e[1] if e[0] == c else (e[0] if e[1] == c else c)
+				if first.has(n): continue
+				first[n] = n if c == here else first[c]
+				q.append(n)
+		if best == here: return g
+		var next := first[best] as Vector2i
+		var door: Vector3 = h.pos + b * ((Homes.at(here) + Homes.at(next)) * 0.5)
+		if Vector2(door.x - p.x, door.z - p.z).length() > 0.7: return door
+		return h.pos + b * Homes.at(next)
+	return g
+
+static func _room(h: Dictionary, p: Vector3) -> Vector2i:
+	var q: Vector3 = (h.inv as Basis) * (p - (h.pos as Vector3))
+	if absf(q.y - 1.0) > 2.2: return Vector2i(-9, -9)
+	return Vector2i(roundi(q.x / Homes.M), floori(-q.z / Homes.M))
 
 ## Il petto della preda e' a portata di mano.
 func _reach(z: Dictionary, prey: Array, r: float) -> bool:

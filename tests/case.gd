@@ -13,6 +13,7 @@ func _init():
 				if q.y < -4 or q.y > Homes.tall(h) + 2: continue
 				near = minf(near, Vector2(maxf(maxf(ar.position.x - q.x, q.x - ar.end.x), 0), maxf(maxf(ar.position.y - q.z, q.z - ar.end.y), 0)).length())
 			for q in h.spots: if g.sdf(h.pos + inv.inverse() * (q + Vector3.UP * 1.1)) > -0.3: shut += 1; print("  cella piena ", q, " ", h.up, " ", h.wings)
+			if h.has("borgo"): continue      # i villaggi hanno tests/borghi.gd
 			# dalla porta della prima cella si esce camminando
 			var out = false
 			for c in h.up: 

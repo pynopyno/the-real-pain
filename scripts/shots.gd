@@ -108,7 +108,7 @@ func _physics_process(dt: float) -> void:
 				Sfx.play("web_hit", -3.0)
 				p.shake = maxf(p.shake, 0.35)
 				p.fear = minf(100.0, p.fear + 10.0)
-				game.hud.say("Ti ha preso con la ragnatela! [V] per tagliarla, o sparagli.")
+				game.hud.say("Ragnatela: [V] taglia", "machete")
 		else:
 			w.hold += dt
 			if w.me and p:

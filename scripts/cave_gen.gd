@@ -49,7 +49,12 @@ var _biomes := [0, 1, 2]
 const BIOME_NAME := ["Gole d'ocra", "Budella di basalto", "Marmo gelido", "Pietra viva"]
 const BIOME_COL := [Color(0.55, 0.40, 0.26), Color(0.22, 0.29, 0.26), Color(0.24, 0.49, 0.50), Color(0.42, 0.21, 0.18)]
 
-func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
+var _ci := {}
+var corsie: Array[Dictionary] = []
+var borghi: Array[Dictionary] = []
+var scavi: Array[Dictionary] = [] # indici negativi in _ip, solo a generazione base terminata
+
+func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite := Bal.BORGHI_MAX) -> void:
 	size = p_size
 	seed_v = p_seed
 	level = p_level
@@ -107,6 +112,8 @@ func _init(p_seed: int, p_level: int, p_size := 1.0) -> void:
 	_statues()
 	_ways.clear()
 	_scatter()
+	if limite != 0 and (dens.x > 0 or dens.y > 0):
+		preload("res://scripts/borghi.gd").new().genera(self, dens, limite)
 
 ## Case e gruppi di case (vedi Homes): contro le pareti di hall e sale, e dentro le rientranze scavate apposta.
 ## Come le statue non toccano mai le vie; per nemici e sguardi i muri sono roccia, la mesh della caverna non li vede.
@@ -2054,6 +2061,25 @@ func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 	# strati di roccia: mensole e rientranze a cui aggrapparsi
 	var st := absf(fposmod(p.y * 0.23 + n * 1.3, 1.0) - 0.5) - 0.25
 	for i in pl:
+		if i < 0:
+			# Sale e nicchie nella parete. Pavimento regolare, soffitto e fianchi irregolari.
+			var cut: Dictionary = scavi[-1 - i]
+			var qv: Vector3 = (cut.inv as Basis) * (p - (cut.o as Vector3))
+			var marg: Vector3 = qv.abs() - (cut.half as Vector3)
+			var parete := maxf(marg.x, marg.z) + (n * 0.73 + n2 * 0.46) * float(cut.rough)
+			var sopra := marg.y + (n * 0.8 if qv.y > 0 else -n2 * 0.30)
+			if cut.has("via"):
+				var via: Vector4=cut.via
+				var y:=via.z+via.w*clampf((qv.z-via.x)/via.y,0.0,1.0)
+				sopra=maxf(sopra,-qv.y-cut.half.y+y-n2*0.30)
+				sopra=maxf(sopra,qv.y+cut.half.y-y-3.68+n*0.46)
+			if cut.has("discesa"):
+				# Il fondo risale fino alla piazza. La stessa superficie genera mesh e collisione.
+				var piano: Vector3 = cut.discesa
+				var t := clampf((qv.z - piano.x) / piano.y, 0.0, 1.0)
+				sopra = maxf(sopra, -qv.y - cut.half.y + piano.z * (1.0 - t) - n2 * 0.30)
+			d = minf(d, maxf(parete, sopra))
+			continue
 		var ap := p - _pa[i]
 		var ab := _ab[i]
 		var t := clampf(ap.dot(ab) * _il[i], 0.0, 1.0)

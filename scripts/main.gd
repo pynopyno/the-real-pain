@@ -63,7 +63,7 @@ func _ready() -> void:
 ## Cio' che succede nella caverna fa avanzare contratti e storia.
 func _deed(kind: String, what := "", n := 1) -> void:
 	if game == null or game.loading() or game.player == null or not game.player.alive: return
-	for t in camp.event(kind, what, n): game.hud.say(t)
+	for t in camp.event(kind, what, n): game.hud.say(t, "scroll")
 
 func hero_down(dep: int) -> void:
 	if not hero.exists(): return
@@ -226,11 +226,11 @@ func learn(roll: int) -> String:
 	if left.is_empty():
 		profile.credits += Bal.SCHEMA_PAID
 		save()
-		return "Uno schema che conosci già: +%d crediti." % Bal.SCHEMA_PAID
+		return "Schema già noto: +%d crediti" % Bal.SCHEMA_PAID
 	var k: String = left[posmod(roll, left.size())]
 	profile.know.append(k)
 	save()
-	return "Schema imparato: ora sai costruire %s." % Bal.info(k).name
+	return "Schema: %s" % Bal.info(k).name
 
 func save() -> void:
 	var f := FileAccess.open("user://profilo.json", FileAccess.WRITE)
@@ -599,7 +599,12 @@ func _lobby() -> void:
 		_lab(v, ".   ".join(t) + ".", 22, Hud.YEL)
 	var h := _row(v, 90)
 	var a := _col(h, 480)
-	_lab(a, "Party", 30, Hud.BONE, true)
+	var pr := _row(a)
+	_lab(pr, "Party", 30, Hud.BONE, true).custom_minimum_size.x = 116
+	if Net.is_host():
+		var cap := int(profile.get("v_limit", Bal.BORGHI_MAX))
+		var desc := "No" if cap == 0 else ("max %d" % cap if cap > 0 else "Auto")
+		_btn(pr, "Villaggi: " + desc + "   ›", _borghi_ui, 350)
 	var team := GridContainer.new()      # due colonne: in otto non si esce dallo schermo
 	team.columns = 2
 	team.add_theme_constant_override("h_separation", 24)
@@ -712,6 +717,8 @@ func _go(sz: float) -> void:
 	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
 	Net.cloud = clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
 	Net.loot = clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
+	Net.borghi = Vector4i(int(profile.get("v_hall", Bal.BORGHI.x)), int(profile.get("v_gal", Bal.BORGHI.y)), int(profile.get("v_min", Bal.BORGHI.z)), int(profile.get("v_max", Bal.BORGHI.w)))
+	Net.limite_borghi = int(profile.get("v_limit", Bal.BORGHI_MAX))
 	Net.start_expedition(0, sz)
 
 func _rule(k: String, n: int) -> void:
@@ -868,3 +875,56 @@ func perf_text() -> String:
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
+
+func _borghi_ui() -> void:
+	var v := _page("Borghi")
+	_lab(v, "Villaggi nella roccia", 54, Hud.BONE, true)
+	_lab(v, "Impostazioni dell’host   /   Si applicano dalla prossima spedizione.", 23, Hud.YEL)
+	var row := _row(v, 18)
+	var a := _col(row, 770)
+	var b := _col(row, 500)
+	var fields := {}
+	var stato := _lab(b, "", 32, Hud.BONE, true)
+	var nota := _lab(b, "", 22, Hud.BONE)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var update := func():
+		var n := int(fields.v_limit.value)
+		var off: bool = n == 0 or (fields.v_hall.value == 0 and fields.v_gal.value == 0)
+		stato.text = "Disattivati" if off else ("Senza limite" if n < 0 else "Fino a %d per livello" % n)
+		nota.text = "Restano le case originali del gioco." if off else "Con il 100% si prova ogni sito idoneo. Laghi, dislivelli, ostacoli e incroci possono ridurre il totale.\n\nLa capienza indica i posti letto. Nelle gallerie puoi incontrare anche gruppi di una o due case."
+	for entry in [["v_limit", "Limite per livello", -1, 100, Bal.BORGHI_MAX], ["v_hall", "Hall", 0, 100, Bal.BORGHI.x], ["v_gal", "Tunnel", 0, 100, Bal.BORGHI.y], ["v_min", "Posti minimi", 20, 100, 20], ["v_max", "Posti massimi", 20, 100, 100]]:
+		var k: String = entry[0]
+		var line := _row(a, 16)
+		_lab(line, entry[1], 24).custom_minimum_size = Vector2(192, 48)
+		var slider := HSlider.new()
+		slider.min_value = entry[2]
+		slider.max_value = entry[3]
+		slider.step = 1
+		slider.custom_minimum_size = Vector2(392, 48)
+		fields[k] = slider
+		line.add_child(slider)
+		var label := _lab(line, "", 24, Hud.YEL)
+		var fmt := func(x: float):
+			label.text = ("Auto" if x < 0 else str(int(x))) + ("%" if k in ["v_hall","v_gal"] else "")
+		slider.value = int(profile.get(k, entry[4]))
+		fmt.call(slider.value)
+		slider.value_changed.connect(func(x):
+			fmt.call(x)
+			if k == "v_min" and x > fields.v_max.value: fields.v_max.value = x
+			if k == "v_max" and x < fields.v_min.value: fields.v_min.value = x
+			update.call())
+	update.call()
+	_lab(v, "Sposta il limite tutto a sinistra per la modalità Auto. A zero non si genera nessun nuovo insediamento.", 21, Hud.BONE)
+	var presets := _row(v)
+	for p in [["Spenti",0,0,0], ["Rari",2,20,5], ["Misti",-1,45,15], ["Solo hall",-1,100,0], ["Saturi",-1,100,100]]:
+		_btn(presets, p[0], func():
+			fields.v_limit.value = p[1]
+			fields.v_hall.value = p[2]
+			fields.v_gal.value = p[3], 196)
+	var foot := _row(v)
+	_btn(foot, "Salva e torna al campo", func():
+		for k in fields: profile[k] = int(fields[k].value)
+		if int(profile.v_hall) + int(profile.v_gal) == 0: profile.v_limit = 0
+		save()
+		_lobby(), 440)
+	_btn(foot, "Annulla", _lobby, 200)

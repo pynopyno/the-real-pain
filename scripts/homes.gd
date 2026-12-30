@@ -564,4 +564,13 @@ static func node(h: Dictionary, drawn: Array, stone: Material, props: Material) 
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 34.0
 		b.add_child(l)
+	if h.has("camino"):
+		var light := SpotLight3D.new()
+		light.position = h.camino
+		light.rotation.x = -PI / 2.0
+		light.spot_range = 17.0
+		light.spot_angle = 12.0
+		light.light_color = Color(0.77, 0.88, 1.0)
+		light.light_energy = 16.0
+		b.add_child(light)
 	return b

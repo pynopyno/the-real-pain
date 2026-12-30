@@ -202,6 +202,9 @@ const ZED_HP := [35.0, 70.0, 110.0]         ## uno, due o quattro colpi di mache
 const ZED_HALLS := Vector2(0.22, 0.42)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
 const ZED_ROOMS := Vector2(0.10, 0.20)
 const ZED_HOMES := 0.8                      ## probabilita' che una casa sia abitata
+const BORGHI := Vector4i(45, 15, 20, 100)   ## villaggi: % di hall, % di gallerie, posti letto minimi e massimi
+const BORGHI_MAX := -1                      ## quanti per livello, -1 = quanti ne escono, 0 = nessuno
+const BORGHI_CASSE := 0.5                   ## probabilita' di una cassa in una stanza qualunque di un villaggio
 const ZED_TUNNELS := Vector2(0.05, 0.12)
 const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza zombie
 const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
@@ -585,7 +588,7 @@ static func info(k: String) -> Dictionary:
 
 static func list(d: Dictionary) -> String:
 	var out := []
-	for k in d: out.append("%d %s" % [d[k], info(k).name])
+	for k in d: out.append(info(k).name + (" ×%d" % d[k] if d[k] > 1 else ""))
 	return ", ".join(out)
 
 const LOOT := [

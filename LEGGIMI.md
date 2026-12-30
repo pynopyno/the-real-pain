@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.34
+# The Real Pain, prototipo 0.35
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -15,6 +15,13 @@ L'aspetto dipende dalla razza: umano, goblino, troll o uomo talpa, ognuno col su
 
 ## Case nella roccia
 Ogni tanto una parete ha una rientranza, una casa, un gruppo di case con le scale o una facciata scolpita. Dentro ci sono tavoli, brocche, funghi che fanno luce e, molto spesso, **zombie**. Piu' si scende, piu' cambiano le epoche e i colori della roccia.
+
+## Villaggi
+In alcune hall e gallerie c'e' un intero villaggio scavato nella roccia: piazza, dormitori, mensa, mercato, celle, scale e logge affacciate sul vuoto. Ci si passa sempre attraverso. Quasi sempre e' abitato dagli **zombie**, che escono dalle porte se ti sentono; qualche stanza ha una **cassa**.
+Chi ospita decide quanti ce ne sono dal campo base, con **Villaggi**.
+
+## Avvisi
+Quando raccogli qualcosa vedi a destra freccia, icona, nome e quantita'. In rosso con la croce: non ci stava ed e' rimasto a terra. Un'icona barrata al centro vuol dire che quella cosa manca o non si puo' fare.
 
 ## Sporgenze e finestre in parete
 Se scalando trovi una sporgenza continua a salire: il personaggio si stacca, afferra il bordo e la scavalca, spendendo un po' di stamina. Funziona anche in discesa. Davanti a buchi e finestre si tira dritto, senza finirci dentro.

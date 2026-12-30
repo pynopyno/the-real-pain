@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la prossima no (32: villaggi).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -216,11 +216,21 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Ogni triangolo ha vertici propri. CUSTOM0 = centro, dove si calcola la luce (`LIGHT_VERTEX`): un tono per triangolo.
 - Gli spigoli vivi facevano incastrare chi scala: vedi `_snag` in `player.gd`. Dopo ogni modifica rilanciare `scalata` su piu' seed.
 
-## Case, rientranze, facciate (0.33, BOZZA)
+## Case, rientranze, facciate (0.33)
 - `homes.gd` (`Homes`): forma, disegno e urti di una casa; `cave_gen.gd` (`_homes`, `_home_fits`, `_stair_fits`, `_down`) decide dove: in rientranze scavate nelle pareti, ai bordi delle sale, mai sulle vie (`_home_ctx`). Epoche per profondita' (`epoch`), con la tinta di roccia e funghi. Numeri: `Bal.RECESS`, `HOMES`, `FRONTS`.
 - Le scale si percorrono su una **rampa invisibile** (`Homes.node`): deve finire sotto terra (scalini in piu'), altrimenti il bordo ferma chi arriva.
-- E' una bozza: il committente fa ripensare le stanze a un'altra IA e si adatta a cio' che esce. Copia nel ramo locale `bozza-case`, da non pubblicare.
 - Generare il livello costa piu' di prima per queste ricerche. Prove: `tests/case.gd` (`-- SEED SEED TAGLIA`), `tests/case_vive.gd`, `tests/foto_case.gd`.
+
+## Villaggi nella roccia (`borghi.gd`)
+- Studio di un'altra IA (Codex), unito alla mappa normale: `Borghi` gira in `CaveGen` dopo `_scatter()`, con un RNG suo. Percorso, grafo e botola non cambiano. Densita' in `Bal.BORGHI` (% hall, % gallerie, letti minimi e massimi) e `BORGHI_MAX` (-1 = nessun tetto, 0 = spenti); l'host le cambia da "Villaggi" al campo e viaggiano con `_full`/`_level`.
+- `gen.borghi[]` descrive i siti; le stanze sono voci normali di `gen.homes` con `borgo`, `stanze` (cella -> ruolo) e `passaggi` (coppie di celle con una porta).
+- Zombie: `spots` nelle stanze vissute, mai in vicoli, guardie e crolli. `Zombies._way_out` li fa uscire di porta in porta: senza, restavano contro il muro. Casse: `_cassa`, circa una ogni 40 letti.
+- Prove: `borghi` (solo generazione, `-- SEED SEED TAGLIA`), `borghi_vivi` (zombie e casse), `cammino_borghi`, `scale_borghi`, `pendio_borghi`, `rete_borghi` (due processi), foto con `foto_borghi` e `foto_vie`.
+
+## Avvisi a schermo
+- Raccolte: `hud.got({cosa: quanti})` a destra (freccia, icona, nome, ×n; lo stesso oggetto si somma). Cio' che non entra: `hud.left(cosa, quanti)`, in rosso.
+- Il resto: `hud.say(testo, simbolo, barrato)`. Poche parole, l'icona dice il soggetto; barrato = manca o non si puo'. Dalla rete il simbolo sta nel testo, "skull|Tizio e' morto", solo fra quelli di `Hud.SIGNS`.
+- Simboli in `Hud.draw_icon`. Prova: `tests/avvisi.gd`.
 
 ## Sporgenze e buchi in parete (0.33)
 - `Player._try_lip`: se la salita e' ferma (`_snag`) cerca il distacco e l'alzata piu' piccoli che fanno passare la capsula, poi `_do_lip` anima il giro; `lean()` stacca la vista. Vale anche in discesa sui gradini col vuoto fuori. Costo `Bal.LIP_COST`.

@@ -83,7 +83,7 @@ func _tell(p: Vector3) -> void:
 	var k := Vector3i((p / Bal.ZONE).floor())
 	if _told.has(k) or _around(p) > 0: return
 	_told[k] = true
-	Net._say.rpc("Silenzio. Questa zona è ripulita.")
+	Net._say.rpc("quiet|Zona ripulita")
 
 ## Il punto piu' avanti della scia di un giocatore che si vede da qui; se non se ne vede nessuno, dov'e' lui.
 func trail_to(id: int, eye: Vector3, other: Vector3) -> Vector3:

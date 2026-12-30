@@ -66,15 +66,70 @@ var sheet := SheetUi.new()
 func intro() -> void:
 	_intro = 6.5
 
-func say(t: String) -> void:
-	if not _msgs.is_empty() and _msgs[-1][0] == t:
+## ic = simbolo davanti alle parole, no = simbolo barrato (manca, non si puo'). Chi scrive in rete usa "simbolo|testo".
+func say(t: String, ic := "", no := false) -> void:
+	if ic == "" and t.get_slice("|", 0) in SIGNS:
+		ic = t.get_slice("|", 0)
+		t = t.substr(ic.length() + 1)
+	if not _msgs.is_empty() and _msgs[-1][0] == t and _msgs[-1][2] == ic:
 		_msgs[-1][1] = 4.5
 		return
-	_msgs.append([t, 4.5])
+	_msgs.append([t, 4.5, ic, no])
 	if _msgs.size() > 5:
 		_msgs.pop_front()
 
+const SIGNS := ["skull", "heart", "door", "man", "quiet"]      ## simboli ammessi nei messaggi di rete
+
+## Raccolto: freccia, icona, nome e quanti. Lo stesso oggetto ripreso subito si somma alla sua riga.
+var _got := []      # {k, n, t, no}
+func got(it: Dictionary, no := false) -> void:
+	for k: String in it:
+		var old := _got.filter(func(r): return r.k == k and r.no == no and r.t > 0.4)
+		if old.is_empty(): _got.append({"k": k, "n": int(it[k]), "t": GOT, "no": no})
+		else:
+			old[0].n += int(it[k])
+			old[0].t = GOT
+	while _got.size() > 8: _got.pop_front()
+const GOT := 4.0
+
+## Non ci stava: si toglie dalla riga del raccolto e si segna in rosso.
+func left(k: String, n: int) -> void:
+	for r in _got: if r.k == k and not r.no: r.n -= n
+	_got = _got.filter(func(r): return r.n > 0)
+	got({k: n}, true)
+
+func _loot(S: Vector2) -> void:
+	var y := S.y - 262.0
+	for i in range(_got.size() - 1, -1, -1):
+		var r: Dictionary = _got[i]
+		var a := clampf(r.t * 2.0, 0, 1)
+		var inn := clampf((GOT - r.t) * 6.0, 0, 1)
+		var nm: String = Bal.info(r.k).name
+		var num := "×%d" % r.n
+		var wn := f_b.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		var wq := f_h.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x
+		var w := 96.0 + wn + 14.0 + wq + 14.0
+		var x := S.x - 186.0 - w + (1.0 - inn) * 30.0
+		var tone := RED if r.no else SLIME
+		_c.draw_rect(Rect2(x, y - 20, w, 40), Color(INK, INK.a * a))
+		_c.draw_rect(Rect2(x, y - 20, 3, 40), Color(tone, a))
+		if r.no: _slash(Vector2(x + 24, y), Color(tone, a), 9.0)
+		else:      # freccia che entra nella sacca
+			var d := (1.0 - inn) * -8.0
+			_c.draw_line(Vector2(x + 24, y - 12 + d), Vector2(x + 24, y + 3 + d), Color(tone, a), 4)
+			_c.draw_colored_polygon(PackedVector2Array([Vector2(x + 16, y + d), Vector2(x + 32, y + d), Vector2(x + 24, y + 9 + d)]), Color(tone, a))
+			_c.draw_polyline(PackedVector2Array([Vector2(x + 13, y + 6), Vector2(x + 13, y + 13), Vector2(x + 35, y + 13), Vector2(x + 35, y + 6)]), Color(tone, a), 3)
+		_icon(r.k, Vector2(x + 66, y), Color(Bal.info(r.k).get("col", BONE), a), null, 0.72)
+		_t(Vector2(x + 96, y + 8), nm, 22, Color(BONE, a * 0.85), f_b)
+		_t(Vector2(x + 110 + wn, y + 10), num, 27, Color(RED if r.no else BONE, a), f_h)
+		y -= 46.0
+
+func _slash(c: Vector2, col: Color, r := 15.0) -> void:
+	for s: float in [-1.0, 1.0]: _c.draw_line(c + Vector2(-r, -r * s), c + Vector2(r, r * s), col, 3.5)
+
 func _process(dt: float) -> void:
+	for r in _got: r.t -= dt
+	_got = _got.filter(func(r): return r.t > 0.0)
 	flash = maxf(0.0, flash - dt * 0.5)
 	_black = move_toward(_black, 1.0 if game.loading() else 0.0, dt * (4.0 if game.loading() else 0.6))
 	_intro -= dt
@@ -122,8 +177,20 @@ func _draw_hud() -> void:
 		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "%s   ·   uscita a %d m" % [CaveGen.BIOME_NAME[game.gen.biome_at(0)], int(game.gen.depth)], 25, Color(BONE, a * 0.8), f_b, C)
 	var y := S.y - 200.0
 	for i in range(-1 if ui.visible or sheet.visible else _msgs.size() - 1, -1, -1):
-		_t(Vector2(S.x * 0.5, y), _msgs[i][0], 24, Color(BONE, clampf(_msgs[i][1], 0, 1)), f_b, C)
-		y -= 30
+		var m: Array = _msgs[i]
+		var a := clampf(m[1], 0, 1)
+		if m[2] == "":
+			_t(Vector2(S.x * 0.5, y), m[0], 24, Color(BONE, a), f_b, C)
+			y -= 30
+			continue
+		var w := f_b.get_string_size(m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var at := Vector2(S.x * 0.5 - w * 0.5 - (26.0 if w > 0.0 else 0.0), y - 8)
+		_c.draw_rect(Rect2(at.x - 24, at.y - 19, w + 62, 38), Color(INK, INK.a * a))
+		_icon(m[2], at, Color(RED.lightened(0.15) if m[3] else BONE, a), null, 0.68)
+		if m[3]: _c.draw_line(at + Vector2(-15, 15), at + Vector2(15, -15), Color(RED, a), 3.5)
+		_t(Vector2(at.x + 26, y), m[0], 24, Color(BONE, a), f_b)
+		y -= 42
+	if not ui.visible and not sheet.visible: _loot(S)
 	_gauge(S)
 	_team(S)
 	_boss(S)
@@ -518,6 +585,33 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 		"clothes":
 			B.call(Vector2(-10, -14), Vector2(20, 30))
 			for s in [-1, 1]: L.call(Vector2(s * 9, -11), Vector2(s * 20, 2), 8)
+		"crate":
+			for q: Array in [[-17, -12, 17, -12], [17, -12, 17, 14], [17, 14, -17, 14], [-17, 14, -17, -12], [-17, -3, 17, -3]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 3)
+			B.call(Vector2(-4, -6), Vector2(8, 8))
+		"skull":
+			o.draw_circle(c + Vector2(0, -4) * sc, 14 * sc, col); B.call(Vector2(-8, 6), Vector2(16, 11))
+			for s in [-1, 1]: o.draw_circle(c + Vector2(s * 5.5, -3) * sc, 3.6 * sc, Color(PANEL, col.a))
+			for i in 2: o.draw_line(c + Vector2(-3 + i * 6, 11) * sc, c + Vector2(-3 + i * 6, 17) * sc, Color(PANEL, col.a), 2 * sc)
+		"heart":
+			for s in [-1, 1]: o.draw_circle(c + Vector2(s * 7, -5) * sc, 8 * sc, col)
+			o.draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -1) * sc, c + Vector2(14, -1) * sc, c + Vector2(0, 17) * sc]), col)
+		"man":
+			o.draw_circle(c + Vector2(0, -10) * sc, 7 * sc, col); B.call(Vector2(-11, 1), Vector2(22, 16))
+		"door":
+			for q: Array in [[-11, 18, -11, -18], [-11, -18, 11, -18], [11, -18, 11, 18]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 4)
+			L.call(Vector2(0, 14), Vector2(0, -6), 4); L.call(Vector2(0, -8), Vector2(-6, 0), 4); L.call(Vector2(0, -8), Vector2(6, 0), 4)
+		"quiet":
+			L.call(Vector2(-14, 1), Vector2(-4, 11), 5); L.call(Vector2(-4, 11), Vector2(15, -11), 5)
+		"up":
+			for i in 2: L.call(Vector2(-13, 4 + i * 11), Vector2(0, -9 + i * 11), 5); L.call(Vector2(0, -9 + i * 11), Vector2(13, 4 + i * 11), 5)
+		"alert":
+			B.call(Vector2(-3, -17), Vector2(6, 22)); B.call(Vector2(-3, 10), Vector2(6, 6))
+		"scroll":
+			for q: Array in [[-12, -16, 12, -16], [12, -16, 12, 16], [12, 16, -12, 16], [-12, 16, -12, -16]]: L.call(Vector2(q[0], q[1]), Vector2(q[2], q[3]), 3)
+			for i in 3: L.call(Vector2(-6, -8 + i * 8), Vector2(6, -8 + i * 8), 3)
+		"lungs":
+			L.call(Vector2(0, -17), Vector2(0, -4), 4)
+			for s in [-1, 1]: L.call(Vector2(s * 7, -5), Vector2(s * 10, 13), 9)
 		"oldpack", "sack", "pack":
 			B.call(Vector2(-13, -10), Vector2(26, 27)); A.call(Vector2(0, -12), 7, 3)
 		_:      # bottino
@@ -547,6 +641,9 @@ func _fan(c: Vector2, p: Player) -> void:
 	if p.wheel.pick != "" and p.count(p.wheel.pick) == 0: nm += "  (non ce l'hai)"
 	_t(c + Vector2(0, 112), nm, 24, BONE, f_h, HORIZONTAL_ALIGNMENT_CENTER)
 
+## Il simbolo di cio' che si guarda.
+const AIMED := {"rope": "rope", "ladder": "ladder", "body": "heart", "bag": "pack", "cache": "crate", "heap": "crate", "pool": "slime", "stone": "stone", "herb": "root",
+	"brazier": "fire", "altar": "rune", "rest": "tired", "exit": "door", "water": "water"}
 func _center(S: Vector2, p: Player) -> void:
 	var c := S * 0.5
 	if p.wheel_open():
@@ -589,6 +686,14 @@ func _center(S: Vector2, p: Player) -> void:
 		if ghost_text != "":
 			_t(c + Vector2(0, 44), ghost_text, 22, BONE, f_b, C)
 		elif not p.target.is_empty() and not p.target.get("mute", false):      # cio' che si rompe a vuoto non lo dice
+			var ic: String = AIMED.get(p.target.type, "")
+			var tone := BONE
+			if p.target.type == "drop" and Net.objs.has(p.target.id) and not Net.objs[p.target.id].data.items.is_empty():
+				ic = Net.objs[p.target.id].data.items.keys()[0]
+				tone = Bal.info(ic).get("col", BONE)
+			if ic != "":
+				var tw := f_h.get_string_size(p.target.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+				_icon(ic, c + Vector2(-tw * 0.5 - 28, 40), tone, null, 0.66)
 			_t(c + Vector2(0, 48), p.target.name, 25, BONE, f_h, C)
 			_t(c + Vector2(0, 74), p.target.text, 21, DIM, f_b, C)
 	var y := S.y - 158.0

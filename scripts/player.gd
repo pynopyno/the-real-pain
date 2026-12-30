@@ -166,9 +166,9 @@ func learn(m: String, xp: float) -> void:
 	var had: int = hero.d.get("pend", []).size()
 	if hero.gain(m, xp) == 0: return
 	game.main.save()
-	game.hud.say("%s: livello %d." % [Hero.MAST[m][0], hero.level(m)])
+	game.hud.say("%s %d" % [Hero.MAST[m][0], hero.level(m)], "up")
 	if hero.d.pend.size() > had:
-		game.hud.say("Perk disponibile! Apri la scheda con [K] quando sei al sicuro.")
+		game.hud.say("Perk: [K]", "medal")
 		Sfx.play("piton_ok", 0.0, 1.6)
 
 ## Danno finale di un mio colpo: critico, stomaco pieno. what: "melee_dmg", "gun_dmg", "throw", "spell_dmg".
@@ -213,11 +213,12 @@ func add_item(k: String, n: int, d := -1.0) -> void:
 		var to := gear.place(k)
 		if to != "" and not gear.on.has(to):
 			equip(to, k, d if d >= 0.0 else float(Bal.info(k).get("uses", -1)))
-			game.hud.say("%s: indossato, nelle tasche non entrava." % Bal.info(k).name)
+			game.hud.say("Indossato", k)
 			return
 	if n > 0:
 		toss(k, n, d)
-		game.hud.say("Non c'è posto per %d %s: resta a terra. [Tab] per fare spazio." % [n, Bal.info(k).name])
+		game.hud.left(k, n)
+		game.hud.say("Zaino pieno: [Tab]", "pack", true)
 
 func toss(k: String, n: int, d := -1.0) -> void:
 	var a := randf() * TAU
@@ -240,7 +241,7 @@ func craft(i: int) -> void:
 	var r := recipe(i)
 	if not can_craft(i):
 		Sfx.play("empty", -10.0)
-		if Bal.FOOD.has(r.out) and not can_cook(): game.hud.say("Per cucinare serve un fuoco vicino: bivacco, falò o braciere acceso.")
+		if Bal.FOOD.has(r.out) and not can_cook(): game.hud.say("Serve un fuoco vicino", "fire", true)
 		return
 	var xp := 0.0
 	for k in r.need:
@@ -251,7 +252,7 @@ func craft(i: int) -> void:
 			continue
 		if n > 1 and randf() < hero.v("save"):      # un pezzo avanza
 			n -= 1
-			game.hud.say("Hai risparmiato un pezzo: %s." % Bal.info(k).name)
+			game.hud.say("Risparmiato 1", k)
 		var left := bag.remove(k, n)
 		if left > 0: sack.remove(k, left)
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
@@ -297,13 +298,13 @@ func _one(b: Bag, s: Dictionary) -> void:
 func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 	match s.k:
 		"oldpack":
-			if bag.kind >= Bag.MAX_PACK: game.hud.say("Il tuo zaino è già il più grande. [X] per smontare questo.")
+			if bag.kind >= Bag.MAX_PACK: game.hud.say("Zaino già al massimo   [X] smonta", "pack")
 			else:
 				_one(b, s)
 				bag.grow(bag.kind + 1)
 				Sfx.play("rope", -6.0, 1.1)
 		"sack":
-			if sack: game.hud.say("Hai già una borsa in mano.")
+			if sack: game.hud.say("Mani occupate", "sack", true)
 			else:
 				_one(b, s)
 				sack = Bag.new(10)
@@ -311,7 +312,7 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 		_:
 			if Bal.info(s.k).has("wear"):
 				var to := gear.place(s.k)
-				if to == "": game.hud.say("Ne porti già uno uguale.")
+				if to == "": game.hud.say("Già indossato", s.k, true)
 				else:
 					_one(b, s)
 					equip(to, s.k, s.d)
@@ -323,7 +324,7 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 				if count(s.k) > 0:
 					_select(Bal.HAND_ITEMS.find(s.k))
 					ui.close()
-				else: game.hud.say("Prima fai posto nello zaino.")
+				else: game.hud.say("Fai posto", "pack", true)
 
 ## In spalla: cio' che avevo in tasca resta dov'era.
 func wear(pk: Bag) -> void:
@@ -406,7 +407,7 @@ var venom := 0.0               ## vita che il veleno deve ancora togliere
 
 func poison(v: float) -> void:
 	if not alive or _safe > 0.0: return
-	if venom <= 0.0: game.hud.say("Avvelenato! Una benda o il siero fermano il veleno.")
+	if venom <= 0.0: game.hud.say("Benda o siero", "venom")
 	venom = minf(Bal.VENOM_MAX, venom + v * (1.0 - hero.v("venom")))
 
 ## Rianimato da un compagno, dove giaceva il corpo.
@@ -464,12 +465,12 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard
 	ward -= held
 	v -= held
 	if held > 0.0 and ward <= 0.0:
-		game.hud.say("La scorza si è spezzata.")
+		game.hud.say("Scorza spezzata", "r_bark", true)
 		Sfx.play("break_wood", -4.0, 0.8)
 	var soak := minf(armor, v * Bal.ARMOR_SOAK)
 	armor -= soak
 	if soak > 0.0 and armor <= 0.0:
-		game.hud.say("Le protezioni di gomma sono a pezzi.")
+		game.hud.say("In pezzi", "armor", true)
 		Sfx.play("snap", -4.0, 0.7)
 	damage(v - soak, why)
 	return not held_up
@@ -603,13 +604,13 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 		held *= stamina / cost
 		_broken = Bal.GUARD_BROKEN
 		guarding = false
-		game.hud.say("Senza fiato: la guardia cede.")
+		game.hud.say("La guardia cede", "lungs", true)
 	spend(cost)
 	learn("melee", held * 0.3)
 	if by == "weapon":
 		var k := item()
 		if Bal.info(k).has("uses") and bag.wear(k):
-			game.hud.say(Bal.THINGS[k].name + " in pezzi.")
+			game.hud.say("In pezzi", k, true)
 			Sfx.play("snap", -2.0)
 	else:
 		gear.on.handl.d -= held
@@ -617,7 +618,7 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 			gear.on.erase("handl")
 			geared()
 			guarding = false
-			game.hud.say("Lo scudo si è spezzato.")
+			game.hud.say("In pezzi", "shield", true)
 			Sfx.play("break_wood" if by == "buckler" else "break_metal", -2.0, 0.8)
 	return v - held
 
@@ -738,7 +739,7 @@ func _process(dt: float) -> void:
 				torch_fuel = 0.0
 				torch_on = false
 				Sfx.play("empty", -4.0, 0.7)
-				game.hud.say("La batteria è scarica. Segui i funghi blu.")
+				game.hud.say("Scarica: segui i funghi", "battery", true)
 	_beam = _beam.slerp(cam.global_basis.orthonormalized(), 1.0 - exp(-dt * 11.0)).orthonormalized()
 	var at := cam.global_position + Vector3.DOWN * 0.42 + _beam.x * 0.09
 	if mode == M.CLIMB: at += wall_n * 0.45
@@ -807,9 +808,9 @@ func _needs(dt: float) -> void:
 	if by_fire: to = maxf(to, 0.0)      # accanto al fuoco non si ha freddo; il caldo delle viscere resta quello
 	temp = move_toward(temp, to, (Bal.FIRE_WARM if by_fire and to > temp and temp < 0.0 else Bal.TEMP_RATE) * dt)
 	if (hunger <= 0.0 or thirst <= 0.0 or absf(temp) >= 85.0) and hp > Bal.NEED_FLOOR: hp = maxf(Bal.NEED_FLOOR, hp - Bal.NEED_HURT * dt)
-	for w: Array in [["fame", hunger < Bal.NEED_LOW, "Hai fame: la stamina cala. Mangia qualcosa."], ["sete", thirst < Bal.NEED_LOW, "Hai sete: riprendi fiato più piano. Bevi."],
-			["freddo", temp < -Bal.TEMP_LOW, "Tremi di freddo: ti serve un fuoco, un pasto caldo o vestiti pesanti."], ["caldo", temp > Bal.TEMP_LOW, "Il caldo ti prosciuga: bevi, o bagnati in un fiume."]]:
-		if w[1] and not _warned.get(w[0], false): game.hud.say(w[2])
+	for w: Array in [["fame", hunger < Bal.NEED_LOW, "Mangia: la stamina cala", "hungry"], ["sete", thirst < Bal.NEED_LOW, "Bevi: riprendi fiato più piano", "thirsty"],
+			["freddo", temp < -Bal.TEMP_LOW, "Fuoco, pasto caldo o vestiti", "cold"], ["caldo", temp > Bal.TEMP_LOW, "Bevi o bagnati", "hot"]]:
+		if w[1] and not _warned.get(w[0], false): game.hud.say(w[2], w[3])
 		_warned[w[0]] = w[1]
 
 ## Il pasto in corso: effetti, quale, per quanto.
@@ -868,7 +869,7 @@ func drink_here() -> void:
 	elif randf() < Bal.DIRTY: poison(10.0)
 	thirst = 100.0
 	Sfx.play("splat", -12.0, 1.5)
-	game.hud.say("Hai bevuto. Borraccia piena." if have("flask") > 0 else "Hai bevuto.")
+	game.hud.say("Borraccia piena" if have("flask") > 0 else "Bevuto", "water")
 
 func can_cook() -> bool:
 	return game.fire_far(chest()) < Bal.COOK_R
@@ -1035,7 +1036,7 @@ func _crouch(want: bool, dt: float) -> void:
 
 func _try_grab() -> void:
 	if Vector2(water.y, water.w) != Vector2.ZERO:
-		game.hud.say("La corrente ti strappa dalla parete.")
+		game.hud.say("La corrente ti strappa via", "water")
 		return
 	var c := chest()
 	var f := -cam.global_basis.z
@@ -1048,7 +1049,7 @@ func _try_grab() -> void:
 		return
 	var v := velocity.length()
 	if stamina < 3.0:
-		game.hud.say("Sei senza fiato.")
+		game.hud.say("Senza fiato", "lungs", true)
 		return
 	# in caduta la presa riesce sempre, ma si striscia lungo la roccia rallentando in modo costante
 	_brake = v if v > Bal.GRAB_SOFT else 0.0
@@ -1076,10 +1077,10 @@ func _pick_wear() -> void:
 	while _pick_m >= 1.0:
 		_pick_m -= 1.0
 		var left := (bag if bag.uses("pick") > 0 else sack).uses("pick")
-		if left == 11: game.hud.say("La piccozza sta per cedere: ancora 10 metri.")
+		if left == 11: game.hud.say("Ancora 10 m", "pick")
 		if (bag if bag.uses("pick") > 0 else sack).wear("pick"):
 			_pick_m = 0.0
-			game.hud.say("La piccozza si è spezzata.")
+			game.hud.say("In pezzi", "pick", true)
 			Sfx.play("snap", -2.0)
 			return
 
@@ -1186,7 +1187,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 			if not pick: spend(9.0)
 			shake = 0.7
 			Sfx.at("rocks", c, 0.0)
-			game.hud.say("L'appiglio si sbriciola!")
+			game.hud.say("L'appiglio cede", "alert")
 	else:
 		_grip_t = 0.0
 		if rock == 3 and moving < 0.1 and not rest:
@@ -1232,7 +1233,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		Sfx.at("grab", c, -2.0, 0.8)
 		return
 	if stamina <= 0.0:
-		game.hud.say("Le braccia cedono.")
+		game.hud.say("Le braccia cedono", "glove", true)
 		Sfx.at("rocks", c, -4.0)
 		_no_grab = 0.6
 		_let_go()
@@ -1459,7 +1460,7 @@ func clip_cord(id: int) -> void:
 ## Aggancia alla corda nel punto s (metri dall'ancoraggio).
 func grab_rope(id: int, s: float) -> void:
 	if velocity.length() > Bal.GRAB_MAX_SPEED:
-		game.hud.say("Troppo veloce per afferrarla!")
+		game.hud.say("Troppo veloce", "glove", true)
 		return
 	var path: PackedVector3Array = game.rope_paths[id]
 	tie = {"kind": "rope", "id": id, "piv": PackedVector3Array([path[0]]), "len": 0.0, "max": Bal.ROPE_LENGTH}
@@ -1531,7 +1532,7 @@ func _rope_move(iv: Vector2, wish: Vector3, dt: float) -> void:
 		var fast := key("sprint")
 		if tie.len >= lim - 0.02:
 			if fmod(Time.get_ticks_msec() * 0.001, 3.0) < dt:
-				game.hud.say("Fine della corda." if tie.kind == "rope" else "Il cordino è tutto fuori.")
+				game.hud.say("Finita", "rope", true)
 		tie.len = minf(lim, tie.len + (Bal.ROPE_DOWN_FAST if fast else Bal.ROPE_DOWN) * dt)
 
 func sliding() -> bool:
@@ -1580,7 +1581,7 @@ func _arrest(v: float) -> void:
 	var lim := lerpf(Bal.PITON_WEAK_BREAK, Bal.PITON_SOLID_BREAK, q)
 	if v > lim and randf() < clampf((v - lim) / 6.0 + 0.25, 0.0, 0.95):
 		Sfx.at("snap", chest(), 4.0)
-		game.hud.say("IL PICCHETTO HA CEDUTO")
+		game.hud.say("HA CEDUTO", "piton", true)
 		untie()
 		velocity += Vector3.DOWN * v * 0.5
 		Net.break_piton(piton, gen.drop(Net.objs[piton].data.pos + Net.objs[piton].data.n * 0.5, 200.0) + Vector3.UP * 0.1)
@@ -1651,7 +1652,7 @@ func _actions(dt: float) -> void:
 		elif count("battery") > 0:
 			_new_battery()
 			torch_on = true
-		else: game.hud.say("Batteria scarica. Cercane una nelle casse e addosso ai morti.")
+		else: game.hud.say("Scarica: cerca in casse e corpi", "battery", true)
 	if tapped("untie") and not tie.is_empty():
 		untie()
 		Sfx.at("clip", chest(), -6.0, 1.3)
@@ -1690,7 +1691,7 @@ func _actions(dt: float) -> void:
 	elif key("interact") and target.get("type", "") == "body" and (is_on_floor() or hang() or water.x > 0.0):
 		want = "revive"; need = Bal.REVIVE_TIME / (1.0 + hero.v("revive"))
 	elif tapped("recover") and target.get("type", "") == "rope" and not target.take:
-		game.hud.say("La corda si toglie solo da dove è legata.")
+		game.hud.say("Si toglie da dove è legata", "rope", true)
 	elif key("recover") and target.get("take", false):
 		want = "recover"; need = 1.4
 	elif key("use") and hammer.is_empty() and (item() in ["bandage", "serum"] or Bal.FOOD.has(item())) and count(item()) > 0 and (is_on_floor() or hang()) and (item() != "flask" or sips() > 0):
@@ -1713,11 +1714,11 @@ var quicks := ["", "", "", "", "", "", "", ""]
 
 func _quick(i: int) -> void:
 	if i >= gear.quick():
-		game.hud.say("Per lo slot %d serve una cintura migliore." % (i + 1))
+		game.hud.say("Slot %d: cintura migliore" % (i + 1), "belt", true)
 		return
 	var k: String = quicks[i]
-	if k == "": game.hud.say("Slot %d vuoto: con [Tab] trascinaci qualcosa." % (i + 1))
-	elif count(k) <= 0: game.hud.say("Non hai: %s." % Bal.info(k).name)
+	if k == "": game.hud.say("Slot %d vuoto: [Tab]" % (i + 1), "pouch", true)
+	elif count(k) <= 0: game.hud.say(Bal.info(k).name, k, true)
 	else: _select(Bal.HAND_ITEMS.find(k))
 
 ## Mette un oggetto in uno slot rapido. Se era gia' in un altro, si scambiano.
@@ -1771,7 +1772,7 @@ func _wheel(dt: float) -> void:
 				var own := opts.filter(func(k): return count(k) > 0)
 				if own.is_empty():
 					wheel = {}
-					game.hud.say("Non hai rune. Le lasciano gli altari.")
+					game.hud.say("Le lasciano gli altari", "rune", true)
 					return
 				to = own[0]
 			if item() in opts:
@@ -1783,7 +1784,7 @@ func _wheel(dt: float) -> void:
 	wheel = {}
 	if to == "": return
 	if count(to) <= 0 and to != "piton":
-		game.hud.say("Non hai: %s." % Bal.info(to).name)
+		game.hud.say(Bal.info(to).name, to, true)
 		return
 	if to in Bal.WHEELS.slime: _gear = to
 	if to in Bal.WHEELS.rune: _rune = to
@@ -1862,7 +1863,7 @@ func _interact() -> void:
 			Sfx.at("rocks", chest(), -10.0, 1.6)
 			Net.open_cache(Bal.HEAP + target.id)
 		"bag":
-			if sack and not (bag.kind == 0 and Bag.from(Net.objs[target.id].data.bag).is_pack()): game.hud.say("Hai già una borsa in mano: [H] per posarla.")
+			if sack and not (bag.kind == 0 and Bag.from(Net.objs[target.id].data.bag).is_pack()): game.hud.say("Mani occupate: [H] posa", "sack", true)
 			else: Net.take(target.id)
 		"drop": Net.take(target.id)
 		"brazier":
@@ -1870,7 +1871,7 @@ func _interact() -> void:
 				slime -= 30.0
 				Net.light_brazier(target.id)
 			else:
-				game.hud.say("Serve più melma: almeno il 30%.")
+				game.hud.say("Almeno 30%", "slime", true)
 		"rest":
 			sitting = true
 			_rest_id = target.id
@@ -1884,36 +1885,36 @@ func _interact() -> void:
 				learn("alchimia", 5.0)
 				_vm.strike()
 				Sfx.at("splat", chest(), -4.0, 0.7)
-				game.hud.say("Borsa di melma piena.")
+				game.hud.say("Piena", "slime")
 		"exit": game.toggle_exit()
 
 func _use() -> void:
 	match item():
 		"piton":
 			if count("piton") <= 0:
-				game.hud.say("Picchetti finiti.")
+				game.hud.say("Finiti", "piton", true)
 				return
 			if mode == M.LADDER or mode == M.MANTLE:
 				return
 			var o := cam.global_position
 			var h := ray(o, o - cam.global_basis.z * 2.3)
 			if h.is_empty():
-				game.hud.say("Avvicinati alla roccia.")
+				game.hud.say("Più vicino alla roccia", "piton", true)
 				return
 			hammer = {"pos": h.position, "n": h.normal, "kind": gen.rock_kind(h.position), "hits": 0, "score": 0.0, "t": 0.0, "last": -1.0}
 			_vm.strike()
 			Sfx.at("hammer0", h.position, -6.0, 1.2)
 		"rope":
 			if count("rope") <= 0:
-				game.hud.say("Non hai corde.")
+				game.hud.say("Finite", "rope", true)
 			elif target.get("type", "") == "piton" and Net.rope_on(target.id) == 0:
 				bag.remove("rope")
 				Net.place("rope", {"piton": target.id})
 			else:
-				game.hud.say("Mira un picchetto libero per legarci la corda.")
+				game.hud.say("Mira un picchetto libero", "rope")
 		"ladder":
 			if count("ladder") <= 0:
-				game.hud.say("Non hai scale.")
+				game.hud.say("Finite", "ladder", true)
 				return
 			var g := game.ladder_ghost(self)
 			if g.get("ok", false):
@@ -1924,7 +1925,7 @@ func _use() -> void:
 		"stone": _throw_stone()
 		"r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark": game.magic.cast(self, item())
 		"flask":
-			if count("flask") > 0 and sips() <= 0 and tapped("use"): game.hud.say("Borraccia vuota: riempila dove c'è acqua.")
+			if count("flask") > 0 and sips() <= 0 and tapped("use"): game.hud.say("Vuota", "flask", true)
 		"lamp", "fire":
 			if count(item()) <= 0: return
 			var o := cam.global_position
@@ -1932,7 +1933,7 @@ func _use() -> void:
 			var q: Vector3 = h.position + h.normal * 0.2 if not h.is_empty() else o - cam.global_basis.z * 1.2
 			q = gen.drop(q, 60.0)
 			if item() == "fire" and gen.water_at(q + Vector3.UP * 0.02).x > 0.0:
-				if tapped("use"): game.hud.say("Qui è bagnato: il fuoco non prende.")
+				if tapped("use"): game.hud.say("Troppo bagnato", "fire", true)
 				return
 			var what := item()
 			bag.remove(what)
@@ -1941,8 +1942,8 @@ func _use() -> void:
 			if count("hook") <= 0: return
 			var o := cam.global_position
 			var h := ray(o, o - cam.global_basis.z * Bal.HOOK_REACH)
-			if h.is_empty(): game.hud.say("Troppo lontano: il rampino arriva a %d m." % int(Bal.HOOK_REACH))
-			elif h.position.y < o.y + 1.5: game.hud.say("Mira più in alto.")
+			if h.is_empty(): game.hud.say("Massimo %d m" % int(Bal.HOOK_REACH), "hook", true)
+			elif h.position.y < o.y + 1.5: game.hud.say("Mira più in alto", "hook")
 			else:
 				bag.remove("hook")
 				_vm.strike()
@@ -1954,7 +1955,7 @@ func _use() -> void:
 				_try_grab()
 				_brake = 0.0      # la punta morde subito: niente scivolata
 			if mode != M.CLIMB:
-				game.hud.say("La piccozza serve in parete.")
+				game.hud.say("Solo in parete", "pick", true)
 				return
 			_pick_t = Bal.PICK_PULL
 			_vm.strike()
@@ -1994,7 +1995,7 @@ func _new_battery() -> void:
 	bag.remove("battery")
 	torch_fuel = torch_max
 	Sfx.play("reload", -10.0, 1.4)
-	game.hud.say("Batteria nuova: ne restano %d." % count("battery"))
+	game.hud.say("Cambiata   ×%d" % count("battery"), "battery")
 
 ## Arma da fuoco in mano, o "".
 func gun() -> String:
@@ -2029,7 +2030,7 @@ func _gun(dt: float, use: bool) -> void:
 		return
 	if reloading > 0.0 and not one: return
 	if g == "shotgun" and sack:
-		game.hud.say("Il fucile vuole due mani: posa la borsa con [H].")
+		game.hud.say("Due mani: [H] posa la borsa", "shotgun", true)
 		return
 	if g == "foam" and not _foam(): return
 	reloading = 0.0
@@ -2081,7 +2082,7 @@ func _reload(g: String) -> void:
 	var W: Dictionary = Bal.WEAPONS[g]
 	if mags[g] >= W.mag: return
 	if count(W.ammo) <= 0:
-		if mags[g] <= 0: game.hud.say("Munizioni finite.")
+		if mags[g] <= 0: game.hud.say("Finite", Bal.WEAPONS[g].ammo, true)
 		return
 	reloading = W.reload / (1.0 + hero.v("reload"))
 	Sfx.play("reload", -8.0, randf_range(0.95, 1.05))
@@ -2152,7 +2153,7 @@ func _blow() -> void:
 	if _blow_t > 0.0 or mode == M.MANTLE:
 		return
 	if stamina < Bal.HAMMER_STAMINA:
-		game.hud.say("Sei senza fiato.")
+		game.hud.say("Senza fiato", "lungs", true)
 		return
 	var mk := melee()
 	var M_: Dictionary = Bal.MELEE.get(mk, {"dmg": Bal.HAMMER_DAMAGE, "cool": Bal.HAMMER_COOL})
@@ -2207,7 +2208,7 @@ func _impact() -> void:
 	Net.send_effect("blow", [f.kind, f.id, f.pos, d, clampf(dmg / 45.0, 0.5, 1.3)])
 	Net.strike(f.kind, f.id, dmg, o)
 	if Bal.info(mk).has("uses") and bag.wear(mk):
-		game.hud.say(Bal.THINGS[mk].name + " in pezzi.")
+		game.hud.say("In pezzi", mk, true)
 		Sfx.play("snap", -2.0)
 
 var _dug := {}      ## cumulo -> colpi gia' dati
@@ -2261,7 +2262,7 @@ func _hammer(dt: float, use: bool) -> void:
 			q *= 0.75
 		bag.remove("piton")
 		Sfx.at("piton_ok" if q > 0.55 else "piton_bad", hammer.pos, -4.0)
-		game.hud.say("Picchetto solido." if q > 0.75 else ("Picchetto discreto." if q > 0.5 else "Picchetto precario: non fidarti."))
+		game.hud.say("Solido" if q > 0.75 else ("Discreto" if q > 0.5 else "Precario"), "piton", q <= 0.5)
 		game.auto_clip = mode == M.CLIMB or (not tie.is_empty() and tie.kind == "cord" and not is_on_floor())
 		Net.place("piton", {"pos": hammer.pos, "n": hammer.n, "q": q})
 		hammer = {}
@@ -2269,7 +2270,7 @@ func _hammer(dt: float, use: bool) -> void:
 func _throw_slime() -> void:
 	var cost := Bal.SLIME_COST * (1.0 - hero.v("slime"))
 	if slime < cost:
-		game.hud.say("La borsa di melma è quasi vuota.")
+		game.hud.say("Quasi vuota", "slime")
 		return
 	slime -= cost
 	learn("alchimia", 0.6)

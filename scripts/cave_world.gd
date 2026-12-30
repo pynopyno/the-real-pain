@@ -369,12 +369,38 @@ static func _facet(g: CaveGen, c: Vector3i) -> Array:
 		p += n * clampf((a + b + e + f) * 0.25, -2.5, 2.5)
 	return [seed_p, p, n]
 
+## Quota locale della corsia, compreso il raccordo con la piazza. INF fuori dall'area.
+static func _su_pendio(g: CaveGen, v: Vector3) -> float:
+	if g.borghi.is_empty(): return INF
+	for i: int in g._ci.get(g.cell(v),g._none):
+		var via: Dictionary = g.corsie[i]
+		var loc: Vector3 = (via.b as Basis).transposed()*(v-(via.a as Vector3))
+		if absf(loc.x)>2.10 or loc.z< -1.2 or loc.z>via.l+0.5: continue
+		var y: float=via.a.y-0.085+via.dy*clampf((loc.z-via.p)/(via.fine-via.p),0.0,1.0)
+		if absf(y-v.y)<4.4: return y
+	for i: int in g._hi.get(g.cell(v),g._none):
+		var h: Dictionary = g.homes[i]
+		if not h.has("pendio"): continue
+		var q: Vector3 = (h.inv as Basis)*(v-(h.pos as Vector3)) - (h.pendio as Vector3)
+		if q.y < -4.5 or q.y > 4.5: continue
+		if absf(q.x)<2.32 and q.z>=-4.0 and q.z<=10.25:
+			return h.pos.y + lerpf(h.piano.x,h.piano.y,clampf(q.z/h.piano.z,0.0,1.0))
+		if q.z>=-4.0 and q.z<5.7 and absf(q.x+h.pendio.x)<2.1: return h.pos.y+h.piano.x
+		if absf(q.z+2.35)<1.65 and absf(q.x+h.pendio.x)<6.15: return h.pos.y+h.piano.x
+	return INF
+
 ## Porta i vertici sulle facce piane e quelli di confine sullo spigolo.
 static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: PackedVector3Array) -> void:
 	var known := {}
 	for i in verts.size():
 		var v := org + verts[i]
 		var n := norms[i]
+		# Qui restano i triangoli originali di Surface Nets, senza pieghe sul piano pedonale.
+		if n.y>0.22:
+			var piano := _su_pendio(g,v)
+			if piano!=INF:
+				if absf(piano-v.y)<0.68: verts[i].y = piano-org.y
+				continue
 		var c := Vector3i((v / FACET - Vector3(0.5, 0.5, 0.5)).floor())
 		var a := []
 		var b := []
@@ -656,7 +682,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 			for up in 2:
 				for m in g.marks.get(k + Vector3i(0, up, 0), []): ok = ok and m[0].distance_to(org + q) > r + 1.4
 			for D in pr.digs: ok = ok and (D.v.is_empty() and D.pos == Vector3.ZERO or D.pos.distance_to(q) > r * 1.2 + D.r)
-			ok = ok and not g.home_near(org + q, r + 0.6)
+			ok = ok and not g.home_near(org + q, r + 0.6) and _su_pendio(g,org+q)==INF
 			for list: Array in [g.caches, g.rests]:
 				for o in list: ok = ok and o.pos.distance_squared_to(org + q) > 9.0
 			if not ok or (org + q).distance_to(g.start_pos) < 4.0 or (org + q).distance_to(g.exit_pos) < 4.0: continue
@@ -679,6 +705,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 		if nn.y < -0.72 and r < 0.5:
 			var h := rng.randf_range(0.5, 2.8)
 			var w := rng.randf_range(0.25, 0.65)
+			if _su_pendio(g,org+p)!=INF: continue
 			out.spike.append(Transform3D(Basis(Vector3.RIGHT, PI) * yaw * Basis.from_scale(Vector3(w, h, w)), p + Vector3.UP * 0.25))
 			out.col.append(c[i])
 		elif nn.y > 0.78:
@@ -1134,6 +1161,11 @@ func _visibility() -> void:
 		var on := false
 		for u: Vector3 in [Vector3(0, 1, 0.8), Vector3((h.nx - 1) * Homes.M, 1, 0.8), Vector3((h.nx - 1) * Homes.M * 0.5, Homes.tall(h), -h.nz * Homes.M * 0.5), Vector3((h.nx - 1) * Homes.M * 0.5, 1, -h.nz * Homes.M * 0.5)]:
 			on = on or seen.has(CaveGen.cell(h.pos + (h.inv as Basis).inverse() * u))
+		if h.has("borgo") and not on:      # ali e piazze sono larghe: si guarda stanza per stanza, o i quattro angoli
+			var bb := (h.inv as Basis).inverse()
+			for hc: Vector2i in h.up: on = on or seen.has(CaveGen.cell(h.pos + bb * (Homes.at(hc) + Vector3.UP)))
+			var rc: Rect2 = h.rect
+			for e: Vector2 in [rc.position, rc.end, Vector2(rc.position.x, rc.end.y), Vector2(rc.end.x, rc.position.y)]: on = on or seen.has(CaveGen.cell(h.pos + bb * Vector3(e.x, 1.0, e.y)))
 		homes[j].visible = on
 	for j in statues:
 		var st: Dictionary = gen.statues[j]

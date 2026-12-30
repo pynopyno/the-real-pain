@@ -130,12 +130,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func _assign(i: int, k: String) -> void:
 	if p().set_quick(i, k): return
-	hud.say("Per lo slot %d serve una cintura migliore." % (i + 1) if i >= p().gear.quick() else "Negli slot rapidi vanno le cose che si usano in mano.")
+	hud.say("Slot %d: cintura migliore" % (i + 1) if i >= p().gear.quick() else "Solo cose da usare in mano", "belt", true)
 
 ## Un ninnolo non si toglie finche' c'e' qualcosa nell'angolo che tiene aperto.
 func _held_by_charm(u: Array) -> bool:
 	if u[1].k != "charm" or u[0].cells.get(Vector2i(u[1].x, u[1].y), -1) != Bag.PLUS or not u[0].charm_stuck(): return false
-	hud.say("Prima svuota le caselle rosse.")
+	hud.say("Svuota le caselle rosse", "pack", true)
 	return true
 
 func _turn() -> void:
@@ -195,7 +195,7 @@ func _release(bar: int) -> void:
 	if at != "":
 		if not Gear.takes(at, s.k): _back()
 		elif Gear.SLOTS[at][0] in ["acc", "belt"] and p().gear.worn(s.k):
-			hud.say("Ne porti già uno uguale.")
+			hud.say("Già indossato", s.k, true)
 			_back()
 		else:
 			_drag = {}

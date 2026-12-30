@@ -438,7 +438,7 @@ func _process(dt: float) -> void:
 	var pl := game.player if game.player and game.player.alive and not game.player.frozen else null
 	if enemies.lair >= 0 and pl and not _near and pl.global_position.distance_to(home().pos) < home().r + 22.0:
 		_near = true
-		game.hud.say("Qualcosa di enorme respira qui vicino.")
+		game.hud.say("Qualcosa di enorme respira qui vicino", "skull")
 		Sfx.at("growl", home().pos, 6.0, 0.45, 140.0)
 	if vis.is_empty(): return
 	vis.t += dt
@@ -485,12 +485,12 @@ func effect(kind: String, d: Array) -> void:
 		"boss_wake":
 			Sfx.at("growl", d[1], 12.0, 0.5, 160.0)
 			if p and p.global_position.distance_to(d[1]) < 70.0:
-				game.hud.say("%s si è svegliat%s." % [Bal.BOSS_NAMES[d[0]], "a" if d[0] == MOTHER else "o"])
+				game.hud.say("%s si è svegliat%s" % [Bal.BOSS_NAMES[d[0]], "a" if d[0] == MOTHER else "o"], "skull")
 				Sfx.play("sting", -4.0)
 				p.fear = minf(100.0, p.fear + 25.0)
 		"boss_brood":
 			Sfx.at("scream", d[0], 6.0, 0.8, 120.0)
-			if p and p.global_position.distance_to(d[0]) < 60.0: game.hud.say("La Matriarca chiama la covata!")
+			if p and p.global_position.distance_to(d[0]) < 60.0: game.hud.say("Arriva la covata", "alert")
 		"boss_slam":
 			var at: Vector3 = d[0]
 			for i in 8: enemies._dust(at + Vector3(cos(i * PI / 4), 0.1, sin(i * PI / 4)) * 2.8, Vector3.UP, 10)
@@ -506,7 +506,7 @@ func effect(kind: String, d: Array) -> void:
 			Sfx.at("rocks", d[0], 9.0, 0.7, 110.0)
 			if p and p.global_position.distance_to(d[0]) < 45.0:
 				p.shake = maxf(p.shake, 0.5)
-				game.hud.say("Il Colosso è stordito: colpiscilo ora!")
+				game.hud.say("Stordito: colpisci ora", "club")
 		"boss_rock": _throw(d[0], d[1])
 		"boss_warn":
 			for i in 3: enemies._dust(d[0], d[1], 30)
@@ -514,7 +514,7 @@ func effect(kind: String, d: Array) -> void:
 			if p:
 				var l := p.chest().distance_to(d[0])
 				p.shake = maxf(p.shake, clampf(1.0 - l / 25.0, 0.0, 0.7))
-				if l < 6.0: game.hud.say("La roccia trema sotto di te! Spostati!")
+				if l < 6.0: game.hud.say("Spostati!", "alert")
 		"boss_bite":
 			for i in 3: enemies._dust(d[0], d[1], 50)
 			Sfx.at("growl", d[0], 10.0, 0.8, 120.0)
@@ -528,8 +528,8 @@ func effect(kind: String, d: Array) -> void:
 func _die(d: Array) -> void:
 	var main := game.main
 	main.profile.trophies[d[0]] = int(main.profile.trophies[d[0]]) + 1
-	game.hud.say("%s: abbattut%s! Trofeo conquistato." % [Bal.BOSS_NAMES[d[0]], "a" if d[0] == MOTHER else "o"])
-	game.hud.say(main.learn(d[3]))
+	game.hud.say(Bal.BOSS_NAMES[d[0]] + " abbattut" + ("a" if d[0] == MOTHER else "o"), "medal")
+	game.hud.say(main.learn(d[3]), "scroll")
 	Sfx.at("scream", d[1], 12.0, 0.45, 200.0)
 	if vis.is_empty(): return
 	vis.dead = true

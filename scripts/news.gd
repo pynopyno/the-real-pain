@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.35", "notes": [
+		["+", "Villaggi scavati nella roccia: piazze, dormitori, mercati, logge. Chi ospita sceglie quanti."],
+		["+", "Raccolte e avvisi con le icone: cosa hai preso e quanti."],
+		["-", "I villaggi sono abitati: gli zombie escono dalle porte e ti cercano."],
+	]},
 	{"v": "0.34", "notes": [
 		["-", "Niente più televisori fra i rifiuti: i componenti cercali in radio, attrezzi e bobine."],
 	]},

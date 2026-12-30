@@ -980,7 +980,7 @@ func _on_effect(kind: String, d: Array) -> void:
 		"tremor":
 			_dust(d[0], d[1], 26)
 			Sfx.at("rocks", d[0], 0.0, 0.7)
-			if d[2] == Net.me(): game.hud.say("Qualcosa si muove dentro la roccia.")
+			if d[2] == Net.me(): game.hud.say("Qualcosa si muove nella roccia", "alert")
 		"worm":
 			var m := MeshInstance3D.new()
 			m.mesh = _worm
@@ -995,7 +995,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			_dust(d[0], n, 40)
 			Sfx.at("rocks", d[0], 5.0, 0.85)
 			if d[2] == Net.me():
-				game.hud.say("La roccia cede! Spostati!")
+				game.hud.say("La roccia cede!", "alert")
 				if game.player: game.player.shake = maxf(game.player.shake, 0.45)
 			_worms.append({"m": m, "p": d[0], "n": n, "zone": d[3] if d.size() > 3 else -1, "t": 0.0, "hit": false, "d": 0.0})
 

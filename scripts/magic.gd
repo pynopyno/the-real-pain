@@ -96,7 +96,7 @@ func open(i: int, by: int) -> void:
 	if by != Net.me(): return
 	var k := altar_rune(i)
 	p.learn("rune", 20.0)
-	game.hud.say("L'altare ti lascia: %s. Tieni premuto [B] per sceglierla." % Bal.info(k).name)
+	game.hud.say("[B] per scegliere la runa", k)
 	p.add_item(k, 1)
 
 # ----------------------------------------------------------------- lanciare
@@ -115,7 +115,7 @@ func cast(p: Player, k: String) -> void:
 	if p.count(k) <= 0 or p._blow_t > 0.0 or p.mode == Player.M.MANTLE: return
 	var R: Dictionary = Bal.RUNES[k]
 	if p.mana < cost(p, k):
-		game.hud.say("Mana insufficiente: ne serve %d." % int(cost(p, k)))
+		game.hud.say("Mana: serve %d" % int(cost(p, k)), k, true)
 		Sfx.play("empty", -12.0, 0.8)
 		p._blow_t = 0.3
 		return

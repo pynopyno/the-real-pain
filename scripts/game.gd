@@ -36,7 +36,7 @@ var magic: Magic
 var _loading := true
 
 func _ready() -> void:
-	gen = CaveGen.new(Net.seed_v, Net.level, Net.size)
+	gen = CaveGen.new(Net.seed_v, Net.level, Net.size, Net.borghi, Net.limite_borghi)
 	_make_env()
 	world = CaveWorld.new()
 	world.quality = int(main.profile.quality)
@@ -75,11 +75,11 @@ func _ready() -> void:
 		var pk := Bag.from(a)
 		if player and player.alive and pk.is_pack() and player.bag.kind == 0:
 			player.wear(pk)
-			hud.say("Ti metti lo zaino.")
+			hud.say("Zaino indossato", "pack")
 		elif player == null or not player.alive or player.sack: Net.place("bag", {"pos": gen.drop(focus_pos() + Vector3.UP * 0.8, 60.0), "bag": a, "name": "Zaino" if pk.is_pack() else "Borsa"})
 		else:
 			player.sack = pk
-			hud.say("Borsa in mano: [Tab] per guardarci dentro, [H] per posarla."))
+			hud.say("[Tab] apri   [H] posa", "sack"))
 	Net.revived.connect(_on_revived)
 	Net.message.connect(func(t): hud.say(t))
 	for id in Net.objs:
@@ -521,7 +521,7 @@ func _harden() -> void:
 
 func _on_granted(it: String, n: int, d: int) -> void:
 	if player and player.alive:
-		hud.say("+%d %s" % [n, Bal.info(it).name])
+		hud.got({it: n})
 		player.add_item(it, n, d)
 
 ## Percorso della corda lasciata cadere: scivola lungo la roccia fino a fine lunghezza.
@@ -702,7 +702,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			elif not it.is_empty(): _forage(it, 1.0 if D.kind == "stone" else (5.0 if D.kind in Junk.PICK else 2.0))
 			if it.is_empty(): return
 			_pop(D.pos, it)
-			hud.say("%s: %s" % [D.name, Bal.list(it)] if D.kind != "stone" else "Pietre: %d" % (player.count("stone") + 1))
+			hud.got(it)
 			for k in it: player.add_item(k, it[k])
 		return
 	if i >= Bal.ALTAR:
@@ -712,11 +712,11 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		if c.by == Net.me() and player and player.alive:
 			var it := heap_loot(i - Bal.HEAP)
 			_forage(it, 6.0)
-			hud.say("Trovi: " + Bal.list(it))
+			hud.got(it)
 			for k in it: player.add_item(k, it[k])
 		return
 	_open_vis(i)
-	if gen.caches[i].has("schema"): hud.say(main.learn(gen.caches[i].schema))      # lo imparano tutti, non solo chi apre
+	if gen.caches[i].has("schema"): hud.say(main.learn(gen.caches[i].schema), "scroll")      # lo imparano tutti, non solo chi apre
 	Sfx.at("hatch" if gen.caches[i].kind == "crate" else "rope", gen.caches[i].pos, -10.0, 1.5)
 	if c.by == Net.me() and player and player.alive:
 		var it: Dictionary = gen.caches[i].items.duplicate()
@@ -733,7 +733,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 			var from: Array = Bal.WEAR_RARE if randf() < Bal.WEAR_ACC else Bal.WEAR_COMMON
 			it[from[randi() % from.size()]] = 1
 		_forage(it, 12.0)
-		hud.say("Trovi: " + Bal.list(it))
+		hud.got(it)
 		for k in it: player.add_item(k, it[k])
 
 ## Chi fruga impara, e con un po' di fortuna trova un pezzo in piu'.
@@ -1066,7 +1066,7 @@ func _on_revived(pos: Vector3, bags: Dictionary, by: String) -> void:
 	main.hero_up()
 	hud.final = ""
 	hud.flash = 0.5
-	hud.say("%s ti ha rianimato." % by if bags.has(0) or not _lost else "%s ti ha rianimato. Il tuo zaino l'ha preso qualcuno: fattelo ridare." % by)
+	hud.say("%s ti ha rianimato" % by if bags.has(0) or not _lost else "%s ti ha rianimato. Lo zaino ce l'ha un altro" % by, "heart")
 
 func depth_now() -> int:
 	return int(maxf(0.0, -focus_pos().y))

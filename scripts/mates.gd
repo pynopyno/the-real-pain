@@ -72,7 +72,7 @@ func _hope() -> bool:
 			best.pos = Vector3.INF
 			best.at = Vector3.INF
 		best.way.append([o.pos, AIR if best.way.is_empty() or best.way[-1][0].distance_to(o.pos) > 1.5 else WALK, 0.0])
-		Net._say.rpc("%s va da %s." % [CAST[best.i][0], o.name])
+		Net._say.rpc("man|%s va da %s" % [CAST[best.i][0], o.name])
 	return going
 
 ## Arrivato accanto al corpo, si china finche' non lo rialza.
@@ -145,7 +145,7 @@ func _step(b: Dictionary, dt: float, tg: Array) -> void:
 		b.mode = WALK
 		b.hp = 60.0
 		b.calm = 0.0
-		Net._say.rpc(CAST[b.i][0] + " si rialza.")
+		Net._say.rpc("heart|%s si rialza" % CAST[b.i][0])
 	if b.save != 0: _rescue(b, dt)
 	b.calm += dt
 	if b.calm > 8.0: b.hp = minf(100.0, b.hp + dt * 2.0)
@@ -302,7 +302,7 @@ func hurt(id: int, dmg: float) -> void:
 			b.hp = 0.0
 			b.down = Bal.MATE_DOWN
 			b.foe = {}
-			Net._say.rpc(CAST[b.i][0] + " è a terra!")
+			Net._say.rpc("skull|%s è a terra" % CAST[b.i][0])
 
 # ------------------------------------------------------------- rete e corpi
 
