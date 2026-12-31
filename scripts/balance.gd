@@ -61,6 +61,8 @@ const FATIGUE_PER_MIN := 0.9       ## stamina massima persa ogni minuto
 const FATIGUE_MAX := 60.0
 const SPRINT_COST := 7.0
 const CARRY_LIMIT := 100.0         ## kg
+const LOAD_FREE := 0.5             ## fino a meta' del limite si cammina a passo pieno (0.3 fino alla 0.48)
+const LOAD_HARD := 0.85            ## da qui il numero e' rosso e compare l'icona del peso
 
 # --- Arrampicata ---
 const CLIMB_SPEED := 1.25

@@ -225,14 +225,20 @@ func power(what: String) -> float:
 func heal(v: float) -> void:
 	hp = minf(max_hp(), hp + v * (1.0 + hero.v("heal")))
 
+## Solo cio' che si porta: dalla 0.49 niente piu' 4 kg fissi, che a zaino vuoto non si spiegavano.
 func weight() -> float:
-	var w := 4.0
-	w += bag.weight() + gear.weight()
+	var w := bag.weight() + gear.weight()
 	if sack: w += sack.weight()
 	return w
 
 func load_f() -> float:
 	return weight() / carry_limit()
+
+## Quanto il carico rallenta il passo e la scalata: 1 = per niente. Sotto Bal.LOAD_FREE si cammina a passo pieno.
+func load_walk() -> float:
+	return lerpf(1.0, 0.55, clampf((load_f() - Bal.LOAD_FREE) / (1.0 - Bal.LOAD_FREE), 0, 1)) * (0.4 if load_f() > 1.0 else 1.0)
+func load_climb() -> float:
+	return lerpf(1.0, 0.65, clampf(load_f(), 0, 1))
 
 func loot_value() -> int:
 	return bag.value() + (sack.value() if sack else 0)
@@ -1107,9 +1113,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		elif key("sprint") and iv.y > 0 and stamina > 1.0:
 			sp = Bal.SPRINT
 			spend(Bal.SPRINT_COST * (1.0 + load_f()) * dt)
-		sp *= lerpf(1.0, 0.55, clampf((load_f() - 0.3) / 0.7, 0, 1)) * (1.0 - 0.08 * cold()) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0)) * (Bal.HEX_SLOW if curse > 0.0 else 1.0)
-		if load_f() > 1.0:
-			sp *= 0.4
+		sp *= load_walk() * (1.0 - 0.08 * cold()) * (1.0 + hero.v("speed") + (hero.v("food_speed") if fed > 0.0 else 0.0)) * (Bal.HEX_SLOW if curse > 0.0 else 1.0)
 		if flow == Vector3.ZERO:
 			sp *= lerpf(1.0, 0.45, clampf(water.x / Bal.SWIM_DEPTH, 0.0, 1.0))
 		# in pendenza la velocita' e' lungo il terreno, non in pianta: in discesa non si accelera, in salita si fatica
@@ -1352,7 +1356,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		stamina += Bal.STAMINA_REGEN_HANG * 0.6 * dt
 	elif _brake <= 0.0 and not pick:      # la frenata ha gia' il suo costo, con la piccozza non si fatica
 		spend(lerpf(Bal.CLIMB_COST_HANG, Bal.CLIMB_COST_MOVE * (Bal.CLIMB_COST_DOWN if iv.y < 0 else 1.0), moving) * k * dt)
-	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * lerpf(1.0, 0.65, clampf(load_f(), 0, 1)) * (1.0 - 0.12 * cold()) * (1.0 + hero.v("climb_speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
+	var sp := (Bal.CLIMB_DOWN_SPEED if iv.y < 0 else Bal.CLIMB_SPEED) * load_climb() * (1.0 - 0.12 * cold()) * (1.0 + hero.v("climb_speed") + (hero.v("food_speed") if fed > 0.0 else 0.0))
 	# mano dopo mano: tirata, presa, tirata. In media la velocita' e' la stessa
 	sp *= 1.0 - Bal.CLIMB_PULSE + Bal.CLIMB_PULSE * absf(sin(_climb_step * PI)) * PI * 0.5
 	if _pick_t > 0.0: sp = 4.2

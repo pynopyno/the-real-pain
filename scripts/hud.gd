@@ -296,8 +296,12 @@ func _bars(S: Vector2, p: Player) -> void:
 		_c.draw_rect(Rect2(x, y + 32, w * p.mana / p.top_mana(), 18), PETROL.lightened(0.12))
 		_t(Vector2(x + 8, y + 47), "Mana  %d" % int(p.mana), 16, BONE, f_h)
 	var kg := p.weight()
-	_t(Vector2(x + w + 16, y + 46), "%d / %d kg" % [int(kg), int(p.carry_limit())], 20, RED if kg > p.carry_limit() * 0.6 else DIM)
+	_t(Vector2(x + w + 16, y + 46), "%.1f / %d kg" % [kg, int(p.carry_limit())], 20, load_col(p, DIM))
 	_moodles(Vector2(x, S.y - (120.0 if p.armor > 0.0 else 106.0)), p)
+
+## Colore del peso: tenue finche' non rallenta, poi ambra, poi rosso.
+static func load_col(p: Player, calm: Color) -> Color:
+	return RED if p.load_f() > Bal.LOAD_HARD else YEL if p.load_f() > Bal.LOAD_FREE else calm
 
 ## Bonus e malus in atto, sopra le barre come nel concept: niente in corso, niente riquadri. Dieci per riga, dal basso.
 func _moodles(o: Vector2, p: Player) -> void:
@@ -316,7 +320,7 @@ func _moodles(o: Vector2, p: Player) -> void:
 	if toxic > 0.35: l.append(["gasmask", TOX, "nube"])
 	if fear > 0.45: l.append(["eye", RED, "paura"])
 	if p.fatigue > 25.0: l.append(["tired", YEL, "fatica"])
-	if p.load_f() > 0.6: l.append(["pack", RED if p.load_f() > 1.0 else YEL, "peso"])
+	if p.load_f() > Bal.LOAD_HARD: l.append(["pack", RED if p.load_f() > 1.0 else YEL, "peso"])
 	if p.hp < p.max_hp() * 0.35: l.append(["bandage", RED, "ferito"])
 	if p.torch_fuel <= 0.0: l.append(["battery", RED, "buio"])
 	for i in l.size():

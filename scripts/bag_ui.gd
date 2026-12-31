@@ -349,8 +349,7 @@ func _draw() -> void:
 		draw_rect(Rect2(c.position + Vector2(0, 4), Vector2(16, 16)), Hud.BONE, false, 2.0)
 		if on: draw_rect(Rect2(c.position + Vector2(4, 8), Vector2(8, 8)), Hud.YEL)
 		_txt(c.position + Vector2(24, 19), ["Scheda [K]", "Costruisci", "Comandi"][i], 18, Hud.YEL if c.has_point(_m) or i == 0 and not pl.hero.d.get("pend", []).is_empty() else Color(Hud.BONE, 0.8))
-	var kg := pl.weight()
-	_end(LEFT + 440, BAR + 20, "%d/%d kg" % [ceili(kg), int(pl.carry_limit())], 24, Hud.RED, hud.f_h)
+	_end(LEFT + 440, BAR + 20, "%.1f/%d kg" % [pl.weight(), int(pl.carry_limit())], 24, Hud.load_col(pl, Hud.BONE), hud.f_h)
 	if pl.loot_value() > 0: _txt(Vector2(LEFT + 470, BAR + 19), "Bottino: %d crediti" % pl.loot_value(), 19, Hud.YEL)
 	_info(pl)
 
@@ -438,7 +437,7 @@ func _ask() -> Dictionary:
 	for i in 3:
 		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and i == 2 and pl.fed > 0.0: return {"title": Cook.name_of(pl.meal, pl.meal_d), "text": "\n".join(Cook.bonus(pl.meal_fx)) + "\nUn altro piatto lo sostituisce."}
 		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and (i < 2 or pl.fed > 0.0): return {"title": NEEDS[i][0], "text": NEEDS[i][1]}
-	if Rect2(LEFT + 400, BAR, 66, 26).has_point(_m): return {"title": "Peso", "text": "Più ti avvicini al limite, più cammini e scali piano. Ciò che è appeso alla cintura non pesa. Il limite cresce con la Forza."}
+	if Rect2(LEFT + 340, BAR, 104, 26).has_point(_m): return {"title": "Peso", "text": load_text(pl)}
 	var c := _cell(_m, GRID)
 	if not Rect2i(-2, 0, 10, 10).has_point(c): return {}
 	var zone := _zone(c)
@@ -446,6 +445,26 @@ func _ask() -> Dictionary:
 	if zone == Bag.BELT: return {"title": "Cintura", "text": "Solo armi e attrezzi. Quello che è appeso qui non pesa."}
 	if zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): return {"title": "Casella chiusa", "text": "Si apre mettendo un ninnolo in una casella ocra."}
 	return {}
+
+## Da dove viene il peso, quanto rallenta adesso e che altro rallenta: cosi' a zaino vuoto non si da' la colpa ai chili.
+static func load_text(pl: Player) -> String:
+	var t := "Zaino e tasche: %.1f kg\n" % pl.bag.weight()
+	if pl.sack: t += "Borsa in mano: %.1f kg\n" % pl.sack.weight()
+	t += "Addosso: %.1f kg\nAlla cintura: non pesa\n" % pl.gear.weight()
+	var a := roundi((1.0 - pl.load_walk()) * 100.0)
+	var b := roundi((1.0 - pl.load_climb()) * 100.0)
+	t += ("Cammini il %d%% più piano" % a if a > 0 else "Cammini a passo pieno, fino a %d kg" % int(pl.carry_limit() * Bal.LOAD_FREE)) + (", scali il %d%% più piano." % b if b > 0 else ".")
+	var l := []
+	if pl.cold() > 0.0: l.append("il freddo")
+	if pl.curse > 0.0: l.append("una maledizione")
+	if pl.hero.v("speed") <= -0.01: l.append("razza o vestiti")
+	if not l.is_empty(): t += "\nTi rallenta anche: %s." % ", ".join(l)
+	var e := []
+	if pl.hunger < Bal.NEED_LOW: e.append("fame")
+	if pl.fatigue > 25.0: e.append("fatica")
+	if not e.is_empty(): t += "\nMeno stamina per: %s." % ", ".join(e)
+	if pl.thirst < Bal.NEED_LOW: t += "\nHai sete: riprendi fiato più piano."
+	return t
 
 ## Equipaggiamento e statistiche, colonna di mezzo.
 func _worn(pl: Player) -> void:

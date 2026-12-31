@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.48
+# The Real Pain, prototipo 0.49
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -98,6 +98,7 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi: quello che e' appeso li' non pesa), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
 - **Zaino:** cinque grandezze. Ogni volta che lo ingrandisci, o ci cuci quello di un morto, si apre un altro pezzo della griglia.
 - **Addosso:** testa, corpo, due guanti, pantaloni, scarpe, due cinture e sei accessori. Si trovano su cadaveri e casse, o si cuciono nella scheda Vestiti. Clic destro per indossare o togliere, oppure trascina.
+- **Peso:** conta zaino, tasche, borsa e vestiti; la cintura no. Fino a meta' del limite cammini a passo pieno, poi rallenti; in parete ogni chilo si sente un poco. Il numero e' chiaro, ambra oltre la meta', rosso oltre l'85%: passaci sopra il mouse per il dettaglio.
 - **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.

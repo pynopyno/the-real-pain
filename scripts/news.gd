@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.49", "notes": [
+		["+", "Il peso conta solo ciò che porti: via i 4 kg fissi."],
+		["+", "Fino a metà del limite cammini a passo pieno. Rosso solo oltre l'85%."],
+		["+", "Il mouse sui kg dice da dove vengono e quanto rallentano."],
+	]},
 	{"v": "0.48", "notes": [
 		["+", "Al banco del campo, \"Smonta\" è acceso: si distingue da dove si costruisce."],
 	]},

@@ -30,6 +30,11 @@ func _ready():
 	var belted = Bag.new(2, 1); belted.add("machete", 1); var hung = belted.weight(); var s0 = belted.first("machete"); var on = belted.hung(s0); s0.x = 0; s0.y = 2; s0.r = false
 	ok("in cintura non pesa, nello zaino si'", on and hung == 0.0 and not belted.hung(s0) and is_equal_approx(belted.weight(), Bal.info("machete").kg), [on, hung, belted.weight()])
 	belted = Bag.new(2, 1); belted.add("axe", 1); ok("anche un'arma lunga appesa", belted.hung(belted.st[0]) and belted.weight() == 0.0, belted.st); belted.add("metal", 3); ok("il resto pesa", is_equal_approx(belted.weight(), 3 * Bal.info("metal").kg), belted.weight())
+	var old = p.bag; var worn = p.gear.weight(); p.bag = Bag.new(0, 1); ok("a mani vuote pesa solo cio' che si indossa", is_equal_approx(p.weight(), worn) and p.load_walk() == 1.0 and Hud.load_col(p, Hud.DIM) == Hud.DIM and BagUi.load_text(p).contains("passo pieno"), [p.weight(), worn])
+	p.bag = Bag.new(5, 1); for i in 60: p.bag.add("metal", 9)
+	print("  carico ", p.weight(), " passo ", p.load_walk()); ok("carico: rallenta e lo dice", p.load_walk() < 1.0 and Hud.load_col(p, Hud.DIM) != Hud.DIM and BagUi.load_text(p).contains("più piano"), BagUi.load_text(p)); p.bag = Bag.new(5, 1)
+	while p.load_f() < 0.61: p.bag.add("metal", 1)
+	var th0 = p.thirst; p.thirst = 0.0; ok("al 61%: ambra, rallenta poco, dice la sete", Hud.load_col(p, Hud.DIM) == Hud.YEL and p.load_walk() > 0.88 and BagUi.load_text(p).contains("sete"), [p.load_walk(), BagUi.load_text(p)]); p.thirst = th0; p.bag = old
 	p.bag.grow(2); p.bag.add("machete", 1); p.add_item("belt", 1); use.call("belt"); ok("seconda cintura: altre 4 caselle e 7 slot", p.gear.on.belt2.k == "belt" and p.bag.cells.size() == 56 and p.gear.quick() == 7); p.add_item("pouch", 1); use.call("pouch"); ok("8 slot al massimo", p.gear.quick() == 8 and p.count("belt0") == 1, p.gear.on)
 	var c0 = p.hero.v("climb_cost"); for i in 2: p.add_item("glove", 1); use.call("glove")
 	ok("due guanti", p.gear.on.has("handl") and p.gear.on.has("handr") and is_equal_approx(p.hero.v("climb_cost") - c0, 0.10))
@@ -54,7 +59,10 @@ func _ready():
 	var ri = Bal.RECIPES.find_custom(func(r): return r.out == "glove"); click.call(at.call(U._row(ri).get_center()), true); ok("cuce un guanto", p.count("glove") == 1)
 	p.sack = Bag.new(10); p.sack.add("wood", 5); p.fed = 60; p.venom = 8; p.fatigue = 40
 	ok("tutto ancora al suo posto", holes(p.bag).is_empty(), holes(p.bag)); ok("niente a terra", Net.objs.is_empty(), Net.objs.size())
+	if not U.visible: U.toggle()
+	p.thirst = 0.0; U._m = Vector2(BagUi.LEFT + 420, BagUi.BAR + 12); var told = U._ask(); ok("il mouse sui kg spiega il peso", told.get("title", "") == "Peso" and told.text.contains("sete"), told)
 	if dev.a.has("foto"):
+		U.tip.set_process(false); U.tip.tell(told, at.call(U._m)); await w(0.3); U.tip.tell(told, at.call(Vector2(BagUi.LEFT + 420, BagUi.BAR + 12))); await dev.shot("eq_peso"); U.tip.set_process(true)
 		for q in [["eq_vestiti", U.SLOT.belt2.get_center()], ["eq_oggetto", (pos.call("pistol") - U._o) / U._k]]: Input.warp_mouse(at.call(q[1])); await w(0.4); await dev.shot(q[0])
 		U.tab = 0; await w(0.2); await dev.shot("eq_attrezzi")
 	U.close(); await w(0.3); if dev.a.has("foto"): await dev.shot("eq_hud")
