@@ -90,7 +90,9 @@ func _bring_home(p: Player) -> void:
 	hero.d.gear = p.gear.on.duplicate(true)
 	hero.d.quick = p.quicks.duplicate()
 	for b: Bag in [p.bag, p.sack]:
-		if b: camp.unload(b)
+		if b:
+			b.stow()
+			camp.unload(b)
 	for g in p.mags:
 		if p.mags[g] > 0 and Bal.WEAPONS[g].ammo != "foamcan": p.bag.add(Bal.WEAPONS[g].ammo, p.mags[g])
 	hero.d.bag = p.bag.data()

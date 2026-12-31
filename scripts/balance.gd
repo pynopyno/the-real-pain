@@ -62,6 +62,7 @@ const FATIGUE_MAX := 60.0
 const SPRINT_COST := 7.0
 const CARRY_LIMIT := 100.0         ## kg
 const LOAD_FREE := 0.5             ## fino a meta' del limite si cammina a passo pieno (0.3 fino alla 0.48)
+const SEIZE_TIME := 0.35          ## tenendo premuto E si impugna o si indossa da terra
 const LOAD_HARD := 0.85            ## da qui il numero e' rosso e compare l'icona del peso
 
 # --- Arrampicata ---

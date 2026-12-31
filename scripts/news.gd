@@ -6,6 +6,10 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.50", "notes": [
+		["+", "Tieni premuto E su un oggetto a terra: lo impugni o lo indossi subito, anche a zaino pieno."],
+		["+", "Vale anche per gli zaini: lo metti in spalla e lasci lì il tuo."],
+	]},
 	{"v": "0.49", "notes": [
 		["+", "Il peso conta solo ciò che porti: via i 4 kg fissi."],
 		["+", "Fino a metà del limite cammini a passo pieno. Rosso solo oltre l'85%."],

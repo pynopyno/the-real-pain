@@ -836,7 +836,7 @@ func _center(S: Vector2, p: Player) -> void:
 				_c.draw_line(c + d * 7, c + d * (17 if p.hit_head else 13), RED if p.hit_head else BONE, 3)
 	if p.hold.what != "" and p.hold.t > 0.0:
 		_c.draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * p.hold.t / p.hold.need, 40, BONE, 5)
-		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
+		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "seize": "Lo prendi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
 		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Studi…" if p.hold.what in ["odd_brew", "odd_relic"] else "Bevi…" if p.hold.what in ["flask"] or Bal.POTIONS.has(p.hold.what) else "Mangi…"), 22, BONE, f_b, C)
 	elif p.hammer.is_empty():
 		if ghost_text != "":

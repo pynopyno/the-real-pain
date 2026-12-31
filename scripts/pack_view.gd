@@ -27,7 +27,7 @@ func _draw() -> void:
 		var r := Rect2(_o + Vector2(c) * _z, Vector2.ONE * (_z - 2.0))
 		draw_rect(r, Hud.NIGHT)
 		draw_rect(r, Color(Hud.BONE, 0.22), false, 1.0)
-	for s in bag.st:
+	for s in bag.st.filter(func(q): return q.x != Bag.HELD):
 		var r := Rect2(_o + Vector2(s.x, s.y) * _z, Vector2(Bag.size_of(s.k, s.r)) * _z - Vector2.ONE * 2.0)
 		draw_rect(r, Hud.ROW)
 		draw_rect(r, Color(Hud.BONE, 0.45), false, 1.0)
@@ -37,6 +37,6 @@ func _draw() -> void:
 
 func _ask() -> Dictionary:
 	var at := get_local_mouse_position()
-	for s in bag.st:
+	for s in bag.st.filter(func(q): return q.x != Bag.HELD):
 		if Rect2(_o + Vector2(s.x, s.y) * _z, Vector2(Bag.size_of(s.k, s.r)) * _z).has_point(at): return {"k": s.k, "n": s.n, "d": s.d}
 	return {}

@@ -544,7 +544,7 @@ func _harden() -> void:
 func _on_granted(it: String, n: int, d: float) -> void:
 	if player and player.alive:
 		hud.got({it: n})
-		player.add_item(it, n, d)
+		if not player.wished(it, n, d): player.add_item(it, n, d)
 
 ## Percorso della corda lasciata cadere: scivola lungo la roccia fino a fine lunghezza.
 func rope_drop(pt: Dictionary) -> PackedVector3Array:
@@ -1051,7 +1051,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			"drop":
 				var s: float = test.call(ob.data.pos, 0.6, 2.8, 0.0)
 				if s < bs:
-					bs = s; best = {"type": "drop", "id": id, "name": "Corda caduta" if ob.data.items.has("rope") else (Bal.list(ob.data.items) if ob.data.by != 0 else "Zaino di un esploratore"), "text": "[E] Raccogli"}
+					bs = s; best = {"type": "drop", "id": id, "name": "Corda caduta" if ob.data.items.has("rope") else (Bal.list(ob.data.items) if ob.data.by != 0 else "Zaino di un esploratore"), "text": "[E] Raccogli" + _or_grasp(p, ob)}
 			"body":
 				if Net.players.get(ob.data.by, {}).get("status", "") != "dead": continue
 				var s: float = test.call(ob.data.pos + Vector3.UP * 0.3, 0.9, 2.8, 0.0)
@@ -1060,7 +1060,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			"bag":
 				var s: float = test.call(ob.data.pos + Vector3.UP * 0.2, 0.7, 2.8, 0.0)
 				if s < bs:
-					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else "[E] Prendi in mano"}
+					bs = s; best = {"type": "bag", "id": id, "name": ob.data.name, "text": "[E] Mettilo in spalla" if p.bag.kind == 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else "[E] Prendi in mano" + _or_grasp(p, ob)}
 	var lq := liquids.aim(p, o, test, bs, best)
 	bs = lq[0]
 	best = lq[1]
@@ -1157,7 +1157,15 @@ func teleport_home() -> void:
 
 var _lost := false      ## sono morto con lo zaino in spalla
 
+func _or_grasp(p: Player, ob: Dictionary) -> String:
+	var g := p.grasp(ob)
+	return "" if g.is_empty() else "      tieni [E]: %s" % g[1]
+
 func on_death(why: String) -> void:
+	var h := player.bag.held()
+	if not player.bag.stow():      # cio' che impugnava gli cade accanto
+		player.bag.st = player.bag.st.filter(func(s): return not is_same(s, h))
+		player.toss(h.k, h.n, h.d)
 	var d := depth_now()
 	hud.final = "SEI MORTO"
 	hud.final_sub = "%s, a %d m. %s" % [(why if why != "" else "ferite").capitalize(), d, "Se nessuno ti rianima, %s è perso per sempre." % main.hero.d.name if main.hero.exists() else "Un compagno può raggiungerti e rianimarti."]

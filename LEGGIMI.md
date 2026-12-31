@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.49
+# The Real Pain, prototipo 0.50
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -50,6 +50,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | Click | spara, o usa l'oggetto in mano (cibo, borraccia e benda: tieni premuto) |
 | R, V | ricarica, colpo da mischia (taglia anche le ragnatele) |
 | E | interagisci, agganciati a corda o picchetto, siediti |
+| E (tieni un attimo, su un oggetto a terra) | lo impugni, lo indossi o lo metti in spalla senza passare dallo zaino |
 | E (tieni 5 secondi) | rianima un compagno morto |
 | Click con un'arma da mischia (o V) su cio' che sta in terra | lo rompi in uno o due colpi |
 | Z | sgancia corda o cordino |
@@ -220,6 +221,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - **Pietre:** si raccolgono con E, si scelgono con G e si lanciano col click. Fanno male, di solito si riprendono da terra, e il rumore attira gli zombie dove cadono.
 - **Pozze di melma:** con E riempi la borsa. Ognuna torna pronta dopo un minuto e mezzo.
 - **Zaino:** si parte con le sole tasche (12 caselle) e una cintura logora (4). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
+- **Impugnare da terra:** tieni premuto **E** su un'arma o un attrezzo e ce l'hai in mano anche a zaino pieno: con Tab lo vedi in alto a destra, "In mano". Quando passi ad altro va nello zaino se c'e' posto, se no lo lasci a terra. Vestiti e zaini si indossano allo stesso modo; se hai gia' uno zaino, il tuo resta li' con le sue cose.
 - **Togliersi lo zaino:** con Tab aperto premi **H**. Resta a terra con cio' che contiene, le tasche restano a te. Chi non ha uno zaino se lo mette in spalla con **E**, chi ce l'ha gia' lo prende in mano come borsa.
 - **Borsa in mano:** spazio in piu', ma arrampicarsi costa di piu'. Con H la posi.
 - Chi muore lascia a terra zaino e borsa: chiunque puo' prenderli. Cio' che ha in tasca gli resta.

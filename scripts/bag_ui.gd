@@ -9,6 +9,7 @@ const H := 760.0
 const ZONES := [Hud.LEAF, Hud.PETROL, Hud.OCHRE, Hud.BLOOD, Hud.MOSS]
 const GRID := Vector2(858, 144)       ## casella (0, 0) dello zaino
 const SACK := Vector2(1240, 144)
+const HELD := Rect2(1346, 24, 70, 70)       ## cio' che si impugna senza averlo messo via
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
@@ -82,6 +83,7 @@ func _cell(q: Vector2, org: Vector2) -> Vector2i:
 
 ## [contenitore, pila] sotto il mouse.
 func _under() -> Array:
+	if HELD.has_point(_m) and not p().bag.held().is_empty(): return [p().bag, p().bag.held()]
 	for b in _bags():
 		var s: Dictionary = b[0].at(_cell(_m, b[1]))
 		if not s.is_empty(): return [b[0], s]
@@ -338,6 +340,13 @@ func _draw() -> void:
 	if pl.bag.kind == 0: _txt(Vector2(LEFT, 84), "Non hai uno zaino: %s e te lo fai." % Bal.list(Bal.FIRST_PACK.need), 19, Hud.YEL)
 	_locked(pl.bag)
 	_grid(pl.bag, GRID)
+	var h := pl.bag.held()
+	if not h.is_empty():
+		_txt(Vector2(SACK.x, 66), "In mano", 24, Hud.BONE, hud.f_t)
+		draw_rect(HELD, Hud.ROW)
+		draw_rect(HELD, Color(Hud.OCHRE, 1.0 if HELD.has_point(_m) else 0.6), false, 2.0)
+		hud._icon(h.k, HELD.get_center(), Bal.info(h.k).get("col", Hud.BONE), self, 1.1)
+		if h.n > 1: _end(HELD.end.x - 5, HELD.end.y - 6, str(h.n), 19, Hud.BONE, hud.f_h)
 	if pl.sack:
 		_txt(SACK + Vector2(0, -16), "Borsa in mano", 26, Hud.BONE, hud.f_t)
 		_txt(SACK + Vector2(0, Z * 4 + 22), "[Shift+Clic] sposta", 17, Hud.DIM)
@@ -544,7 +553,7 @@ func _grid(b: Bag, org: Vector2) -> void:
 			draw_rect(r.grow(-1.5), Color(ZONES[Bag.CHARM], 0.9), false, 1.5)
 			continue
 		draw_rect(r, Color(ZONES[b.cells[c]], 0.72))
-	for s in b.st: _stack(s, org + Vector2(s.x, s.y) * Z, 1.0)
+	for s in b.st: if s.x != Bag.HELD: _stack(s, org + Vector2(s.x, s.y) * Z, 1.0)
 
 func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	var r := Rect2(pos, Vector2(Bag.size_of(s.k, s.r)) * Z).grow(-3.0)

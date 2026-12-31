@@ -274,6 +274,62 @@ func add_item(k: String, n: int, d := -1.0) -> void:
 		game.hud.left(k, n)
 		game.hud.say("Zaino pieno: [Tab]", "pack", true)
 
+## Cosa si puo' impugnare, indossare o mettere in spalla da terra senza raccoglierlo (0.50): [oggetto, verbo], [] se niente.
+func grasp(ob: Dictionary) -> Array:
+	if ob.kind == "bag": return ["pack", "in spalla, lasci il tuo"] if bag.kind > 0 and int(ob.data.bag[0]) in range(1, Bag.MAX_PACK + 1) else []
+	if ob.kind != "drop": return []
+	var ks: Array = ob.data.items.keys()
+	for k: String in ks.filter(func(q): return Bal.MELEE.has(q) or Bal.WEAPONS.has(q)) + ks:
+		if k == "oldpack":
+			if bag.kind < Bag.MAX_PACK: return [k, "in spalla"]
+		elif k == "sack":
+			if sack == null: return [k, "prendila in mano"]
+		elif Bal.info(k).has("wear"):
+			if gear.place(k) != "": return [k, "indossa"]
+		elif k in Bal.HAND_ITEMS: return [k, "impugna"]
+	return []
+
+var _press := {}      ## E premuto su qualcosa che si puo' anche impugnare: si decide al rilascio
+var _wish := {}       ## {k, t}: cio' che arriva dall'host va in mano o addosso, non nello zaino
+
+func _seize(id: int) -> void:
+	if not Net.objs.has(id): return
+	var what := grasp(Net.objs[id])
+	if what.is_empty(): return
+	if what[0] == "pack": doff()      # il mio resta qui, con dentro le sue cose
+	else: _wish = {"k": what[0], "t": Time.get_ticks_msec()}
+	Net.take(id)
+
+## Vero se cio' che e' arrivato era da impugnare o indossare, e l'ho fatto.
+func wished(k: String, n: int, d: float) -> bool:
+	if _wish.get("k", "") != k or Time.get_ticks_msec() - int(_wish.t) > 3000: return false
+	_wish = {}
+	if k == "oldpack" and bag.kind < Bag.MAX_PACK: bag.grow(bag.kind + 1)
+	elif k == "sack" and sack == null: sack = Bag.new(10)
+	elif Bal.info(k).has("wear") and gear.place(k) != "": equip(gear.place(k), k, d if d >= 0.0 else float(Bal.info(k).get("uses", -1)))
+	elif k in Bal.HAND_ITEMS:
+		_put_away()
+		var most: int = Bal.info(k).get("stack", 1)
+		bag.hold(k, mini(n, most), d)
+		if n > most: add_item(k, n - most, d)
+		if k in Bal.QUICK: fill_quick()
+		if item() == k: _vm.swap()
+		_select(Bal.HAND_ITEMS.find(k))
+		return true
+	else: return false
+	if n > 1: add_item(k, n - 1, d)
+	Sfx.play("rope", -6.0, 1.0)
+	return true
+
+## Si passa ad altro: cio' che si impugnava va nello zaino, o a terra se non c'e' posto. Appesi lo si tiene.
+func _put_away() -> void:
+	var h := bag.held()
+	if h.is_empty() or bag.stow() or not is_on_floor(): return
+	bag.st = bag.st.filter(func(s): return not is_same(s, h))
+	toss(h.k, h.n, h.d)
+	game.hud.left(h.k, h.n)
+	game.hud.say("Lasciato a terra: non c'è posto", h.k, true)
+
 func toss(k: String, n: int, d := -1.0) -> void:
 	var a := randf() * TAU
 	Net.place("drop", {"pos": gen.drop(global_position + Vector3(cos(a) * 0.5, 0.8, sin(a) * 0.5), 60.0) + Vector3.UP * 0.03, "items": {k: n}, "dur": {k: d}})
@@ -1941,7 +1997,14 @@ func _actions(dt: float) -> void:
 		untie()
 		Sfx.at("clip", chest(), -6.0, 1.3)
 	if tapped("interact") and mode != M.LADDER:
-		_interact()
+		_press = {}
+		if target.get("type", "") in ["drop", "bag"] and Net.objs.has(target.id) and not grasp(Net.objs[target.id]).is_empty(): _press = {"at": target, "t": Time.get_ticks_msec()}
+		else: _interact()
+	elif not _press.is_empty() and not key("interact"):      # tocco breve: si raccoglie come sempre
+		if Time.get_ticks_msec() - int(_press.t) < 1500 and Net.objs.has(_press.at.id):
+			target = _press.at
+			_interact()
+		_press = {}
 	_guard(dt)
 	_blow_t -= dt
 	if not _swing.is_empty():
@@ -1980,6 +2043,8 @@ func _actions(dt: float) -> void:
 		want = "vault"; need = Bal.PICK_TIME
 	elif key("interact") and target.get("type", "") == "trap":
 		want = "trap"; need = Bal.TRAP_TIME
+	elif key("interact") and not _press.is_empty() and target.get("id", -1) == _press.at.id:
+		want = "seize"; need = Bal.SEIZE_TIME
 	elif key("interact") and target.get("type", "") == "body" and (is_on_floor() or hang() or water.x > 0.0):
 		want = "revive"; need = Bal.REVIVE_TIME / (1.0 + hero.v("revive"))
 	elif tapped("recover") and target.get("type", "") == "rope" and not target.take:
@@ -2121,6 +2186,7 @@ func _select(i: int) -> void:
 		if _back < 0: _gun_t = maxf(_gun_t, Bal.DRAW.get(item(), 0.0) / (1.0 + hero.v("draw")))      # tempo di estrarla
 		_vm.swap()
 		Sfx.play("pickup", -16.0, 1.3)
+	if _back < 0 and bag.held().get("k", item()) != item(): _put_away()
 
 ## Un gradino basso davanti ai piedi si sale camminando, qualunque cosa sia: scala, soglia, sasso piatto.
 ## Il corpo sale subito, l'occhio lo raggiunge in un attimo (_lag), quindi non si vede lo scatto.
@@ -2153,6 +2219,9 @@ func _hold_done(w: String) -> void:
 		"altar": Net.open_cache(Bal.ALTAR + target.id)
 		"vault": Net.open_cache(Bal.VAULT + target.id)
 		"trap": Net.open_cache(Bal.TRAP + target.id)
+		"seize":
+			_press = {}
+			_seize(target.id)
 		"revive":
 			Net.revive(target.id)
 			learn("medicina", 30.0)

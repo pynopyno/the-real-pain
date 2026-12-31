@@ -14,6 +14,7 @@ const STEPS := [
 	[[Rect2i(0, 8, 6, 2), PLUS]],
 ]
 const MAX_PACK := 5
+const HELD := 40                  ## colonna di cio' che si impugna senza averlo messo via (0.50): fuori dalla griglia, una pila sola
 const HALF := -2                  ## per _place: basta che tocchi la cintura
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
@@ -57,6 +58,7 @@ func gird(b: int) -> Array:
 	return out
 
 func _in(s: Dictionary) -> bool:
+	if s.x == HELD: return true
 	var z := size_of(s.k, s.r)
 	for x in z.x:
 		for y in z.y:
@@ -70,7 +72,7 @@ func split() -> Bag:
 	for s in st:
 		var z := size_of(s.k, s.r)
 		var pocket := true
-		for x in z.x:
+		if s.x != HELD: for x in z.x:
 			for y in z.y: pocket = pocket and cells.get(Vector2i(s.x + x, s.y + y), -1) in [BASE, BELT]
 		(mine if pocket else out.st).append(s)
 	st = mine
@@ -236,7 +238,34 @@ func value() -> int:
 
 ## Rimette in ordine, prima i ninnoli (aprono caselle), poi gli oggetti grandi. Se cosi' non entra tutto lascia com'era.
 func sort() -> bool:
-	return fill(st)
+	var h := held()
+	if h.is_empty(): return fill(st)
+	var ok := fill(st.filter(func(s): return not is_same(s, h)))
+	if not is_same(held(), h): st.append(h)
+	_stow_at(h)
+	return ok
+
+## Cio' che si ha in mano senza che occupi caselle, {} se niente.
+func held() -> Dictionary:
+	for s in st:
+		if s.x == HELD: return s
+	return {}
+
+func hold(k: String, n: int, d: float) -> void:
+	st.push_front({"k": k, "n": n, "x": HELD, "y": 0, "r": false, "d": d if d >= 0.0 else float(Bal.info(k).get("uses", -1))})
+
+func _stow_at(h: Dictionary) -> bool:
+	var p := _place(h.k)
+	if p.is_empty(): return false
+	h.x = p[0]; h.y = p[1]; h.r = p[2]
+	return true
+
+## Mette via cio' che si impugna, riordinando se serve. Falso se non c'e' posto.
+func stow() -> bool:
+	var h := held()
+	if h.is_empty() or _stow_at(h): return true
+	sort()
+	return held().is_empty()
 
 ## Prova tre ordini: i piu' grandi, i piu' lunghi, i piu' alti per primi; se non basta, senza armi a cavallo della cintura. Le cose uguali restano vicine.
 func fill(list: Array) -> bool:
