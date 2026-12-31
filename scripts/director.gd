@@ -134,7 +134,7 @@ static func _next_phase(c: Dictionary, f: float, pace: float, mob := 1.0) -> voi
 	c.erase("den")
 	c.next = randf_range(0.0, 6.0)
 	match k:
-		"calm": c.left = randf_range(Bal.MEET_LULL, lerpf(Bal.MEET_CALM.x, Bal.MEET_CALM.y, f) / clampf(pace, 1.0, 1.4))
+		"calm": c.left = randf_range(lerpf(Bal.MEET_LULL.x, Bal.MEET_LULL.y, f), lerpf(Bal.MEET_CALM.x, Bal.MEET_CALM.y, f))
 		"trickle": c.left = randf_range(30.0, 80.0)
 		"steady": c.left = randf_range(40.0, 80.0)
 		"raiders", "zombies": c.left = 25.0; c.queue = 1

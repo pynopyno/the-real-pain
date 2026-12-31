@@ -6,6 +6,9 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.57", "notes": [
+		["-", "Ancora più respiro dopo un'ondata: da 60 a 120 secondi, da 50 a 100 in profondità."],
+	]},
 	{"v": "0.56", "notes": [
 		["+", "Molti più esploratori nemici: quasi un nemico su tre, in pattuglia o in arrivo. Al loro posto, meno mostri."],
 		["-", "Difficoltà rifatta: facile ha metà dei mostri di prima, medio tre quarti. Il vecchio facile ora è difficile."],

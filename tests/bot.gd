@@ -75,10 +75,12 @@ func numeri():
 	for x in [born, zed, met]:      # rispetto a "difficile", il vecchio facile
 		ok("facile circa la meta'", absf(float(x[0])/x[2] - 0.5) < 0.12, float(x[0])/x[2]); ok("medio circa tre quarti", absf(float(x[1])/x[2] - 0.75) < 0.12, float(x[1])/x[2])
 	# tregua dopo un momento duro
-	var gaps = []; var c = Director.fresh()
-	for i in 300000:
-		var was = c.kind; Director.step(c, 0.1, 0.5, 1.0, 0.525); c.queue = 0
-		if was != c.kind and was in ["steady", "pack", "raiders", "zombies"]: gaps.append(c.left if c.kind == "calm" else 0.0)
-	var quiet = gaps.filter(func(x): return x > 0.0); print("    tregua: minima ", quiet.min(), " media ", quiet.reduce(func(a, x): return a + x, 0.0) / quiet.size(), " massima ", quiet.max(), ", senza tregua ", 100.0 * (gaps.size() - quiet.size()) / gaps.size(), "%")
-	ok("tregua di almeno 40 s", quiet.min() >= 39.5, quiet.min())
+	for z in [[0.0, 60.0, 120.0], [1.0, 50.0, 100.0]]:
+		for pace in [1.0, Bal.MEET_WALK]:
+			var gaps = []; var c = Director.fresh()
+			for i in 200000:
+				var was = c.kind; Director.step(c, 0.1, z[0], pace, 0.525); c.queue = 0
+				if was != c.kind and was in ["steady", "pack", "raiders", "zombies"]: gaps.append(c.left if c.kind == "calm" else 0.0)
+			var quiet = gaps.filter(func(x): return x > 0.0); print("    tregua a profondita' ", z[0], " passo ", pace, ": da ", quiet.min(), " a ", quiet.max(), " media ", quiet.reduce(func(a, x): return a + x, 0.0) / quiet.size())
+			ok("tregua nei limiti", quiet.min() >= z[1] - 0.2 and quiet.max() <= z[2] and quiet.max() > z[2] - 8.0, [quiet.min(), quiet.max()])
 	print("FALLITI ", fails); get_tree().quit()

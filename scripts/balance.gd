@@ -388,8 +388,8 @@ const FOES_GROWN := 1.0            ## quanto possono aggiungere al massimo i liv
 const FOES_MAX := 4.0              ## tetto a tutto insieme, per il computer dell'host
 
 const MEET_SAFE := 35.0                    ## metri attorno al bivacco iniziale senza incontri
-const MEET_CALM := Vector2(110.0, 75.0)    ## durata massima di una fase vuota, in alto e in fondo
-const MEET_LULL := 40.0                    ## durata minima; dopo un'ondata il conto parte solo quando e' finita (0.56)
+const MEET_CALM := Vector2(120.0, 100.0)   ## durata massima di una fase vuota, in alto e in fondo
+const MEET_LULL := Vector2(60.0, 50.0)     ## durata minima, in alto e in fondo, uguale su ogni via (0.57); dopo un'ondata il conto parte solo quando e' finita (0.56)
 const MEET_HOLD := 90.0                    ## oltre questi secondi d'attesa il conto parte lo stesso: qualcuno si e' perso per strada
 const MEET_TRICKLE := Vector2(8.0, 24.0)   ## stillicidio: secondi tra un arrivo e l'altro (min, max)
 const MEET_STEADY := Vector2(4.0, 11.0)    ## fase fitta: idem
