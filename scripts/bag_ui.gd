@@ -403,7 +403,7 @@ func _info(pl: Player) -> void:
 			if b[0].cells.has(c): draw_rect(Rect2(b[1] + Vector2(c) * Z, z), Color(Hud.GREEN, 0.35) if b[0].fits(s.k, c.x, c.y, s.r) else Color(Hud.RED, 0.35))
 		_stack(s, _m - z * 0.5, 0.75)
 		_txt(Vector2(LEFT, y), "[R] gira    fuori dal riquadro: lascia a terra", 19, Hud.DIM)
-		if s.k in Bag.HANGS: _txt(Vector2(LEFT, y + 28), "Può stare nelle caselle grigie della cintura.", 19, Hud.DIM)
+		if s.k in Bag.HANGS: _txt(Vector2(LEFT, y + 28), "Appeso alla cintura non pesa.", 19, Hud.DIM)
 		return
 	_txt(Vector2(LEFT, y), "Trascina gli oggetti. Fuori dal riquadro li lasci a terra.", 19, Hud.DIM)
 
@@ -422,7 +422,7 @@ func _ask() -> Dictionary:
 		elif I.has("use"): acts.append("[Clic destro] %s" % I.use)
 		if s.k in ["pot", "pan"]: acts.append("[Clic destro] cucina, vicino a un fuoco")
 		if Bal.SCRAP.has(s.k): acts.append("[X] svuota" if s.k.begins_with("l_") or Cook.EMPTY.has(s.k) else "[X] smonta")
-		return {"k": s.k, "n": s.n, "d": s.d, "own": pl.have, "acts": acts}
+		return {"hung": u[0] == pl.bag and pl.bag.hung(s), "k": s.k, "n": s.n, "d": s.d, "own": pl.have, "acts": acts}
 	if at != "":
 		if pl.gear.on.has(at): return {"k": pl.gear.on[at].k, "d": pl.gear.on[at].d, "own": pl.have, "acts": ["[Clic destro] toglilo"]}
 		return {"title": Gear.SLOTS[at][1], "text": SPOT[Gear.SLOTS[at][0]]}
@@ -438,12 +438,12 @@ func _ask() -> Dictionary:
 	for i in 3:
 		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and i == 2 and pl.fed > 0.0: return {"title": Cook.name_of(pl.meal, pl.meal_d), "text": "\n".join(Cook.bonus(pl.meal_fx)) + "\nUn altro piatto lo sostituisce."}
 		if Rect2(SACK.x, 392 + [18, 62, 106][i], 176, 40).has_point(_m) and (i < 2 or pl.fed > 0.0): return {"title": NEEDS[i][0], "text": NEEDS[i][1]}
-	if Rect2(LEFT + 400, BAR, 66, 26).has_point(_m): return {"title": "Peso", "text": "Più ti avvicini al limite, più cammini e scali piano. Il limite cresce con la Forza."}
+	if Rect2(LEFT + 400, BAR, 66, 26).has_point(_m): return {"title": "Peso", "text": "Più ti avvicini al limite, più cammini e scali piano. Ciò che è appeso alla cintura non pesa. Il limite cresce con la Forza."}
 	var c := _cell(_m, GRID)
 	if not Rect2i(-2, 0, 10, 10).has_point(c): return {}
 	var zone := _zone(c)
 	if not pl.bag.cells.has(c): return {"title": "Casella chiusa", "text": ["", "Si apre con uno zaino.", "Si apre ingrandendo lo zaino.", "Si apre ingrandendo lo zaino, poi con un ninnolo.", "Si apre con una cintura o un marsupio."][zone]}
-	if zone == Bag.BELT: return {"title": "Cintura", "text": "Solo armi e attrezzi."}
+	if zone == Bag.BELT: return {"title": "Cintura", "text": "Solo armi e attrezzi. Quello che è appeso qui non pesa."}
 	if zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): return {"title": "Casella chiusa", "text": "Si apre mettendo un ninnolo in una casella ocra."}
 	return {}
 

@@ -112,7 +112,7 @@ func _body() -> float:
 	var sz := 23
 	while sz > 16 and f_h.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > WIDE - PAD * 2.0 - 66.0: sz -= 1
 	_str(Vector2(PAD + 66, y + 21), nm, sz, Hud.BONE, f_h)
-	var sub := [] if pack else ["%.1f kg" % (float(I.kg) * n) if float(I.kg) * n >= 0.05 else "leggerissimo"]
+	var sub := [] if pack else ["in cintura non pesa"] if shown.get("hung", false) else ["%.1f kg" % (float(I.kg) * n) if float(I.kg) * n >= 0.05 else "leggerissimo"]
 	if I.has("val"): sub.append("vale %d crediti" % (int(I.val) * n))
 	if I.has("wear"): sub.append(WEAR.get(I.wear, "Si indossa").to_lower())
 	_str(Vector2(PAD + 66, y + 46), "  ·  ".join(sub), 17, Hud.DIM, f_b)

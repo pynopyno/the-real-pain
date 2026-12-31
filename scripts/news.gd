@@ -6,6 +6,9 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.47", "notes": [
+		["+", "Armi e attrezzi appesi alla cintura non pesano più."],
+	]},
 	{"v": "0.46", "notes": [
 		["+", "Mazza, lama, ascia, maglio e lancia: tre livelli ciascuna."],
 		["+", "Si costruiscono senza schema, ognuna partendo dalla precedente."],

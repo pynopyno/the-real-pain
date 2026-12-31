@@ -14,6 +14,7 @@ const STEPS := [
 	[[Rect2i(0, 8, 6, 2), PLUS]],
 ]
 const MAX_PACK := 5
+const HALF := -2                  ## per _place: basta che tocchi la cintura
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
 const HANGS := ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
@@ -131,7 +132,7 @@ func _free(k: String, x: int, y: int, r: bool, t: Dictionary, only := -1) -> boo
 	return true
 
 ## Mette quanto entra e restituisce quanto resta fuori.
-func add(k: String, n: int, d := -1.0) -> int:
+func add(k: String, n: int, d := -1.0, over := true) -> int:
 	var I := Bal.info(k)
 	var most: int = I.get("stack", 1)
 	if d < 0: d = I.get("uses", -1)
@@ -142,7 +143,7 @@ func add(k: String, n: int, d := -1.0) -> int:
 			if m > 0: s.d = blend(k, s.d, s.n, d, m)
 			s.n += m; n -= m
 	while n > 0:
-		var p := _place(k)
+		var p := _place(k, over)
 		if p.is_empty(): return n
 		var m := mini(n, most)
 		st.append({"k": k, "n": m, "x": p[0], "y": p[1], "r": p[2], "d": d})
@@ -167,14 +168,14 @@ func lead(s: Dictionary) -> void:
 			st.push_front(s)
 			return
 
-## Armi e attrezzi vanno prima alla cintura, i ninnoli negli ampliamenti.
-func _place(k: String) -> Array:
+## Armi e attrezzi vanno prima alla cintura, quelli troppo grandi almeno con una parte (over), i ninnoli negli ampliamenti.
+func _place(k: String, over := true) -> Array:
 	var t := _taken()
-	for only: int in ([BELT, -1] if k in HANGS else ([PLUS, -1] if k == "charm" else [-1])):
+	for only: int in ([BELT, HALF, -1] if k in HANGS and over else [BELT, -1] if k in HANGS else ([PLUS, -1] if k == "charm" else [-1])):
 		for r in [false, true]:
 			for y in range(-1, 10):
 				for x in range(-2, 8):
-					if _free(k, x, y, r, t, only): return [x, y, r]
+					if _free(k, x, y, r, t, only) and (only != HALF or hung({"k": k, "x": x, "y": y, "r": r})): return [x, y, r]
 	return []
 
 func count(k: String) -> int:
@@ -213,9 +214,19 @@ func put(k: String, n: int) -> void:
 	remove(k, 9999)
 	add(k, n)
 
+## Appeso alla cintura: basta che una parte stia nelle sue caselle, cosi' vale anche per le armi lunghe.
+func hung(s: Dictionary) -> bool:
+	var z := size_of(s.k, s.r)
+	for x in z.x:
+		for y in z.y:
+			if cells.get(Vector2i(s.x + x, s.y + y), -1) == BELT: return true
+	return false
+
+## Cio' che e' appeso alla cintura non pesa (0.47).
 func weight() -> float:
 	var w := 0.0
-	for s in st: w += s.n * float(Bal.info(s.k).kg)
+	for s in st:
+		if not hung(s): w += s.n * float(Bal.info(s.k).kg)
 	return w
 
 func value() -> int:
@@ -227,10 +238,11 @@ func value() -> int:
 func sort() -> bool:
 	return fill(st)
 
-## Prova tre ordini: i piu' grandi, i piu' lunghi, i piu' alti per primi. Le cose uguali restano vicine.
+## Prova tre ordini: i piu' grandi, i piu' lunghi, i piu' alti per primi; se non basta, senza armi a cavallo della cintura. Le cose uguali restano vicine.
 func fill(list: Array) -> bool:
 	var old := st
-	for way in 3:
+	for go in 6:
+		var way := go % 3
 		var l := list.duplicate()
 		l.sort_custom(func(a, b):
 			var u := _bulk(a.k, way)
@@ -239,7 +251,7 @@ func fill(list: Array) -> bool:
 		st = []
 		var ok := true
 		for s in l:
-			if add(s.k, s.n, s.get("d", -1)) > 0:
+			if add(s.k, s.n, s.get("d", -1), go < 3) > 0:
 				ok = false
 				break
 		if ok: return true

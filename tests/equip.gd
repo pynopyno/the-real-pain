@@ -13,7 +13,8 @@ func _ready():
 	ok("viola chiuso senza ninnolo", not b.fits("metal", 6, 8, false)); b.add("charm", 2); ok("ninnoli nelle gialle", b.charms() == 2 and b.fits("metal", 6, 8, false) and b.fits("metal", -2, 8, false), b.data())
 	b.st.append({"k": "metal", "n": 1, "x": -2, "y": 8, "r": false, "d": -1}); ok("ninnolo bloccato se il viola e' pieno", b.charm_stuck()); b.st.pop_back(); ok("libero se e' vuoto", not b.charm_stuck())
 	b = Bag.new(5, 3); b.add("charm", 2); for i in 200: b.add(["metal", "rope", "pistol", "club", "L2", "ration", "boots"][i % 7], 1)
-	ok("piena, niente si sovrappone", holes(b).is_empty(), holes(b)); var w0 = b.weight(); b.sort(); ok("riordinata, non perde niente", is_equal_approx(b.weight(), w0) and holes(b).is_empty()); var bb = Bag.from(JSON.parse_string(JSON.stringify(b.data()))); bb.gird(3); ok("salvata e riletta", bb.weight() == b.weight() and holes(bb).is_empty() and typeof(bb.st[0].x) == TYPE_INT)
+	var many = func(x): return ["metal", "rope", "pistol", "club", "L2", "ration", "boots", "charm"].map(func(k): return x.count(k))
+	ok("piena, niente si sovrappone", holes(b).is_empty(), holes(b)); var w0 = many.call(b); b.sort(); ok("riordinata, non perde niente", many.call(b) == w0 and holes(b).is_empty()); var bb = Bag.from(JSON.parse_string(JSON.stringify(b.data()))); bb.gird(3); ok("salvata e riletta", bb.weight() == b.weight() and holes(bb).is_empty() and typeof(bb.st[0].x) == TYPE_INT)
 	var kk = b.gird(0); ok("senza cintura la roba esce", not kk.is_empty() and holes(b).is_empty(), kk.size())
 	for k in Bal.THINGS:
 		var I = Bal.THINGS[k]
@@ -26,6 +27,9 @@ func _ready():
 	p.bot = {"x": 1, "tap_slot2": true}; await w(0.2); p.bot = {"x": 1, "tap_slot1": true}; await w(0.2); ok("tasto 1: pistola", p.item() == "pistol"); p.bot = {"x": 1, "tap_slot7": true}; await w(0.2); ok("slot chiuso", p.item() == "pistol")
 	var U = g.hud.ui
 	var use = func(k): p.use_from(p.bag, only(p.bag.st, k)[0], U)
+	var belted = Bag.new(2, 1); belted.add("machete", 1); var hung = belted.weight(); var s0 = belted.first("machete"); var on = belted.hung(s0); s0.x = 0; s0.y = 2; s0.r = false
+	ok("in cintura non pesa, nello zaino si'", on and hung == 0.0 and not belted.hung(s0) and is_equal_approx(belted.weight(), Bal.info("machete").kg), [on, hung, belted.weight()])
+	belted = Bag.new(2, 1); belted.add("axe", 1); ok("anche un'arma lunga appesa", belted.hung(belted.st[0]) and belted.weight() == 0.0, belted.st); belted.add("metal", 3); ok("il resto pesa", is_equal_approx(belted.weight(), 3 * Bal.info("metal").kg), belted.weight())
 	p.bag.grow(2); p.bag.add("machete", 1); p.add_item("belt", 1); use.call("belt"); ok("seconda cintura: altre 4 caselle e 7 slot", p.gear.on.belt2.k == "belt" and p.bag.cells.size() == 56 and p.gear.quick() == 7); p.add_item("pouch", 1); use.call("pouch"); ok("8 slot al massimo", p.gear.quick() == 8 and p.count("belt0") == 1, p.gear.on)
 	var c0 = p.hero.v("climb_cost"); for i in 2: p.add_item("glove", 1); use.call("glove")
 	ok("due guanti", p.gear.on.has("handl") and p.gear.on.has("handr") and is_equal_approx(p.hero.v("climb_cost") - c0, 0.10))
