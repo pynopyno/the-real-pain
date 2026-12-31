@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.55
+# The Real Pain, prototipo 0.56
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -275,7 +275,7 @@ Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrat
 ## Compagni bot e difficolta'
 Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
 - **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire la botola.
-- **Difficolta':** cambia quanti mostri ci sono. Facile 30% in meno, normale, difficile 30% in piu'. Vita e danni restano uguali.
+- **Difficolta':** cambia quanti mostri ci sono. Facile 35%, medio 52%, difficile 70%, brutale 100%, incubo 130%. Vita e danni restano uguali.
 - **Gruppo:** ogni giocatore in piu' porta il 40% di mostri in piu', e i livelli degli esploratori ne aggiungono ancora (in media 2,5% a livello oltre l'undicesimo, fino al doppio). Da soli all'inizio resta tutto com'era. In tutto non si supera il quadruplo. I bot non contano. Al campo l'host vede la percentuale finale.
 
 ## Trovare la strada

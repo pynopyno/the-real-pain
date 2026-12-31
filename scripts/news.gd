@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.56", "notes": [
+		["+", "Molti più esploratori nemici: quasi un nemico su tre, in pattuglia o in arrivo. Al loro posto, meno mostri."],
+		["-", "Difficoltà rifatta: facile ha metà dei mostri di prima, medio tre quarti. Il vecchio facile ora è difficile."],
+		["-", "Più respiro fra un'ondata e l'altra. Il Roach fa metà danno."],
+		["+", "Il triplo del legno, e la fibra esce dall'erba il doppio delle volte."],
+	]},
 	{"v": "0.55", "notes": [
 		["+", "Caverne più varie: sale enormi o strette, pozzi nel pavimento, discese dalla volta, imbocchi in alto."],
 		["+", "Vicoli ciechi: una pozza, una scorta, il vuoto o un rifugio dove i mostri non entrano."],

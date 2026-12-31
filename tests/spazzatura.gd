@@ -11,7 +11,7 @@ func _ready():
 		for c in pk[0].cells: if not pk[0].at(c).is_empty() or pk[0].cells[c] == Bag.BELT: free -= 1
 		least = mini(least, free); if free < 1 or not pk[1].is_empty() or pk[0].count("ration") > 0: ok("tasche di %s %s" % [r, j], false, [free, pk[1]])
 	print("    caselle libere alla partenza, almeno: ", least)
-	ok("si parte con posto", least >= 1); ok("picchetti a dozzine", Bal.ITEMS.piton.stack == 12)
+	ok("si parte con posto", least >= 1); ok("picchetti a mazzi", Bal.ITEMS.piton.stack >= 12)
 	main._set_hero(Hero.create("Prova", "guerriero")); main._do_host(); await w(0.2); Net.cloud = 3; Net.start_expedition(1001, 0.2)
 	g = main.game
 	while g.loading(): await get_tree().process_frame

@@ -634,7 +634,7 @@ func heap_loot(i: int) -> Dictionary:
 		for k in Bal.JUNK:
 			x -= Bal.JUNK[k]
 			if x <= 0.0:
-				out[k] = out.get(k, 0) + g.randi_range(1, 2)
+				out[k] = out.get(k, 0) + g.randi_range(1, 2) * (Bal.WOOD if k == "wood" else 1)
 				break
 	if g.randf() < 0.12: out["clothes"] = 1
 	if g.randf() < 0.22: out["vial"] = g.randi_range(1, 2)
@@ -700,7 +700,7 @@ func _on_cache(i: int, c: Dictionary) -> void:
 		else: _shatter(D, {"heap": 26, "grass": 10, "moss": 6}.get(D.kind, 16))
 		if c.by == Net.me() and player and player.alive:
 			var it := dig_loot(D)
-			if it.is_empty() and not D.kind in ["stone", "grass", "moss"] and randf() < player.hero.v("dig_luck"): it = {Bal.JUNK.keys()[randi() % Bal.JUNK.size()]: 1}
+			if it.is_empty() and not D.kind in ["stone", "grass", "moss"] and randf() < player.hero.v("dig_luck"): it = _bonus()
 			elif Bal.VEIN_KINDS.has(D.kind) and randf() < player.hero.v("dig_luck") * 2.0: it[it.keys()[0]] += 1
 			elif D.kind == "moss" and randf() < Bal.MOSS: it = {"moss": 1}
 			elif D.kind in ["grass", "moss"] and randf() < Bal.FIBER: it = {"fiber": 1}
@@ -758,8 +758,12 @@ func sight() -> void:
 func _forage(it: Dictionary, xp: float) -> void:
 	player.learn("foraging", xp)
 	if randf() < player.hero.v("luck"):
-		var k: String = Bal.JUNK.keys()[randi() % Bal.JUNK.size()]
-		it[k] = it.get(k, 0) + 1
+		var more := _bonus()
+		for k in more: it[k] = it.get(k, 0) + more[k]
+
+func _bonus() -> Dictionary:
+	var k: String = Bal.JUNK.keys()[randi() % Bal.JUNK.size()]
+	return {k: Bal.WOOD if k == "wood" else 1}
 
 func _open_vis(i: int) -> void:
 	var l := _cache_nodes[i].get_node_or_null("lid")

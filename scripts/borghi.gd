@@ -399,7 +399,7 @@ func _arreda(h: Dictionary,p: Vector3,k: String,croce:=false) -> void:
 const SCORTE := {
 	"cura": {"bandage":[1.0,1,2],"serum":[0.22,1,1],"cloth":[0.5,1,2],"odd_brew":[0.35,1,1]},
 	"mensa": {"ration":[0.5,1,2],"meat":[0.6,1,3],"root":[0.5,1,2],"fungus":[0.5,1,3]},
-	"mercato": {"metal":[0.6,1,3],"rubber":[0.5,1,2],"wood":[0.6,1,3],"parts":[0.4,1,2],"battery":[0.3,1,1],"lamp":[0.2,1,1]},
+	"mercato": {"metal":[0.6,1,3],"rubber":[0.5,1,2],"wood":[0.6,3,9],"parts":[0.4,1,2],"battery":[0.3,1,1],"lamp":[0.2,1,1]},
 	"guardia": {"bullets":[0.8,6,14],"shells":[0.6,3,6],"powder":[0.4,1,2],"club":[0.15,1,1],"blade":[0.12,1,1],"arrow":[0.5,4,9],"spear":[0.12,1,1],"bow":[0.08,1,1],"buckler":[0.10,1,1]},
 	"dormitorio": {"cloth":[1.0,1,3],"clothes":[0.35,1,1],"battery":[0.2,1,1]},
 	"scuola": {"odd_relic":[0.35,1,1],"exotic":[0.3,1,1],"powder":[0.6,1,2],"parts":[0.6,1,2]},

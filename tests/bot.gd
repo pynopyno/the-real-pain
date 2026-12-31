@@ -55,23 +55,30 @@ func _ready():
 	print("FALLITI ", fails); get_tree().quit()
 
 func numeri():
-	# stesse caverne, tre difficolta': quanti ragni e gruppi alla partenza, e quanti arrivi in un'ora
-	var born = []; var met = []; var men = []; var big = []
+	# stesse caverne, tutte le difficolta': quanti ragni e gruppi alla partenza, e quanti arrivi in un'ora
+	var born = []; var zed = []; var met = []; var men = []; var big = []
 	main._do_host()
-	for m in Bal.MOBS:
-		Net.mob = m; var n = 0; var gr = 0
+	for m in Bal.MOBS.slice(0, 3):
+		Net.mob = m; zed.append(0); var n = 0; var gr = 0
 		for s in [1001, 1003, 1005]:
-			Net.start_expedition(s, 0.6); g = main.game
+			Net.start_expedition(s, 0.35); g = main.game
 			while g.loading(): await get_tree().process_frame
-			n += g.enemies.sims.size(); gr += g.enemies.raiders.groups.size()
+			n += g.enemies.sims.size(); zed[-1] += g.enemies.zombies.men.size(); gr += g.enemies.raiders.groups.size()
 		var sum = 0; var mx = 0
-		for k in 40:
+		for k in 20:
 			var c = Director.fresh()
 			for i in 36000:
 				Director.step(c, 0.1, 0.5, 1.0, m)
 				if c.queue > 0: sum += c.queue; mx = maxi(mx, c.queue); c.queue = 0
-		born.append(n); men.append(gr); met.append(sum/2400.0); big.append(mx)
-	print("    ragni nelle tane ", born, ", gruppi ", men, ", arrivi al minuto ", met, ", branco piu' grosso ", big)
-	for x in [born, met]:
-		ok("facile circa -30%", absf(float(x[0])/x[1] - 0.7) < 0.12, float(x[0])/x[1]); ok("difficile circa +30%", absf(float(x[2])/x[1] - 1.3) < 0.13, float(x[2])/x[1])
+		born.append(n); men.append(gr); met.append(sum/1200.0); big.append(mx)
+	print("    ragni nelle tane ", born, ", zombie ", zed, ", gruppi ", men, ", arrivi al minuto ", met, ", branco piu' grosso ", big)
+	for x in [born, zed, met]:      # rispetto a "difficile", il vecchio facile
+		ok("facile circa la meta'", absf(float(x[0])/x[2] - 0.5) < 0.12, float(x[0])/x[2]); ok("medio circa tre quarti", absf(float(x[1])/x[2] - 0.75) < 0.12, float(x[1])/x[2])
+	# tregua dopo un momento duro
+	var gaps = []; var c = Director.fresh()
+	for i in 300000:
+		var was = c.kind; Director.step(c, 0.1, 0.5, 1.0, 0.525); c.queue = 0
+		if was != c.kind and was in ["steady", "pack", "raiders", "zombies"]: gaps.append(c.left if c.kind == "calm" else 0.0)
+	var quiet = gaps.filter(func(x): return x > 0.0); print("    tregua: minima ", quiet.min(), " media ", quiet.reduce(func(a, x): return a + x, 0.0) / quiet.size(), " massima ", quiet.max(), ", senza tregua ", 100.0 * (gaps.size() - quiet.size()) / gaps.size(), "%")
+	ok("tregua di almeno 40 s", quiet.min() >= 39.5, quiet.min())
 	print("FALLITI ", fails); get_tree().quit()

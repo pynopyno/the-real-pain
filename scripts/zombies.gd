@@ -35,8 +35,8 @@ func _ready() -> void:
 		_pack(H.pos, H.r * 0.6, Enemies.some(rng.randf_range(1.0, 3.0 if room else 4.0 + f * 2.5) * Net.swarm), rng)
 	# le case: chi ci abitava non se n'e' mai andato
 	for h in gen.homes:
-		if h.spots.is_empty() or rng.randf() > Bal.ZED_HOMES: continue
-		var left := maxi(1, Enemies.some(rng.randf_range(1.5, 1.5 + minf(h.spots.size(), 5.0)) * Net.swarm))
+		if h.spots.is_empty() or rng.randf() > Bal.ZED_HOMES * Enemies.thin(): continue
+		var left := maxi(1, Enemies.some(rng.randf_range(1.5, 1.5 + minf(h.spots.size(), 5.0)) * maxf(Net.swarm, Bal.MOB_FULL)))
 		var from := rng.randi() % (h.spots.size() as int)
 		for i in h.spots.size():
 			if left <= 0: break

@@ -46,6 +46,53 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	nav.stop()
 
+## Il grosso della sfida sono loro: gruppi in pattuglia per tutta la rete, al posto dei mostri piu' vicini.
+## Il totale non cambia, quindi vale la difficolta' scelta. Solo host, dopo che ragni e zombie sono al loro posto.
+func settle() -> void:
+	var pool := []
+	for n in enemies.nests:
+		if n.has("tiny"): continue
+		for s in n.sp: if not s.get("species", 0) in [6, 7, 8]: pool.append([s.pos, s, null])
+	for z in enemies.zombies.men.values():
+		if not z.has("lair") or z.has("house"): pool.append([z.pos, null, z])
+	var left := Enemies.some((enemies.sims.size() + enemies.zombies.men.size() + men.size()) * Bal.RAIDER_SHARE) - men.size()
+	var spots := PackedVector3Array()
+	for H in gen.halls.slice(1) + gen.rooms: for k in 3: spots.append(H.pos + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)) * H.r)
+	for l in gen.links: for q: Vector3 in l.pts: spots.append(q)
+	var order := range(spots.size())
+	order.shuffle()
+	for far: float in [Bal.RAIDER_APART, Bal.RAIDER_APART * 0.5]:      # se i posti larghi non bastano si stringono
+		for i: int in order:
+			if left <= 0: return
+			var q := spots[i]
+			if q.distance_to(gen.start_pos) < Bal.ZED_SAFE + 20.0 or gen.sheltered(q) or gen.sdf(q) > -0.8: continue
+			if enemies.lair >= 0 and q.distance_to(gen.halls[enemies.lair].pos) < gen.halls[enemies.lair].r + 8.0: continue
+			if groups.any(func(g): return g.men[0].pos.distance_to(q) < far): continue
+			var c := gen.drop(q, 40.0)
+			if gen.water_at(c).x > 0.6 or gen.in_cove(c) >= 0 or gen.near_opening(c): continue
+			var gr := {"men": [], "mood": CALM, "quiet": 0.0, "awake": false, "lost": 0.0, "nest": {"pos": c + Vector3.UP, "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": gen.danger(c.y), "hall": -1, "alert": 0.0, "patrol": true}}
+			var yaw := randf() * TAU
+			for k in mini(left, randi_range(2, 4)):
+				var p := ground(gen.drop(c + Vector3(randf_range(-1, 1), 0.6, randf_range(-1, 1)) * minf(k, 2.0), 20.0) + Vector3.UP * 0.3)
+				if p != NONE: _man_at(gr, p, yaw, "staff" if k > 0 and randf() < Bal.SHAMAN * 1.6 else arm(randf()))
+			if gr.men.is_empty(): continue
+			groups.append(gr)
+			left -= gr.men.size()
+			for m in gr.men: _instead(pool, m.pos)
+
+func _instead(pool: Array, p: Vector3) -> void:
+	var b := -1
+	for i in pool.size(): if b < 0 or pool[i][0].distance_squared_to(p) < pool[b][0].distance_squared_to(p): b = i
+	if b < 0: return
+	var x: Array = pool.pop_at(b)
+	if x[1] != null:
+		x[1].nest.sp.erase(x[1])
+		x[1].nest.max -= 1
+		enemies.sims.erase(x[1].id)
+	else:
+		if x[2].has("borgo"): enemies.zombies.folk[x[2].borgo] -= 1
+		enemies.zombies.men.erase(x[2].id)
+
 const ARMS: Array[String] = ["pistol", "shotgun", "staff", "bow", "crossbow"]      ## nell'ordine in cui viaggiano nei pacchetti
 static func arm(r: float) -> String:
 	var all := 0.0
@@ -122,7 +169,7 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 		# comincia la sparatoria: la tana si scaglia su di loro
 		g.awake = true
 		g.nest.mad = 45.0
-		while g.nest.sp.size() < mini(6, g.nest.max + g.men.size()): enemies._spawn(g.nest)
+		while not g.nest.has("patrol") and g.nest.sp.size() < mini(6, g.nest.max + g.men.size()): enemies._spawn(g.nest)
 	elif near > Bal.RAIDER_WAKE * 1.5:
 		g.awake = false
 		g.mood = CALM
@@ -611,21 +658,21 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	g.men.erase(m)
 	Net.send_effect("raider_die", [id])
 	Net.send_effect("corpse", [m.pos, Color(0.10, 0.32, 0.26) if m.wpn == "staff" else COAT, look_of(m.id), m.yaw])
-	var it := {"bullets": randi_range(10, 24)} if m.wpn == "pistol" else {"arrow": randi_range(5, 10)} if m.wpn in Bal.RAIDER_ARROW else {"shells": randi_range(5, 12)}
+	var it := {"bullets": randi_range(5, 12)} if m.wpn == "pistol" else {"arrow": randi_range(3, 6)} if m.wpn in Bal.RAIDER_ARROW else {"shells": randi_range(2, 6)}
 	if m.wpn == "staff":
 		it = {"exotic": 1}
 		if randf() < 0.3: it[["r_fire", "r_slide", "r_heal"][randi() % 3]] = 1
 		if randf() < 0.35: it["p_mana"] = 1
 		if randf() < 0.12: it["veil"] = 1
-	if randf() < (0.3 if m.wpn == "staff" else 0.5): it[Bal.better(m.wpn, randf(), gen.level, clampf(m.pos.y / gen.halls[-1].pos.y, 0.0, 1.0)) if Bal.FOE_GUNS.has(m.wpn) else m.wpn] = 1
-	if randf() < 0.15: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
-	if randf() < 0.12 and not m.wpn in Bal.RAIDER_ARROW: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
-	if randf() < 0.5: it["battery"] = 1
+	if randf() < (0.12 if m.wpn == "staff" else 0.2): it[Bal.better(m.wpn, randf(), gen.level, clampf(m.pos.y / gen.halls[-1].pos.y, 0.0, 1.0)) if Bal.FOE_GUNS.has(m.wpn) else m.wpn] = 1
+	if randf() < 0.07: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
+	if randf() < 0.05 and not m.wpn in Bal.RAIDER_ARROW: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
+	if randf() < 0.2: it["battery"] = 1
 	if m.bands > 0: it["bandage"] = m.bands      # quelle che non ha usato
 	if randf() < 0.3: it["ration"] = 1
-	if randf() < 0.4: it["piton"] = randi_range(2, 4)
+	if randf() < 0.25: it["piton"] = randi_range(1, 3)
 	it["clothes"] = 1
-	if randf() < 0.2: it["oldpack"] = 1
+	if randf() < 0.08: it["oldpack"] = 1
 	Net.drop_items(m.pos + Vector3(0.5, 0.05, 0.3), it)
 
 # ------------------------------------------------------------- rete e corpi
@@ -634,11 +681,16 @@ const COAT := Body.FOE
 
 func packet(c: Vector3) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
+	var near := []
 	for g in groups:
 		if not g.awake: continue
 		for m in g.men:
-			if out.size() < 10 * 8 and m.pos.distance_squared_to(c) < 90.0 * 90.0:
-				out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ARMS.find(m.wpn)])
+			var d: float = m.pos.distance_squared_to(c)
+			if d < 90.0 * 90.0: near.append([d, m])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for x in near.slice(0, 14):      # i piu' vicini: ora sono tanti
+		var m: Dictionary = x[1]
+		out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ARMS.find(m.wpn)])
 	return out
 
 func see(a: PackedFloat32Array) -> void:

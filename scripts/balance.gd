@@ -256,6 +256,9 @@ const ARROW_BACK := Vector2(0.60, 0.75)    ## quante si riprendono: finite in un
 
 # --- Esploratori nemici ---
 const RAIDER_GROUPS := Vector2(0.18, 0.40)  ## probabilita' per hall con una tana vicina: in alto, sul fondo
+const RAIDER_SHARE := 0.30         ## quanti dei nemici di un livello sono esploratori: prendono il posto di altrettanti mostri (0.56)
+const RAIDER_WAVE := 0.24          ## arrivi a ondate in cui al posto dei mostri vengono loro, oltre alle pattuglie: in tutto circa 30%
+const RAIDER_APART := 28.0         ## metri fra un gruppo e l'altro all'inizio
 const RAIDER_HP := 100.0
 const RAIDER_WAKE := 85.0          ## metri: qui comincia la loro sparatoria coi mutanti
 const RAIDER_NEAR := 15.0          ## fin qui sono "vicini"
@@ -373,8 +376,10 @@ const MATE_RESCUE := 60.0                  ## un bot che non ti raggiunge in que
 const MATE_DOWN := 20.0                    ## secondi a terra prima di rialzarsi
 
 ## Quanti mostri rispetto al normale
-const MOB_NAMES := ["facile", "normale", "difficile"]
-const MOBS := [0.7, 1.0, 1.3]
+## 0.56: il vecchio facile (0,7) era gia' difficile. Facile ne ha meta', medio tre quarti; i due di prima restano in fondo.
+const MOB_NAMES := ["facile", "medio", "difficile", "brutale", "incubo"]
+const MOBS := [0.35, 0.525, 0.7, 1.0, 1.3]
+const MOB_FULL := 0.7              ## sotto questa quota si diradano anche insenature, vermi e case abitate, che sopra non cambiano
 ## La difficolta' scelta si moltiplica per quanti si e' e per quanto si e' cresciuti (decisione del committente, 0.40).
 const FOES_EACH := 0.40            ## in piu' per ogni compagno: in due 140%, in quattro 220%, in otto 380%
 const FOES_LEVEL := 0.025          ## in piu' per ogni livello medio oltre FOES_FROM
@@ -383,7 +388,9 @@ const FOES_GROWN := 1.0            ## quanto possono aggiungere al massimo i liv
 const FOES_MAX := 4.0              ## tetto a tutto insieme, per il computer dell'host
 
 const MEET_SAFE := 35.0                    ## metri attorno al bivacco iniziale senza incontri
-const MEET_CALM := Vector2(75.0, 45.0)     ## durata massima di una fase vuota (minimo 12 s)
+const MEET_CALM := Vector2(110.0, 75.0)    ## durata massima di una fase vuota, in alto e in fondo
+const MEET_LULL := 40.0                    ## durata minima; dopo un'ondata il conto parte solo quando e' finita (0.56)
+const MEET_HOLD := 90.0                    ## oltre questi secondi d'attesa il conto parte lo stesso: qualcuno si e' perso per strada
 const MEET_TRICKLE := Vector2(8.0, 24.0)   ## stillicidio: secondi tra un arrivo e l'altro (min, max)
 const MEET_STEADY := Vector2(4.0, 11.0)    ## fase fitta: idem
 const MEET_PACK := [Vector2i(3, 5), Vector2i(6, 10)]   ## branco: da quanti a quanti
@@ -488,7 +495,7 @@ const THINGS := {
 	"parts": {"name": "Parti elettriche", "kg": 0.02, "stack": 60, "col": Color(0.20, 0.58, 0.50)},
 	"metal": {"name": "Scarti metallici", "kg": 0.05, "stack": 60, "col": Color(0.56, 0.62, 0.62)},
 	"cloth": {"name": "Stoffa", "kg": 0.015, "stack": 80, "col": Color(0.72, 0.62, 0.52)},
-	"fiber": {"name": "Fibra", "kg": 0.005, "stack": 100, "col": Color(0.52, 0.52, 0.30), "text": "Sta nell'erba alta, una volta su dieci. Due fanno una stoffa."},
+	"fiber": {"name": "Fibra", "kg": 0.005, "stack": 100, "col": Color(0.52, 0.52, 0.30), "text": "Sta nell'erba, quasi una volta su tre. Due fanno una stoffa."},
 	"powder": {"name": "Polvere da sparo", "kg": 0.01, "stack": 80, "col": Color(0.72, 0.42, 0.24)},
 	"exotic": {"name": "Materiale esotico", "kg": 0.02, "stack": 60, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
 	"pick": {"name": "Piccozza", "kg": 0.5, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
@@ -851,7 +858,8 @@ const STONE_DAMAGE := 26.0
 const STONE_COOL := 0.45
 const HEAP := 100000               ## indici dei mucchi in Net.opened, oltre quelli delle casse
 ## Pesi di cio' che si trova frugando.
-const FIBER := 0.15                ## quanta erba tagliata, mucchietti bassi compresi, lascia una fibra
+const WOOD := 3                    ## il legno si trova a tre pezzi per volta: il triplo, senza togliere posto agli altri materiali (0.56)
+const FIBER := 0.30                ## quanta erba tagliata, mucchietti bassi compresi, lascia una fibra
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.

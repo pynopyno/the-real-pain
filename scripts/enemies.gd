@@ -66,6 +66,7 @@ func _ready() -> void:
 	zombies.enemies = self
 	zombies.game = game
 	add_child(zombies)
+	if Net.is_host(): raiders.settle()
 	bosses = Bosses.new()
 	bosses.enemies = self
 	bosses.game = game
@@ -155,7 +156,7 @@ func _place() -> void:
 		if gen._fl[i] != 0.0 or gen._ab[i].y > -14.0: continue
 		var top: Vector3 = gen._pa[i]
 		var f := gen.danger(top.y)
-		if rng.randf() > lerpf(Bal.WORM_ZONES.x, Bal.WORM_ZONES.y, f) * (Bal.HOLE_FOES if gen._shaft.has(i) else 1.0) or top.y > -90.0: continue
+		if rng.randf() > lerpf(Bal.WORM_ZONES.x, Bal.WORM_ZONES.y, f) * (Bal.HOLE_FOES if gen._shaft.has(i) else 1.0) * thin() or top.y > -90.0: continue
 		var holes := []
 		for k in clampi(int(-gen._ab[i].y / 7.0), 4, 14):
 			var c: Vector3 = top + gen._ab[i] * rng.randf_range(0.05, 0.95)
@@ -178,8 +179,8 @@ func _inhabit() -> void:
 		var c: Dictionary = gen.coves[i]
 		if c.crack: continue
 		var q: PackedVector3Array = c.pts
-		var worm := r.randf()
-		var web := r.randf()
+		var worm := r.randf() / maxf(0.01, thin())
+		var web := r.randf() / maxf(0.01, thin())
 		var j := r.randi_range(q.size() / 3, q.size() * 2 / 3)
 		var many := r.randi_range(1, 2)
 		if q[0].distance_to(gen.start_pos) < 70.0 or q[-1].distance_to(gen.start_pos) < 70.0: continue
@@ -230,6 +231,9 @@ func _schemas() -> void:
 	for i in Bal.SCHEMA_PER.x if Net.size < 0.5 else Bal.SCHEMA_PER.y:
 		if rich.is_empty(): return
 		rich.pop_at(g.randi() % rich.size()).schema = g.randi()
+
+## Quota di posti abitati alle difficolta' piu' basse: 1 da "difficile" in su.
+static func thin() -> float: return minf(1.0, Net.swarm / Bal.MOB_FULL)
 
 ## Numero intero che in media fa x: serve alla difficolta'.
 static func some(x: float) -> int:

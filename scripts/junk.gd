@@ -207,7 +207,7 @@ static func loot(D: Dictionary) -> Dictionary:
 	var x := g.randf() * tot
 	for k in tab:
 		x -= tab[k]
-		if x <= 0.0: return {k: {"bullets": g.randi_range(6, 14), "shells": g.randi_range(3, 6), "fungus": g.randi_range(1, 3), "root": g.randi_range(1, 2)}.get(k, 1)}
+		if x <= 0.0: return {k: {"bullets": g.randi_range(6, 14), "shells": g.randi_range(3, 6), "fungus": g.randi_range(1, 3), "root": g.randi_range(1, 2), "wood": Bal.WOOD}.get(k, 1)}
 	return {}
 
 static func lucky(g: CaveGen, id: int, kind: String) -> bool:
