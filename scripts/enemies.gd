@@ -1038,8 +1038,10 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 func _die(id: int, p: Vector3) -> void:
 	if not _vis.has(id): return
 	var n: MeshInstance3D = _vis[id].n
+	Sfx.hush(id)
+	var sung: bool = Sfx.voice(id, View.who(_vis[id])+"_death", p, -4.0, 45.0)
 	if _vis[id].species!=0:
-		Sfx.at(Sfx.AB_FAMILY[_vis[id].species],p,-4.,1.,45.)
+		if not sung: Sfx.at(Sfx.AB_FAMILY[_vis[id].species],p,-4.,1.,45.)
 		n.set_instance_shader_parameter("dead",1.)
 		n.set_instance_shader_parameter("hit",0.)
 		var target:=gen.drop(p,80.)+Vector3.UP*.17
@@ -1054,7 +1056,7 @@ func _die(id: int, p: Vector3) -> void:
 	n.set_instance_shader_parameter("hit", 0.0)
 	n.set_instance_shader_parameter("eyes", Color(0, 0, 0, 0))
 	_dead.append({"n": n, "t": 0.0, "to": gen.drop(p, 80.0) + Vector3.UP * 0.41*n.scale.x, "v": 0.0, "impact":-1.0, "rig":rig})
-	Sfx.at("ragno",p,-5.,1.,38.)
+	if not sung: Sfx.at("ragno",p,-5.,1.,38.)
 
 func _update_dead(dt: float) -> void:
 	for i in range(_dead.size() - 1, -1, -1):
@@ -1156,7 +1158,7 @@ func _on_foes(a: PackedFloat32Array) -> void:
 			m.scale = Vector3.ONE * Bal.SPIDER_SIZES[sz].scale
 			add_child(m)
 			if species==0:m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[sz])
-			_vis[id] = {"species":species,"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": sz, "scale": Bal.SPIDER_SIZES[sz].scale}
+			_vis[id] = {"id":id,"species":species,"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": sz, "scale": Bal.SPIDER_SIZES[sz].scale}
 			if species!=0:View.bind(_vis[id],species)
 		var v: Dictionary = _vis[id]
 		v.shell=flags/10000%2==1
@@ -1206,7 +1208,9 @@ func _process(dt: float) -> void:
 			if v.st % 10 == ATTACK and d < 16.0: hunting = true
 			if v.st==ATTACK: ready=maxf(ready,0.84*clampf((2.0+v.scale*1.5-d)/1.6,0.0,1.0))
 		if v.species!=0: View.tick(v,dt,mv.length()/maxf(dt,.001))
-		else:v.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<324.0,ready)
+		else:
+			View.murmur(v,dt)
+			v.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<324.0,ready)
 	if pl:
 		if close < 7.0 and not _told:
 			_told = true
@@ -1295,13 +1299,13 @@ func _on_effect(kind: String, d: Array) -> void:
 			if d[1]==Net.me() and game.player:
 				game.player.embrace(d[0])
 				game.hud.say("Monster ti stringe per 8 secondi")
-			if _vis.has(d[0]):View.cry(_vis[d[0]],.91)
+			if _vis.has(d[0]):View.act(_vis[d[0]],"monster_attack",.91)
 		"friend_free":
 			if d[1]==Net.me() and game.player:game.player.let_go(d[0])
 		"roach_turn":
 			if _vis.has(d[0]):
 				_vis[d[0]].bank=d[1]
-				View.cry(_vis[d[0]],1.54)
+				View.act(_vis[d[0]],"roach_turn",1.54)
 		"shell_break":
 			Sfx.at("corazza",d[1],-1.,1.)
 			if _vis.has(d[0]): _vis[d[0]].shell=false
@@ -1312,30 +1316,37 @@ func _on_effect(kind: String, d: Array) -> void:
 			if _vis.has(d[0]):
 				_vis[d[0]].lunge=.45
 				_vis[d[0]].tell=0.
-				View.cry(_vis[d[0]])
+				View.act(_vis[d[0]],"lizard_cast")
 		"spider_bite":
 			if d.size()==2 and d[1] is Vector3 and _vis.has(d[0]):
 				if _vis[d[0]].species!=0:
 					_vis[d[0]].lunge=.45
 					_vis[d[0]].strike_dir=d[1]
-					View.cry(_vis[d[0]])
-				else:_vis[d[0]].gait.motion.bite(d[1])
+					View.act(_vis[d[0]],View.who(_vis[d[0]])+"_attack")
+				else:
+					_vis[d[0]].gait.motion.bite(d[1])
+					_vis[d[0]].voice=randf_range(3.,6.)
+					Sfx.voice(d[0],"ragno_attack",_vis[d[0]].n.position)
 		"web","spit":
-			if kind=="web": shots.web(d[0],d[1],d[2])
-			else: shots.spit(d[0],d[1],d[2])
 			var shooter: int=d[0] if kind=="web" else (d[3] if d.size()>3 else -1)
+			var call: String="recluse_web" if kind=="web" else "bge_spit"
+			# la voce di chi tira prende il posto del suono alla bocca: mai tutti e due
+			var own: bool=_vis.has(shooter) and _vis[shooter].species!=0 and Sfx.has_voice(call)
+			if kind=="web": shots.web(d[0],d[1],d[2],own)
+			else: shots.spit(d[0],d[1],d[2],own)
 			if _vis.has(shooter):
 				var v:Dictionary=_vis[shooter]
 				v.tell=0.0
 				if v.species!=0:
 					v.lunge=.45
-					View.cry(v)
+					View.act(v,call)
 					return
 				v.n.set_instance_shader_parameter("eyes",Bal.SPIDER_EYES[v.size])
 				v.gait.motion.fire(kind=="web")
 		"leap":
 			if d.size()>=5 and _vis.has(d[3]):
 				var duration:float=d[4]+0.085
+				if _vis[d[3]].species<=2:Sfx.voice(d[3],"ragno_leap",d[1],-4.)
 				if _vis[d[3]].species==0:_vis[d[3]].gait.motion.leap(duration,d[1].y-d[2].y)
 				shots.trail(d[0],d[1],d[2],duration,_vis[d[3]].n,d[3])
 			elif d.size()==3:shots.trail(d[0],d[1],d[2])
@@ -1345,6 +1356,7 @@ func _on_effect(kind: String, d: Array) -> void:
 				Sfx.at("hatch", _vis[d[0]].n.position, -6.0, 1.7)
 		"raider_die":
 			if raiders.vis.has(d[0]):
+				Sfx.hush("r%d" % d[0])
 				Sfx.at("ultimo_fiato" if int(d[0])%3 else "caduta",raiders.vis[d[0]].position+Vector3.UP,-4.)
 			raiders.gone(d[0])
 		"hex_wind": raiders.glow(d[0], d[1])
@@ -1356,7 +1368,10 @@ func _on_effect(kind: String, d: Array) -> void:
 			if d.size()==2 and zombies.vis.has(d[0]) and d[1] is bool:
 				zombies.vis[d[0]].zed_strike(d[1])
 		"zombie_die":
-			if zombies.vis.has(d[0]): Sfx.at("zombie",zombies.vis[d[0]].position+Vector3.UP,-4.)
+			if zombies.vis.has(d[0]):
+				var mouth: Vector3 = zombies.vis[d[0]].position+Vector3.UP
+				Sfx.hush("z%d" % d[0])
+				if not Sfx.voice("z%d" % d[0], "zombie_death", mouth, -4.0, 45.0): Sfx.at("zombie",mouth,-4.)
 			zombies.gone(d[0])
 		"moan": zombies.moan(d[0], 6.0)
 		"spider_die","fauna_die": _die(d[0], d[1])
@@ -1376,8 +1391,9 @@ func _on_effect(kind: String, d: Array) -> void:
 			for w in _worms:
 				if w.zone == d[0]:
 					w.t = maxf(w.t, Bal.WORM_WARN + 2.0)
-					Sfx.at("creature",w.p,-4.,.78)
+					if not Sfx.voice("w%d" % w.zone, "worm_death", w.p, -4.0, 45.0): Sfx.at("creature",w.p,-4.,.78)
 					_dust(w.p, w.n, 30)
+					break
 		"tremor":
 			_dust(d[0], d[1], 26)
 			Sfx.at("rocks", d[0], 0.0, 0.7)
@@ -1395,6 +1411,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			m.set_instance_shader_parameter("eyes", Color(0.85, 0.28, 0.22))
 			_dust(d[0], n, 40)
 			Sfx.at("rocks", d[0], 5.0, 0.85)
+			Sfx.voice("w%d" % (d[3] if d.size() > 3 else -1), "worm_idle", d[0], -5.0, 30.0)
 			if d[2] == Net.me():
 				game.hud.say("La roccia cede!", "alert")
 				if game.player: game.player.shake = maxf(game.player.shake, 0.45)
@@ -1412,7 +1429,7 @@ func _update_worms(dt: float, pl: Player) -> void:
 		if not w.hit:
 			w.hit = true
 			_dust(w.p, w.n, 50)
-			Sfx.at("growl", w.p, 6.0, 1.7)
+			if not Sfx.voice("w%d" % w.zone, "worm_attack", w.p, 0.0, 45.0): Sfx.at("growl", w.p, 6.0, 1.7)
 			# chiunque sia li' accanto viene colpito, non solo la preda
 			if pl and not pl.frozen and pl.chest().distance_to(w.p + w.n * 0.6) < Bal.WORM_REACH:
 				pl.struck(Bal.WORM_DAMAGE, w.p, 4.0, true, "strappato via da un verme")
@@ -1704,5 +1721,6 @@ func _ab_voice(id:int,pos:Vector3,zed:bool) -> void:
 	# I danni letali rimuovono la visuale. Evita il doppio verso nello stesso fotogramma.
 	get_tree().create_timer(.08).timeout.connect(func():
 		if not is_instance_valid(speaker) or speaker.is_queued_for_deletion(): return
-		Sfx.at("ferita",pos,-9.,.73 if zed else 1.)
+		Sfx.hush(("z%d" if zed else "r%d") % id)
+		Sfx._own[("z%d" if zed else "r%d") % id]=Sfx.at("ferita",pos,-9.,.73 if zed else 1.)
 	)

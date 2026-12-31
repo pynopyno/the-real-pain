@@ -6,6 +6,10 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.54", "notes": [
+		["+", "Ogni mostro ha la sua voce: quando aspetta, quando attacca e quando muore. Anche i boss."],
+		["-", "I tuoi passi si sentono la metà."],
+	]},
 	{"v": "0.53", "notes": [
 		["+", "Il Roach vola senza agitarsi e i mostri non si compenetrano più."],
 		["+", "Occhi accesi al Monster. Lizard grande la metà, veloce come prima."],

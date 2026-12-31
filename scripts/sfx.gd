@@ -30,7 +30,7 @@ func play(n: String, db := 0.0, pitch := 1.0) -> void:
 	p.finished.connect(p.queue_free)
 	p.play()
 
-func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0, dist := 60.0) -> void:
+func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0, dist := 60.0) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _ab_pick(n)
 	p.volume_db = db
@@ -42,6 +42,7 @@ func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0, dist := 60.0) -> void:
 	p.global_position = pos
 	p.finished.connect(p.queue_free)
 	p.play()
+	return p
 
 ## Imposta il volume (0..1) di un suono continuo; lo avvia se serve.
 func loop(n: String, vol: float, pitch := 1.0) -> void:
@@ -76,12 +77,21 @@ const AB_SETS := ["pistol_chiuso","pistol_hall","shotgun_chiuso","shotgun_hall",
 ## Al posto di quelli che non stanno nel repository pubblico.
 const AB_ELSE := {"pistol_chiuso": "pistol", "pistol_hall": "pistol", "shotgun_chiuso": "shotgun", "shotgun_hall": "shotgun", "fendente": "swing", "taglio": "hit_flesh", "piccone": "hit_flesh", "proiettile": "hit_flesh", "guscio": "hit_shell", "corazza": "break_stone", "ferita": "hurt", "caduta": "hurt", "ultimo_fiato": "hurt", "zombie": "growl",
 	"ragno": "scream", "bge": "scream", "recluse": "fauna2", "chupacabra": "fauna3", "roach": "fauna4", "lizard": "fauna5", "entity": "fauna6", "creature": "scream", "monster": "fauna8"}
+## Le voci dei mostri (0.54, da Codex): attesa, attacco e morte di ognuno, piu' cinque gesti speciali.
+const AB_WHO := AB_FAMILY + ["zombie","worm","matriarca","colosso","verme_antico"]
+const AB_ACTS := ["idle","attack","death"]
+const AB_EXTRA := ["bge_spit","recluse_web","ragno_leap","lizard_cast","roach_turn"]
+const IDLE_FAR := 16.0
+var _own := {}             ## chi parla -> la sua voce: uno alla volta, e l'ultimo fiato zittisce il resto
+var _idles := []
 var _ab_sets := {}
 var _ab_prev := {}
 var _ab_rng := RandomNumberGenerator.new()
 
 func _ab_init() -> void:
-	for key in AB_SETS + AB_FAMILY:
+	var keys := AB_SETS + AB_FAMILY + AB_EXTRA
+	for who in AB_WHO: for act in AB_ACTS: keys.append(who + "_" + act)
+	for key in keys:
 		var variants: Array[AudioStreamWAV] = []
 		for i in range(1,4):
 			var file := AB_DIR + "%s_%02d.wav" % [key,i]
@@ -100,6 +110,35 @@ func _ab_pick(key:String) -> AudioStream:
 	var i := _ab_rng.randi_range(0,2) if prev<0 else (prev+_ab_rng.randi_range(1,2))%3
 	_ab_prev[key]=i
 	return _ab_sets[key][i]
+
+func has_voice(key: String) -> bool: return _ab_sets.has(key)
+
+func hush(who) -> void:
+	var p = _own.get(who)
+	_own.erase(who)
+	if p == null or not is_instance_valid(p) or not p.playing: return
+	var t := create_tween()
+	t.tween_property(p, "volume_db", -60.0, 0.06)
+	t.tween_callback(p.queue_free)
+
+## Verso di qualcuno: prende il posto di quello che stava facendo. Falso se manca, e chi chiama usa il suono di prima.
+func voice(who, key: String, pos: Vector3, db := -3.0, dist := 28.0, pitch := 1.0) -> bool:
+	if not _ab_sets.has(key): return false
+	hush(who)
+	for o in _own.keys(): if not is_instance_valid(_own[o]): _own.erase(o)
+	_own[who] = at(key, pos, db, pitch * _ab_rng.randf_range(0.97, 1.03), dist)
+	return true
+
+## Attesa: piano, solo da vicino, mai piu' di due insieme. Vero se il suono esiste, anche quando questa volta tace.
+func idle(who, key: String, pos: Vector3, db := -8.5, dist := IDLE_FAR, pitch := 1.0) -> bool:
+	if not _ab_sets.has(key): return false
+	_idles = _idles.filter(func(p): return is_instance_valid(p) and p.playing)
+	var cam := get_viewport().get_camera_3d()
+	if _idles.size() >= 2 or cam == null or cam.global_position.distance_to(pos) > dist: return true
+	var now = _own.get(who)
+	if now != null and is_instance_valid(now) and now.playing: return true
+	if voice(who, key, pos, db, dist, pitch): _idles.append(_own[who])
+	return true
 
 func ab_step(depth:float, green:bool, prone:bool, wet:bool) -> String:
 	if depth>0.34: return "guado"

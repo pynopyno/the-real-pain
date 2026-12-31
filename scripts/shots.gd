@@ -34,14 +34,14 @@ func _mesh(m: Mesh, mt: Material) -> MeshInstance3D:
 	add_child(n)
 	return n
 
-func web(id: int, a: Vector3, b: Vector3) -> void:
-	Sfx.at("web", a, 3.0, randf_range(0.94, 1.08), 70.0)
+func web(id: int, a: Vector3, b: Vector3, mute := false) -> void:
+	if not mute: Sfx.at("web", a, 3.0, randf_range(0.94, 1.08), 70.0)
 	var strands: Array[MeshInstance3D] = []
 	for i in 3: strands.append(_mesh(_strand, _web_mat))
 	_webs.append({"id": id, "a": a, "b": b, "t": 0.0, "len": a.distance_to(b) / Bal.WEB_SPEED, "hold": 0.0, "me": false, "m": strands})
 
-func spit(size: int, a: Vector3, b: Vector3) -> void:
-	Sfx.at("spit", a, 1.0, [1.25, 1.0, 0.75][size], 60.0)
+func spit(size: int, a: Vector3, b: Vector3, mute := false) -> void:
+	if not mute: Sfx.at("spit", a, 1.0, [1.25, 1.0, 0.75][size], 60.0)
 	var c: Color = Bal.SPIDER_EYES[size]
 	var mt := StandardMaterial3D.new()
 	mt.albedo_color = c * 0.3

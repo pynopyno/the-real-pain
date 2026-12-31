@@ -17,6 +17,8 @@ var game: Game
 var enemies: Enemies
 var gen: CaveGen
 var b := {}                    ## solo host: {kind, id, pos, up, yaw, hp, max, st, t, ...}
+const WHO := ["matriarca", "colosso", "verme_antico"]
+var _breath := 6.0
 var vis := {}                  ## {kind, n, to, up, yaw, hp, st, t, hit}
 var _acc := 0.0
 var _rocks := []               ## massi in volo: {n, a, v, t, done}
@@ -451,6 +453,10 @@ func _process(dt: float) -> void:
 	if vis.has("dead"):
 		if vis.kind == WORM: vis.n.position -= vis.up * dt * 2.2
 		return
+	_breath -= dt
+	if _breath <= 0.0:
+		_breath = randf_range(8.0, 15.0)
+		Sfx.idle("boss", WHO[vis.kind] + "_idle", vis.to, -4.0, 34.0)
 	vis.hit = maxf(0.0, vis.hit - dt * 2.5)
 	var n: Node3D = vis.n
 	if vis.kind == GIANT: return
@@ -485,7 +491,9 @@ func effect(kind: String, d: Array) -> void:
 		"boss_motion":
 			if vis.is_empty() or vis.kind!=MOTHER or vis.has("dead") or d.is_empty():return
 			match d[0]:
-				"bite": vis.gait.motion.bite()
+				"bite":
+					vis.gait.motion.bite()
+					_say(MOTHER, vis.n.position)
 				"spit": vis.gait.motion.fire()
 				"leap":
 					if d.size()==3:vis.gait.motion.leap(d[1]+0.085,d[2])
@@ -503,6 +511,7 @@ func effect(kind: String, d: Array) -> void:
 			var at: Vector3 = d[0]
 			for i in 8: enemies._dust(at + Vector3(cos(i * PI / 4), 0.1, sin(i * PI / 4)) * 2.8, Vector3.UP, 10)
 			Sfx.at("rocks", at, 9.0, 0.55, 110.0)
+			_say(GIANT, at + Vector3.UP * 3.0)
 			if p == null: return
 			var v := p.global_position - at
 			p.shake = maxf(p.shake, clampf(1.2 - v.length() / 22.0, 0.0, 0.9))
@@ -525,12 +534,17 @@ func effect(kind: String, d: Array) -> void:
 				if l < 6.0: game.hud.say("Spostati!", "alert")
 		"boss_bite":
 			for i in 3: enemies._dust(d[0], d[1], 50)
-			Sfx.at("growl", d[0], 10.0, 0.8, 120.0)
+			if not _say(WORM, d[0]): Sfx.at("growl", d[0], 10.0, 0.8, 120.0)
 			if p and p.chest().distance_to(d[0] + d[1]) < Bal.BOSS_WORM_R and gen.in_cove(p.chest()) < 0: p.struck(Bal.BOSS_WORM, d[0], 7.0, true, "inghiottito dal Verme Antico")
 		"boss_dive":
 			enemies._dust(d[0], d[1], 40)
 			Sfx.at("rocks", d[0], 4.0, 0.8, 90.0)
 		"boss_die": _die(d)
+
+## La voce dell'attacco; poi per un po' non respira.
+func _say(kind: int, at: Vector3) -> bool:
+	_breath = randf_range(5.0, 9.0)
+	return Sfx.voice("boss", WHO[kind] + "_attack", at, 4.0, 110.0)
 
 ## Trofeo e schema vanno a tutta la spedizione, anche a chi e' morto o lontano.
 func _die(d: Array) -> void:
@@ -538,7 +552,8 @@ func _die(d: Array) -> void:
 	main.profile.trophies[d[0]] = int(main.profile.trophies[d[0]]) + 1
 	game.hud.say(Bal.BOSS_NAMES[d[0]] + " abbattut" + ("a" if d[0] == MOTHER else "o"), "medal")
 	game.hud.say(main.learn(d[3]), "scroll")
-	Sfx.at(["recluse","zombie","lizard"][d[0]],d[1],-1.,.72,200.)
+	Sfx.hush("boss")
+	if not Sfx.voice("boss", WHO[d[0]] + "_death", d[1], 3.0, 200.0): Sfx.at(["recluse","zombie","lizard"][d[0]],d[1],-1.,.72,200.)
 	if vis.is_empty(): return
 	vis.dead = true
 	vis.hp = 0.0

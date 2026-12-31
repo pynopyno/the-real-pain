@@ -366,6 +366,9 @@ func see(a: PackedFloat32Array) -> void:
 		if id >= GUARD: v.scale = Vector3.ONE * 1.1
 		vis[id] = v
 		_moan[id] = randf_range(1.0, 9.0)
+	if s[5] == "lunge" and vis[id].ext[5] != "lunge":      # alza il braccio: si sente prima del colpo
+		Sfx.voice("z%d" % id, "zombie_attack", s[0] + Vector3.UP * 1.5, -3.0, 28.0, 0.86 if id >= GUARD else 1.0)
+		_moan[id] = maxf(_moan[id], 3.0)
 	vis[id].ext = s
 	vis[id].apply(s)
 	_seen[id] = 0.0
@@ -375,7 +378,10 @@ static func look_of(id: int) -> int:
 	return 2 if id >= GUARD else id * 3 % Body.NAMES.size()
 
 func moan(id: int, loud := 0.0) -> void:
-	if vis.has(id): Sfx.at("ferita",vis[id].position+Vector3.UP*1.5,-13.+loud,randf_range(.53,.66))
+	if not vis.has(id): return
+	# tranquillo: un respiro. Chi ha visto qualcuno richiama gli altri, come prima
+	if loud <= 0.0 and vis[id].ext[5] == "calm" and Sfx.idle("z%d" % id, "zombie_idle", vis[id].position + Vector3.UP * 1.5, -8.5, Sfx.IDLE_FAR, 0.86 if id >= GUARD else 1.0): return
+	Sfx.at("ferita",vis[id].position+Vector3.UP*1.5,-13.+loud,randf_range(.53,.66))
 
 func gone(id: int) -> void:
 	if not vis.has(id): return

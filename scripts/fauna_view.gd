@@ -31,7 +31,7 @@ static func bind(v:Dictionary,k:int) -> void:
 	v.walk=0.
 	v.pace=0.
 	v.flap=randf()
-	v.voice=randf_range(1.,5.)
+	v.voice=randf_range(1.,9.)
 	v.old_frame=-1
 	v.wings=[]
 	v.shell=k==7
@@ -56,15 +56,30 @@ static func bind(v:Dictionary,k:int) -> void:
 			v.wings.append(hinge)
 
 static func cry(v:Dictionary,pitch:=1.,db:=-4.) -> void:
-	Sfx.at("fauna%d"%v.species,v.n.global_position,db,pitch*randf_range(.94,1.07),36.)
+	Sfx.hush(v.get("id",0))
+	Sfx._own[v.get("id",0)]=Sfx.at("fauna%d"%v.species,v.n.global_position,db,pitch*randf_range(.94,1.07),36.)
+
+## Il verso di un'azione, coi suoni di prima se quello nuovo manca. Poi per un po' non c'e' attesa.
+static func act(v:Dictionary,key:String,pitch:=1.) -> void:
+	v.voice=maxf(v.get("voice",0.),randf_range(3.,6.))
+	if not Sfx.voice(v.get("id",0),key,v.n.global_position):cry(v,pitch)
+
+static func who(v:Dictionary) -> String:return Sfx.AB_FAMILY[v.species]
+
+## Il richiamo d'attesa: mai durante un affondo, una presa, la mira o un colpo appena preso.
+static func murmur(v:Dictionary,dt:float) -> void:
+	v.voice=v.get("voice",randf_range(1.,9.))-dt
+	if v.voice>0.:return
+	if v.get("lunge",0.)>0. or v.get("reach",0.)>0. or v.tell>0. or v.hit>0.:
+		v.voice=2.
+		return
+	v.voice=randf_range(7.,15.)
+	if not Sfx.idle(v.get("id",0),who(v)+"_idle",v.n.global_position) and v.species!=0:cry(v,.83,-13.)
 
 static func tick(v:Dictionary,dt:float,speed:float) -> void:
 	var k:int=v.species
 	var n:MeshInstance3D=v.n
-	v.voice-=dt
-	if v.voice<0.:
-		cry(v,.83,-13.)
-		v.voice=randf_range(5.,10.)
+	murmur(v,dt)
 	v.walk=lerpf(v.walk,clampf(speed*.48,0.,1.),1.-exp(-dt*9.))
 	v.pace=lerpf(v.pace,speed,1.-exp(-dt*6.))
 	var rate:float=RATES[k]*(1. if k==4 else .16+.84*v.walk)

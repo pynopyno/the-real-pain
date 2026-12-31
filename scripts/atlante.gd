@@ -195,7 +195,7 @@ func show_one():
 	labels[4].text="%d%%   DEGLI INCONTRI     /     "%F.WEIGHTS[k]+("50 – 200 PV" if k<3 else "%d PV"%F.HEALTH[k])+("  +  200 ARMATURA" if k==7 else "")
 	labels[5].text=CREDIT[k]+("    ·    Adattamento 3D" if CREDIT[k]!="" else "")
 	for i in 9:labels[6+i].color=accent if i==idx else Color("4a5b59")
-	snd.stream=load("res://assets/sfx/fauna%d.wav"%k)
+	snd.stream=Sfx._ab_pick(Sfx.AB_FAMILY[k]+"_attack") if Sfx.has_voice(Sfx.AB_FAMILY[k]+"_attack") else load("res://assets/sfx/fauna%d.wav"%k)
 	snd.volume_db=-5.
 
 func _input(event):

@@ -1250,7 +1250,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 		_step += moving * dt * 0.55
 		if fmod(_step, 1.0) < moving * dt * 0.55 and moving > 0.6:
 			var surface:=Sfx.ab_step(water.x,_ab_green(),prone,_ab_wet>0)
-			Sfx.at(surface,global_position,-18.0 if prone else (-15.0 if crouched else -9.0),randf_range(.94,1.06),32.0)
+			Sfx.at(surface,global_position,-24.0 if prone else (-21.0 if crouched else -15.0),randf_range(.94,1.06),32.0)
 			if _ab_wet>0 and water.x<=0.05: _ab_wet-=1
 		if not prone and water.x<=.05 and _ab_prev_speed>3.0 and moving<1.6:
 			_ab_scrape(not _ab_green())
