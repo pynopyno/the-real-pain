@@ -16,7 +16,7 @@ func _ready():
 	for k in Camp.PRICE: if k != "schema" and c.worth(k) >= c.cost(k): ok("compra e rivendi " + k, false)
 	for j in Hero.JOBS.values(): for k in j.kit: ok("non compra la dotazione: " + k, c.worth(k) == 0)
 	# deposito
-	c.put("metal", 14); ok("pile da 6", P.stash.map(func(s): return s[1]) == [6, 6, 2] and c.count("metal") == 14, P.stash); c.take("metal", 7); ok("tolti", c.count("metal") == 7)
+	c.put("metal", 14); ok("una pila sola", P.stash.map(func(s): return s[1]) == [14] and c.count("metal") == 14, P.stash); c.take("metal", 7); ok("tolti", c.count("metal") == 7)
 	for i in 60: c.put("club", 1)
 	ok("pieno a %d" % Camp.SLOTS, P.stash.size() == Camp.SLOTS and c.put("club", 1) == 1); ok("il bottino entra lo stesso", c.put("L2", 1, -1, true) == 0); P.stash = []
 	c.put("metal", 8); c.put("coat", 1); c.put("club", 1, 4); c.sort(); var n0 = total(); ok("riordinato", n0 == 10 and c.count("metal") == 8)

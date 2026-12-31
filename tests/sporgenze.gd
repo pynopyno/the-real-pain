@@ -13,7 +13,7 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; g.hud._intro = 0; for x in [g.enemies, g.enemies.director, g.enemies.raiders, g.enemies.zombies, g.enemies.bosses]: x.set_physics_process(false)
 	var G = g.gen; var H = G.halls[1]
-	for h in G.halls.slice(1): if h.r > H.r and not h.lake: H = h
+	for h in G.halls.slice(1): if (h.r > H.r or H == G.halls[1]) and not h.lake and not G.statue_near(h.pos, 5.0) and not G.statue_near(G.drop(h.pos) + Vector3.UP * 2, 5.0): H = h
 	var at = H.pos - Vector3.UP * minf(7, H.pos.y - H.floor - 1); print("  hall r ", H.r); var top = 13.0
 	var W = [[Vector3(-3, 0, -0.5), Vector3(3, 4, 0)], [Vector3(-3, 4, -0.5), Vector3(-0.42, 4.9, 0)], [Vector3(0.42, 4, -0.5), Vector3(3, 4.9, 0)], [Vector3(-3, 4.9, -0.5), Vector3(3, 14, 0)],
 		[Vector3(-3, 2.2, 0), Vector3(3, 2.45, 0.25)], [Vector3(-3, 7, 0), Vector3(3, 7.3, 0.55)], [Vector3(-3, 10, 0), Vector3(3, 10.25, 0.95)]]

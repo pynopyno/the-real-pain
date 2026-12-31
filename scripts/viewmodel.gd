@@ -601,7 +601,7 @@ static func plate(k: String) -> Node3D:
 ## Cibi, borraccia e fascina: ciotole, spiedi e pezzi crudi nel palmo.
 func _foods(wood: Material, steel: Material) -> void:
 	var at := Vector3(-0.01, 0.05, -0.07)
-	for k: String in ["dish", "potful", "panful", "moss"]:      # gli stessi modelli che stanno in terra
+	for k: String in ["dish", "potful", "panful", "moss", "sea_meat"]:      # gli stessi modelli che stanno in terra
 		var big := Node3D.new()
 		var it := ItemModel.make(k)
 		it.position = at + (Vector3(0.05, -0.02, -0.08) if k == "potful" else Vector3(0, -0.01, -0.02))

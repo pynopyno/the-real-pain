@@ -20,6 +20,7 @@ var _guns := {}
 var _sack: Node3D
 var _plates := {}
 var _was := Vector3.INF
+var _flat := 0.0              ## 1 = sdraiato
 var _vel := Vector3.ZERO
 var _hp := 100.0
 
@@ -119,7 +120,8 @@ func _process(dt: float) -> void:
 	position = position.lerp(_to, 1.0 - exp(-dt * 14.0))
 	var m: int = s[3] % 10
 	var hanging: bool = (int(s[3]) / 10) % 2 == 1
-	var crouch: bool = s[3] >= 20
+	var crouch: bool = s[3] >= 20 and s[3] < 40
+	_flat = move_toward(_flat, 1.0 if s[3] >= 40 and not down else 0.0, dt * 2.6)
 	var yaw: float = s[1]
 	var wn: Vector3 = s[10]
 	if m == Player.M.CLIMB:
@@ -131,6 +133,11 @@ func _process(dt: float) -> void:
 	var k := 0.0 if zed else _fl * _fl * (3.0 - 2.0 * minf(_fl, 1.0))
 	_body.basis = Basis(Vector3.UP.cross(_fl_dir).normalized(), 0.5 * k) * Basis(Vector3.UP, _yaw)
 	_body.position = _fl_dir * 0.20 * k
+	_tag.position.y = lerpf(2.0 * maxf(1.0, _man.size), 0.75, smoothstep(0.0, 1.0, _flat))
+	if _flat > 0.0:      # a pancia in giu', col petto dove sta il giocatore
+		var fl := smoothstep(0.0, 1.0, _flat)
+		_body.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -PI * 0.5 * fl)
+		_body.position = Vector3(0, 0.17 * fl, 0) + Basis(Vector3.UP, _yaw) * Vector3(0, 0, 1.25 * fl)
 	# la velocita' si ricava dallo spostamento: serve sapere anche la direzione, per scegliere il passo
 	if _was != Vector3.INF and dt > 0.0: _vel = _vel.lerp((position - _was) / dt, 1.0 - exp(-dt * 10.0))
 	_was = position
@@ -141,6 +148,7 @@ func _process(dt: float) -> void:
 		_guns[w].visible = not down and not both and s[5] == w and (not w in Bal.TWO or m == Player.M.WALK and not hanging)
 		if _guns[w].visible: gun = w
 	var mode := "climb" if m == Player.M.CLIMB or m == Player.M.LADDER else ("hang" if hanging else "walk")
+	if _flat > 0.0 and mode == "walk": mode = "crawl"
 	if down: mode = "down"
 	if zed:
 		gun = "zed" if s[5] != "calm" else ""
@@ -180,6 +188,10 @@ func _process(dt: float) -> void:
 	_bulb.visible = s[4]
 	_man.lamp(s[4])
 	_light.rotation.x = clampf(s[2], -1.2, 1.2)
+	if _flat > 0.0 and mode == "crawl":      # il corpo e' steso: la luce sta davanti alla testa e guarda avanti lo stesso
+		_light.position = _light.position.lerp(_man.head + Vector3(0.09, 0.22, 0.12), _flat)
+		_bulb.position = _light.position
+		_light.rotation.x += PI * 0.5 * smoothstep(0.0, 1.0, _flat)
 	var fl := Player.flicker(Time.get_ticks_msec() * 0.001, pid % 97, 1.0)
 	_light.light_energy = Bal.TORCH_ENERGY * fl
 	_beam.set_instance_shader_parameter("power", fl)

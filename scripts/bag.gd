@@ -140,9 +140,8 @@ func add(k: String, n: int, d := -1.0, over := true) -> int:
 	if d < 0: d = I.get("uses", -1)
 	for s in st:
 		if n <= 0: return 0
-		if s.k == k and most > 1:
+		if s.k == k and most > s.n and same(k, s.d, d):
 			var m := mini(n, most - s.n)
-			if m > 0: s.d = blend(k, s.d, s.n, d, m)
 			s.n += m; n -= m
 	while n > 0:
 		var p := _place(k, over)
@@ -152,9 +151,9 @@ func add(k: String, n: int, d := -1.0, over := true) -> int:
 		n -= m
 	return 0
 
-## Ingredienti di mani diverse nella stessa pila: d e' il foraging di chi li ha trovati, e si fa la media.
-static func blend(k: String, a: float, na: int, b: float, nb: int) -> float:
-	return (maxf(a, 0.0) * na + maxf(b, 0.0) * nb) / (na + nb) if Cook.ING.has(k) else a
+## Cibo e ingredienti stanno nella stessa pila solo se identici: d dice cosa c'e' nel piatto, o il foraging di chi ha trovato l'ingrediente (0.52).
+static func same(k: String, a: float, b: float) -> bool:
+	return maxf(a, 0.0) == maxf(b, 0.0) if k == "dish" or Cook.ING.has(k) else true
 
 ## La prima pila di k, {} se non c'e'. E' quella che si ha in mano.
 func first(k: String) -> Dictionary:

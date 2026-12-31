@@ -17,6 +17,28 @@ var fatigue := 0.0
 var fear := 0.0
 var alive := true
 var frozen := true
+var hugged_by:=-1
+var hug_time:=0.
+func embrace(id:int) -> void:
+	if not alive or hug_time>0.:return
+	hugged_by=id
+	hug_time=8.
+	velocity=Vector3.ZERO
+	_swing.clear()
+	hammer.clear()
+	_guard_on=false
+	guarding=false
+	aiming=false
+	pull=0.
+	charge=0.
+	_staff_t=-1.
+	_charge_off=true
+
+func let_go(id:int) -> void:
+	if hugged_by==id:
+		hugged_by=-1
+		hug_time=0.
+
 
 var bag := Bag.new(0)
 var sack: Bag                  # borsa nella sinistra, o null
@@ -39,6 +61,11 @@ var slime := 100.0
 var yaw := 0.0
 var pitch := 0.0
 var crouched := false
+var prone := false             ## sdraiato (Ctrl): si striscia; resta crouched
+var lie_yaw := 0.0             ## sdraiati: verso del corpo, dai piedi al petto; lo sguardo gli gira attorno
+var _firm: Array[Vector3] = []   ## ultimi appoggi buoni, per uscire da un incastro
+var _wedge := 0.0
+var _lie := false              ## lo si vuole: ci si rialza appena sopra c'e' posto
 var _eye := 1.62
 
 # legame: {kind: "rope"/"cord", id, piv: PackedVector3Array, len, max}
@@ -60,6 +87,21 @@ var _coyote := 0.0
 var water := Vector4.ZERO      ## x: profondita' sopra i piedi, yzw: corrente
 var _told_river := false
 var _step := 0.0
+var _ab_wet := 0
+var _ab_swim := 0.0
+var _ab_contact := 0
+var _ab_prev_speed := 0.0
+
+func _ab_green() -> bool:
+	return CaveWorld.green(gen,global_position) > 0.55 or (game.world != null and not game.world.grass_near(global_position,0.65).is_empty())
+
+func _ab_scrape(stone:bool) -> void:
+	var now:=Time.get_ticks_msec()
+	if now<_ab_contact: return
+	_ab_contact=now+420
+	var key:="striscia_roccia" if stone else "striscia_erba"
+	Sfx.at(key,global_position,-15.0,randf_range(.92,1.05),23.0)
+
 var _gait := 0.0          # 0 fermo, 1 al passo: sfuma il movimento della testa
 var _dip := 0.0
 var _dip_v := 0.0
@@ -501,7 +543,7 @@ func damage(v: float, why := "") -> void:
 	hurt_fx = clampf(hurt_fx + v / 35.0, 0.15, 1.0)
 	if v > 3.0:
 		shake = minf(1.0, shake + v / 40.0)
-		Sfx.play("hurt", -4.0, randf_range(0.9, 1.1))
+		Sfx.play("ferita" if hp>0. else "ultimo_fiato",-6.,randf_range(.97,1.03))
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
@@ -620,9 +662,13 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	hold = {"what": "", "t": 0.0, "need": 1.0}
 	reloading = 0.0; charge = 0.0; _staff_t = -1.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
 	sitting = false
+	prone = false; _lie = false; cap.radius = 0.34
 	crouched = true      # si rialza da solo se sopra c'e' posto
 	cap.height = 1.0
-	col.position.y = 0.5
+	if gen.sdf(pos + Vector3.UP * 1.0) > -0.08:      # morto in un'insenatura: ci si riprende sdraiati
+		prone = true; _lie = true; lie_yaw = yaw
+		cap.height = Bal.PRONE_H; cap.radius = 0.27
+	col.position.y = cap.height * 0.5
 	_eye = 0.4
 	_rc = Vector2.ZERO; _rc_to = Vector2.ZERO
 	hp = Bal.REVIVE_HP
@@ -638,7 +684,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	col.disabled = false
 	alive = true
 	cam.make_current()
-	Sfx.play("hurt", -8.0, 0.8)
+	Sfx.play("ferita",-8.0,.95)
 
 ## Colpito da una creatura: danno, spinta e, se drop, presa persa. Corda e cordino tengono comunque.
 ## guard: 0 non si para, 1 si para con tutto, 2 solo con lo scudo. Vero se qualcosa e' passato.
@@ -673,7 +719,9 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard
 	armor -= soak
 	if soak > 0.0 and armor <= 0.0:
 		game.hud.say("In pezzi", "armor", true)
-		Sfx.play("snap", -4.0, 0.7)
+		Sfx.play("corazza",-5.,1.)
+	elif v>0.0 and not held_up and _safe<=0.0:
+		Sfx.play("guscio" if soak>0. else ("taglio" if guard==1 else "proiettile"),-7.,1.)
 	damage(v - soak, why)
 	return not held_up
 
@@ -702,7 +750,7 @@ func guard_with() -> String:
 	return k if k != "" else ("weapon" if Bal.MELEE.has(item()) and count(item()) > 0 else "")
 
 func _can_guard() -> bool:
-	return mode == M.WALK and not (hang() and (key("fwd") or key("back"))) and not sitting and _broken <= 0.0 and hammer.is_empty() and reloading <= 0.0 and hold.what == "" and not wheel_open() and guard_with() != ""
+	return mode == M.WALK and not (hang() and (key("fwd") or key("back"))) and not sitting and not prone and _broken <= 0.0 and hammer.is_empty() and reloading <= 0.0 and hold.what == "" and not wheel_open() and guard_with() != ""
 
 ## Il tasto destro: clic breve = afferra o lascia, tenuto = guardia, o arma in pugno se si e' in parete.
 var _rmb := -1.0           ## da quanto e' premuto, -1 se non lo e'
@@ -836,6 +884,7 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 
 ## Tirato da una ragnatela. In parete, su scala o appeso ci si regge: costa fiato, ma non si cade.
 func reel(to: Vector3, dt: float) -> void:
+	if hug_time>0.:return
 	if mode != M.WALK or hang() or crouched and is_on_floor() and stamina > 5.0:
 		spend(14.0 * dt)
 		return
@@ -854,6 +903,7 @@ func look(rel: Vector2) -> void:
 		return
 	var k: float = 0.0022 * game.sens * cam.fov / FOV      # mirando, la mano e' piu' fine quanto lo zoom
 	yaw = wrapf(yaw - rel.x * k, -PI, PI)
+	if prone: yaw = _neck(yaw)
 	pitch = clampf(pitch - rel.y * k, -1.5, 1.5)
 
 # ----------------------------------------------------------------- principale
@@ -863,6 +913,12 @@ func _physics_process(dt: float) -> void:
 		return
 	rotation = Vector3.ZERO
 	cam.rotation = Vector3(clampf(pitch + _rc.x, -1.55, 1.55), yaw + _rc.y, 0)
+	if hug_time>0.:
+		hug_time-=dt
+		velocity=Vector3.ZERO
+		if hug_time<=.00001:let_go(hugged_by)
+		if not frozen:_vitals(dt)
+		return
 	if frozen or not game.world.area_loaded(global_position):
 		velocity = Vector3.ZERO if frozen else velocity
 		return
@@ -921,6 +977,7 @@ func _process(dt: float) -> void:
 		return
 	var h: float = hero.race().eye
 	if crouched: h = 0.95
+	if prone: h = 0.38
 	if sitting: h = 1.12
 	if mode == M.CLIMB: h = 1.5
 	_eye = lerpf(_eye, h, 1.0 - exp(-dt * 12.0))
@@ -960,7 +1017,7 @@ func _process(dt: float) -> void:
 				Sfx.play("empty", -4.0, 0.7)
 				game.hud.say("Scarica: segui i funghi", "battery", true)
 	_beam = _beam.slerp(cam.global_basis.orthonormalized(), 1.0 - exp(-dt * 11.0)).orthonormalized()
-	var at := cam.global_position + Vector3.DOWN * 0.42 + _beam.x * 0.09
+	var at := cam.global_position + Vector3.DOWN * clampf(_eye - 0.33, 0.0, 0.42) + _beam.x * 0.09      # da sdraiati il petto e' a terra
 	if mode == M.CLIMB: at += wall_n * 0.45
 	_torch.global_transform = Transform3D(_beam, at)
 	_torch.light_energy = Bal.TORCH_ENERGY * flicker(Time.get_ticks_msec() * 0.001, 0.0, torch_fuel / torch_max) if torch_on else 0.0
@@ -973,7 +1030,7 @@ func _process(dt: float) -> void:
 		target = game.find_target(cam.global_position, -cam.global_basis.z, self)
 	elif target.has("id") and target.type in ["piton", "rope", "ladder", "drop", "bag", "body"] and not Net.objs.has(target.id):
 		target = {}
-	if not frozen:
+	if not frozen and hug_time<=0.:
 		_actions(dt)
 
 func _vitals(dt: float) -> void:
@@ -1153,15 +1210,22 @@ func _walk(iv: Vector2, dt: float) -> void:
 	var ground := is_on_floor() and water.x < Bal.SWIM_DEPTH + 0.15
 	var flow := Vector3(water.y, 0, water.w)
 	var swim := water.x > Bal.SWIM_DEPTH
+	if water.x>0.05: _ab_wet=3
+	if not ground: _ab_prev_speed=0.
+	if not swim: _ab_swim=0.
 	if flow != Vector3.ZERO and not _told_river:
 		_told_river = true
 		game.hud.say("La corrente ti trascina: controcorrente si passa solo di corsa.")
 	_notice(dt)
+	if tapped("prone") and ground and not swim: _lie = not _lie
+	var getup := prone and tapped("jump")      # Spazio da sdraiati: ci si rialza, non si salta
+	if swim or hang() or _air_t > 0.7 or key("crouch") or getup: _lie = false
 	_crouch(key("crouch") and ground and not swim, dt)
 	if ground:
 		_coyote = 0.12
 		var sp := Bal.WALK
-		if crouched:
+		if prone: sp = _crawl(wish)
+		elif crouched:
 			sp = Bal.CROUCH
 		elif guarding: sp *= Bal.GUARD_SPEED
 		elif aiming: sp *= Bal.AIM_SPEED
@@ -1185,12 +1249,20 @@ func _walk(iv: Vector2, dt: float) -> void:
 		moving = h.length()
 		_step += moving * dt * 0.55
 		if fmod(_step, 1.0) < moving * dt * 0.55 and moving > 0.6:
-			Sfx.at("step%d" % (randi() % 3), global_position, -13.0 if crouched else -7.0, randf_range(0.85, 1.15))
-			if water.x > 0.05: Sfx.at("splat", global_position, -17.0, randf_range(1.5, 2.0))
+			var surface:=Sfx.ab_step(water.x,_ab_green(),prone,_ab_wet>0)
+			Sfx.at(surface,global_position,-18.0 if prone else (-15.0 if crouched else -9.0),randf_range(.94,1.06),32.0)
+			if _ab_wet>0 and water.x<=0.05: _ab_wet-=1
+		if not prone and water.x<=.05 and _ab_prev_speed>3.0 and moving<1.6:
+			_ab_scrape(not _ab_green())
+		if moving>3.0 or moving<1.6: _ab_prev_speed=moving
 	elif swim and not hang():
 		# a galla: lento, ma senza affondare
 		_coyote = 0.0
 		moving = 0.0
+		_ab_swim+=dt*wish.length()
+		if _ab_swim>.64:
+			_ab_swim=0.
+			Sfx.at("nuoto",chest(),-10.,randf_range(.91,1.03),32.)
 		var h := Vector3(velocity.x, 0, velocity.z).lerp(wish * Bal.WALK * 0.55, 1.0 - exp(-dt * 4.0))
 		velocity.x = h.x; velocity.z = h.z
 		velocity.y = lerpf(velocity.y, clampf((water.x - Bal.SWIM_DEPTH) * 3.0, -1.0, 2.0), 1.0 - exp(-dt * 7.0))
@@ -1220,6 +1292,7 @@ func _walk(iv: Vector2, dt: float) -> void:
 			if is_on_wall() or _near_wall():
 				velocity += shove(gen.normal(chest(), 0.8)) * 4.2 + Vector3.UP * 0.8
 				Sfx.at("grab", chest(), -6.0)
+		elif prone or getup: pass
 		elif stamina > 4.0:
 			velocity.y = Bal.JUMP * lerpf(1.0, 0.7, clampf(load_f(), 0, 1))
 			if ground:
@@ -1229,11 +1302,11 @@ func _walk(iv: Vector2, dt: float) -> void:
 			_jumped = true
 			spend(5.0)
 			_coyote = 0.0
-	if clicked and _no_grab <= 0.0 and hammer.is_empty():
+	if clicked and _no_grab <= 0.0 and hammer.is_empty() and not prone:
 		_try_grab()
 		if mode == M.CLIMB:
 			return
-	if _air_t > 0.12 and iv.y > 0 and velocity.y < 2.5 and velocity.y > -6.0 and stamina > 5.0:
+	if _air_t > 0.12 and not prone and iv.y > 0 and velocity.y < 2.5 and velocity.y > -6.0 and stamina > 5.0:
 		if _try_mantle():
 			return
 	_lift -= dt
@@ -1243,10 +1316,15 @@ func _walk(iv: Vector2, dt: float) -> void:
 	_air_speed = -velocity.y
 	var was := global_position
 	move_and_slide()
+	_unwedge(was, wish, dt)
 	_finish_line()
 	_stair_t -= dt
-	if ground and before.y <= 0.1 and wish.length() > 0.1 and tie.is_empty() and water.x < Bal.SWIM_DEPTH:
-		var d := wish.normalized()
+	# Anche la corrente può trascinare oltre un piccolo gradino sommerso.
+	var step_dir := wish
+	if wish.length() <= 0.1 and flow.length() > 2.0 and water.x > 0.18:
+		step_dir = flow.normalized()
+	if ground and before.y <= 0.1 and step_dir.length() > 0.1 and tie.is_empty() and water.x < Bal.SWIM_DEPTH:
+		var d := step_dir.normalized()
 		if not _step_up(d, was, Vector2(before.x, before.z).length(), dt) and is_on_wall():      # di sbieco: si prova dritti contro ogni bordo toccato
 			for i in get_slide_collision_count():
 				var wn := get_slide_collision(i).get_normal()
@@ -1257,12 +1335,13 @@ func _walk(iv: Vector2, dt: float) -> void:
 		var imp := -before.y
 		_dip_v = -clampf(imp, 0.0, 12.0) * 0.28
 		if imp > 3.0:
-			Sfx.at("step0", global_position, clampf(-10.0 + imp, -8.0, 6.0), 0.7)
+			Sfx.at(Sfx.ab_land(imp,gen.water_at(global_position).x),global_position,clampf(-14.0+imp,-11.,-2.),randf_range(.95,1.04))
 		if imp > Bal.FALL_SAFE_SPEED:
 			damage((imp - Bal.FALL_SAFE_SPEED) * Bal.FALL_DAMAGE * (1.0 - hero.v("fall")), "caduta")
 	elif get_slide_collision_count() > 0 and not ground:
 		var lost := (before - velocity).length()
 		if lost > Bal.FALL_SAFE_SPEED + 1.0:
+			Sfx.at("caduta_terra",chest(),-4.0)
 			damage((lost - Bal.FALL_SAFE_SPEED - 1.0) * Bal.FALL_DAMAGE * 0.8 * (1.0 - hero.v("fall")), "schiantato contro la parete")
 	# strisciare su una parete ripida frena, invece di partire come sul ghiaccio
 	if is_on_wall_only() and not hang() and get_wall_normal().y > 0.3: velocity *= exp(-dt * Bal.SCREE_DRAG)
@@ -1278,7 +1357,83 @@ func shove(n: Vector3) -> Vector3:
 func _near_wall() -> bool:
 	return gen.sdf(chest()) > -0.9
 
+## Sdraiati si guarda attorno solo fin dove arriva il collo.
+func _neck(y: float) -> float:
+	return wrapf(lie_yaw + clampf(wrapf(y - lie_yaw, -PI, PI), -Bal.NECK, Bal.NECK), -PI, PI)
+
+## Le gambe stese dietro al petto, rivolto a y, stanno nel vuoto?
+func _legs_fit(y: float) -> bool:
+	var back := Basis(Vector3.UP, y).z
+	for d: float in [0.5, 0.9, 1.3]:
+		var q := global_position + back * d + Vector3.UP * 0.28
+		var free := false      # il terreno dietro puo' salire o scendere
+		for h: float in [0.0, 0.22, -0.2, 0.45, -0.45]:
+			if gen.sdf(q + Vector3.UP * h) < -0.10: free = true; break
+		if not free: return false
+	return true
+
+## Incuneati in una fessura della roccia, senza appoggio e senza potersi muovere: si torna sull'ultimo terreno buono.
+func _unwedge(was: Vector3, wish: Vector3, dt: float) -> void:
+	if is_on_floor():
+		_wedge = 0.0
+		if _firm.is_empty() or _firm[-1].distance_to(global_position) > 0.6:
+			_firm.append(global_position)
+			if _firm.size() > 3: _firm.pop_front()
+		return
+	if hang() or not tie.is_empty() or was.distance_to(global_position) > 0.004 or get_slide_collision_count() < 1:
+		_wedge = 0.0
+		return
+	_wedge += dt
+	if _wedge < 0.7 or wish.length() < 0.1: return
+	_wedge = 0.0
+	velocity = Vector3.ZERO
+	while not _firm.is_empty():
+		var f: Vector3 = _firm.pop_back()
+		if f.distance_to(global_position) > 4.0: break
+		if f.distance_to(global_position) > 0.5:
+			global_position = f + Vector3.UP * 0.05
+			return
+
+## Il corpo e' lungo: si gira verso dove si guarda solo se le gambe ci passano. Nelle strettoie resta com'e' e si esce all'indietro.
+func _lie_turn(dt: float) -> void:
+	if not _legs_fit(lie_yaw):      # strisciando le gambe seguono la curva: il verso piu' vicino in cui stanno
+		for i in range(1, 13):
+			var l := _legs_fit(lie_yaw + i * 0.06)
+			var r := _legs_fit(lie_yaw - i * 0.06)
+			if l or r:
+				lie_yaw = wrapf(lie_yaw + (0.06 if l else -0.06) * minf(i, dt * 60.0), -PI, PI)
+				break
+	else:
+		var to := lie_yaw + clampf(wrapf(yaw - lie_yaw, -PI, PI), -dt * 2.4, dt * 2.4)
+		if _legs_fit(to): lie_yaw = wrapf(to, -PI, PI)
+	yaw = _neck(yaw)
+
+## Strisciando: piano; dove scorre l'acqua in discesa si scivola.
+func _crawl(wish: Vector3) -> float:
+	var flow: Vector3 = gen.slide_at(global_position)
+	if flow == Vector3.ZERO: return Bal.CRAWL * (Bal.CRAWL_BACK if wish.dot(Basis(Vector3.UP, lie_yaw).z) > 0.3 else 1.0)
+	var d := flow.normalized().dot(wish)
+	return lerpf(Bal.CRAWL, Bal.CRAWL_WATER if d > 0.0 else Bal.CRAWL_UP, absf(d))
+
 func _crouch(want: bool, dt: float) -> void:
+	# sdraiarsi si puo' sempre; per rialzarsi serve posto, prima accucciati e poi in piedi
+	if _lie and not prone:
+		prone = true
+		lie_yaw = yaw
+		for i in 32:      # ci si stende dove c'e' posto per le gambe
+			var y := yaw + (i + 1) / 2 * 0.2 * (1.0 if i % 2 else -1.0)
+			if _legs_fit(y): lie_yaw = wrapf(y, -PI, PI); break
+	elif prone and not _lie and not test_move(global_transform, Vector3.UP * (1.0 - cap.height)) and gen.sdf(global_position + Vector3.UP * 0.9) < -0.08: prone = false
+	if prone:
+		_lie_turn(dt)
+		crouched = true
+		cap.radius = move_toward(cap.radius, 0.27, dt * 0.4)
+		var low := move_toward(cap.height, Bal.PRONE_H, dt * 3.2)
+		if not is_equal_approx(low, cap.height):
+			cap.height = low
+			col.position.y = low * 0.5
+		return
+	cap.radius = move_toward(cap.radius, 0.34, dt * 0.4)
 	if crouched and not want:
 		if test_move(global_transform, Vector3.UP * 0.7) or gen.sdf(global_position + Vector3.UP * 1.6) > -0.15:
 			want = true
@@ -1314,6 +1469,7 @@ func _try_grab() -> void:
 		_brake_cost = cost * Bal.GRAB_BRAKE / v
 		shake = clampf(v * 0.05, 0.2, 0.7)
 		Sfx.at("rocks", c, -6.0)
+	_lie = false; prone = false; cap.radius = 0.34
 	_crouch(false, 1.0)
 	wall_n = hit.normal
 	_exit_key = 0.
@@ -1446,6 +1602,7 @@ func _climb(iv: Vector2, dt: float) -> void:
 		if rock == 3 and moving < 0.1 and not rest:
 			velocity -= up * 0.22
 	if _slip > 0.0:
+		_ab_scrape(true)
 		velocity = -up * 4.0
 	var d := c.distance_to(hit.position)
 	# incastrato sotto uno spigolo: il corpo si scosta dalla roccia e gli gira attorno
@@ -1824,6 +1981,7 @@ func _climb_from_floor(iv: Vector2) -> void:
 
 func _rope_move(iv: Vector2, _wish: Vector3, dt: float) -> void:
 	var wallc := _near_wall()
+	if wallc and is_on_wall() and velocity.length()>1.4: _ab_scrape(true)
 	var used := tie_used()
 	var lim := maxf(.4,tie.max-used)
 	var burden := load_f()
@@ -1979,6 +2137,7 @@ func _on_ladder(iv: Vector2, dt: float) -> void:
 # ---------------------------------------------------------------------- azioni
 
 func _actions(dt: float) -> void:
+	if hug_time>0.:return
 	for i in Gear.QUICK_MAX:
 		if tapped("slot%d" % (i + 1)): _quick(i)
 	_wheel(dt)
@@ -2011,16 +2170,19 @@ func _actions(dt: float) -> void:
 		_swing.t -= dt
 		if _swing.t <= 0.0: _impact()
 	var use := tapped("use") and not wheel_open()
+	if prone and two():      # sdraiati non c'e' posto per un'arma a due mani
+		if use or tapped("melee"): game.hud.say("Sdraiati: solo armi a una mano", item(), true)
+		use = false
 	hit_t = maxf(0.0, hit_t - dt)
 	spell_t = maxf(0.0, spell_t - dt * 2.2)
-	_gun(dt, use)
+	if not (prone and two()): _gun(dt, use)
 	if rune() != "":
 		_charge(dt)
 		use = false
 	if _back >= 0 and _blow_t < -0.1:
 		_select(_back)
 		_back = -1
-	if tapped("melee"):
+	if tapped("melee") and not (prone and two()):
 		if gun() != "" or Bal.cast(item()): _back = hand
 		_blow()
 	elif gun() != "":
@@ -2496,7 +2658,7 @@ func _gun(dt: float, use: bool) -> void:
 	elif g != "foam": _fire(W, g)
 	if mags[g] <= 0: _reload(g)
 
-var charge := 0.0             ## runa che si carica, da 0 a 1: a 1 parte lasciando il tasto (0.44)
+var charge := 0.0             ## runa che si carica, da 0 a 1: parte lasciando il tasto, e sotto 1 rende molto meno (Magic.worth)
 var _staff_t := -1.0           ## da quanto e' premuto col bastone in mano; -1 = no
 var _charge_off := false      ## rinunciato, o manca il mana: si aspetta che il tasto torni su
 
@@ -2525,11 +2687,11 @@ func _charge(dt: float) -> void:
 		return
 	var k := rune()
 	if not down:
-		var ready := charge >= 1.0
+		var c := charge
 		var tap := _staff_t >= 0.0 and _staff_t < Bal.STAFF_TAP
 		charge = 0.0
 		_staff_t = -1.0
-		if ready: game.magic.cast(self, k)
+		if c >= Bal.CAST_LEAST: game.magic.cast(self, k, c)
 		elif tap: _blow()
 		return
 	if _charge_off or _blow_t > 0.0: return
@@ -2748,7 +2910,7 @@ func _blow() -> void:
 	_vm.strike()
 	game.enemies.shots.cut()
 	_swing = {"t": M_.get("land", Bal.BLOW_LAND), "mk": mk, "dmg": M_.dmg}
-	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if Bal.kin(mk) == "club" else 0.65 if Bal.kin(mk) in ["axe", "maul"] else 1.0), _vm._combo])
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if Bal.kin(mk) == "club" else 0.65 if Bal.kin(mk) in ["axe", "maul"] else 1.0), _vm._combo, Bal.kin(mk)])
 
 var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
 
@@ -2897,4 +3059,4 @@ func _throw_slime() -> void:
 	_vm.strike()
 
 func state() -> Array:
-	return [global_position, yaw, pitch, mode + (10 if hang() else 0) + (20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding) + 100 * int(mode == M.CLIMB and not one_hand())]
+	return [global_position, lie_yaw if prone else yaw, pitch, mode + (10 if hang() else 0) + (40 if prone else 20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding) + 100 * int(mode == M.CLIMB and not one_hand())]

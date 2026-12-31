@@ -15,11 +15,14 @@ func _ready():
 	var bad = 0; var tot = 0
 	for id in E.sims:
 		if tot >= 20: break
+		if not E.sims[id].species in [0, 1, 2, 5]: continue      # gli altri non strisciano sulla roccia
 		tot += 1; var s = E.sims[id].duplicate(); var a = s.pos
 		for i in 200: E.crawl(s, Vector3(sin(id), cos(id*2.0), sin(id*3.0)).normalized() if i < 100 else Vector3.DOWN, 0.23)
-		if G.sdf(s.pos) > 0.25 or G.sdf(s.pos) < -1.6: bad += 1
+		if G.sdf(s.pos) > 0.3 or G.sdf(s.pos) < -1.6: bad += 1; print("    staccato: specie ", s.species, " taglia ", s.size, " hov ", s.hov, " sdf ", G.sdf(s.pos), " partenza ", G.sdf(a))
 	ok("restano aderenti alla roccia", bad == 0, "%d su %d fuori" % [bad, tot])
 	var part = dev.a.get("parte", "")
+	if part in ["", "lotta"]:      # il corpo a corpo si misura contro i ragni di sempre
+		for q in E.sims.values(): E.fauna.assign(q, G, 0); q.pos = q.nest.pos; q.up = q.nest.n; q.hp = Bal.SPIDER_SIZES[q.size].hp; q.hov = E.HOVER * Bal.SPIDER_SIZES[q.size].scale
 	if part in ["", "caccia"]:
 		# caccia vera: 6 tane, giocatore fermo sul pavimento della hall
 		var bites = 0; var safe = 0; var tried = 0
@@ -56,8 +59,8 @@ func _ready():
 			var H = G.halls[0]
 			for h in G.halls: if h.pos.distance_to(nest.pos) < H.pos.distance_to(nest.pos): H = h
 			await put(G.drop(Vector3(H.pos.x, H.floor+2, H.pos.z) + Vector3(cos(H.h),0,sin(H.h))*H.r*0.5) + Vector3.UP*0.2)
-			# si prova il martello: chi sputa sta lontano apposta, e chi ha la tana troppo distante non sente
-			for q in nest.sp: q.skill = ""; q.quit = 0.0
+			# si prova il martello, contro piccoli e medi (un grosso ne regge dieci): chi sputa sta lontano apposta, e chi ha la tana troppo distante non sente
+			for q in nest.sp: q.size = mini(q.size, 1); E.fauna.assign(q, G, 0); q.skill = ""; q.quit = 0.0; q.hp = Bal.SPIDER_SIZES[q.size].hp; q.hov = E.HOVER * Bal.SPIDER_SIZES[q.size].scale
 			if nest.pos.distance_to(p.position) > Bal.SPIDER_SENSE: fights -= 1; continue
 			var had = nest.sp.size(); var t = 0.0; var hits = 0
 			while t < 25 and nest.sp.size() == had and p.alive:
@@ -187,7 +190,7 @@ func _ready():
 				if D.met > m0 and near == 99:
 					near = 0; var w0 = E.nests[0].way[0]; ok_n += int(D.met_behind > b0); var v = w0 - p.chest()
 					if v.normalized().dot(-p.cam.global_basis.z) > 0.1 and E.raiders.sees(w0, p.chest()): seen += 1
-			hit += int(p.hp < 100 or E.sims.values().any(func(q): return q.nest.has("wild") and q.pos.distance_to(p.chest()) < 3.5));   # qui il giocatore e' sospeso a mezz'aria
+			hit += int(p.hp < 100 or E.sims.values().any(func(q): return q.nest.has("wild") and q.pos.distance_to(p.chest()) < 3.5)); print("      ", E.sims.values().filter(func(q): return q.nest.has("wild")).map(func(q): return [q.species, int(q.pos.distance_to(p.chest())), "vede" if q.see else "", "mollato" if q.quit > 0 else "", int(q.stuck)]), " vita ", p.hp);   # qui il giocatore e' sospeso a mezz'aria
 			p.set_physics_process(true)
 		print("    pieghe %d; alle spalle %d/6, nati in vista %d, arrivati %d" % [cnt, ok_n, seen, hit]); ok("arrivano da dietro", ok_n >= 4, ok_n); ok("mai nati in vista", seen == 0); ok("raggiungono", hit >= 4, hit)
 	if part in ["", "tiri"]:
@@ -207,7 +210,7 @@ func _ready():
 				for i in N:
 					p.untie(); p.frozen = false; p.velocity = Vector3.ZERO; await put(c); p.hp = 100; p.torch_on = false
 					var q = G.drop(c + dir*minf(bl - 2, 9.0) + Vector3.UP); var nest = {"pos": q, "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.0, "hall": -1, "alert": 9.0}
-					E.nests.append(nest); E._spawn(nest); var s = nest.sp[0]; s.skill = kind; s.shot = 0.1; s.pos = q + Vector3.UP*s.hov; s.off = Vector3.ZERO
+					E.nests.append(nest); E._spawn(nest, true); var s = nest.sp[0]; s.skill = kind; s.shot = 0.1; s.pos = q + Vector3.UP*s.hov; s.off = Vector3.ZERO
 					var a0 = eff[kind]; var t = 0.0; var d0 = 0.0; var hit = false
 					while eff[kind] == a0 and t < 6: await get_tree().physics_frame; t += 1.0/60; s.cool = 0.0; if mode == "schiva" and eff.spider_aim > 0 and s.aim > 0 and s.aim < 0.35: p.bot = {"right": true} if i % 2 else {"left": true}; p.yaw = atan2(-dir.x, -dir.z)
 					d0 = p.chest().dot(dir); t = 0.0

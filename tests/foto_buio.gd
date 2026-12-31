@@ -18,7 +18,7 @@ func _ready():
 	var H = G.halls[3]; await stand(G.drop(H.pos) + Vector3.UP*0.1); await w(0.5)
 	var n = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 1.0, "hall": 3, "alert": 20.0}
 	E.nests.push_front(n)
-	for i in 6: E._spawn(n)
+	for i in 6: E._spawn(n, true)
 	E.set_physics_process(false); var D = Vector3.RIGHT; var bl = 0.0
 	for i in 24:
 		var d = Vector3.RIGHT.rotated(Vector3.UP, i*TAU/24); var m = 40.0

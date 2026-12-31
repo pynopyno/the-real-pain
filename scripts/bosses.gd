@@ -27,31 +27,9 @@ static var _stone: SphereMesh
 ## Con l'opzione dell'host (`Net.boss`) c'e' sempre, anche al primo livello, e solo oltre i tre quarti della discesa.
 static func lair_of(g: CaveGen) -> int:
 	if Net.boss: return deep_lair(g)
-	if g.level == 1 and not Net.sandbox: return -1
-	var last: int = g.halls[-1].band
-	var out := -1
-	var best := -1e9
-	for i in range(1, g.halls.size() - 1):
-		var H: Dictionary = g.halls[i]
-		if H.band < 1 or H.band >= last or H.r < 8.0: continue
-		if g.rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
-		var twin: bool = range(g.halls.size()).any(func(j): return j != i and g.halls[j].band == H.band)
-		var s: float = H.r + H.band * 1.5 + (8.0 if twin else 0.0) - (12.0 if H.lake else 0.0)
-		if s > best: best = s; out = i
-	return out
+	return -1 if g.level == 1 and not Net.sandbox else g.lair()
 
-static func deep_lair(g: CaveGen) -> int:
-	var end := g.halls.size() - 1
-	var top: float = g.halls[0].pos.y
-	var out := end      # nei livelli corti solo la sala della botola e' abbastanza in fondo: aspetta li'
-	var best := -1e9
-	for i in range(1, end):
-		var H: Dictionary = g.halls[i]
-		if (top - H.pos.y) / (top - g.halls[end].pos.y) < Bal.BOSS_DEEP or H.r < 8.0: continue
-		if g.rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
-		var s: float = H.r - (12.0 if H.lake else 0.0)
-		if s > best: best = s; out = i
-	return out
+static func deep_lair(g: CaveGen) -> int: return g.deep_lair()
 
 func _ready() -> void:
 	gen = game.gen
@@ -118,7 +96,9 @@ func _physics_process(dt: float) -> void:
 	var H := home()
 	var tg := []
 	for t in enemies._targets() + enemies.mates.as_targets():
-		if t[1].distance_to(H.pos) < H.r + Bal.BOSS_LEASH: tg.append(t)
+		if t[1].distance_to(H.pos) > H.r + Bal.BOSS_LEASH: continue
+		if gen.in_cove(t[1]) >= 0 and (b.kind == WORM or not enemies.raiders.sees(eye(), t[1])): continue      # chi striscia nella roccia e' fuori portata
+		tg.append(t)
 	tg.sort_custom(func(x, y): return x[1].distance_squared_to(b.pos) < y[1].distance_squared_to(b.pos))
 	b.sp = 0.0
 	if b.st == SLEEP:
@@ -235,7 +215,7 @@ func _jump(goal: Vector3) -> void:
 func _brood() -> void:
 	var n := {"pos": b.pos, "n": b.up, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.0, "hall": enemies.lair, "alert": 20.0}
 	for i in 3 + mini(3, Net.players.size() - 1):
-		enemies._spawn(n)
+		enemies._spawn(n,true)
 		var s: Dictionary = n.sp[-1]
 		s.size = 0; s.skill = ""; s.hp = Bal.SPIDER_SIZES[0].hp; s.hov = Enemies.HOVER * Bal.SPIDER_SIZES[0].scale
 	enemies.nests.append(n)
@@ -527,7 +507,7 @@ func effect(kind: String, d: Array) -> void:
 			var v := p.global_position - at
 			p.shake = maxf(p.shake, clampf(1.2 - v.length() / 22.0, 0.0, 0.9))
 			# chi salta, sta in parete o e' appeso non sente l'onda
-			if Vector2(v.x, v.z).length() < Bal.BOSS_SLAM_R and absf(v.y) < 2.2 and p.mode == Player.M.WALK and p.is_on_floor():
+			if Vector2(v.x, v.z).length() < Bal.BOSS_SLAM_R and absf(v.y) < 2.2 and p.mode == Player.M.WALK and p.is_on_floor() and gen.in_cove(p.chest()) < 0:
 				p.struck(Bal.BOSS_SLAM, at, 7.0, false, "schiacciato dal Colosso")
 		"boss_crash":
 			enemies._dust(d[0], d[1], 60)
@@ -546,7 +526,7 @@ func effect(kind: String, d: Array) -> void:
 		"boss_bite":
 			for i in 3: enemies._dust(d[0], d[1], 50)
 			Sfx.at("growl", d[0], 10.0, 0.8, 120.0)
-			if p and p.chest().distance_to(d[0] + d[1]) < Bal.BOSS_WORM_R: p.struck(Bal.BOSS_WORM, d[0], 7.0, true, "inghiottito dal Verme Antico")
+			if p and p.chest().distance_to(d[0] + d[1]) < Bal.BOSS_WORM_R and gen.in_cove(p.chest()) < 0: p.struck(Bal.BOSS_WORM, d[0], 7.0, true, "inghiottito dal Verme Antico")
 		"boss_dive":
 			enemies._dust(d[0], d[1], 40)
 			Sfx.at("rocks", d[0], 4.0, 0.8, 90.0)
@@ -558,7 +538,7 @@ func _die(d: Array) -> void:
 	main.profile.trophies[d[0]] = int(main.profile.trophies[d[0]]) + 1
 	game.hud.say(Bal.BOSS_NAMES[d[0]] + " abbattut" + ("a" if d[0] == MOTHER else "o"), "medal")
 	game.hud.say(main.learn(d[3]), "scroll")
-	Sfx.at("scream", d[1], 12.0, 0.45, 200.0)
+	Sfx.at(["recluse","zombie","lizard"][d[0]],d[1],-1.,.72,200.)
 	if vis.is_empty(): return
 	vis.dead = true
 	vis.hp = 0.0

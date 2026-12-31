@@ -27,9 +27,9 @@ func _ready():
 	var W = Bal.WEAPONS.pistol; p.set_physics_process(false); p.aim_open = 0.0; p._bloom = 0.0; p.focus = 1.0; var a = p.spread(W); var ka = p.kick(); main.hero = pro("fuoco", 30, "veterano"); var b = p.spread(W); p.set_physics_process(true); ok("chi non spara mai ha la rosa larga anche mirando", a > 0.02 and b < 0.009, [a, b]); ok("e molto piu' rinculo", ka > 2.5 and p.kick() < 0.9, [ka, p.kick()]); ok("la schiuma va dritta", p.spread(Bal.WEAPONS.foam) == 0.0)
 	# cure
 	main.hero = pro("rune", 30, "sciamano"); p.bag.grow(1); p.add_item("staff", 1); var M = g.magic; p.hp = 10.0; var got = []
-	for i in 4: var h0 = p.hp; M.effect("r_heal", [p.chest(), Bal.RUNES.r_heal.hp * M.balm(p), Net.me()]); got.append(snappedf(p.hp - h0, 0.1))
-	ok("la prima cura vale, le altre quasi niente", got[0] > 25 and got[1] < got[0] * 0.15 and got.slice(1).all(func(x): return x < got[0] * 0.15), got); p.soothed = 0.0; p.hp = 10.0; M.effect("r_heal", [p.chest(), 30.0, 77]); ok("da un compagno arriva meno", p.hp < 35, p.hp)
-	p.ward = 0.0; M.effect("r_bark", [p.chest(), 30.0, Net.me(), 30.0]); p.ward = 0.0; M.effect("r_bark", [p.chest(), 30.0, Net.me(), 30.0]); ok("scorza non a ripetizione", p.ward < 5.0, p.ward)
+	for i in 4: var h0 = p.hp; M.effect("r_heal", [p.chest(), Bal.RUNES.r_heal.hp * M.balm(p), Net.me(), 1.0]); got.append(snappedf(p.hp - h0, 0.1))
+	ok("la prima cura vale, le altre quasi niente", got[0] > 25 and got[1] < got[0] * 0.15 and got.slice(1).all(func(x): return x < got[0] * 0.15), got); p.soothed = 0.0; p.hp = 10.0; M.effect("r_heal", [p.chest(), 30.0, 77, 1.0]); ok("da un compagno arriva meno", p.hp < 35, p.hp)
+	p.ward = 0.0; M.effect("r_bark", [p.chest(), 30.0, Net.me(), 30.0, 1.0]); p.ward = 0.0; M.effect("r_bark", [p.chest(), 30.0, Net.me(), 30.0, 1.0]); ok("scorza non a ripetizione", p.ward < 5.0, p.ward)
 	# machete e mani
 	main.hero = Hero.new(); p.bag.add("machete", 1); ok("il machete si consuma", p.bag.uses("machete") == 90); p.bag.st.filter(func(s): return s.k == "machete")[0].d = -1; p.bag.wear("machete"); ok("quello vecchio riparte da nuovo", p.bag.uses("machete") == 89, p.bag.uses("machete")); p.bag.st.filter(func(s): return s.k == "machete")[0].d = 1; ok("e alla fine si rompe", p.bag.wear("machete") and p.count("machete") == 0)
 	ok("fa un quarto in meno", Bal.MELEE.machete.dmg == 27.0)

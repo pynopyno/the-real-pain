@@ -34,7 +34,7 @@ func _ready():
 		if m > bl: bl = m; D = d
 	var X2 = D.cross(Vector3.UP); var n = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": 3, "alert": 20.0}
 	E.nests.append(n); E.set_physics_process(false)
-	for i in 3: E._spawn(n); n.sp[i].size = i; n.sp[i].hov = 0.32*Bal.SPIDER_SIZES[i].scale; n.sp[i].pos = G.drop(p.chest() + D*7.0 + X2*(i-1)*2.6) + Vector3.UP*n.sp[i].hov; n.sp[i].up = Vector3.UP
+	for i in 3: E._spawn(n, true); n.sp[i].size = i; n.sp[i].hov = 0.32*Bal.SPIDER_SIZES[i].scale; n.sp[i].pos = G.drop(p.chest() + D*7.0 + X2*(i-1)*2.6) + Vector3.UP*n.sp[i].hov; n.sp[i].up = Vector3.UP
 	look(p.chest() + D*7 - Vector3.UP*1.2); print("spazio ", bl)
 	for i in 30: E._broadcast(); await get_tree().process_frame
 	E.shots.web(n.sp[1].id, n.sp[1].pos + Vector3.UP*0.4, p.chest() + X2*1.3); await w(0.3); E._broadcast(); await shot("s_ragnatela"); p.torch_on = false; await w(0.6)

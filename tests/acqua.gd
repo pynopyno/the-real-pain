@@ -24,14 +24,17 @@ func _ready():
 			print("    verso %d: a %.1f m dal centro (raggio %.1f), acqua %.2f, a terra %s" % [d, Vector2(p.global_position.x-l.pos.x, p.global_position.z-l.pos.z).length(), l.r, p.water.x, p.is_on_floor()])
 			if p.water.x <= 0.05 and p.is_on_floor(): out = true; break
 		ok("esce dal lago", out, p.global_position.distance_to(a)); p.bot = {"x":1}
-	var tried = 0
+	var tried = 0; var dragged = 0      # uno su quattro puo' fermarsi su un sasso che affiora
 	for k in G.rivers.size():
 		var R = G.rivers[k]
 		if not R.push or tried >= 4: continue
 		tried += 1
 		var i = R.pts.size()/2
+		for o in R.pts.size()/3:      # qualche sasso affiora: si parte da dove l'acqua c'e' davvero
+			await put(G.drop(R.pts[i + o]) + Vector3.UP*0.2)
+			if p.water.x > 0.05: i += o; break
 		await put(G.drop(R.pts[i]) + Vector3.UP*0.2); var y = p.global_position.y; var a = p.global_position
-		await w(2); ok("fiume %d trascina a valle" % k, p.global_position.distance_to(a) > 3 and p.global_position.y < y, "%.1f m, quota %.1f, acqua %s" % [p.global_position.distance_to(a), p.global_position.y-y, p.water])
+		await w(2); dragged += int(p.global_position.distance_to(a) > 3 and p.global_position.y < y); print("  fiume %d trascina a valle: " % k, "%.1f m, quota %.1f, acqua %s" % [p.global_position.distance_to(a), p.global_position.y-y, p.water])
 		for m in ["cammino", "corsa"]:
 			await put(G.drop(R.pts[i]) + Vector3.UP*0.2); a = p.global_position; p.stamina = 100
 			for f in 60*3:
@@ -41,4 +44,5 @@ func _ready():
 				var to = R.pts[max(0, j-2)] - p.global_position; p.yaw = atan2(-to.x, -to.z)
 				p.bot = {"fwd":true, "sprint": m == "corsa"}; await get_tree().physics_frame
 			p.bot = {"x":1}; print("    controcorrente, %s: dislivello %+.1f m in 3 s" % [m, p.global_position.y - a.y])
+	ok("la corrente trascina a valle", dragged >= maxi(1, tried - 1), [dragged, tried])
 	print("FALLITI ", fails); get_tree().quit()

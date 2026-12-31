@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 40
+const VERSION := 43
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -86,7 +86,7 @@ func my_status() -> String:
 func _patient(id: int) -> void:
 	if not active(): return
 	var e := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
-	if e: e.set_timeout(64, 25000, 60000)
+	if e: e.set_timeout(64, 90000, 150000)      # generare le mappe piu' grandi ferma il gioco anche 40 secondi, di piu' sui PC lenti
 
 func host(port := PORT) -> String:
 	var p := ENetMultiplayerPeer.new()
@@ -530,6 +530,7 @@ func send_effect(kind: String, data: Array) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _effect(kind: String, data: Array) -> void:
+	if kind in ["friend_hold","friend_free","roach_turn","shell_break","lizard_cast"] and multiplayer.get_remote_sender_id()!=1:return
 	effect.emit(kind, data)
 
 # ----------------------------------------------------------------- nemici

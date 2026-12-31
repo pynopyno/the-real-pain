@@ -373,12 +373,13 @@ func _hands(S: Vector2, p: Player) -> void:
 	if it == "fist": cnt = ""
 	if it == "slime": cnt = "%d%%" % int(p.slime)
 	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
-	if p.charge > 0.0:      # runa che si carica: barra appena sopra gli slot rapidi, accesa quando e' pronta
+	if p.charge > 0.0:      # runa che si carica: barra appena sopra gli slot rapidi. Spenta la carica, accesa la forza che avrebbe lasciandola ora
 		var rk := p.rune()
 		var tone := Magic.tint(rk)
 		var bar := Rect2(S.x * 0.5 - 144.0, S.y - 74.0, 288.0, 9.0)
 		_c.draw_rect(bar.grow(2.0), Color(NIGHT, 0.85))
-		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.charge, bar.size.y)), tone.lightened(0.25) if p.charge >= 1.0 else Color(tone, 0.6))
+		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.charge, bar.size.y)), Color(tone, 0.35))
+		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * Magic.worth(p.charge), bar.size.y)), tone.lightened(0.25) if p.charge >= 1.0 else Color(tone, 0.85))
 		if p.charge >= 1.0: _c.draw_rect(bar.grow(3.0), BONE, false, 2.0)
 		_icon(rk, bar.position + Vector2(-20, 4), tone, null, 0.55)
 	for i in Gear.QUICK_MAX:
@@ -819,6 +820,12 @@ func _center(S: Vector2, p: Player) -> void:
 				_icon(Bal.WEAPONS[g].ammo, c + Vector2(0, 78), DIM, null, 0.6)
 				_c.draw_arc(c + Vector2(0, 78), 24.0, -PI / 2, -PI / 2 + TAU * (1.0 - clampf(p.reloading * p.reload_k() / Bal.WEAPONS[g].reload, 0.0, 1.0)), 30, BONE, 3.0)
 		_c.draw_circle(c, 2.2, Color(BONE, 0.8))
+		if p.hug_time > 0.0:      # stretto da Monster: il cerchio si svuota finche' non lascia
+			var h := c + Vector2(0, 112)
+			_c.draw_circle(h, 34.0, Color(NIGHT, 0.7))
+			_icon("fist", h, BONE, null, 0.8)
+			_c.draw_arc(h, 34.0, -PI / 2, -PI / 2 + TAU * clampf(p.hug_time / 8.0, 0.0, 1.0), 40, RED, 4.0)
+			_t(h + Vector2(0, 62), "%d s" % ceili(p.hug_time), 22, BONE, null, HORIZONTAL_ALIGNMENT_CENTER)
 		if p.guarding:      # due archi ai lati del mirino
 			for a: float in [0.0, PI]: _c.draw_arc(c, 22.0, a - 0.6, a + 0.6, 12, Color(BONE if p.shield() != "" else DIM, 0.7), 2.5)
 		if p.guard_fx > 0.0: _c.draw_arc(c, 22.0 + (1.0 - p.guard_fx) * 40.0, 0, TAU, 40, Color(YEL, p.guard_fx), 4.0)

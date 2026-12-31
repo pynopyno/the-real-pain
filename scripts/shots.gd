@@ -16,7 +16,7 @@ static var _web_mat: StandardMaterial3D
 func _ready() -> void:
 	if _strand: return
 	_strand = CylinderMesh.new()
-	_strand.top_radius = 0.022; _strand.bottom_radius = 0.022; _strand.height = 1.0; _strand.radial_segments = 5; _strand.rings = 1
+	_strand.top_radius = 0.034; _strand.bottom_radius = 0.034; _strand.height = 1.0; _strand.radial_segments = 5; _strand.rings = 1
 	_blob = SphereMesh.new()
 	_blob.radius = 0.5; _blob.height = 1.0; _blob.radial_segments = 10; _blob.rings = 5
 	_web_mat = StandardMaterial3D.new()
@@ -90,7 +90,7 @@ func landslide(o: Vector3, d: Vector3) -> void:
 	if p == null or not p.alive: return
 	var v := p.chest() - o
 	if v.length() < Bal.HEX_SLIDE.x and (v.length() < 1.5 or v.normalized().dot(d) > 0.6) and enemies.raiders.sees(o, p.chest()):
-		p.struck(Bal.HEX_SLIDE.y, o, 5.0, false, "travolto da uno sciamano", 3)
+		p.struck(Bal.HEX_SLIDE.y, o, 5.0, false, "travolto da una frana", 3)
 
 ## Cura fra razziatori: un filo di luce da chi la lancia a chi la riceve.
 func mend(a: Vector3, b: Vector3) -> void:
@@ -199,7 +199,11 @@ func _draw_trail(r:Dictionary,fade:float)->void:
 func cut() -> bool:
 	var any := false
 	for w in _webs:
-		if w.me: any = true; w.me = false; w.hold = 99.0
+		if w.me:
+			any=true
+			w.cuts=w.get("cuts",0)+1
+			if w.cuts>=3:w.me=false;w.hold=99.
+			elif game and game.hud:game.hud.say("Tela resistente · ancora %d colpi"%(3-w.cuts),"machete")
 	if any: Sfx.play("snap", -4.0, 1.5)
 	return any
 
@@ -224,7 +228,7 @@ func _physics_process(dt: float) -> void:
 				Sfx.play("web_hit", -3.0)
 				p.shake = maxf(p.shake, 0.35)
 				p.fear = minf(100.0, p.fear + 10.0)
-				game.hud.say("Ragnatela: [V] taglia", "machete")
+				game.hud.say("Tela del Recluse · [V] taglia 3 volte", "machete")
 		else:
 			w.hold += dt
 			if w.me and p:
@@ -284,10 +288,10 @@ func _fly_hexes(dt: float, p: Player) -> void:
 			if got or wall >= 0.0 or k >= 1.0:
 				s.done = true      # nella roccia resta piantata un momento
 				s.t = 0.0 if wall >= 0.0 and not got else 2.0
-				Sfx.at("hit_flesh" if got else "break_wood", s.n.position, -6.0, 1.3, 25.0)
+				Sfx.at("proiettile" if got else "break_wood",s.n.position,-6.,1.0 if got else 1.3,25.)
 			continue
 		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.HEX_HIT
-		if hit and p.struck(Bal.HEX_DMG[s.kind], s.a, 1.5, false, "arso da uno sciamano", 3) and s.kind == 1:
+		if hit and p.struck(Bal.HEX_DMG[s.kind], s.a, 1.5, false, "colpito da un incantesimo", 3) and s.kind == 1:
 			p.curse = maxf(p.curse, Bal.HEX_CURSE * (1.0 - p.hero.v("mres")))
 			game.hud.say("Maledizione", "r_slide", true)
 		if hit or k >= 1.0:
@@ -309,4 +313,5 @@ func _draw_web(w: Dictionary, tip: Vector3) -> void:
 		var v := e - a
 		var yy := v.normalized()
 		var xx := yy.cross(z).normalized()
+		w.m[i].visible=i>=w.get("cuts",0)
 		w.m[i].global_transform = Transform3D(Basis(xx, v, xx.cross(yy)), a + v * 0.5)

@@ -291,6 +291,14 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 			t["a_R"] = Vector3(0.25, 1.66 - sw * 0.24, -0.40)
 			t["l_L"] = Vector3(-0.19, 0.30 - sw * 0.19, -0.26)
 			t["l_R"] = Vector3(0.19, 0.30 + sw * 0.19, -0.26)
+		"crawl":
+			# corpo steso: su e' la testa, avanti e' il pavimento. Gomito e ginocchio opposti si tirano avanti a turno
+			_ph += sp * dt * 3.4
+			var cw := sin(_ph)
+			t["a_L"] = Vector3(-0.27, 1.62 + cw * 0.17, -0.12 - maxf(0.0, -cos(_ph)) * -0.05)
+			t["a_R"] = Vector3(0.27, 1.62 - cw * 0.17, -0.12 - maxf(0.0, cos(_ph)) * -0.05)
+			t["l_L"] = Vector3(-0.20 - maxf(0.0, -cw) * 0.12, 0.10 + maxf(0.0, -cw) * 0.24, -0.04)
+			t["l_R"] = Vector3(0.20 + maxf(0.0, cw) * 0.12, 0.10 + maxf(0.0, cw) * 0.24, -0.04)
 		"hang":
 			_ph += dt*clampf(absf(vel.y),0.,2.)*PI/.74
 			var pull := sin(_ph)*smoothstep(.1,.95,vel.y)

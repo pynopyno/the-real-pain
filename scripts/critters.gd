@@ -40,6 +40,16 @@ func _ready() -> void:
 		if l.kind != "galleria": continue
 		for i in range(5, l.pts.size(), 14):
 			if rng.randf() < Bal.PET_TUNNELS: _put(l.pts[i], 1.2, rng)
+	_coves(rng)
+
+func _coves(rng: RandomNumberGenerator) -> void:
+	for c in gen.coves:
+		if c.crack or rng.randf() > Bal.COVE_PETS: continue
+		for i in rng.randi_range(1, 1 + c.pts.size() / 25):
+			var p: Vector3 = c.pts[rng.randi_range(1, c.pts.size() - 2)]
+			var kind := rng.randi_range(LIZARD, ARMADILLO) if rng.randf() < 0.75 else rng.randi() % 4
+			if kind <= SNAKE and p.distance_to(gen.start_pos) < Bal.PET_SAFE: continue
+			spawn(p, kind, rng.randf() * TAU)
 
 func _put(c: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 	var kind := rng.randi() % 4
@@ -61,6 +71,9 @@ func spawn(p: Vector3, kind: int, yaw := 0.0) -> Dictionary:
 
 ## Pavimento su cui sta una bestiola, vicino a un punto. NONE se e' muro, ripido o vuoto.
 static func floor_at(g: CaveGen, p: Vector3) -> Vector3:
+	var low := g.cove_at(p + Vector3.UP * 0.25)
+	if not low.is_empty() and g.rock(p + Vector3.UP * 0.25) > -0.2:      # nelle insenature il fondo si sa gia'
+		return Vector3(p.x, low[3], p.z) if low[0] < -0.12 and absf(low[3] - p.y) < 0.6 else NONE
 	var q := p + Vector3.UP * 0.6
 	if g.sdf(q) > -0.2: return NONE
 	var f := g.drop(q, 1.6)
@@ -236,7 +249,7 @@ func effect(kind: String, id: int) -> void:
 	_gone[id] = true
 	vis.erase(id)
 	v.a.play("Death", 0.1)
-	Sfx.at("splat", v.n.position, -6.0, 1.4)
+	Sfx.at("proiettile",v.n.position,-8.,1.16)
 	_dead.append([v.n, 40.0])
 
 func _process(dt: float) -> void:

@@ -10,6 +10,7 @@ func _ready():
 		p = g.player; quiet(); p._safe = 1e6; while Net.players.size() < 2: await get_tree().process_frame
 		p.global_position = g.gen.start_pos + Vector3(0, 0.3, 4.0); await w(2)
 		var at = g.gen.drop(g.gen.start_pos + Vector3(1.2, 1.0, 0)); Net.place("drop", {"pos": at + Vector3.UP * 0.03, "items": {"axe2": 1}, "dur": {"axe2": 17}})
+		while Net.states.keys().filter(func(i): return i != 1).is_empty(): await get_tree().process_frame      # l'ospite puo' metterci di piu' a caricare
 		var o = Net.states.keys().filter(func(i): return i != 1)[0]
 		ok("H gli vede l'ascia in mano", await until(func(): return Net.states[o][5] == "axe2", 40), Net.states[o][5]); ok("H non e' piu' a terra", things("drop").is_empty())
 		var b = Bag.new(3); b.add("rope", 1); Net.place("bag", {"pos": at + Vector3.UP * 0.02, "bag": b.data(), "name": "Zaino di prova"})

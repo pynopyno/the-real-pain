@@ -6,6 +6,21 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.52", "notes": [
+		["+", "Insenature in tutta la caverna: Ctrl per sdraiarti e strisciare, di nuovo Ctrl per rialzarti."],
+		["-", "Le segna un funghetto. Nelle strettoie non ci si gira: si esce a ritroso."],
+		["+", "Più bottino: materiali a un decimo del peso, armi e attrezzi a metà, pile dieci volte più grandi."],
+		["+", "Suoni nuovi per passi, colpi, mostri e spari, che nelle sale grandi rimbombano."],
+		["+", "Acqua rifatta: fiumi, cascate e laghi seguono la roccia. Più statue colossali."],
+	]},
+	{"v": "0.51", "notes": [
+		["+", "Otto mostri nuovi, ognuno col suo modo di attaccare: guardali da Bestiario, nel menu."],
+		["+", "I mostri non stanno più fermi in gruppo: sono sparsi e girano sempre per la caverna."],
+		["+", "Chi colpisci da lontano o al buio se ne accorge: ti cerca, risponde o scappa."],
+		["+", "Mercanti più frequenti: tre o quattro al primo livello, fino a undici in fondo."],
+		["+", "Le rune partono anche a carica incompleta, ma molto più deboli: solo al 100% danno tutto."],
+		["+", "Le magie volano ad arco: a carica piena dritte per 40 metri, altrimenti mira più in alto."],
+	]},
 	{"v": "0.50", "notes": [
 		["+", "Tieni premuto E su un oggetto a terra: lo impugni o lo indossi subito, anche a zaino pieno."],
 		["+", "Vale anche per gli zaini: lo metti in spalla e lasci lì il tuo."],

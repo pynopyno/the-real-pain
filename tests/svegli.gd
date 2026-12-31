@@ -45,7 +45,7 @@ func _ready():
 	var cnt = {}; for i in 2000: var k = R.arm(randf()); cnt[k] = cnt.get(k, 0) + 1
 	ok("armi diverse", cnt.size() == 4 and cnt.values().min() > 120, cnt)
 	Z.men.clear(); R.groups.clear(); R.men.clear(); var H = G.halls[0]
-	for i in G.halls.size(): if i != E.lair and (G.halls[i].r > H.r or H == G.halls[E.lair]): H = G.halls[i]
+	for i in G.halls.size(): if i != E.lair and not G.statue_near(G.drop(G.halls[i].pos) + Vector3.UP * 1.5, 5.0) and (G.halls[i].r > H.r or H == G.halls[E.lair] or H == G.halls[0]): H = G.halls[i]      # non ai piedi di un colosso
 	await put(G.drop(H.pos) + Vector3.UP * 0.2); await w(1.0); p.torch_on = true; var f = Vector3.INF
 	for i in 200:
 		var a = randf() * TAU; var c = R.ground(G.drop(p.global_position + Vector3(cos(a), 0.3, sin(a)) * randf_range(9, 13) + Vector3.UP, 6) + Vector3.UP * 0.3)

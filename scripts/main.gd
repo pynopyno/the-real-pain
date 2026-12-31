@@ -54,7 +54,8 @@ func _ready() -> void:
 	_to_menu()
 	var fresh := News.due(profile, newcomer)
 	save()
-	if not fresh.is_empty(): _news(fresh)
+	if OS.get_cmdline_user_args().has("bestiario"):_open_atlas.call_deferred()
+	elif not fresh.is_empty(): _news(fresh)
 	if ResourceLoader.exists("res://scripts/dev.gd"):
 		_dev = load("res://scripts/dev.gd").new()
 		_dev.main = self
@@ -233,7 +234,7 @@ func save() -> void:
 	if f: f.store_string(JSON.stringify(profile))
 
 func _inputs() -> void:
-	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "interact": KEY_E,
+	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "prone": KEY_CTRL, "interact": KEY_E,
 		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "rune": KEY_B, "melee": KEY_V, "reload": KEY_R,
 		"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "slot6": KEY_6, "slot7": KEY_7, "slot8": KEY_8, "slot9": KEY_9, "slot10": KEY_0}
 	for a in k:
@@ -374,6 +375,15 @@ func _news(list: Array) -> void:
 
 var _servers: VBoxContainer
 
+func _open_atlas() -> void:
+	if _joining or game or not ui.visible or not Enemies.Fauna.ready():return
+	var demo:=preload("res://scripts/atlante.tscn").instantiate()
+	demo.set_meta("menu",true)
+	ui.hide()
+	demo.tree_exited.connect(func():
+		if is_instance_valid(ui) and game==null:ui.show())
+	add_child(demo)
+
 func _practice_rope() -> void:
 	if _joining or game or not ui.visible: return
 	var demo := preload("res://scripts/pendolo.tscn").instantiate()
@@ -422,10 +432,11 @@ func _to_menu() -> void:
 	ip.text_submitted.connect(func(t): _with_hero(func(): _do_join(t)))
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
-	var er := _row(a, 14)
-	_btn(er, "Novità", func(): _news(News.since("")), 118)
-	_btn(er, "Prova corda", _practice_rope, 193).disabled = _joining
-	_btn(er, "Esci", func(): save(); get_tree().quit(), 121)
+	var er := _row(a, 6)
+	_btn(er, "Novità", func(): _news(News.since("")), 91)
+	_btn(er, "Prova corda", _practice_rope, 134).disabled = _joining
+	_btn(er, "Bestiario", _open_atlas, 122).disabled = _joining or not Enemies.Fauna.ready()
+	_btn(er, "Esci", func(): save(); get_tree().quit(), 82)
 	if _err != "":
 		var l := _lab(a, _err, 22, Hud.RED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD

@@ -39,13 +39,13 @@ func _ready():
 	for k in Bal.SCRAP:
 		p.bag = Bag.new(1); p.bag.add(k, 1); p.scrap(p.bag, p.bag.st[0]); ok("smonta " + k, total(p.bag) == Bal.SCRAP[k], total(p.bag))
 	# troppo pieno: finisce a terra, e si riprende
-	p.bag = Bag.new(0); p.sack = null; p.bag.add("wood", 12); p.add_item("rope", 2); p.add_item("rope", 2); await w(0.3)
-	ok("cio' che non entra resta a terra", p.count("rope") == 2 and things("drop").size() == 1 and not overlaps(p.bag), total(p.bag))
-	p.bag.grow(1); Net.take(things("drop")[0]); await w(0.3); ok("si riprende", p.count("rope") == 4 and things("drop").is_empty())
+	p.bag = Bag.new(0); p.sack = null; p.bag.add("wood", Bal.info("wood").stack * 2); p.add_item("rope", 20); p.add_item("rope", 2); await w(0.3)
+	ok("cio' che non entra resta a terra", p.count("rope") == 20 and things("drop").size() == 1 and not overlaps(p.bag), total(p.bag))
+	p.bag.grow(1); Net.take(things("drop")[0]); await w(0.3); ok("si riprende", p.count("rope") == 22 and things("drop").is_empty())
 	p.bag = Bag.new(1); p.bag.add("club", 1, 3); p.toss("club", 1, 3); p.bag.remove("club"); await w(0.3); Net.take(things("drop")[0]); await w(0.3); ok("l'usura resta", p.bag.uses("club") == 3)
 	# senza zaino: si costruisce, si toglie, si rimette
 	p.bag = Bag.new(0); p.bag.add("machete", 1); p.bag.add("cloth", 3); p.bag.add("wood", 1); var ri = Bal.RECIPES.find_custom(func(r): return r.out == "pack"); ok("zaino facile", p.can_craft(ri)); p.craft(ri)
-	ok("zaino costruito", p.bag.kind == 1 and total(p.bag) == {"machete": 1}, p.bag.data()); p.bag.add("club", 1); p.bag.add("wood", 90); var full = total(p.bag); p.doff(); await w(0.3)
+	ok("zaino costruito", p.bag.kind == 1 and total(p.bag) == {"machete": 1}, p.bag.data()); p.bag.add("club", 1); p.bag.add("wood", 900); var full = total(p.bag); p.doff(); await w(0.3)
 	ok("zaino a terra, tasche mie", p.bag.kind == 0 and p.count("machete") == 1 and p.count("wood") < full.wood and things("bag").size() == 1 and not overlaps(p.bag), total(p.bag))
 	await aim(Net.objs[things("bag")[0]].data.pos + Vector3.UP * 0.2); await w(0.2); ok("si puo' mettere", p.target.get("text", "").contains("spalla"), p.target); await tap("interact"); await w(0.3); ok("di nuovo in spalla, tutto dentro", p.bag.kind == 1 and total(p.bag) == full and p.sack == null and things("bag").is_empty() and not overlaps(p.bag))
 	var cl0 = Net.cloud; Net.cloud = Bal.CLOUD_OFF; Net._elapsed = 1e6; ok("nube spenta", g.toxic_y() > 1000); Net._elapsed = 60.0; Net.cloud = cl0
@@ -113,7 +113,7 @@ func _ready():
 			# un ragno dietro rosicchia e passa
 			var sp = {"pos": far, "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 9.0, "wild": true}
 			var hp = 0.0; for id in things("foam"): hp += Net.objs[id].data.hp
-			g.enemies.nests.append(sp); g.enemies._spawn(sp); g.enemies.set_physics_process(true)
+			g.enemies.nests.append(sp); g.enemies._spawn(sp, true); g.enemies.set_physics_process(true)
 			var t = 0.0; var s = sp.sp[0]
 			while t < 90 and s.pos.distance_to(p.chest()) > 2.5: await w(1); t += 1; p.hp = 100
 			var hp2 = 0.0; for id in things("foam"): hp2 += Net.objs[id].data.hp
@@ -123,7 +123,8 @@ func _ready():
 			await w(0.3); ok("si sfonda", things("foam").is_empty() and G.foams.is_empty()); done = true; break
 	ok("provata una galleria", done)
 	# mirando lontano si ammucchia a circa 7 m; mirando a terra si forma ai piedi, senza murare chi spara
-	var K = G.halls[1]; await put(G.drop(K.pos) + Vector3.UP * 0.2); p.bag = Bag.new(3); p.bag.add("foam", 1); p._select(Bal.HAND_ITEMS.find("foam")); p.mags["foam"] = 8
+	var K = G.halls[1]; for H in G.halls: if G.halls.find(H) > 0 and not G.statue_near(G.drop(H.pos) + Vector3.UP * 1.5, 6.0): K = H; break      # non ai piedi di un colosso
+	await put(G.drop(K.pos) + Vector3.UP * 0.2); p.bag = Bag.new(3); p.bag.add("foam", 1); p._select(Bal.HAND_ITEMS.find("foam")); p.mags["foam"] = 8
 	var dv = Vector3.RIGHT; var free = 0.0      # la direzione piu' libera: davanti puo' esserci una roccia
 	for a in 16:
 		var e = Vector3.RIGHT.rotated(Vector3.UP, a * TAU / 16); var l = G.march(p.cam.global_position, (e * 20 + Vector3.UP).normalized(), 14.0); l = 14.0 if l < 0 else l
@@ -131,7 +132,7 @@ func _ready():
 	await aim(p.cam.global_position + dv * 20 + Vector3.UP)
 	for z in 3:
 		await tap("use"); await w(0.4)
-	var ds = things("foam").map(func(i): return Vector2(Net.objs[i].data.pos.x - p.global_position.x, Net.objs[i].data.pos.z - p.global_position.z).length()); print("  mirando lontano: ", ds); ok("a circa 7 metri", ds.size() == 3 and ds.max() < 9.5 and ds.min() > 4.0)
+	var ds = things("foam").map(func(i): return Vector2(Net.objs[i].data.pos.x - p.global_position.x, Net.objs[i].data.pos.z - p.global_position.z).length()); print("  mirando lontano: ", ds); ok("a circa 7 metri", ds.size() == 3 and ds.max() < 9.5 and ds[0] > 4.0)      # se il primo resta a mezz'aria davanti, gli altri si ammucchiano verso chi spara
 	await aim(p.cam.global_position - dv * 0.3 - Vector3.UP); await tap("use"); await w(0.4); var f4 = Net.objs[things("foam")[-1]].data.pos; ok("ai piedi", things("foam").size() == 4 and f4.distance_to(p.chest()) < 2.6, f4 - p.global_position)
 	var g0 = p.global_position; p.yaw = 0; p.bot = {"fwd": true}; await w(1.5); p.bot = {"x": 1}; ok("non resta murato", p.global_position.distance_to(g0) > 1.5, p.global_position.distance_to(g0))
 	for id in things("foam"): Net._remove.rpc(id, "break")
@@ -178,7 +179,7 @@ func _ready():
 	ok("provata la piccozza", okp)
 	# mischia
 	await put(G.start_pos + Vector3.UP * 0.3); p.bag = Bag.new(1); p.bag.add("club", 1, 1)
-	var ns = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}; g.enemies._spawn(ns); var S1 = ns.sp[0]
+	var ns = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}; g.enemies._spawn(ns, true); var S1 = ns.sp[0]
 	S1.hp = 500; S1.pos = p.cam.global_position + Vector3.FORWARD * 1.5; g.enemies.nests.append(ns); g.enemies._broadcast(); await w(0.1); g.enemies._broadcast(); await aim(S1.pos); g.enemies._broadcast(); await tap("melee"); await w(0.3)
 	ok("mazza: male e si rompe", S1.hp == 500 - Bal.MELEE.club.dmg and p.count("club") == 0, S1.hp)
 	# morte: lo zaino resta

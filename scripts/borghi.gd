@@ -238,7 +238,7 @@ func _registra(h: Dictionary) -> void:
 	dati.ali.append(gen.homes.size())
 	gen.homes.append(h)
 	var e := b.x.abs()*a.size.x*0.5 + b.z.abs()*a.size.y*0.5 + Vector3(3,8,3)
-	gen._insert(gen._hi,gen.homes.size()-1,AABB(h.mid-e,e*2.0))
+	gen._insert(gen._hi,gen.homes.size()-1,AABB(h.mid-e,e*2.0).merge(AABB(h.pos-Vector3(e.x,1.0,e.z),Vector3(e.x*2.0,Homes.tall(h)+3.0,e.z*2.0))))      # anche i tetti alti sono muro
 
 func _ala(o: Vector3,b: Basis,r: float,cols: Array,idx: int) -> void:
 	var nx := cols.size()

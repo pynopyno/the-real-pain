@@ -36,7 +36,7 @@ func _ready():
 	# caricare: quanto ci mette, lasciare prima, rinunciare, il bastone
 	p._mana_wait = 1e6; p.mana = 130; await w(0.8); await aim(p.cam.global_position + f * 3 + Vector3.UP * 5); var tf = await spell(); await w(1.2); await hold_rune("r_slide"); var ts = await spell(); ok("piu' danno, piu' carica", absf(tf - 0.9) < 0.12 and absf(ts - 1.6) < 0.12, [tf, ts]); ok("pagate entrambe", is_equal_approx(p.mana, 96), p.mana)
 	await w(1.2); await hold_rune("r_fire"); p.bot["use"] = true; await w(0.5); print("  modo ", p.mode, " fiato ", p.stamina, "/", p.max_stamina()); ok("a meta'", p.charge > 0.3 and p.charge < 0.8, p.charge); if foto: await pic("carica")
-	p.bot.erase("use"); await w(0.2); ok("lasciata presto non parte", M.bolts.is_empty() and p.charge == 0 and is_equal_approx(p.mana, 96), p.mana)
+	p.bot["grab"] = true; await steps(5); p.bot.erase("grab"); await steps(5); p.bot.erase("use"); await w(0.2); ok("rinunciata a meta' non parte", M.bolts.is_empty() and p.charge == 0 and is_equal_approx(p.mana, 96), p.mana)
 	p.bot["use"] = true; await w(1.3); ok("pronta aspetta", p.charge == 1.0 and is_equal_approx(p.mana, 96)); if foto: await pic("pronta")
 	p.bot["grab"] = true; await steps(5); p.bot.erase("grab"); await steps(5); p.bot.erase("use"); await steps(10); ok("il destro rinuncia", is_equal_approx(p.mana, 96) and p.charge == 0, p.mana)
 	await hold_rune("staff"); p._rune = "r_fire"; var s0 = p.stamina; p.bot["use"] = true; await w(0.08); p.bot.erase("use"); await w(0.1); ok("bastone, clic: colpisce", p._blow_t > 0 and is_equal_approx(p.mana, 96) and p.stamina < s0, p._blow_t)

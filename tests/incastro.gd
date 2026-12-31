@@ -18,7 +18,7 @@ func _ready():
 		for id in Net.objs.keys(): Net._remove.rpc(id, "old")
 		var q = l.pts[1]
 		var n = {"pos": q, "n": Vector3.UP, "sp": [], "max": 8, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 99.0}
-		for i in 8: E._spawn(n)
+		for i in 8: E._spawn(n, true)
 		E.nests.append(n); var last = {}; var still = {}; var came = {}; var mx = {}
 		for k in int(dev.a.get("mezzi", "40")):
 			for i in 30:

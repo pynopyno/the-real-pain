@@ -380,6 +380,7 @@ func _follow(n: Dictionary, tg: Array, dt: float) -> void:
 		# chi ha rinunciato torna sui suoi passi e sparisce appena nessuno lo vede; chi non ti ha mai trovato, idem
 		var gone: bool = s.quit > 0.0 or (s.age > 40.0 and not s.met)
 		if d > 75.0 or (gone and d > 6.0 and not _watched(s.pos + s.up * 0.4, tg)):
+			enemies.fauna.release(s)
 			n.sp.erase(s)
 			enemies.sims.erase(s.id)
 			if n.has("zone"): use_stock(n.zone, -1)      # se n'e' andato vivo: potra' tornare

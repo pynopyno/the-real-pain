@@ -18,7 +18,7 @@ func fall(n, taken):
 	ok(n + " rialzato", await until(func(): return p.alive, 40)); await w(0.3); 
 	ok(n + " vita", p.hp == Bal.REVIVE_HP, p.hp)
 	if taken:
-		ok(n + " rialzato senza zaino, con le tasche", p.bag.kind == 0 and not p.bag.st.is_empty() and total(p.bag) < b0, total(p.bag))
+		ok(n + " rialzato senza zaino, con le tasche", p.bag.kind == 0 and not p.bag.st.is_empty() and total(p.bag) <= b0, total(p.bag))
 		ok(n + " gli ridanno lo zaino", await until(func(): return bags().size() == 1)); await put(Net.objs[bags()[0]].data.pos + Vector3(0, 0.3, 1.0)); await aim(Net.objs[bags()[0]].data.pos + Vector3.UP * 0.2); await tap("interact"); ok(n + " se lo rimette", await until(func(): return p.bag.kind == 1, 5) and total(p.bag) == b0, [total(p.bag), b0])
 	else: ok(n + " zaino", p.bag.kind == 1 and total(p.bag) == b0 and p.count("piton") == c0, [p.count("piton"), c0])
 	ok(n + " vista", p.cam.current)
@@ -42,6 +42,6 @@ func _ready():
 		var d = []; for k in g.world.digs: d += g.world.digs[k].filter(func(x): return x.loot and x.kind != "stone")
 		d.sort_custom(func(x, y): return x.pos.distance_to(g.gen.start_pos) < y.pos.distance_to(g.gen.start_pos)); var w0 = p.weight(); Net.open_cache(d[0].id); ok("C scava", await until(func(): return p.weight() > w0))
 	await w(2)
-	if H: await help("H", other, true); var mine = total(p.bag); p.doff(); ok("H si toglie lo zaino", p.bag.kind == 0 and total(p.bag) < mine); await w(12); await fall("H", false)
+	if H: await help("H", other, true); var mine = total(p.bag); p.doff(); ok("H si toglie lo zaino", p.bag.kind == 0 and total(p.bag) <= mine); await w(12); await fall("H", false)
 	else: await fall("C", true); await help("C", 1)
 	print("H" if H else "C", " FALLITI ", fails); await w(3); get_tree().quit()

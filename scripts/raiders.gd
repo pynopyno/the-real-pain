@@ -133,7 +133,6 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 		m.foe = {}
 		var bd := 24.0
 		for n in enemies.nests:
-			if n.pos.distance_squared_to(m.pos) > 95.0 * 95.0: continue
 			for s in n.sp:
 				var d: float = s.pos.distance_to(m.pos)
 				if d < bd: bd = d; m.foe = s
@@ -147,9 +146,10 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 		for t in tg:
 			var d: float = m.pos.distance_to(t[1])
 			# al buio ti vedono solo da vicino, o se finisci nel loro fascio; la tua torcia accesa ti tradisce
-			var lit: bool = t[2] or Enemies.in_beam(t[1], [0, m.pos + Vector3.UP * 1.3, true, false, Enemies.aim_dir(m.yaw, m.pitch)], 40.0)
+			var lit: bool = t[2] or g.get("spot", 0.0) > 0.0 or Enemies.in_beam(t[1], [0, m.pos + Vector3.UP * 1.3, true, false, Enemies.aim_dir(m.yaw, m.pitch)], 40.0)
 			if d < (bd if lit else minf(bd, 20.0)) and sees(m.pos + Vector3.UP * 1.5, t[1]): bd = d; m.prey = t
 		if not m.prey.is_empty(): seen = true
+	g.spot = g.get("spot", 0.0) - dt
 	g.lost = 0.0 if seen else g.lost + dt
 	if g.lost > 15.0 and not g.has("wild"): g.mood = CALM
 	if g.has("wild") and not seen:
@@ -401,9 +401,17 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 			_bang(m, eye, q, hit)
 			if hit and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0))
 			elif hit: Net.hit_player(T[0], "bullet", _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0), eye)
-	elif m.pos.distance_to(g.nest.pos) > 40.0:
-		goal = g.nest.pos; sp = Bal.RAIDER_WALK
 	elif _mend_self(m, NONE, eye, dt): sp = 0.0      # a cose fatte si rimette in sesto
+	else:
+		# nessuno in vista: pattugliano, il primo sceglie la strada e gli altri gli stanno dietro
+		sp = Bal.RAIDER_WALK * 0.8
+		var i: int = g.men.find(m)
+		if i == 0: goal = Enemies.Ronda.next(enemies, m, dt, m.pos + Vector3.UP * 1.2, Enemies.Ronda.FLOOR)
+		else:
+			var a: Dictionary = g.men[0]
+			goal = a.pos - Enemies.aim_dir(a.yaw, 0.0) * 1.8 * i + Vector3.RIGHT.rotated(Vector3.UP, a.yaw) * m.side * 1.2
+			if m.pos.distance_to(goal) < 0.7: goal = NONE
+			elif m.pos.distance_to(goal) > 6.0: sp = Bal.RAIDER_RUN * 0.8
 	dir.y = 0.0
 	m.sp = 0.0
 	if goal != NONE and sp > 0.0:
@@ -580,6 +588,11 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	m.patch = 0.0
 	m.draw = 0.0
 	var g: Dictionary = m.g
+	if by == 1 and from != Vector3.INF:      # anche dal buio: per un po' sanno dov'e' chi li ha colpiti, e rispondono
+		g.spot = 6.0
+		g.lost = 0.0
+		var who := enemies.nearest_to(from)
+		for x in g.men: if x.get("prey", []).is_empty(): x.last = from; x.who = who
 	if by == 1 and g.mood in [CALM, RUN] and m.hp > 35.0:
 		g.mood = FIGHT if randf() < 0.6 else HUNT      # chi gli spara addosso se li ritrova contro
 		g.lost = 0.0

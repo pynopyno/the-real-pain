@@ -29,7 +29,7 @@ func _ready():
 	# ragno colpito
 	var at = G.drop(p.global_position - p.global_basis.z * 0 + Vector3(-sin(p.yaw), 1, -cos(p.yaw)) * 3.6)
 	var n = {"pos": at, "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}
-	E._spawn(n); E.nests.append(n); var s = n.sp[0]; s.size = 1; s.hp = 100.0; s.skill = ""; s.hov = 0.32 * Bal.SPIDER_SIZES[1].scale; s.pos = at; s.up = Vector3.UP; for k in 8: E.crawl(s, Vector3(0.1, 0, 0.1), 0.05)
+	E._spawn(n, true); E.nests.append(n); var s = n.sp[0]; s.size = 1; s.hp = 100.0; s.skill = ""; s.hov = 0.32 * Bal.SPIDER_SIZES[1].scale; s.pos = at; s.up = Vector3.UP; for k in 8: E.crawl(s, Vector3(0.1, 0, 0.1), 0.05)
 	E.set_physics_process(false); E._broadcast(); await w(0.6); await aim(s.pos)
 	for i in 30: E._broadcast(); await get_tree().physics_frame
 	if foto: await dev.shot("m_ragno0")

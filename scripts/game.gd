@@ -256,22 +256,7 @@ func _build_places() -> void:
 	_far.append([_exit, 90.0])
 	_far.append([fire, 70.0])
 	_far.append([tent, 70.0])
-	# laghi e cascate (i fiumi stanno nella mesh dei blocchi)
-	var lm := ShaderMaterial.new()
-	lm.shader = load("res://shaders/water.gdshader")
-	lm.set_shader_parameter("tex", load("res://assets/tex/rock.png"))
-	lm.set_shader_parameter("disc", true)
-	for l in gen.lakes:
-		var wp := PlaneMesh.new(); wp.size = Vector2.ONE * l.r * 2.0
-		var lake := MeshInstance3D.new()
-		lake.mesh = wp
-		lake.material_override = lm
-		lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lake.position = l.pos
-		add_child(lake)
-		_far.append([lake, 90.0])
-		if not l.fall.is_empty(): _waterfall(l.fall)
-	for f in gen.falls: _waterfall(f, 2.2)
+	_water_view = WaterView.new(self)
 	# nube
 	var pm := PlaneMesh.new(); pm.size = Vector2(130, 130)
 	var tm := ShaderMaterial.new()
@@ -285,34 +270,8 @@ func _build_places() -> void:
 		add_child(m)
 		_tox.append(m)
 
-## Cascata: nastro che esce dal cunicolo, si incurva e cade nel lago, con spruzzi alla base.
-func _waterfall(f: Array, wide := 1.0) -> void:
-	var pts := PackedVector3Array([f[0], f[1]])
-	for i in range(1, 7):
-		var t := i / 6.0
-		var q: Vector3 = f[1].lerp(f[2], sqrt(t) * 0.6 + t * 0.4)
-		q.y = lerpf(f[1].y, f[2].y, t)
-		pts.append(q)
-	var d := Vector3(f[2].x - f[0].x, 0, f[2].z - f[0].z).normalized()
-	var s := Vector3(-d.z, 0, d.x)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var run := 0.0
-	for i in range(1, pts.size()):
-		var a := pts[i - 1]; var b := pts[i]
-		var nx := run + a.distance_to(b)
-		var n := s.cross(b - a).normalized()
-		var wa := (0.55 + 0.06 * i) * wide; var wb := wa + 0.06 * wide
-		for c: Array in [[a - s * wa, 0.0, run], [a + s * wa, 1.0, run], [b + s * wb, 1.0, nx], [a - s * wa, 0.0, run], [b + s * wb, 1.0, nx], [b - s * wb, 0.0, nx]]:
-			st.set_normal(n); st.set_color(Color(1, 1, 1)); st.set_uv(Vector2(c[1], c[2])); st.set_uv2(Vector2(c[1], 0)); st.add_vertex(c[0] - f[2])
-		run = nx
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
-	m.material_override = world.water_mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = f[2]
-	add_child(m)
-	_far.append([m, 80.0])
+const WaterView = preload("res://scripts/water_view.gd")
+var _water_view: WaterView
 
 ## Ristoro: sedie di recupero in cerchio, oppure una panca di fortuna.
 func _rest(r: Dictionary, bivouac: bool) -> void:
@@ -416,7 +375,21 @@ func _on_add(id: int) -> void:
 			Sfx.at("ladder", d.a, 0.0)
 		"drop":
 			n = ItemModel.pile(d.items, id)
-			_unlaid[id] = true
+			if d.items.has("ichor"):
+				var mat:=StandardMaterial3D.new()
+				mat.albedo_color=Color(.037,.25,.19)
+				mat.roughness=.14
+				mat.emission_enabled=true
+				mat.emission=Color(.03,.38,.28)
+				mat.emission_energy_multiplier=.55
+				for j in 8:
+					var blob:=MeshInstance3D.new()
+					blob.mesh=SphereMesh.new()
+					blob.material_override=mat
+					blob.position=Vector3(cos(j*2.4)*j*.053,.012,sin(j*2.4)*j*.042)
+					blob.scale=Vector3(.88-j*.08,.017,.72-j*.06)
+					n.add_child(blob)
+			else:_unlaid[id] = true
 			n.position = d.pos
 		"foam":
 			n = _foam_node()
@@ -851,7 +824,8 @@ func _on_effect(kind: String, d: Array) -> void:
 					_arrows.remove_at(i)
 					break
 		"swing":
-			Sfx.at("swing", d[1], -3.0, d[2])
+			Sfx.at("fendente",d[1],-6.,clampf(d[2],.80,1.09))
+			enemies.ab_gesture(d)
 			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0)
 			elif enemies.mates.vis.has(d[0]): enemies.mates.vis[d[0]].swing(d[3] if d.size() > 3 else 0)
 		"chip":
@@ -995,7 +969,7 @@ func light_at(p: Vector3) -> float:
 	for id in lamps:
 		if lamps[id].distance_to(p) < 9.0: v = 1.0
 	for b in magic.lights():
-		if b.pos.distance_to(p) < Bal.ORB_R: v = 1.0
+		if b.pos.distance_to(p) < Bal.ORB_R * b.k: v = 1.0
 	if _fire.global_position.distance_to(p) < 11.0: v = 1.0
 	for id in Net.states:
 		if id != Net.me() and Net.states[id][4] and Net.states[id][0].distance_to(p) < 11.0: v = 1.0
@@ -1051,7 +1025,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			"drop":
 				var s: float = test.call(ob.data.pos, 0.6, 2.8, 0.0)
 				if s < bs:
-					bs = s; best = {"type": "drop", "id": id, "name": "Corda caduta" if ob.data.items.has("rope") else (Bal.list(ob.data.items) if ob.data.by != 0 else "Zaino di un esploratore"), "text": "[E] Raccogli" + _or_grasp(p, ob)}
+					bs = s; best = {"type": "drop", "id": id, "name": "Corda caduta" if ob.data.items.has("rope") else (Bal.list(ob.data.items) if ob.data.by != 0 or ob.data.items.has("ichor") else "Zaino di un esploratore"), "text": "[E] Raccogli" + _or_grasp(p, ob)}
 			"body":
 				if Net.players.get(ob.data.by, {}).get("status", "") != "dead": continue
 				var s: float = test.call(ob.data.pos + Vector3.UP * 0.3, 0.9, 2.8, 0.0)
@@ -1132,7 +1106,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 	if se < bs:
 		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
 		best = {"type": "exit", "id": 0, "name": "Botola: livello %d" % (Net.level + 1), "text": "[E] Annulla" if r else "[E] Pronto a scendere"}
-	if best.is_empty() and water_seen(o, d):
+	if best.is_empty() and (not p.prone or p.pitch < -0.5) and water_seen(o, d):      # strisciando nell'acqua la scritta resterebbe sempre li'
 		best = {"type": "water", "id": 0, "name": "Acqua", "text": "[E] Bevi e riempi la borraccia" if p.have("flask") > 0 else "[E] Bevi dalle mani: potrebbe farti male"}
 	return best
 
@@ -1225,6 +1199,7 @@ func toxic_y() -> float:
 func _process(dt: float) -> void:
 	var fp := focus_pos()
 	world.focus = fp
+	if _water_view != null: _water_view.tick(dt, player)
 	if not _soft.is_empty(): _harden()
 	for id in _avatars.keys():
 		if not Net.players.has(id) or Net.players[id].status != "cave":
@@ -1264,13 +1239,13 @@ func _process(dt: float) -> void:
 	if player and player.alive and not player.frozen and cy > ty + 0.5:
 		player.damage(Bal.FOG_DAMAGE * (1.0 - player.hero.v("toxic")) * dt, "soffocato dalla nube")
 	# ambiente sonoro
-	Sfx.loop("amb_low", 0.42)
+	Sfx.loop("amb_low", 0.26)
 	var open := clampf(-gen.sdf(fp + Vector3.UP * 3.0) / 14.0, 0.0, 1.0)
-	Sfx.loop("amb_wind", 0.06 + open * 0.35)
+	Sfx.loop("amb_wind", 0.045 + open * 0.26)
 	_drip -= dt
 	if _drip <= 0.0:
-		_drip = randf_range(9.0, 28.0)
-		Sfx.at("drip%d" % (randi() % 3), fp + Vector3(randf_range(-14, 14), 4, randf_range(-14, 14)), -9.0, randf_range(0.8, 1.2))
+		_drip = randf_range(2.5,9.0) if gen.water_near(fp)>.32 else randf_range(9.0,28.0)
+		Sfx.at("goccia", fp + Vector3(randf_range(-14, 14), 4, randf_range(-14, 14)), -9.0, randf_range(0.8, 1.2))
 	# acqua: appena un sottofondo, solo da vicino, con volume e tono che vagano per non far sentire il giro
 	var wt := Time.get_ticks_msec() * 0.001
 	var wn := gen.water_near(fp)
@@ -1279,7 +1254,8 @@ func _process(dt: float) -> void:
 	Sfx.loop("fall_wind", clampf((pl._air_speed - 7.0) / 14.0, 0.0, 1.0) if pl and pl.mode == Player.M.WALK and not pl.is_on_floor() else 0.0)
 	var friction := pl.line_sound() if pl else Vector2(0.,1.)
 	Sfx.loop("slide",friction.x,friction.y)
-	Sfx.loop("breath", clampf(1.0 - pl.stamina / 35.0, 0.0, 1.0) * 0.5 if pl else 0.0, 1.05)
+	var effort:=clampf(1.0-pl.stamina/35.,0.,1.) if pl else 0.
+	Sfx.loop("breath",effort*.43,.87+effort*.29)
 	Sfx.loop("heart", clampf(maxf((pl.fear - 45.0) / 55.0, (40.0 - pl.hp) / 40.0), 0.0, 1.0) * 0.8 if pl else 0.0, 1.0 + (pl.fear * 0.004 if pl else 0.0))
 
 func _spect_cam(dt: float) -> void:

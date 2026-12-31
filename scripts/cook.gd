@@ -23,6 +23,7 @@ const ING := {
 	"l_blood": {"in": ["pot"], "of": "sangue", "food": 6.0, "drink": 3.0, "hp": 2.0, "fx": {"melee_dmg": 0.03}},
 	"l_oil": {"in": ["pan"], "of": "", "food": 5.0, "fx": {"atk_speed": 0.025}},
 	"l_sap": {"in": ["pot"], "of": "linfa", "drink": 6.0, "fx": {"mana_regen": 0.05}},
+	"sea_meat": {"in": ["pot", "pan"], "of": "carne degli abissi", "food": 12.0, "hp": 4.0, "fx": {"hp": 5.0}},
 }
 const FULL := {"pot": "potful", "pan": "panful"}
 const EMPTY := {"potful": "pot", "panful": "pan", "dish": "bowl"}
@@ -76,8 +77,8 @@ static func title(d: float) -> String:
 	var n := tally(list(d))
 	var who := n.keys().filter(func(k): return ING[k].of != "").map(func(k): return ING[k].of)
 	var base := "Zuppa"
-	if vessel(d) == "pan": base = "Arrosto" if who.all(func(w): return w in ["carne", "zampe"]) else "Saltato"
-	elif n.has("meat"): base = "Stufato"
+	if vessel(d) == "pan": base = "Arrosto" if who.all(func(w): return w in ["carne", "zampe", "carne degli abissi"]) else "Saltato"
+	elif n.has("meat") or n.has("sea_meat"): base = "Stufato"
 	elif not n.has("fungus") and not n.has("l_blood"): base = "Infuso"
 	if who.is_empty(): return "Acqua calda" if vessel(d) == "pot" else "Olio fritto"
 	return "%s di %s" % [base, " e ".join(who.slice(0, 2))]

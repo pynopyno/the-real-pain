@@ -9,3 +9,29 @@ strumenti/scheletro.glb
 assets/animali/
 # statue di EmacEArt (Low Poly Cemetery Statues): nel gioco si, come file no. Si rifanno con strumenti/cuoci_statue.gd
 assets/statue/
+# mostri del bestiario (0.51): modelli di altri autori, alcuni senza licenza accertata. Mai nel repository. Senza, nascono solo i ragni di sempre
+assets/bestiario/
+# suoni elaborati da registrazioni di altri (0.52): nel gioco si, come file no. Senza, Sfx usa quelli di prima
+assets/sfx/abissi/bge_*.wav*
+assets/sfx/abissi/caduta_0*.wav*
+assets/sfx/abissi/chupacabra_*.wav*
+assets/sfx/abissi/corazza_*.wav*
+assets/sfx/abissi/creature_*.wav*
+assets/sfx/abissi/entity_*.wav*
+assets/sfx/abissi/fendente_*.wav*
+assets/sfx/abissi/ferita_*.wav*
+assets/sfx/abissi/guscio_*.wav*
+assets/sfx/abissi/lizard_*.wav*
+assets/sfx/abissi/monster_*.wav*
+assets/sfx/abissi/piccone_*.wav*
+assets/sfx/abissi/pistol_chiuso_*.wav*
+assets/sfx/abissi/pistol_hall_*.wav*
+assets/sfx/abissi/proiettile_*.wav*
+assets/sfx/abissi/ragno_*.wav*
+assets/sfx/abissi/recluse_*.wav*
+assets/sfx/abissi/roach_*.wav*
+assets/sfx/abissi/shotgun_chiuso_*.wav*
+assets/sfx/abissi/shotgun_hall_*.wav*
+assets/sfx/abissi/taglio_*.wav*
+assets/sfx/abissi/ultimo_fiato_*.wav*
+assets/sfx/abissi/zombie_*.wav*

@@ -1,6 +1,6 @@
 class_name Bottega
 extends Node3D
-## Il mercante dentro la grotta (0.37): sempre al bivacco di partenza, e in un ristoro lontano quando ce n'e' uno.
+## Il mercante dentro la grotta (0.37): dalla 0.51 solo nelle hall piu' grandi, circa una su tre.
 ## Stesso posto per tutti, dal seme; ognuno compra coi suoi crediti, quindi non serve rete.
 
 const KIN := 3                 ## corpo in Body.NAMES: un uomo talpa, quaggiu' e' di casa
@@ -11,42 +11,110 @@ var spots := []                ## [{pos, yaw}]
 var sold := {}                 ## merce del giorno gia' presa: {bottega: [indici]}
 
 func build() -> void:
-	var g := game.gen
-	var far := range(1, g.rests.size())
-	var at := [0]
-	if not far.is_empty(): at.append(far[posmod(hash([Net.seed_v, Net.level, "mercante"]), far.size())])
-	for i in at:
-		var p := place(g, i)
-		if p == Critters.NONE: continue
-		var to: Vector3 = g.rests[i].pos - p
-		spots.append({"pos": p, "yaw": atan2(-to.x, -to.z)})
-		_stand(spots[-1])
+	for s in find(game.gen, Bosses.lair_of(game.gen)):
+		spots.append(s)
+		_stand(s)
 
-## Vicino al fuoco o alle sedie, in piano, mai dove si cammina per forza.
-static func place(g: CaveGen, i: int) -> Vector3:
-	var c: Vector3 = g.rests[i].pos
+## Le hall piu' grandi, sparse dall'alto in basso: una ogni tre circa, piu' uno al bivacco di partenza; mai quella della botola o la tana del boss (0.51).
+static func find(g: CaveGen, lair := -1) -> Array:
+	var big := range(1, g.halls.size() - 1).filter(func(i): return i != lair and g.halls[i].r >= Bal.SHOP_LEAST)
+	big.sort_custom(func(a, b): return g.halls[a].r > g.halls[b].r)
+	var want := clampi(ceili(g.halls.size() * Bal.SHOPS.x), int(Bal.SHOPS.y), int(Bal.SHOPS.z))
+	var wide := big.filter(func(i): return g.halls[i].r >= Bal.SHOP_HALL)
+	if wide.size() < want: wide = big.slice(0, want)
+	wide.sort()
+	var out := []
+	var used := {}
+	var first := at_camp(g)
+	if first != Critters.NONE:
+		var to: Vector3 = g.rests[0].pos - first
+		out.append({"pos": first, "yaw": atan2(-to.x, -to.z), "hall": 0})
+		want += 1
+	var parts := want - out.size()
+	for c in parts:      # un tratto della discesa per ciascuno, e li' la sala piu' larga in cui c'e' posto
+		var part := wide.slice(c * wide.size() / parts, (c + 1) * wide.size() / parts)
+		part.sort_custom(func(a, b): return g.halls[a].r > g.halls[b].r)
+		for i: int in part:
+			used[i] = true
+			if _add(g, i, out): break
+	for i: int in big:      # dove non c'era posto si prova con le altre, sempre dalla piu' grande
+		if out.size() >= want: break
+		if not used.has(i): _add(g, i, out)
+	for i: int in big:      # caverne piccole: si guarda piu' fitto prima di rinunciare
+		if out.size() >= want: break
+		if not out.any(func(s): return s.hall == i): _add(g, i, out, 360)
+	return out
+
+static func _add(g: CaveGen, i: int, out: Array, tries := 96) -> bool:
+	var p := place(g, i, tries)
+	if p == Critters.NONE: return false
+	var to: Vector3 = g.halls[i].pos - p
+	out.append({"pos": p, "yaw": atan2(-to.x, -to.z), "hall": i})
+	return true
+
+## Al bivacco di partenza c'e' sempre (richiesta del committente): vicino al fuoco, dove il terreno intorno e' piu' tranquillo.
+static func at_camp(g: CaveGen) -> Vector3:
+	var c: Vector3 = g.rests[0].pos
 	var side := (g.path[1] - g.start_pos).normalized().rotated(Vector3.UP, 1.9)
-	var off := [c]
-	if i == 0:
-		off.append(g.drop(g.start_pos + side * 6.2 + Vector3.UP * 2.0))
-		var mule := Critters.mule_spot(g)
-		if mule != Critters.NONE: off.append(mule)
+	var off := [c, g.drop(g.start_pos + side * 6.2 + Vector3.UP * 2.0)]
+	var mule := Critters.mule_spot(g)
+	if mule != Critters.NONE: off.append(mule)
+	var pits := g.hides.filter(func(h): return h.solid < 0 and h.hall == 0)
+	var ways := g._through(g.halls[0], 0)
 	var best := Critters.NONE
 	var score := 1e9
-	for k in 120:
+	for k in 144:
 		var q := c + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 24.0) * (2.8 + k / 24 * 0.8)
 		var p := Critters.floor_at(g, g.drop(q + Vector3.UP * 1.5, 6.0))
 		if p == Critters.NONE or absf(p.y - c.y) > 1.2 or g.water_at(p).x > 0.0 or g.sdf(p + Vector3.UP * 1.3) > -0.9: continue
-		if off.any(func(o): return o.distance_to(p) < 2.6) or i == 0 and p.distance_to(g.start_pos) < 3.2: continue
-		var way := 1e9
-		for j in g.path.size() - 1:
-			if absf(g.path[j].y - p.y) < 25.0: way = minf(way, Geometry3D.get_closest_point_to_segment(p, g.path[j], g.path[j + 1]).distance_to(p))
-		if way < 1.9: continue
-		var tilt := 0.0
-		for a in 6: tilt = maxf(tilt, absf(g.drop(p + Vector3.UP + Vector3.FORWARD.rotated(Vector3.UP, a * TAU / 6.0) * 0.8, 4.0).y - p.y))
-		var s := tilt * 4.0 + p.distance_to(c) * 0.3
-		if tilt < 0.6 and s < score: score = s; best = p
+		if off.any(func(o): return o.distance_to(p) < 2.6) or p.distance_to(g.start_pos) < 3.2 or g._way_off(p + Vector3.UP * 1.5, ways) < 1.9: continue
+		var s := rough(g, p) * 4.0 + p.distance_to(c) * 0.1
+		if pits.any(func(h): return Vector2(h.pos.x - p.x, h.pos.z - p.z).length() < h.r * 1.3 + 2.5): s += 6.0
+		if s < score: score = s; best = p
 	return best
+
+## In piano, fuori dai passaggi e lontano da crateri, buchi e strapiombi. Le spalle verso la parete, la merce verso la sala.
+static func place(g: CaveGen, i: int, tries := 96) -> Vector3:
+	var H: Dictionary = g.halls[i]
+	var ways := g._through(H, i)
+	var off := PackedVector3Array([g.start_pos, g.exit_pos])
+	for r in g.rests: off.append(r.pos)
+	for c in g.caches: off.append(c.pos)
+	off.append_array(g.braziers)
+	off.append_array(g.heaps)
+	for c in g.coves: off.append_array(c.mouths)      # non davanti a un'insenatura
+	var pits := g.hides.filter(func(h): return h.solid < 0 and h.hall == i)
+	var best := Critters.NONE
+	var score := 1e9
+	var found := 0
+	for k in tries:
+		var q: Vector3 = H.pos + Vector3.FORWARD.rotated(Vector3.UP, k * 2.399 + H.h) * H.r * (0.75 - 0.5 * k / tries)
+		q.y = g._floor_at(H, q) + 1.5
+		if g._way_off(q, ways) < 3.2 or g.sdf(q) > -0.9: continue
+		var p := Critters.floor_at(g, g.drop(q, 6.0))
+		if p == Critters.NONE or g.water_at(p).x > 0.0 or g.sdf(p + Vector3.UP * 1.3) > -0.9: continue
+		var near := false
+		for o in off: near = near or o.distance_to(p) < 3.0
+		if near or pits.any(func(h): return Vector2(h.pos.x - p.x, h.pos.z - p.z).length() < h.r * 1.3 + 3.0): continue
+		var t := rough(g, p)
+		if t > 0.9: continue
+		found += 1
+		if t < score: score = t; best = p
+		if found >= 5: break
+	return best
+
+## Quanto e' accidentato intorno: gradini vicini, e qualunque vuoto entro sei metri. Sopra 0.9 non e' posto da banco.
+static func rough(g: CaveGen, p: Vector3) -> float:
+	var worst := 0.0
+	for r: float in [0.8, 1.6, 3.0, 4.5, 6.0]:
+		var n := 12 if r < 3.0 else 24
+		for a in n:
+			var q := p + Vector3.FORWARD.rotated(Vector3.UP, a * TAU / n) * r + Vector3.UP * (1.0 + r * 0.15)
+			if g.sdf(q) > -0.2: continue      # roccia: da quel lato non si cade
+			var dy := p.y - g.drop(q, 4.0 + r).y
+			worst = maxf(worst, absf(dy) / 0.65 if r < 1.0 else dy / (0.7 + r * 0.25))
+			if worst > 0.9: return worst
+	return worst
 
 ## Un telo steso con la merce e lui dietro. Niente urti: anche volendo non puo' chiudere un passaggio.
 func _stand(s: Dictionary) -> void:

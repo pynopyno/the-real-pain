@@ -4,6 +4,10 @@ extends Node3D
 ## Tane e zone infestate nascono dal seed con un RNG separato, quindi ogni PC le vede uguali senza inviarle.
 ## I ragni viaggiano a ~12 Hz, solo verso chi e' vicino. I vermi sono eventi: chi viene attaccato decide se ha schivato.
 
+const Fauna=preload("res://scripts/fauna.gd")
+const View=preload("res://scripts/fauna_view.gd")
+const Ronda := preload("res://scripts/ronda.gd")
+var fauna=Fauna.new()
 const SpiderGait = preload("res://scripts/spider_gait.gd")
 const HZ := 1.0 / 20.0        ## passo della simulazione
 const HOVER := 0.32           ## distanza del corpo dalla roccia
@@ -44,6 +48,7 @@ func _ready() -> void:
 		_spider = _spider_mesh()
 		_worm = _worm_mesh()
 	lair = Bosses.lair_of(gen)
+	fauna.survey(gen,lair)
 	_place()
 	raiders = Raiders.new()
 	raiders.enemies = self
@@ -119,6 +124,7 @@ func _place() -> void:
 		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
 		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
 		for i in nest.max: _spawn(nest)
+		_scatter(nest)
 		nests.append(nest)
 		_web(nest, rng)
 	# nelle gallerie ce ne sono piu' che nelle sale: piccole tane sul soffitto
@@ -142,6 +148,7 @@ func _place() -> void:
 				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
 				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
 				for k in nest.max: _spawn(nest)
+				_scatter(nest)
 				nests.append(nest)
 			left -= len
 	for i in gen._pa.size():
@@ -161,6 +168,34 @@ func _place() -> void:
 		if holes.size() < 3: continue
 		zones.append({"holes": holes, "ag": 0.0, "cool": 0.0, "warned": false, "hp": Bal.WORM_HP})
 		_holes(holes, rng)
+	_inhabit()
+
+## Nelle insenature: ogni tanto uno o due ragni piccoli, di rado il verme.
+func _inhabit() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([gen.seed_v, gen.level, "abitanti"])
+	for i in gen.coves.size():
+		var c: Dictionary = gen.coves[i]
+		if c.crack: continue
+		var q: PackedVector3Array = c.pts
+		var worm := r.randf()
+		var web := r.randf()
+		var j := r.randi_range(q.size() / 3, q.size() * 2 / 3)
+		var many := r.randi_range(1, 2)
+		if q[0].distance_to(gen.start_pos) < 70.0 or q[-1].distance_to(gen.start_pos) < 70.0: continue
+		if worm < Bal.COVE_WORMS and q.size() > 12:
+			var holes := []
+			for k in range(3, q.size() - 2, 5):
+				var z: Vector2 = CaveGen.Insenature.size_at(c, k)
+				holes.append([q[k] + Vector3.UP * z.y, Vector3.DOWN])
+			if holes.size() < 2: continue
+			zones.append({"holes": holes, "ag": 0.0, "cool": 0.0, "warned": false, "hp": Bal.WORM_HP, "cove": i})
+			_holes(holes, r)
+		elif web < Bal.COVE_SPIDERS:
+			var nest := {"pos": q[j] + Vector3.UP * HOVER * 0.6, "n": Vector3.UP, "sp": [], "max": many, "grow": 0.0, "mad": 0.0, "f": gen.danger(q[j].y), "hall": -1, "alert": 0.0, "tiny": true}
+			for k in many: _spawn(nest)
+			for k in many: nest.sp[k].pos = q[clampi(j + k * 2, 1, q.size() - 2)] + Vector3.UP * nest.sp[k].hov
+			nests.append(nest)
 
 ## Si scende senza armi da fuoco: stanno nelle casse e addosso ai morti, le prime due pistole le piu' in alto.
 func _arm() -> void:
@@ -201,17 +236,42 @@ static func some(x: float) -> int:
 	return int(x) + int(randf() < x - floorf(x))
 
 ## Un ragno nuovo nella tana. Dopo la partenza conta solo per l'host, quindi qui il caso puo' essere libero.
-func _spawn(nest: Dictionary) -> void:
+func _spawn(nest: Dictionary, summoned:=false) -> void:
 	var mix := Bal.SPIDER_MIX_TOP.lerp(Bal.SPIDER_MIX_DEEP, nest.f)
 	var roll := randf()
-	var size := 0 if roll < mix.x else (1 if roll < mix.y else 2)
+	var size := 0 if roll < mix.x or nest.has("tiny") else (1 if roll < mix.y else 2)
 	var Z: Dictionary = Bal.SPIDER_SIZES[size]
-	var trick := randf()
-	var s := {"skill": "web" if trick < Bal.WEAVERS else ("spit" if trick < Bal.WEAVERS + Bal.SPITTERS else ""), "shot": randf_range(1.0, 4.0), "aim": 0.0, "eyes": 0.0, "see": false, "lost": 0.0, "chase": 0.0, "met": false, "grit": randf_range(Bal.SPIDER_CHASE.x, Bal.SPIDER_CHASE.y), "quit": 0.0, "dazz": 0.0, "blind": 0.0, "age": 0.0, "size": size, "hov": HOVER * Z.scale, "id": _next_id, "pos": nest.pos, "up": nest.n, "st": HOME, "nest": nest, "cool": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "hp": Z.hp,
+	var s := {"skill": "", "shot": randf_range(1.0, 4.0), "aim": 0.0, "eyes": 0.0, "see": false, "lost": 0.0, "chase": 0.0, "met": false, "grit": randf_range(Bal.SPIDER_CHASE.x, Bal.SPIDER_CHASE.y), "quit": 0.0, "dazz": 0.0, "blind": 0.0, "age": 0.0, "size": size, "hov": HOVER * Z.scale, "id": _next_id, "pos": nest.pos, "up": nest.n, "st": HOME, "nest": nest, "cool": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "hp": Z.hp,
 		"t": randf() * 3.0, "best": 1e9, "stuck": 0.0, "off": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 2.5}
+	fauna.assign(s,gen,0 if summoned or nest.has("tiny") else fauna.draw(nest.has("wild")))
 	_next_id += 1
 	nest.sp.append(s)
 	sims[s.id] = s
+
+## All'inizio non stanno ammucchiati alla tana: uno resta li', gli altri sono gia' in giro fra la sala e le gallerie attorno.
+func _scatter(nest: Dictionary) -> void:
+	for i in range(1, nest.sp.size()):
+		var s: Dictionary = nest.sp[i]
+		var k: int = s.get("species", 0)
+		if k in [6, 7]: continue      # vivono nell'acqua: assign li ha gia' messi al loro posto
+		for j in 5:
+			var q := Ronda.stray(gen, nest.pos + nest.n * 1.2)
+			if q.distance_to(gen.start_pos) < 70.0 or gen.sdf(q) > -0.7 or lair >= 0 and q.distance_to(gen.halls[lair].pos) < gen.halls[lair].r + 6.0: continue
+			var up := Vector3.UP
+			if k in [3, 8]: q = fauna.floor_at(gen, q, Fauna.HEIGHT[k], 40.0)
+			elif k != 4:
+				var d := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+				var t := gen.march(q, d, 30.0)
+				if t < 0.0: continue
+				q += d * (t - s.hov)
+				for n in 8: q += gen.normal(q, 0.5) * clampf(gen.sdf(q) + s.hov, -0.6, 0.6)
+				if absf(gen.sdf(q) + s.hov) > 0.25: continue
+				up = gen.normal(q, 0.6)
+			if q == Vector3.INF or _fixed_light(q) or gen.in_cove(q) >= 0: continue
+			s.pos = q
+			s.up = up
+			s.origin = q
+			break
 
 func _fixed_light(p: Vector3) -> bool:
 	if p.distance_to(gen.start_pos) < 60.0: return true
@@ -229,8 +289,16 @@ func _targets() -> Array:
 		var s: Array = Net.states[id]
 		var m := int(s[3]) % 10
 		var hang := int(s[3]) >= 10 and int(s[3]) < 20
-		out.append([id, s[0] + Vector3.UP * 1.0, bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2])])
+		out.append([id, s[0] + Vector3.UP * (0.35 if int(s[3]) >= 40 else 1.0), bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2]), s[5]])
 	return out
+
+## Il giocatore piu' vicino a un punto: chi ha sparato da li'. 0 se non c'e' nessuno.
+func nearest_to(p: Vector3) -> int:
+	var id := 0
+	var bd := 6.0
+	for t in _targets():
+		if t[1].distance_to(p) < bd: bd = t[1].distance_to(p); id = t[0]
+	return id
 
 static func aim_dir(yaw: float, pitch: float) -> Vector3:
 	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
@@ -255,7 +323,7 @@ func light_on(p: Vector3) -> Array:
 		if b.t > 6.0: src.append([b.m.position, 5.0])
 	for i in Net.lit: src.append([gen.braziers[i], 15.0])
 	for i in game.lamps: src.append([game.lamps[i], Bal.LAMP_R])
-	for b in game.magic.lights(): src.append([b.pos, Bal.LAMP_R])
+	for b in game.magic.lights(): src.append([b.pos, Bal.LAMP_R * b.k])
 	src.append([gen.start_pos, 40.0])
 	for s in src:
 		var d: float = s[1] - s[0].distance_to(p)
@@ -265,7 +333,7 @@ func light_on(p: Vector3) -> Array:
 func _physics_process(dt: float) -> void:
 	# La posa è locale anche sull'ospite. La simulazione della caccia resta dell'host.
 	for v: Dictionary in _vis.values():
-		if v.gait.pending and v.gait.near_ground:
+		if v.species==0 and v.gait.pending and v.gait.near_ground:
 			v.gait.sample_floor(get_world_3d().direct_space_state)
 	if not Net.is_host() or not Net.running: return
 	_acc += dt
@@ -282,21 +350,50 @@ func _physics_process(dt: float) -> void:
 		_broadcast()
 
 func _spiders(dt: float, only: Array) -> void:
-	var active := 0
+	fauna.listen(dt,only)
 	var tg := only + raiders.as_targets() + mates.as_targets()
+	_roll_t -= dt
+	if _roll_t <= 0.0:
+		_roll_t = 0.25
+		_enlist(only)
+	_beat += 1
+	var room := int(Bal.SPIDER_ACTIVE * clampf(Net.swarm, 1.0, 2.0))
 	for nest in nests:
-		var near := 1e9
-		for t in only: near = minf(near, nest.pos.distance_to(t[1]))
-		nest.mad = maxf(0.0, nest.mad - dt)
-		nest.alert = maxf(0.0, nest.alert - dt)
+		farm_tick(nest,dt)
+	# nessuno resta congelato, nemmeno in una sala piena: i piu' lontani, e chi gira senza preda, pensano solo piu' di rado
+	for i in _roll.size():
+		var s: Dictionary = _roll[i][1]
+		if not sims.has(s.id): continue
+		var every := 2
+		if s.get("victim", 0) == 0 and s.get("angry", 0.0) <= 0.0 and not s.has("leap"):
+			if s.st == HOME and not s.nest.has("wild"): every = 4 if _roll[i][0] < 22.0 else 8
+			elif i >= room: every = 4
+		if (s.id + _beat) % every == 0: _think(s, dt * every, tg)
+
+var _roll := []                ## chi e' abbastanza vicino da muoversi: [distanza, mostro], dal piu' vicino
+var _roll_t := 0.0
+var _beat := 0
+var crowd := PackedVector3Array()      ## dove sono, per non andare tutti dalla stessa parte
+func _enlist(only: Array) -> void:
+	_roll.clear()
+	crowd.clear()
+	for nest in nests:
+		var far := Bal.RAIDER_WAKE + 15.0 if nest.mad > 0.0 else 62.0
 		for s in nest.sp:
-			if active >= Bal.SPIDER_ACTIVE * clampf(Net.swarm, 1.0, 2.0): break
-			if near > (Bal.RAIDER_WAKE + 15.0 if nest.mad > 0.0 else 60.0) and s.st == HOME and s.pos.distance_to(nest.pos) < 4.0: continue
-			active += 1
-			if s.id % 2 == _half: _think(s, dt * 2.0, tg)
+			var near := INF
+			for t in only: near = minf(near, s.pos.distance_to(t[1]))
+			if near > far and not nest.has("wild") and s.get("victim", 0) == 0 and s.get("angry", 0.0) <= 0.0: continue      # le ondate arrivano da lontano, e da lontano tornano via
+			_roll.append([near, s])
+			crowd.append(s.pos)
+	_roll.sort_custom(func(a, b): return a[0] < b[0])
+
+func farm_tick(nest:Dictionary,dt:float) -> void:
+	nest.mad=maxf(0.,nest.mad-dt)
+	nest.alert=maxf(0.,nest.alert-dt)
 
 ## I ragni non saltano mai addosso: il balzo serve a spostarsi o a superare un ostacolo, l'ultimo tratto e' a piedi.
 func _may_leap(s: Dictionary, p: Vector3) -> bool:
+	if (s.get("size", 2) > 0 or s.get("species", 0) != 0) and gen.in_cove(p) >= 0: return false
 	var far: float = s.pos.distance_to(p)
 	var prey: Vector3 = s.get("prey", Vector3.INF)
 	if prey == Vector3.INF: return far <= Bal.LEAP_MAX
@@ -335,6 +432,11 @@ func _leap(s: Dictionary, goal: Vector3) -> bool:
 func _think(s: Dictionary, dt: float, tg: Array) -> void:
 	s.cool -= dt
 	s.t -= dt
+	s.angry = s.get("angry", 0.0) - dt
+	if s.get("species",0) in [3,4,6,7,8]:
+		fauna.step(self,s,dt,tg)
+		return
+	var shy := Bal.SHY.has(s.get("species", 0))
 	if s.has("leap"):
 		var l: Dictionary = s.leap
 		l.t = minf(1.0, l.t + dt / l.len)
@@ -344,8 +446,10 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 			s.erase("leap")
 			s.cool = maxf(s.cool, 0.35)      # atterra e solo dopo morde
 		return
+	if shy and _shy(s, dt, tg): return
 	var pos: Vector3 = s.pos
 	var home: Vector3 = s.nest.pos + s.off
+	var base: Vector3 = s.nest.pos if s.nest.has("wild") else s.get("base", s.nest.pos)      # da dove e' partito a cacciare: non se ne allontana troppo
 	var T := []
 	var bd := 1e9
 	s.prey = Vector3.INF      # il piu' vicino, anche per chi ha rinunciato: nessuno atterra addosso
@@ -356,13 +460,18 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 		if t[0] < 0 and s.nest.mad > 0.0:
 			d *= 0.6         # nella mischia pensa prima a chi gli spara gia' da un pezzo
 			sense *= 1.5
-		if d < bd and d < sense and s.nest.pos.distance_to(t[1]) < Bal.SPIDER_LEASH: bd = d; T = t
+		var free: bool = base.distance_to(t[1]) < Bal.SPIDER_LEASH or t[0] < 0 and s.nest.mad > 0.0
+		if s.angry > 0.0:      # colpito: sa da dove e' arrivato, e ci va
+			free = true
+			sense = Bal.ANGRY_SENSE
+			if t[1].distance_to(s.get("by", Vector3.INF)) < 5.0: d *= 0.3
+		if d < bd and d < sense and free: bd = d; T = t
 	_weary(s, T, dt)
 	if s.quit > 0.0: T = []
 	# contro gli esploratori la furia vince la paura della luce
 	if not T.is_empty():
 		bd = pos.distance_to(T[1])
-	var brave: bool = not T.is_empty() and T[0] < 0 and s.nest.mad > 0.0
+	var brave: bool = s.get("species",0)==5 or not T.is_empty() and T[0] < 0 and s.nest.mad > 0.0
 	var Z: Dictionary = Bal.SPIDER_SIZES[s.size]
 	var goal := home
 	var speed := 2.4
@@ -391,6 +500,12 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 	elif T.is_empty():
 		s.st = HOME
 		if s.nest.has("wild"): speed = Z.speed * (0.7 if s.quit > 0.0 else 1.0)      # quelli in caccia non vagano: vengono a cercarti
+		else:
+			s.base = pos
+			if s.stuck > 0.8: s.erase("ro"); s.stuck = 0.0; s.best = 1e9
+			goal = Ronda.next(self, s, dt, _air(s), Ronda.CRAWL)
+			speed = Z.speed * (0.7 if s.quit > 0.0 else Bal.ROAM_PACE)
+			if goal == Vector3.INF: goal = pos + s.up.cross(Vector3(0.3, 0.9, 0.2)) * s.side * 4.0
 	elif s.cool > 0.0 and s.st == ATTACK:
 		# dopo il morso si stacca un attimo
 		goal = pos + (pos - T[1]).normalized() * 4.0
@@ -409,9 +524,8 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 			if s.t <= 0.0:
 				s.t = randf_range(1.2, 4.0)
 				if randf() < 0.35: s.side = -s.side
-				s.still = randf() < 0.5
 			goal = pos + (c - pos).cross(s.up).normalized() * s.side * 4.0
-			speed = 0.0 if s.get("still", false) else 1.7
+			speed = 1.7
 	else:
 		s.st = ATTACK
 		goal = T[1]
@@ -422,11 +536,12 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 			# chi sputa resta a distanza e gira di lato
 			goal = pos + (T[1] - pos).cross(s.up).normalized() * s.side * 4.0
 			speed = 2.2
-		if bd < reach_of(s) and s.cool <= 0.0:
+		if not shy and bd < reach_of(s) and s.cool <= 0.0 and raiders.sees(pos,T[1]):
 			s.cool = Bal.SPIDER_COOL
 			Net.send_effect("spider_bite", [s.id, (T[1]-pos).normalized()])
 			if T[0] <= -Mates.BASE: mates.hurt(-T[0], Z.bite)
 			elif T[0] < 0: raiders.hurt(-T[0], Z.bite, 0)
+			elif s.get("species",0)==5:Net.hit_player(T[0],"fauna_5",Fauna.BITE[5],pos)
 			else: Net.hit_player(T[0], "spider", Z.bite, pos)
 	if s.nest.has("way") and s.st in [ATTACK, HOME] and s.cool <= 0.0:
 		# chi e' in caccia, se non ti vede, segue la scia invece di puntare dritto contro la roccia
@@ -445,14 +560,14 @@ func _think(s: Dictionary, dt: float, tg: Array) -> void:
 			s.look = randf_range(0.3, 0.5)
 			s.wp = director.trail_to(T[0], pos + s.up * 0.5, T[1])
 		goal = s.get("wp", goal)
-	elif s.st == HOME and pos.distance_to(home) < 1.5: speed = 0.0
+	elif s.st == HOME and s.nest.has("wild") and pos.distance_to(home) < 1.5: speed = 0.0
 	if s.st == ATTACK and s.cool <= 0.0 and bd < reach_of(s) - 0.25: speed = 0.0
 	# bloccato dietro una sporgenza: aggira di lato per un po'
 	var gd := pos.distance_to(goal)
 	if speed > 0.0 and (s.st != FLEE) and not (s.st == STALK and speed < 3.0) and gd > 1.6 and s.cool <= 0.0:
 		if gd < s.best - 0.3: s.best = gd; s.stuck = 0.0
 		else: s.stuck += dt
-		if s.stuck > 0.8 and _leap(s, goal): return
+		if s.stuck > 0.8 and (s.st != HOME or s.nest.has("wild")) and _leap(s, goal): return
 		if s.stuck > 1.2: s.detour = 1.4; s.stuck = 0.0; s.best = 1e9; s.side = -s.side
 	else: s.best = 1e9
 	var dir := (goal - pos).normalized()
@@ -507,6 +622,125 @@ func _escape(s: Dictionary, goal: Vector3) -> bool:
 	s.best = 1e9
 	return true
 
+## BGE e Recluse: colpiscono solo da lontano e scappano da chiunque si avvicini. Falso se non c'e' nessuno da cui stare lontani.
+func _shy(s: Dictionary, dt: float, tg: Array) -> bool:
+	var pos: Vector3 = s.pos
+	var keep: float = Bal.SHY[s.species]
+	var T := []
+	var bd := 1e9
+	var near := 1e9
+	var foe := Vector3.ZERO
+	var away := Vector3.ZERO
+	for t in tg:
+		var d: float = pos.distance_to(t[1])
+		if d < near: near = d; foe = t[1]
+		if d < keep + 6.0: away += (pos - t[1]) / maxf(d * d, 0.1)
+		if t[0] > 0 and d < bd: bd = d; T = t      # si tira solo ai giocatori
+	if near > (Bal.ANGRY_SENSE if s.angry > 0.0 else Bal.SPIDER_LEASH + 5.0):
+		s.st = HOME
+		return false
+	s.prey = foe
+	s.quit = 0.0
+	s.chase = 0.0
+	s.flee = s.get("flee", 0.0) - dt
+	_weary(s, T, dt)
+	s.quit = 0.0
+	var scared: bool = near < keep or s.angry > 0.0 and near > Bal.WEB_RANGE.y      # colpito da piu' lontano di quanto possa rispondere: se ne va
+	# prende la mira solo se ha spazio; col filo teso, se la preda gli arriva vicino, corre via tirandosela dietro
+	if not T.is_empty() and bd < Bal.WEB_RANGE.y and (s.aim > 0.0 or s.get("hold", 0.0) > 0.0 or near > keep * 0.45):
+		if _shoot(s, T, bd, dt) and (s.aim > 0.0 or near > 6.0):
+			s.st = ATTACK
+			return true
+	if not scared:
+		s.st = ATTACK if s.see else HOME
+		s.stuck = 0.0
+		if s.t <= 0.0:
+			s.t = randf_range(1.5, 4.0)
+			s.side = -s.side
+		var way := (foe - pos).cross(s.up)
+		if not s.see:      # non visto, gira per conto suo, ma mai verso chi teme
+			var q: Vector3 = Ronda.next(self, s, dt, _air(s), Ronda.CRAWL)
+			if q != Vector3.INF: way = q - pos
+		_edge(s, way, 1.8 * dt, foe)
+		if s.pos == pos:
+			s.erase("ro")
+			s.side = -s.side
+			s.pinned = s.get("pinned", 0.0) + dt
+			if s.pinned > 1.2: s.pinned = 0.0; _away(s, foe)      # in un angolo: se ne va con un balzo
+		else: s.pinned = 0.0
+		return true
+	s.st = FLEE
+	var Z: Dictionary = Bal.SPIDER_SIZES[s.size]
+	if away.length() < 0.001: away = pos - foe
+	s.think = s.get("think", 0.0) - dt
+	if s.think <= 0.0:      # due volte al secondo guarda da che parte ci si allontana davvero, seguendo la roccia
+		s.think = 0.5
+		s.run = _way_out(s, away, foe)
+	_edge(s, s.run, Z.speed * Bal.SHY_RUN * dt, foe)
+	# in un angolo, o con qualcuno quasi addosso: via con un balzo
+	if s.pos.distance_to(foe) - near < Z.speed * dt * 0.25: s.stuck += dt
+	else: s.stuck = maxf(0.0, s.stuck - dt)
+	if s.flee <= 0.0 and (s.stuck > 0.4 or near < 5.0):
+		s.flee = Bal.SHY_LEAP if _away(s, foe) else 0.5
+	return true
+
+## Un punto libero appena sopra il ragno: da li' si guarda attorno.
+func _air(s: Dictionary) -> Vector3:
+	var o: Vector3 = s.pos + s.up * 0.5
+	for k in 4:
+		if gen.sdf(o) < -0.6: break
+		o += gen.normal(o, 1.0) * 0.4
+	return o
+
+func _way_out(s: Dictionary, away: Vector3, foe: Vector3) -> Vector3:
+	var p: Vector3 = s.pos
+	var up: Vector3 = s.up
+	var a := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.BACK).normalized()
+	var best := -1e9
+	var out := away
+	for i in 8:
+		var d := a.rotated(up, i * TAU / 8.0)
+		for j in 3: crawl(s, d, 1.0)
+		var v: float = s.pos.distance_to(foe) + d.dot(away.normalized()) * 0.5
+		if v > best: best = v; out = d
+		s.pos = p
+		s.up = up
+	return out
+
+## Un passo che non avvicina mai a chi si teme: se la roccia lo riporterebbe verso di lui, prova di lato e poi resta fermo.
+func _edge(s: Dictionary, dir: Vector3, dist: float, foe: Vector3) -> void:
+	var p: Vector3 = s.pos
+	var up: Vector3 = s.up
+	var d := p.distance_to(foe)
+	var tan := dir - up * dir.dot(up)
+	if tan.length() < 0.05: tan = up.cross(Vector3(0.3, 0.9, 0.2))
+	for a: float in [0.0, 0.8, -0.8, 1.5, -1.5]:
+		crawl(s, tan.rotated(up, a * s.side), dist)
+		if s.pos != p and s.pos.distance_to(foe) >= d - 0.005: return
+		s.pos = p
+		s.up = up
+
+## Balzo di fuga: il punto di roccia piu' lontano da chi si teme, senza passargli accanto.
+func _away(s: Dictionary, foe: Vector3) -> bool:
+	var o: Vector3 = s.pos + s.up * 0.5
+	var now := o.distance_to(foe)
+	var best := now + 3.0
+	var to := Vector3.INF
+	for i in 24:
+		var d := ((o - foe).normalized() * 0.8 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))).normalized()
+		var t := gen.march(o, d, Bal.LEAP_MAX)
+		if t < 2.0: continue
+		var p: Vector3 = o + d * (t - s.hov)
+		if (s.get("size", 2) > 0 or s.get("species", 0) != 0) and gen.in_cove(p) >= 0: continue
+		if p.distance_to(foe) <= best or (p - s.pos).normalized().dot((s.pos - foe).normalized()) < 0.15: continue
+		best = p.distance_to(foe)
+		to = p
+	if to == Vector3.INF: return false
+	s.leap = {"a": s.pos, "b": to, "t": 0.0, "len": maxf(0.35, s.pos.distance_to(to) / Bal.SPIDER_LEAP), "up": s.up, "n": gen.normal(to, 0.6)}
+	Net.send_effect("leap", [s.size, s.pos, to, s.id, s.leap.len])
+	s.stuck = 0.0
+	return true
+
 ## Nessuno insegue per sempre: chi non ti vede da un po' perde le tracce, chi ti insegue da troppo rinuncia.
 func _weary(s: Dictionary, T: Array, dt: float) -> void:
 	if s.quit > 0.0:
@@ -543,7 +777,10 @@ func _shoot(s: Dictionary, T: Array, d: float, dt: float) -> bool:
 		var far: float = d + 2.0 if web else Bal.SPIT_RANGE.y
 		var w := gen.march(o, dir, far)
 		if w >= 0.0: far = w
-		if web: Net.send_effect("web", [s.id, o, o + dir * far])
+		if s.skill=="spell":
+			var mode:=3 if d<Bal.HEX_SLIDE.x else randi_range(0,1)
+			Net.send_effect("lizard_cast",[s.id,o,o+dir*far,mode])
+		elif web: Net.send_effect("web", [s.id, o, o + dir * far])
 		else: Net.send_effect("spit", [s.size, o, o + dir * far, s.id])
 		s.hold = Bal.WEB_TIME if web else 0.3
 		return true
@@ -551,9 +788,10 @@ func _shoot(s: Dictionary, T: Array, d: float, dt: float) -> bool:
 		s.hold -= dt
 		return true
 	var r: Vector2 = Bal.WEB_RANGE if web else Bal.SPIT_RANGE
+	if s.skill=="spell":r=Vector2(3.0,Bal.HEX_REACH)
 	if s.shot > 0.0 or not s.see or d < r.x or d > r.y: return false
 	var e: Vector2 = Bal.WEB_EVERY if web else Bal.SPIT_EVERY
-	s.shot = randf_range(e.x, e.y)
+	s.shot = randf_range(3.2,5.0) if s.skill=="spell" else randf_range(e.x, e.y)
 	s.aim = Bal.SHOT_AIM
 	Net.send_effect("spider_aim", [s.id])
 	return true
@@ -565,6 +803,7 @@ func crawl(s: Dictionary, dir: Vector3, dist: float) -> void:
 	var tan := dir - up * dir.dot(up)
 	if tan.length() < 0.05: tan = up.cross(Vector3(0.3, 0.9, 0.2)) * s.side
 	var left := dist
+	var big: bool = s.get("size", 2) > 0 or s.get("species", 0) != 0
 	while left > 0.0:
 		var st := minf(left, 0.25)
 		left -= st
@@ -574,6 +813,7 @@ func crawl(s: Dictionary, dir: Vector3, dist: float) -> void:
 			for k in 3:
 				p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + s.hov, -0.6, 0.6)
 			if absf(gen.sdf(p) + s.hov) > 0.5 or p.distance_to(s.pos) < st * 0.25: continue
+			if big and gen.in_cove(p) >= 0: continue      # nelle insenature passano solo i piccoli
 			s.pos = p
 			went = true
 			break
@@ -584,9 +824,13 @@ func crawl(s: Dictionary, dir: Vector3, dist: float) -> void:
 
 func noise(p: Vector3, loud := false) -> void:
 	if not Net.is_host(): return
+	fauna.heard=2.5
+	fauna.noise_at=p
 	if loud:
 		for n in nests:
 			if n.pos.distance_to(p) < 55.0: n.alert = 12.0
+			for s in n.sp:      # chi e' vicino viene a vedere
+				if s.st == HOME and not n.has("wild") and not Bal.SHY.has(s.get("species", 0)) and s.pos.distance_to(p) < Bal.ROAM_HEAR: Ronda.call_to(s, p)
 		zombies.hear(p)
 	for z in zones:
 		var d := 1e9
@@ -600,6 +844,9 @@ func _worm_ai(dt: float, tg: Array) -> void:
 		z.cool -= dt
 		var prey := []
 		for t in tg:
+			if z.has("cove"):      # nelle insenature sente chi striscia, non chi si arrampica
+				if gen.in_cove(t[1]) == z.cove: prey.append(t)
+				continue
 			if not t[3]: continue
 			for h in z.holes:
 				if h[0].distance_to(t[1]) < 9.0: prey.append(t); break
@@ -607,7 +854,7 @@ func _worm_ai(dt: float, tg: Array) -> void:
 			z.ag = maxf(0.0, z.ag - 0.02 * dt)
 			if z.ag < 0.3: z.warned = false
 			continue
-		z.ag += Bal.WORM_CLIMB * prey.size() * dt
+		z.ag += (Bal.COVE_WORM if z.has("cove") else Bal.WORM_CLIMB) * prey.size() * dt
 		var t: Array = prey[randi() % prey.size()]
 		if z.ag > 0.55 and not z.warned:
 			z.warned = true
@@ -618,6 +865,13 @@ func _worm_ai(dt: float, tg: Array) -> void:
 		if z.ag >= 1.0 and z.cool <= 0.0:
 			# sbuca dalla roccia accanto alla preda: chi si sposta in tempo lo schiva
 			var p: Vector3 = t[1]
+			if z.has("cove"):      # esce da un buco che si vede, non dalla parete accanto: basta non fermarsi li' sotto
+				for h in z.holes: if p == t[1] or h[0].distance_to(t[1]) < p.distance_to(t[1]): p = h[0]
+				if p.distance_to(t[1]) > 3.0: continue
+				z.ag = 0.3
+				z.cool = Bal.WORM_COOL
+				Net.send_effect("worm", [p, Vector3.DOWN, t[0], zones.find(z)])
+				continue
 			for k in 14: p += -gen.normal(p, 0.6) * clampf(-gen.sdf(p), 0.0, 1.0)
 			if p.distance_to(t[1]) > 3.2: continue       # appeso nel vuoto, lontano dalla parete
 			z.ag = 0.3
@@ -680,6 +934,16 @@ func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
 	for id in _vis:
 		var n: MeshInstance3D = _vis[id].n
 		var k: float = _vis[id].scale
+		var species:int=_vis[id].species
+		if species!=0:
+			var head:Vector3=[Vector3.ZERO,Vector3(0,0,.16),Vector3(0,-.04,.10),Vector3(0,.01,.40),Vector3(0,.08,.28),Vector3(0,.25,.31),Vector3(.056,.17,.15),Vector3(0,0,.32),Vector3(0,.39,.17)][species]
+			var radius:float=[0.,.16,.145,.16,.205,.135,.21,.31,.173][species]
+			for z:float in [-.20,0.,.18]:
+				var offset:=Vector3(0,z,0) if species==8 else Vector3(0,0,z)
+				hit.call("spider",id,_ball_hit(o,d,n.transform*offset,radius*k),-1.)
+			hit.call("spider",id,-1.,_ball_hit(o,d,n.transform*head,k*radius*.7))
+			bd=best.get("dist",far)
+			continue
 		if _ball_hit(o, d, n.position, 1.1 * k) < 0.0: continue
 		var a := _ball_hit(o, d, n.transform * Vector3(0, 0.14, -0.48), 0.40 * k)
 		var b := _ball_hit(o, d, n.transform * Vector3(0, 0.06, 0.05), 0.27 * k)
@@ -717,19 +981,25 @@ func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
 func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 	if kind == "spider" and sims.has(id):
 		var s: Dictionary = sims[id]
-		s.hp -= dmg
+		if fauna.damage(s,dmg):Net.send_effect("shell_break",[id,s.pos])
 		s.nest.alert = 12.0
-		if s.quit > 0.0 or s.met: s.quit = 0.0; s.chase = 0.0; s.lost = 0.0      # ferito: ci ripensa
+		_provoke(s, from)
+		if s.hp > 0.0:
+			for n in nests: for o in n.sp: if o != s and o.st == HOME and o.pos.distance_to(s.pos) < Bal.ANGRY_MATES: _provoke(o, from)
 		if s.hp <= 0.0:
+			fauna.release(s)
 			sims.erase(id)
 			s.nest.sp.erase(s)
-			Net.send_effect("spider_die", [id, s.pos, s.up])
-			if randf() < Bal.LEG_DROP: Net.drop_items(gen.drop(s.pos + s.up * 0.3, 80.0) + Vector3.UP * 0.05, {"leg": 1 + s.size})
+			Net.send_effect("spider_die" if s.get("species",0)<=2 else "fauna_die", [id, s.pos, s.up])
+			if s.get("species",0) in [6,7]:
+				fauna.water.append(Vector3(s.pos.x,s.surface,s.pos.z))
+				Net.drop_items(Vector3(s.pos.x,s.surface+.025,s.pos.z),Fauna.LOOT.duplicate())
+			elif s.get("species",0)<=2 and randf() < Bal.LEG_DROP: Net.drop_items(gen.drop(s.pos + s.up * 0.3, 80.0) + Vector3.UP * 0.05, {"leg": 1 + s.size})
 			director.spoils(s)
 		else:
 			# piu' e' grosso, meno lo fermi
 			s.cool = maxf(s.cool, Bal.SPIDER_STAGGER / (1.0 + s.size))
-			if not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
+			if s.get("species",0) in [0,1,2,5] and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
 	elif kind == "raider": raiders.hurt(id, dmg, 1, from)
 	elif kind == "zombie": zombies.hurt(id, dmg, from)
 	elif kind == "boss": bosses.hurt(dmg)
@@ -738,12 +1008,23 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 		zones[id].hp -= dmg
 		if zones[id].hp <= 0.0: Net.send_effect("worm_die", [id])
 
+## Sa chi l'ha colpito, da qualunque distanza e anche al buio; se aveva rinunciato ci ripensa.
+func _provoke(s: Dictionary, from: Vector3) -> void:
+	s.angry = Bal.ANGRY
+	s.by = from
+	s.quit = 0.0
+	s.chase = 0.0
+	s.lost = -4.0
+	s.met = true
+	s.erase("ro")
+	if s.get("species", 0) == Fauna.FRIEND: s.memory = 8.0; s.heard = from
+
 ## Parata perfetta: il mostro resta scoperto. I boss sono troppo grossi.
 func _on_parried(kind: String, id: int, from: Vector3) -> void:
 	if kind == "spider" and sims.has(id):
 		var s: Dictionary = sims[id]
 		s.cool = maxf(s.cool, Bal.PARRY_STUN)
-		if not s.has("leap"): crawl(s, (s.pos - from).normalized(), 1.0 / (1.0 + s.size))
+		if s.get("species",0) in [0,1,2,5] and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 1.0 / (1.0 + s.size))
 	elif kind == "zombie" and zombies.men.has(id):
 		zombies.men[id].stun = maxf(zombies.men[id].stun, Bal.PARRY_STUN)
 		zombies.men[id].wind = 0.0
@@ -756,6 +1037,15 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 func _die(id: int, p: Vector3) -> void:
 	if not _vis.has(id): return
 	var n: MeshInstance3D = _vis[id].n
+	if _vis[id].species!=0:
+		Sfx.at(Sfx.AB_FAMILY[_vis[id].species],p,-4.,1.,45.)
+		n.set_instance_shader_parameter("dead",1.)
+		n.set_instance_shader_parameter("hit",0.)
+		var target:=gen.drop(p,80.)+Vector3.UP*.17
+		if _vis[id].species in [6,7]:target=p-Vector3.UP*.53
+		_dead.append({"n":n,"t":0.,"to":target,"v":0.})
+		_vis.erase(id)
+		return
 	var rig=_vis[id].gait
 	_vis.erase(id)
 	n.set_instance_shader_parameter("rear", 0.0)
@@ -763,8 +1053,7 @@ func _die(id: int, p: Vector3) -> void:
 	n.set_instance_shader_parameter("hit", 0.0)
 	n.set_instance_shader_parameter("eyes", Color(0, 0, 0, 0))
 	_dead.append({"n": n, "t": 0.0, "to": gen.drop(p, 80.0) + Vector3.UP * 0.41*n.scale.x, "v": 0.0, "impact":-1.0, "rig":rig})
-	Sfx.at("scream", p, -8.0, 2.2)
-	Sfx.at("splat", p, 0.0, 0.8)
+	Sfx.at("ragno",p,-5.,1.,38.)
 
 func _update_dead(dt: float) -> void:
 	for i in range(_dead.size() - 1, -1, -1):
@@ -802,10 +1091,9 @@ func _packet(c: Vector3) -> PackedFloat32Array:
 	out.append_array(zombies.packet(c))
 	out.append_array(critters.packet(c))
 	for nest in nests:
-		if nest.pos.distance_squared_to(c) > 150.0 * 150.0: continue
 		for s in nest.sp:
 			if s.pos.distance_squared_to(c) < 55.0 * 55.0:
-				out.append_array([s.id, s.pos.x, s.pos.y, s.pos.z, s.up.x, s.up.y, s.up.z, s.st + (10 if s.cool > 0.0 else 0) + s.size * 100])
+				out.append_array([s.id, s.pos.x, s.pos.y, s.pos.z, s.up.x, s.up.y, s.up.z, s.st + (10 if s.cool > 0.0 else 0) + s.size * 100 + 1000*s.get("species",0) + 10000*int(s.get("armor",0.)>0.) + 20000*int(s.get("victim",0)!=0)])
 	if out.size() <= FULL: return out
 	# non ci stanno tutti: restano fuori i piu' lontani, mai uno che sta addosso a qualcuno
 	var all := []
@@ -855,17 +1143,23 @@ func _on_foes(a: PackedFloat32Array) -> void:
 			continue
 		var p := Vector3(a[k + 1], a[k + 2], a[k + 3])
 		var up := Vector3(a[k + 4], a[k + 5], a[k + 6])
+		var flags:=int(a[k+7])
+		var species:=flags/1000%10
+		var sz:=flags/100%10
 		if not _vis.has(id):
 			var m := MeshInstance3D.new()
 			m.mesh = _spider
 			m.material_override = _mat
 			m.position = p
 			m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
-			m.scale = Vector3.ONE * Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale
+			m.scale = Vector3.ONE * Bal.SPIDER_SIZES[sz].scale
 			add_child(m)
-			m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[int(a[k + 7]) / 100])
-			_vis[id] = {"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": int(a[k + 7]) / 100, "scale": Bal.SPIDER_SIZES[int(a[k + 7]) / 100].scale}
+			if species==0:m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[sz])
+			_vis[id] = {"species":species,"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": sz, "scale": Bal.SPIDER_SIZES[sz].scale}
+			if species!=0:View.bind(_vis[id],species)
 		var v: Dictionary = _vis[id]
+		v.shell=flags/10000%2==1
+		v.hug=flags>=20000
 		if v.n.position.distance_to(p) > 8.0: v.n.position = p
 		v.p = p; v.up = up; v.st = int(a[k + 7]) % 100; v.t = 0.0
 
@@ -886,7 +1180,9 @@ func _process(dt: float) -> void:
 		var up: Vector3 = v.up
 		var look: Vector3 = mv.normalized() if mv.length() > dt * 0.4 else v.fw
 		if pl and mv.length() <= dt * 0.4 and pl.global_position.distance_to(n.position) < 25.0: look = (pl.chest() - n.position).normalized()
-		if v.gait.motion.action==&"bite" and v.gait.motion.facing.length_squared()>0.01:
+		if v.species==6 and v.lunge>0. and v.has("strike_dir"):look=v.strike_dir
+		if v.species==8 and not v.hug and mv.length()<=dt*.4:look=v.fw
+		if v.species==0 and v.gait.motion.action==&"bite" and v.gait.motion.facing.length_squared()>0.01:
 			look=v.gait.motion.facing
 		v.fw = v.fw.lerp(look, 1.0 - exp(-dt * 7.0))
 		var z: Vector3 = v.fw - up * v.fw.dot(up)
@@ -894,7 +1190,9 @@ func _process(dt: float) -> void:
 		z = z.normalized()
 		var b := Basis(up.cross(z).normalized(), up, z).orthonormalized()
 		n.basis = n.basis.orthonormalized().slerp(b, 1.0 - exp(-dt * 10.0)).scaled(Vector3.ONE * v.scale)
-		if v.tell > 0.0:      # sta per lanciare: occhi piu' accesi e zampe alzate
+		if v.species!=0:
+			v.tell=maxf(0.,v.tell-dt)
+		elif v.tell > 0.0:      # sta per lanciare: occhi piu' accesi e zampe alzate
 			v.tell -= dt
 			n.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[v.size] * (3.0 if v.tell > 0.0 else 1.0))
 		if v.hit > 0.0:      # colpito: si ritrae, si schiaccia e le zampe tremano
@@ -906,7 +1204,8 @@ func _process(dt: float) -> void:
 			close = minf(close, d)
 			if v.st % 10 == ATTACK and d < 16.0: hunting = true
 			if v.st==ATTACK: ready=maxf(ready,0.84*clampf((2.0+v.scale*1.5-d)/1.6,0.0,1.0))
-		v.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<324.0,ready)
+		if v.species!=0: View.tick(v,dt,mv.length()/maxf(dt,.001))
+		else:v.gait.tick(n,dt,pl!=null and pl.global_position.distance_squared_to(n.global_position)<324.0,ready)
 	if pl:
 		if close < 7.0 and not _told:
 			_told = true
@@ -918,20 +1217,22 @@ func _process(dt: float) -> void:
 			var q := pl.chest()
 			var bd := 99.0
 			for id in _vis:
+				if _vis[id].species!=0:continue
 				var d: float = _vis[id].n.position.distance_to(pl.chest())
 				if d < bd: bd = d; q = _vis[id].n.position
-			Sfx.at("scurry", q, 2.0 if hunting else -4.0, randf_range(1.15, 1.5))
+			if bd<22.:Sfx.at("scurry", q, 2.0 if hunting else -4.0, randf_range(1.15, 1.5))
 	_update_worms(dt, pl)
 	_update_dead(dt)
 
 func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 	var p := game.player
 	if p == null or not p.alive or p.frozen: return
-	if kind == "spider":
-		Sfx.at("splat", p.chest(), 0.0, 0.7)
+	if kind.begins_with("fauna_"):
+		var species:=int(kind.trim_prefix("fauna_"))
+		if species in [3,4,5,6,7]:p.struck(dmg,from,1.9,false,"ucciso da "+Fauna.NAMES[species],1)
+	elif kind == "spider":
 		p.struck(dmg, from, 1.8, false, "divorato dai ragni", 1)
 	elif kind == "zombie":
-		Sfx.at("splat", p.chest(), 0.0, 0.85)
 		if p.struck(dmg, from, 2.2, false, "fatto a pezzi dagli zombie", 1) and (dmg >= Bal.CHIEF_DMG or randf() < Bal.ZED_CUT): p.wound(Bal.ZED_BLEED)
 	elif kind == "venom":
 		if p.struck(Bal.PET_STING, from, 0.5, false, "avvelenato", 1): p.poison(dmg)      # parato: il veleno non entra
@@ -955,17 +1256,20 @@ func felt(h: Array) -> void:
 			if not _vis.has(id): return
 			var v: Dictionary = _vis[id]
 			v.hit = clampf(0.55 + force * 0.5, 0.0, 1.0) / (1.0 + v.size * 0.15)
+			if v.species!=0:
+				View.cry(v,1.31,-8.)
+				return
 			v.gait.receive_hit(v.n,h[2],dir,force/(1.0+v.size*0.19))
 			v.n.set_instance_shader_parameter("hit_dir", (v.n.basis.orthonormalized().inverse() * dir).normalized())
 			Sfx.at("scurry", v.n.position, -7.0, randf_range(1.7, 2.0))
 		"zombie":
 			if zombies.vis.has(id):
 				zombies.vis[id].flinch(dir, force, h[2])
-				if randf() < 0.5: Sfx.at("growl", h[2], -8.0, randf_range(1.6, 2.0))
+				_ab_voice(id,h[2],true)
 		"raider":
 			if raiders.vis.has(id):
 				raiders.vis[id].flinch(dir, force)
-				if randf() < 0.6: Sfx.at("hurt", h[2], -4.0, randf_range(0.85, 1.1))
+				_ab_voice(id,h[2],false)
 		"boss": bosses.felt(dir, force, h[2])
 		"critter": critters.felt(id, dir, force)
 		"worm":
@@ -986,9 +1290,35 @@ func _on_effect(kind: String, d: Array) -> void:
 		"snd":
 			if String(d[0]).begins_with("hammer"): noise(d[1])
 		"shot": _shot(d)
+		"friend_hold":
+			if d[1]==Net.me() and game.player:
+				game.player.embrace(d[0])
+				game.hud.say("Monster ti stringe per 8 secondi")
+			if _vis.has(d[0]):View.cry(_vis[d[0]],.91)
+		"friend_free":
+			if d[1]==Net.me() and game.player:game.player.let_go(d[0])
+		"roach_turn":
+			if _vis.has(d[0]):
+				_vis[d[0]].bank=d[1]
+				View.cry(_vis[d[0]],1.54)
+		"shell_break":
+			Sfx.at("corazza",d[1],-1.,1.)
+			if _vis.has(d[0]): _vis[d[0]].shell=false
+			_dust(d[1],Vector3.UP,26,Color(.25,.48,.42),false)
+		"lizard_cast":
+			if d[3]==3:shots.landslide(d[1],(d[2]-d[1]).normalized())
+			else:shots.hex(d[1],d[2],d[3])
+			if _vis.has(d[0]):
+				_vis[d[0]].lunge=.45
+				_vis[d[0]].tell=0.
+				View.cry(_vis[d[0]])
 		"spider_bite":
 			if d.size()==2 and d[1] is Vector3 and _vis.has(d[0]):
-				_vis[d[0]].gait.motion.bite(d[1])
+				if _vis[d[0]].species!=0:
+					_vis[d[0]].lunge=.45
+					_vis[d[0]].strike_dir=d[1]
+					View.cry(_vis[d[0]])
+				else:_vis[d[0]].gait.motion.bite(d[1])
 		"web","spit":
 			if kind=="web": shots.web(d[0],d[1],d[2])
 			else: shots.spit(d[0],d[1],d[2])
@@ -996,19 +1326,26 @@ func _on_effect(kind: String, d: Array) -> void:
 			if _vis.has(shooter):
 				var v:Dictionary=_vis[shooter]
 				v.tell=0.0
+				if v.species!=0:
+					v.lunge=.45
+					View.cry(v)
+					return
 				v.n.set_instance_shader_parameter("eyes",Bal.SPIDER_EYES[v.size])
 				v.gait.motion.fire(kind=="web")
 		"leap":
 			if d.size()>=5 and _vis.has(d[3]):
 				var duration:float=d[4]+0.085
-				_vis[d[3]].gait.motion.leap(duration,d[1].y-d[2].y)
+				if _vis[d[3]].species==0:_vis[d[3]].gait.motion.leap(duration,d[1].y-d[2].y)
 				shots.trail(d[0],d[1],d[2],duration,_vis[d[3]].n,d[3])
 			elif d.size()==3:shots.trail(d[0],d[1],d[2])
 		"spider_aim":
 			if _vis.has(d[0]):
 				_vis[d[0]].tell = Bal.SHOT_AIM + 0.15
 				Sfx.at("hatch", _vis[d[0]].n.position, -6.0, 1.7)
-		"raider_die": raiders.gone(d[0])
+		"raider_die":
+			if raiders.vis.has(d[0]):
+				Sfx.at("ultimo_fiato" if int(d[0])%3 else "caduta",raiders.vis[d[0]].position+Vector3.UP,-4.)
+			raiders.gone(d[0])
 		"hex_wind": raiders.glow(d[0], d[1])
 		"hex": shots.hex(d[0], d[1], d[2], d[3] if d.size() > 3 else 0.0)
 		"landslide": shots.landslide(d[0], d[1])
@@ -1018,15 +1355,15 @@ func _on_effect(kind: String, d: Array) -> void:
 			if d.size()==2 and zombies.vis.has(d[0]) and d[1] is bool:
 				zombies.vis[d[0]].zed_strike(d[1])
 		"zombie_die":
-			zombies.moan(d[0], 5.0)
+			if zombies.vis.has(d[0]): Sfx.at("zombie",zombies.vis[d[0]].position+Vector3.UP,-4.)
 			zombies.gone(d[0])
 		"moan": zombies.moan(d[0], 6.0)
-		"spider_die": _die(d[0], d[1])
+		"spider_die","fauna_die": _die(d[0], d[1])
 		"blow":
 			felt(d)
 			if d.size() > 5: game.magic.sear(d[2], d[5])
 			_dust(d[2], (d[3] as Vector3).cross(Vector3.UP) * (0.8 if randf() < 0.5 else -0.8) + Vector3.UP * 0.5, 14, blood_of(d[0], d[1]), true)      # schizza di lato, col fendente
-			Sfx.at("hit_shell" if d[0] in ["spider", "worm"] or d[0] == "boss" and d[1] != Bosses.BASE + Bosses.GIANT else "hit_flesh", d[2], 5.0, randf_range(0.9, 1.1) * (0.7 if d[0] == "boss" else 1.0))
+			Sfx.at(_ab_impact(d),d[2],-3.,randf_range(.95,1.04))
 		"felt": felt(d)
 		"parry":      # [posto, verso, perfetta, suono]
 			_dust(d[0], d[1], 14 if d[2] else 5)
@@ -1038,7 +1375,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			for w in _worms:
 				if w.zone == d[0]:
 					w.t = maxf(w.t, Bal.WORM_WARN + 2.0)
-					Sfx.at("scream", w.p, 0.0, 0.6)
+					Sfx.at("creature",w.p,-4.,.78)
 					_dust(w.p, w.n, 30)
 		"tremor":
 			_dust(d[0], d[1], 26)
@@ -1092,8 +1429,9 @@ func _shot(d: Array) -> void:
 	var o: Vector3 = d[0]
 	var ends: PackedVector3Array = d[1]
 	var mine: bool = d[3] == Net.me()
-	if mine: Sfx.play(kin, -5.0, randf_range(0.96, 1.04) * tone)
-	else: Sfx.at(kin, o, 8.0, randf_range(0.94, 1.06) * tone, 190.0)
+	var sound:=Sfx.ab_shot(gen,get_world_3d().direct_space_state,o,kin)
+	if mine: Sfx.play(sound,-6.,randf_range(.98,1.02)*tone)
+	else: Sfx.at(sound,o,-1.,randf_range(.97,1.03)*tone,190.)
 	noise(o, true)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.72, 0.38)
@@ -1127,9 +1465,13 @@ func _shot(d: Array) -> void:
 	tw2.tween_callback(m.queue_free)
 	var blood: PackedVector3Array = d[4]
 	if d.size() > 5:
+		var heard:={}
 		for h in d[5]:
 			felt(h)
-			Sfx.at("hit_flesh", h[2], -2.0, 1.25)
+			var victim:=Vector2i(hash(h[0]),h[1])
+			if heard.has(victim) or heard.size()>=3: continue
+			heard[victim]=true
+			Sfx.at("guscio" if _ab_shell(h) else "proiettile",h[2],-7.,randf_range(.96,1.04))
 	else:
 		for i in mini(3, blood.size()): _dust(blood[i], (o - blood[i]).normalized(), 9, Color(0.35, 0.05, 0.03))
 	if blood.is_empty() and not ends.is_empty():
@@ -1321,3 +1663,45 @@ func _holes(holes: Array, rng: RandomNumberGenerator) -> void:
 			var a := TAU * i / 8.0 + rng.randf() * 0.4
 			k.add(_ball(5), Transform3D(b * Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.36, 0.55, 0.42) * rng.randf_range(0.7, 1.5)), h[0] - c + b * Vector3(cos(a) * r * 1.1, 0.12, sin(a) * r * 1.1)), Color(0.15, 0.10, 0.075, 0.0))
 	_decor(k.mesh(), c, 130.0)
+
+# Soltanto presentazione locale. Nessuna modifica alle collisioni o ai danni.
+var _ab_swings:Dictionary={}
+
+func ab_gesture(d:Array) -> void:
+	if d.size()<4: return
+	var now:=Time.get_ticks_msec()
+	for k in _ab_swings.keys():
+		if now-_ab_swings[k][0]>900: _ab_swings.erase(k)
+	var heavy:bool=d.size()>4 and d[4] in ["pickaxe","club","maul","hammer"]
+	_ab_swings[d[0]]=[now,d[1],heavy]
+
+func _ab_shell(h:Array) -> bool:
+	if h[0]=="spider":
+		var v:Dictionary=_vis.get(h[1],{})
+		return int(v.get("species",0)) in [0,1,2,4] or v.get("shell",false)
+	return h[0]=="worm" or (h[0]=="boss" and h[1]!=Bosses.BASE+Bosses.GIANT)
+
+func _ab_impact(d:Array) -> String:
+	if _ab_shell(d): return "guscio"
+	if d.size()>5: return "proiettile"
+	var key:="taglio"
+	var best:=26.0
+	for s in _ab_swings.values():
+		if Time.get_ticks_msec()-s[0]>900: continue
+		var dist:float=s[1].distance_squared_to(d[2])
+		if dist<best:
+			key="piccone" if s[2] else "taglio"
+			best=dist
+	return key
+
+func _ab_voice(id:int,pos:Vector3,zed:bool) -> void:
+	var speaker:Node=zombies.vis.get(id) if zed else raiders.vis.get(id)
+	if not is_instance_valid(speaker): return
+	var now:=Time.get_ticks_msec()
+	if now-int(speaker.get_meta("last_voice",-500))<450: return
+	speaker.set_meta("last_voice",now)
+	# I danni letali rimuovono la visuale. Evita il doppio verso nello stesso fotogramma.
+	get_tree().create_timer(.08).timeout.connect(func():
+		if not is_instance_valid(speaker) or speaker.is_queued_for_deletion(): return
+		Sfx.at("ferita",pos,-9.,.73 if zed else 1.)
+	)

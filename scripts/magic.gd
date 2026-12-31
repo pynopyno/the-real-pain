@@ -16,8 +16,8 @@ const WARM := Color(0.80, 0.50, 0.24)
 const MINT := Color(0.44, 0.80, 0.55)
 
 var game: Game
-var bolts := []      ## braci in volo: {n, v, by, t, dmg}
-var orbs := []       ## lumi: {n, l, pos, t, by}
+var bolts := []      ## braci in volo: {n, v, by, t, dmg, c carica, far metri fatti}
+var orbs := []       ## lumi: {n, l, pos, t, by, k quanto e' largo, da 0 a 1}
 var _altars := []    ## {n, l, m}
 
 static func tint(k: String) -> Color:
@@ -128,42 +128,77 @@ static func might(p: Player) -> float:
 static func balm(p: Player) -> float:
 	return pow(might(p), 0.6)
 
+## Quanto rende una carica c, da 0 a 1: vale per danni, cure e durate. L'area colpita segue la stessa quota, quindi il raggio la sua radice.
+static func worth(c: float) -> float:
+	return 1.0 if c >= 1.0 else Bal.CAST_CUT * pow(maxf(c, 0.0), Bal.CAST_BEND)
+
+static func speed(c: float) -> float:
+	return Bal.BOLT_SPEED if c >= 1.0 else lerpf(Bal.BOLT_SLOW.x, Bal.BOLT_SLOW.y, c)
+
+static func flat(c: float) -> float:
+	return Bal.BOLT_FLAT if c >= 1.0 else 0.0
+
+## Dove si trova dopo t secondi una cosa lanciata da o verso d con carica c.
+static func along(o: Vector3, d: Vector3, c: float, t: float) -> Vector3:
+	var v := speed(c)
+	var fall := maxf(0.0, t - flat(c) / v)
+	return o + d * v * t + Vector3.DOWN * 0.5 * Bal.BOLT_FALL * fall * fall
+
+## Secondi di volo prima della roccia, o di aver fatto r metri.
+func _flight(o: Vector3, d: Vector3, c: float, r: float) -> float:
+	var t := 0.0
+	var gone := 0.0
+	var a := o
+	while gone < r:
+		var b := along(o, d, c, t + 0.04)
+		var l := a.distance_to(b)
+		var hit := game.gen.march(a, (b - a) / l, l + 0.7)      # si ferma a un palmo dalla parete
+		if hit >= 0.0: return t + 0.04 * clampf((hit - 0.7) / l, 0.0, 1.0)
+		t += 0.04
+		gone += l
+		a = b
+	return t
+
 static func lasting(p: Player) -> float:
 	return (1.0 + p.hero.v("last") + p.hero.v("buff")) * p.hero.skill("last")
 
-func cast(p: Player, k: String) -> void:
+## c = carica raggiunta: sotto 1 costa meno mana, ma rende molto meno (vedi worth).
+func cast(p: Player, k: String, c := 1.0) -> void:
 	if p.count(k) <= 0 or p._blow_t > 0.0 or p.mode == Player.M.MANTLE: return
 	var R: Dictionary = Bal.RUNES[k]
-	if p.mana < cost(p, k):
-		game.hud.say("Mana: serve %d" % int(cost(p, k)), k, true)
+	var pay := cost(p, k) * c
+	if p.mana < pay:
+		game.hud.say("Mana: serve %d" % ceili(pay), k, true)
 		Sfx.play("empty", -12.0, 0.8)
 		p._blow_t = 0.3
 		return
-	if randf() >= p.hero.v("free"): p.mana -= cost(p, k)
+	if randf() >= p.hero.v("free"): p.mana -= pay
+	var s := worth(c)
+	var wide := sqrt(s)
 	p._mana_wait = Bal.MANA_WAIT * p.hero.skill("mana_wait")
 	p._blow_t = R.cool
 	p._vm.strike()
 	var o := p.cam.global_position
 	var d := -p.cam.global_basis.z
 	if R.has("dmg"):      # il contraccolpo di un'arma, piu' morbido
-		p._rc_to += Vector2(0.022 if k == "r_fire" else 0.040, randf_range(-0.012, 0.012))
-		p.shake = maxf(p.shake, 0.22 if k == "r_fire" else 0.5)
+		p._rc_to += Vector2(0.022 if k == "r_fire" else 0.040, randf_range(-0.012, 0.012)) * wide
+		p.shake = maxf(p.shake, (0.22 if k == "r_fire" else 0.5) * wide)
 	var crit := (Bal.STAFF if p.have("staff") > 0 else 1.0)
 	match k:
-		"r_fire": Net.send_effect("r_fire", [o + d * 0.5 + p.cam.global_basis * Vector3(0.18, -0.14, 0), d * Bal.BOLT_SPEED, Net.me(), R.dmg * crit * p.power("spell_dmg")])
+		"r_fire": Net.send_effect("r_fire", [o + d * 0.5 + p.cam.global_basis * Vector3(0.18, -0.14, 0), d * speed(c), Net.me(), R.dmg * s * crit * p.power("spell_dmg"), c])
 		"r_slide":
-			Net.send_effect("r_slide", [o, d, Net.me()])
-			for f in near(o + d * R.r * 0.5, R.r * 0.75):
+			var reach: float = R.r * wide
+			Net.send_effect("r_slide", [o, d, Net.me(), wide])
+			for f in near(o + d * reach * 0.5, reach * 0.75):
 				var v: Vector3 = f.pos - o
-				if v.length() > R.r or v.length() > 1.0 and v.normalized().dot(d) < 0.55 or not _clear(o, f.pos): continue
-				_wound(p, f, R.dmg * crit * p.power("spell_dmg"), v.normalized(), 1.4, WARM)
+				if v.length() > reach or v.length() > 1.0 and v.normalized().dot(d) < 0.55 or not _clear(o, f.pos): continue
+				_wound(p, f, R.dmg * s * crit * p.power("spell_dmg"), v.normalized(), 1.4, WARM)
 		"r_light":
-			var t := game.gen.march(o, d, R.r)
-			Net.send_effect("r_light", [o + d * 0.6, o + d * maxf((t if t >= 0.0 else R.r) - 0.7, 0.3), Net.me(), R.time * lasting(p)])
-		"r_heal": Net.send_effect("r_heal", [p.chest(), R.hp * balm(p), Net.me()])
-		"r_feather": Net.send_effect("r_feather", [p.chest(), R.time * lasting(p), Net.me()])
-		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * balm(p), Net.me(), R.time * lasting(p)])
-	if not R.has("dmg"): p.learn("rune", R.mana * 0.15)
+			Net.send_effect("r_light", [o, d, Net.me(), R.time * s * lasting(p), c, maxf(_flight(o, d, c, R.r), 0.001)])
+		"r_heal": Net.send_effect("r_heal", [p.chest(), R.hp * s * balm(p), Net.me(), s])
+		"r_feather": Net.send_effect("r_feather", [p.chest(), R.time * s * lasting(p), Net.me(), s])
+		"r_bark": Net.send_effect("r_bark", [p.chest(), R.hp * s * balm(p), Net.me(), R.time * s * lasting(p), s])
+	if not R.has("dmg"): p.learn("rune", R.mana * 0.15 * s)
 
 func _wound(p: Player, f: Dictionary, dmg: float, dir: Vector3, force: float, c: Color) -> void:
 	Net.send_effect("blow", [f.kind, f.id, f.pos, dir, force, c])
@@ -287,17 +322,17 @@ func effect(kind: String, d: Array) -> void:
 			var n := Node3D.new()
 			n.position = d[0]
 			add_child(n)
-			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.13), glow(WARM, 2.2), Vector3.ZERO, Vector3(0.6, 0.6, 0))
-			game._omni(n, Vector3.ZERO, WARM, 1.6, 9.0)
-			bolts.append({"n": n, "v": d[1], "by": d[2], "t": 2.2, "dmg": d[3]})
+			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.13 * lerpf(0.4, 1.0, worth(d[4]))), glow(WARM, 2.2), Vector3.ZERO, Vector3(0.6, 0.6, 0))
+			game._omni(n, Vector3.ZERO, WARM, 1.6 * lerpf(0.3, 1.0, worth(d[4])), 9.0)
+			bolts.append({"n": n, "v": d[1], "by": d[2], "t": 5.0, "dmg": d[3], "c": d[4], "far": 0.0})
 			Sfx.at("throw", d[0], -4.0, 0.7)
 		"r_burst":
 			for b in bolts:
 				if b.by == d[1] and not b.has("acid"): b.t = minf(b.t, 0.0) if b.n.position.distance_to(d[0]) < 6.0 else b.t
-			_ring(d[0], WARM, Bal.RUNES.r_fire.r)
-			_flash(d[0], WARM, 3.0)
-			game.enemies._dust(d[0], Vector3.UP, 8, WARM)
-			Sfx.at("break_stone", d[0], -2.0, 0.7)
+			_ring(d[0], WARM, Bal.RUNES.r_fire.r * d[2])
+			_flash(d[0], WARM, 3.0 * d[2])
+			game.enemies._dust(d[0], Vector3.UP, ceili(8 * d[2]), WARM)
+			Sfx.at("break_stone", d[0], -2.0 - 10.0 * (1.0 - d[2]), 0.7 + 0.5 * (1.0 - d[2]))
 		"r_song":
 			auras[d[2]] = {"k": d[1], "s": d[3], "t": d[4], "r": d[5]}
 			_ring(d[0], WARM, d[5])
@@ -319,39 +354,47 @@ func effect(kind: String, d: Array) -> void:
 			Sfx.at("break_glass", d[0], 0.0, 0.9)
 			Sfx.at("spit", d[0], -4.0, 0.7)
 		"r_slide":
-			Sfx.at("rocks", d[0], 0.0, 1.2)
-			for i in 4: game.enemies._dust(d[0] + d[1] * (1.4 + i * 1.5) + Vector3.DOWN * 0.8, d[1], 9)
-			_flash(d[0] + d[1] * 2.0, WARM, 1.6)
+			Sfx.at("rocks", d[0], -12.0 * (1.0 - d[3]), 1.2)
+			for i in 4: game.enemies._dust(d[0] + d[1] * (1.4 + i * 1.5) * d[3] + Vector3.DOWN * 0.8, d[1], ceili(9 * d[3]))
+			_flash(d[0] + d[1] * 2.0 * d[3], WARM, 1.6 * d[3])
 		"r_light":
 			var old := orbs.filter(func(x): return x.by == d[2])
 			if old.size() >= Bal.ORBS: old[0].t = 0.0
 			var n := Node3D.new()
 			n.position = d[0]
 			add_child(n)
-			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.12), glow(WARM, 1.8), Vector3.ZERO, Vector3(0.6, 0.6, 0))
-			n.create_tween().tween_property(n, "position", d[1], d[0].distance_to(d[1]) / 16.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-			orbs.append({"n": n, "l": game._omni(n, Vector3.ZERO, WARM.lightened(0.25), 2.6, Bal.ORB_R), "pos": d[1], "t": d[3], "by": d[2]})
+			var k := maxf(sqrt(worth(d[4])), 0.25)
+			ViewModel.part(n, ViewModel.box(Vector3.ONE * 0.12 * k), glow(WARM, 1.8), Vector3.ZERO, Vector3(0.6, 0.6, 0))
+			var go := func(t: float) -> void:
+				n.position = along(d[0], d[1], d[4], t) + d[1] * 0.3 * (1.0 - t / d[5])
+			n.create_tween().tween_method(go, 0.0, d[5], d[5] * 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			orbs.append({"n": n, "l": game._omni(n, Vector3.ZERO, WARM.lightened(0.25), 2.6, Bal.ORB_R * k), "pos": along(d[0], d[1], d[4], d[5]), "t": d[3], "by": d[2], "k": k})
 			Sfx.at("throw", d[0], -8.0, 1.5)
 		"r_heal":
-			_ring(d[0], MINT, Bal.RUNES.r_heal.r)
+			var r: float = Bal.RUNES.r_heal.r * sqrt(d[3])
+			_ring(d[0], MINT, r)
 			Sfx.at("web_hit", d[0], -8.0, 1.5)
-			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_heal.r:
+			if mine and p.chest().distance_to(d[0]) < r:
 				# le stesse ferite non si richiudono di continuo: vale per chi riceve, chiunque lanci
 				var q := Player.fresh(p.soothed)
 				p.heal(d[1] * q * (1.0 if d[2] == Net.me() else Bal.HEAL_OTHERS))
 				if q < 0.6: game.hud.say("Ferite appena curate: %d s" % ceili(p.soothed), "r_heal", true)
-				p.soothed = Bal.RUNE_REST
+				p.soothed = minf(Bal.RUNE_REST, p.soothed + Bal.RUNE_REST * d[3])      # tanti soffi piccoli non aggirano il riposo
 		"r_feather":
-			_ring(d[0], MINT, Bal.RUNES.r_feather.r)
+			var r: float = Bal.RUNES.r_feather.r * sqrt(d[3])
+			_ring(d[0], MINT, r)
 			Sfx.at("swing", d[0], -6.0, 0.6)
-			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_feather.r: p.feather = maxf(p.feather, d[1])
+			if mine and p.chest().distance_to(d[0]) < r: p.feather = maxf(p.feather, d[1])
 		"r_bark":
-			_ring(d[0], MINT, Bal.RUNES.r_bark.r)
+			var r: float = Bal.RUNES.r_bark.r * sqrt(d[4])
+			_ring(d[0], MINT, r)
 			Sfx.at("break_wood", d[0], -6.0, 0.6)
-			if mine and p.chest().distance_to(d[0]) < Bal.RUNES.r_bark.r:
-				p.ward = maxf(p.ward, d[1] * Player.fresh(p.barked))
-				p.barked = Bal.RUNE_REST
-				p.ward_t = d[3]
+			if mine and p.chest().distance_to(d[0]) < r:
+				var had := p.ward if p.ward_t > 0.0 else 0.0
+				var got: float = d[1] * Player.fresh(p.barked)
+				p.ward = maxf(had, got)
+				p.barked = minf(Bal.RUNE_REST, p.barked + Bal.RUNE_REST * d[4])
+				p.ward_t = d[3] if had <= 0.0 else maxf(p.ward_t, d[3])
 
 func _gesture(by: int) -> void:
 	if game._avatars.has(by): game._avatars[by].swing(0)
@@ -397,9 +440,11 @@ func _physics_process(dt: float) -> void:
 func _fly(b: Dictionary, dt: float) -> bool:
 	var acid := b.has("acid")
 	if acid: b.v.y -= Bal.GRAVITY * dt
+	elif b.far >= flat(b.c): b.v.y -= Bal.BOLT_FALL * dt
 	var a: Vector3 = b.n.position
 	var dir: Vector3 = b.v.normalized()
 	var l: float = b.v.length() * dt
+	if not acid: b.far += l
 	b.n.rotation += Vector3(7, 9, 0) * dt
 	var t := game.gen.march(a, dir, l + 0.1)
 	var f := {}
@@ -410,11 +455,12 @@ func _fly(b: Dictionary, dt: float) -> bool:
 	var at: Vector3 = f.pos if not f.is_empty() else a + dir * maxf(t - 0.1, 0.0)
 	b.n.position = at
 	if b.by != Net.me(): return false
-	Net.send_effect("r_splash" if acid else "r_burst", [at, Net.me()])
+	var wide := 1.0 if acid else sqrt(worth(b.c))
+	Net.send_effect("r_splash" if acid else "r_burst", [at, Net.me()] + ([] if acid else [wide]))
 	var p := game.player
 	if p == null: return false
 	if not f.is_empty(): _wound(p, f, b.dmg * (1.4 if f.head else 1.0), dir, 1.0, MINT if acid else WARM)
-	for o in near(at, Bal.ACID.r if acid else Bal.RUNES.r_fire.r):
+	for o in near(at, Bal.ACID.r if acid else Bal.RUNES.r_fire.r * wide):
 		if not f.is_empty() and o.kind == f.kind and o.id == f.id or not _clear(at - dir * 0.2, o.pos): continue
 		_wound(p, o, b.dmg * (0.7 if acid else 0.5), (o.pos - at).normalized(), 0.6, MINT if acid else WARM)
 	return false

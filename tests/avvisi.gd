@@ -9,9 +9,9 @@ func _ready():
 	H.say("Finite", "rope", true); Net.message.emit("heart|Bruna ha rianimato Tullio"); Net.message.emit("Testo | normale"); ok("simbolo dalla rete", H._msgs[-2][2] == "heart" and H._msgs[-2][0] == "Bruna ha rianimato Tullio"); ok("testo comune intatto", H._msgs[-1][2] == "" and H._msgs[-1][0] == "Testo | normale", H._msgs[-1])
 	await w(0.5); if dev.a.has("foto"): await dev.shot("av_raccolto")
 	await w(4.2); ok("poi spariscono", H._got.is_empty(), H._got.size()); H._msgs.clear()
-	var had = p.have("wood"); Net.granted.emit("wood", 60, -1); var yes = 0; var no = 0
+	var had = p.have("wood"); Net.granted.emit("wood", 6000, -1); var yes = 0; var no = 0
 	for r in H._got: if r.k == "wood": yes += 0 if r.no else r.n; no += r.n if r.no else 0
-	ok("il resto a terra in rosso", yes + no == 60 and no > 0 and yes == p.have("wood") - had, [yes, no, p.have("wood"), had])
+	ok("il resto a terra in rosso", yes + no == 6000 and no > 0 and yes == p.have("wood") - had, [yes, no, p.have("wood"), had])
 	Net.place("drop", {"pos": g.gen.drop(p.global_position + p.global_basis * Vector3(0, 1, -1.3), 5.0), "items": {"piton": 3}, "dur": {}}); await w(0.3)
 	for id in Net.objs: if Net.objs[id].data.get("items", {}).has("piton"): await aim(Net.objs[id].data.pos)
 	await w(0.3); ok("nome e quanti", p.target.get("name", "") == "Picchetto ×3", p.target); if dev.a.has("foto"): await dev.shot("av_pieno")

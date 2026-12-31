@@ -20,7 +20,7 @@ func _ready():
 	for x in [["pan", ["meat", "meat"]], ["pan", ["meat", "fungus"]], ["pot", ["meat", "root"]], ["pot", ["fungus", "water"]], ["pot", ["root", "water"]], ["pot", ["l_blood", "moss"]], ["pan", ["l_oil", "l_oil"]]]: print("  ", x, " -> ", Cook.title(Cook.pack(x[0], x[1], 0)))
 	for k in Cook.OLD: var m = Cook.modern(k, -1.0); ok("un vecchio piatto diventa una porzione: " + k, m[0] == "dish" and Cook.portions(m[1]) == 1 and Cook.list(m[1]).size() == Cook.OLD[k][1].size(), Cook.title(m[1]))
 	var B = Bag.from([1, ["soup", 1, 0, 0, false, -1.0], ["cloth", 2, 1, 0, false, -1.0]]); ok("anche nello zaino salvato", B.count("dish") == 1 and B.count("cloth") == 2)
-	B = Bag.new(1); B.add("fungus", 2, 10.0); B.add("fungus", 2, 30.0); ok("pile di mani diverse: si fa la media", B.count("fungus") == 4 and B.first("fungus").d == 20.0, B.st)
+	B = Bag.new(1); B.add("fungus", 2, 10.0); B.add("fungus", 2, 30.0); ok("mani diverse, pile diverse", B.count("fungus") == 4 and B.st.size() == 2, B.st); B.add("fungus", 3, 30.0); ok("mani uguali, stessa pila", B.count("fungus") == 7 and B.st.size() == 2, B.st)
 	main.hero = Hero.new({}); main._do_host(); await w(0.2); Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6; g.hud._intro = 0.0; for s in [g.enemies, g.enemies.zombies, g.enemies.raiders, g.enemies.director]: s.set_physics_process(false)
@@ -51,7 +51,7 @@ func _ready():
 	p.add_item("metal", 6); p.add_item("wood", 6); p.add_item("rubber", 2)
 	for k in ["pot", "pan", "bowl", "vial"]: ok("si costruisce " + k, p.can_craft(rec(k))) ; p.craft(rec(k)); ok("fatto " + k, p.count(k) >= 1)
 	p.hero = p.hero if false else p.hero
-	p.add_item("meat", 4, 0.0); p.add_item("fungus", 4, 30.0); p.add_item("root", 2, 0.0); p.add_item("leg", 2, 0.0); p.add_item("moss", 2, 0.0)
+	p.add_item("meat", 4, 0.0); p.add_item("fungus", 4, 30.0); p.add_item("root", 2, 0.0); p.add_item("leg", 2, 0.0); p.add_item("moss", 2, 0.0); p.add_item("sea_meat", 1, 0.0)
 	U.open(); await w(0.2); ok("con la pentola", U.v == "pot"); ok("la griglia mostra solo ingredienti", U.shelf().map(func(x): return x[0]).all(func(k): return Cook.ING.has(k)) and U.shelf().size() == Cook.ING.size() - 0 , U.shelf())
 	var cell = func(k): return U._cell(U.shelf().find_custom(func(x): return x[0] == k)).get_center()
 	U.press(cell.call("leg")); ok("le zampe non vanno in pentola", U.put.is_empty()); U.press(cell.call("meat")); ok("uno solo non basta", not U.ready_to()); U.press(cell.call("fungus")); U.press(cell.call("fungus")); U.press(cell.call("water")); ok("scelti", U.put == ["meat", "fungus", "fungus", "water"] and U.ready_to(), U.put)

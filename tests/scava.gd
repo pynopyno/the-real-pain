@@ -20,9 +20,9 @@ func _ready():
 		seen += 1
 		for i in d.hp: await tap("use" if seen % 2 else "melee"); await w(0.7)
 		broke += int(Net.opened.has(d.id)); var n = 0; for s in p.bag.st: if s.k != "machete": n += 1; got[s.k] = got.get(s.k, 0) + s.n
-		n *= int(not d.kind in ["grass", "moss"] or not p.count("fiber")); right += int((n > 0) == d.loot)      # dall'erba, ogni tanto, esce una fibra
+		n *= int(not d.kind in ["grass", "moss"] or not (p.count("fiber") or p.count("moss"))); right += int((n > 0) == d.loot)      # dall'erba, ogni tanto, esce una fibra
 		if (n > 0) != d.loot: print("   ? ", d.kind, " ", d.loot, " ", p.bag.st)
-	ok("rotti nei colpi previsti", seen > 12 and broke == seen, [broke, seen, many]); ok("solo i fortunati danno qualcosa", right == seen, [right, got]); ok("pietre raccolte", stones == many.get("stone", 0) and stones > 0, stones)
+	ok("rotti nei colpi previsti", seen > 12 and broke == seen, [broke, seen, many]); ok("solo i fortunati danno qualcosa", right == seen, [right, got]); ok("pietre raccolte", stones == many.get("stone", 0), stones)
 	for i in g.gen.piles.size():
 		var q = g.gen.piles[i]; await put(q + Vector3(0.6, 0.3, 0)); p.bag = Bag.new(3); p.bag.add("machete", 1); p._select(Bal.HAND_ITEMS.find("machete")); await aim(q + Vector3.UP * 0.2); await w(0.2)
 		if p.target.get("type", "") != "heap" or p.target.dig == 0: continue

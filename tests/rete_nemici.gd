@@ -10,7 +10,13 @@ func _ready():
 		var n0 = g.enemies.sims.size(); var best = 99.0
 		print("  OK   " if Net.players.values().any(func(x): return x.body == Body.NAMES.size() - 1) else "  FALLITO   ", "H conosce il corpo scelto dall'ospite")
 		print("H firma ", g.enemies.nests.map(func(n): return n.pos).hash(), " ", g.enemies.zones.map(func(z): return z.holes).hash())
-		g.enemies.zombies.men.clear(); Net.effect.connect(func(k, d): if k == "test_zombie": for i in 3: var q = g.gen.drop(d[0] + Vector3(i * 0.4, 0.8, 0), 20.0); print("H zombie a ", q, " bersagli ", g.enemies._targets().map(func(x): return x[1])); g.enemies.zombies._rise(q, 0.0).hp = 35.0)
+		g.enemies.zombies.men.clear()
+		for m in g.enemies.raiders.men.values(): if m.wpn == "staff": m.wpn = "pistol"; m.mag = 7      # lo sciamano non ha munizioni da lasciare
+		# i mostri ora girano: quando tocca agli zombie si tolgono, o Monster stringe l'ospite mentre deve colpire
+		Net.effect.connect(func(k, _d): if k == "test_zombie": for q in g.enemies.sims.values(): g.enemies.fauna.release(q); g.enemies.sims.erase(q.id); q.nest.sp.erase(q))
+		Net.effect.connect(func(k, d): if k == "test_zombie": for i in 3: var q = g.gen.drop(d[0] + Vector3(i * 0.4, 0.8, 0), 20.0); print("H zombie a ", q, " bersagli ", g.enemies._targets().map(func(x): return x[1])); g.enemies.zombies._rise(q, 0.0).hp = 35.0)
+		Net.effect.connect(func(k, _d): if k == "test_dove":
+			var m = g.enemies.raiders.men.values().filter(func(x): return x.wpn != "staff")[0]; Net.send_effect("test_qui", [m.pos]))
 		var beat = 0
 		while Net.players.size() > 1:
 			await get_tree().process_frame; beat += 1
@@ -25,7 +31,7 @@ func _ready():
 		ok("H un ragno e' morto per mano dell'ospite", best < n0, "%d -> %d" % [n0, best]); ok("H io illeso, lontano", g.player.hp >= 100)
 		print("H FALLITI ", fails); get_tree().quit(); return
 	await get_tree().create_timer(1.5).timeout
-	Net.my_body = Body.NAMES.size() - 1; main._do_join("127.0.0.1")
+	main.hero.d.race = Hero.RACES.keys()[Body.NAMES.size() - 1]; Net.my_body = Body.NAMES.size() - 1; main._do_join("127.0.0.1")
 	while main.game == null: await get_tree().process_frame
 	g = main.game
 	while g.loading(): await get_tree().process_frame
@@ -67,7 +73,11 @@ func _ready():
 	while not came and t < 12: await get_tree().physics_frame; t += 1.0/60; p.stamina = 100; came = not E._worms.is_empty()
 	ok("C le martellate chiamano il verme", came); await w(Bal.WORM_WARN + 0.2); ok("C verme fa cadere", p.mode != 1 and p.hp < 100, p.hp)
 	# esploratori: li vede sparare, ne uccide uno, raccoglie lo zaino
-	var gr = E.raiders.groups[0]; await put(gr.men[0].pos + Vector3.UP*0.3); var shots = [0]
+	# i gruppi ora girano: dove sono lo sa solo l'host
+	var here = [null]; Net.effect.connect(func(k, d): if k == "test_qui": here[0] = d[0])
+	Net.send_effect("test_dove", []); t = 0.0
+	while here[0] == null and t < 5: await get_tree().physics_frame; t += 1.0/60
+	var shots = [0]; await put(here[0] + Vector3.UP*0.3)
 	Net.effect.connect(func(k, d): if k == "shot" and d[3] == 0 or k == "hex": shots[0] += 1); await w(5); p.hp = 100
 	ok("C vede gli esploratori sparare", E.raiders.vis.size() > 0 and shots[0] > 0, "%d corpi, %d spari" % [E.raiders.vis.size(), shots[0]])
 	var id = E.raiders.vis.keys()[0]; var o0 = Net.objs.size(); Net.strike("raider", id, 200, p.chest()); await w(0.5); ok("C ne uccide uno", not E.raiders.vis.has(id) and Net.objs.size() > o0)

@@ -31,7 +31,7 @@ func _ready():
 	ok("in cintura non pesa, nello zaino si'", on and hung == 0.0 and not belted.hung(s0) and is_equal_approx(belted.weight(), Bal.info("machete").kg), [on, hung, belted.weight()])
 	belted = Bag.new(2, 1); belted.add("axe", 1); ok("anche un'arma lunga appesa", belted.hung(belted.st[0]) and belted.weight() == 0.0, belted.st); belted.add("metal", 3); ok("il resto pesa", is_equal_approx(belted.weight(), 3 * Bal.info("metal").kg), belted.weight())
 	var old = p.bag; var worn = p.gear.weight(); p.bag = Bag.new(0, 1); ok("a mani vuote pesa solo cio' che si indossa", is_equal_approx(p.weight(), worn) and p.load_walk() == 1.0 and Hud.load_col(p, Hud.DIM) == Hud.DIM and BagUi.load_text(p).contains("passo pieno"), [p.weight(), worn])
-	p.bag = Bag.new(5, 1); for i in 60: p.bag.add("metal", 9)
+	p.bag = Bag.new(5, 1); for i in 60: p.bag.add("metal", 90)
 	print("  carico ", p.weight(), " passo ", p.load_walk()); ok("carico: rallenta e lo dice", p.load_walk() < 1.0 and Hud.load_col(p, Hud.DIM) != Hud.DIM and BagUi.load_text(p).contains("più piano"), BagUi.load_text(p)); p.bag = Bag.new(5, 1)
 	while p.load_f() < 0.61: p.bag.add("metal", 1)
 	var th0 = p.thirst; p.thirst = 0.0; ok("al 61%: ambra, rallenta poco, dice la sete", Hud.load_col(p, Hud.DIM) == Hud.YEL and p.load_walk() > 0.88 and BagUi.load_text(p).contains("sete"), [p.load_walk(), BagUi.load_text(p)]); p.thirst = th0; p.bag = old

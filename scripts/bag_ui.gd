@@ -224,8 +224,10 @@ func _release(bar: int) -> void:
 			hud.say("Già indossato", s.k, true)
 			_back()
 		else:
+			var d: float = s.d
+			if s.n > 1: s.n -= 1; _back()      # di una pila se ne indossa uno
 			_drag = {}
-			p().equip(at, s.k, s.d)
+			p().equip(at, s.k, d)
 		return
 	for b in _bags():
 		var c := _corner(b[1])
@@ -237,7 +239,7 @@ func _release(bar: int) -> void:
 			return
 		var t: Dictionary = b[0].at(_cell(_m, b[1]))
 		var most: int = Bal.info(s.k).get("stack", 1)
-		if not t.is_empty() and t.k == s.k and t.n < most:
+		if not t.is_empty() and t.k == s.k and t.n < most and Bag.same(s.k, t.d, s.d):
 			var m := mini(s.n, most - t.n)
 			t.n += m; s.n -= m
 			if s.n > 0: _back()

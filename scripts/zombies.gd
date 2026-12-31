@@ -45,6 +45,7 @@ func _ready() -> void:
 			if p == NONE or p.distance_to(gen.start_pos) < Bal.ZED_SAFE: continue
 			var z := _rise(p, rng.randf() * TAU)
 			z.lair = true
+			z.house = h
 			if h.has("borgo") and gen.borghi[h.borgo].posti > 0: _settle(z, h.borgo)      # le casette in galleria non fanno villaggio
 			left -= 1
 	if Net.swarm > 0.0:
@@ -80,7 +81,11 @@ func _pack(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
 	for k in n * 5:
 		if n <= 0: return
 		var a := rng.randf() * TAU
-		var q := c + Vector3(cos(a), 0, sin(a)) * r * rng.randf()
+		var d := Vector3(cos(a), 0, sin(a))
+		if r > 3.0:      # sale: sparsi fino alle pareti e dentro le imboccature
+			var l := gen.march(c, d, r * 2.2)
+			r = maxf(r, 0.0 if l < 0.0 else l - 1.0)
+		var q := c + d * r * sqrt(rng.randf())
 		if gen.sdf(q) > -0.6: continue
 		var p := enemies.raiders.ground(gen.drop(q, 60.0) + Vector3.UP * 0.3)
 		if p == NONE or gen.water_at(p).x > 0.6 or p.distance_to(gen.start_pos) < Bal.ZED_SAFE or enemies.director._resting(p): continue
@@ -204,14 +209,17 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 			speed = 0.0
 			if z.cool <= 0.0: z.wind = Bal.ZED_WIND
 	else:
-		# vaga attorno a dov'era
+		if z.has("house"): goal = _indoors(z, dt)
+		elif not z.has("lair"):
+			goal = Enemies.Ronda.next(enemies, z, dt, z.pos + Vector3.UP * 1.2, Enemies.Ronda.FLOOR)
+			if goal == NONE: goal = z.pos
 		z.t -= dt
-		if z.t <= 0.0:
+		if (z.has("lair") and not z.has("house")) and z.t <= 0.0:      # il guardiano resta sul suo posto
 			z.t = randf_range(2.0, 6.0)
 			var a := randf() * TAU
 			z.dir = Vector3.ZERO if randf() < 0.5 else (Vector3(cos(a), 0, sin(a)) if z.pos.distance_to(z.home) < (1.2 if z.has("lair") else 5.0) else z.home - z.pos)
-		goal = z.pos + z.dir
-		speed = 0.7
+		if z.has("lair") and not z.has("house"): goal = z.pos + z.dir
+		speed = Bal.ZED_PACE
 	var dir: Vector3 = goal - z.pos
 	dir.y = 0.0
 	if dir.length() > 0.05:
@@ -222,8 +230,24 @@ func _think(z: Dictionary, dt: float, tg: Array) -> void:
 	for id in men:      # non si sovrappongono
 		var v: Vector3 = z.pos - men[id].pos
 		if id != z.id and v.length_squared() < 0.9: push += Vector3(v.x, 0, v.z).normalized() * 0.7 if v.length() > 0.05 else Vector3(z.side, 0, 0)
-	if z.mood == HUNT: enemies.raiders.go(z, goal, speed, dt, push)
+	if z.mood == HUNT or z.has("house"): enemies.raiders.go(z, goal, speed, dt, push)
 	elif (dir + push).length() > 0.05: enemies.raiders._walk(z, (dir + push).normalized(), speed, dt)
+
+## Chi abita una casa gira fra le sue stanze e quelle dello stesso villaggio, passando dalle porte.
+func _indoors(z: Dictionary, dt: float) -> Vector3:
+	z.t -= dt
+	var g: Vector3 = z.get("ro", NONE)
+	if g == NONE or z.t <= 0.0 or Vector2(g.x - z.pos.x, g.z - z.pos.z).length() < 0.9:
+		var h: Dictionary = z.house
+		if h.has("borgo") and randf() < 0.35:
+			var near := gen.homes.filter(func(x): return x.get("borgo", -1) == h.borgo and not x.spots.is_empty() and absf(x.pos.y - h.pos.y) < 1.5 and x.pos.distance_to(h.pos) < 14.0)
+			if not near.is_empty(): h = near[randi() % near.size()]
+		g = h.pos + (h.inv as Basis).inverse() * (h.spots[randi() % (h.spots.size() as int)] as Vector3)
+		if Vector2(g.x - z.pos.x, g.z - z.pos.z).length() < 1.2:      # una stanza sola: due passi avanti e indietro, o sulla soglia
+			g += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(1.6, 3.0)
+		z.ro = g
+		z.t = randf_range(4.0, 9.0)
+	return _way_out(z.pos, g)
 
 ## Dentro un villaggio si passa di stanza in stanza dalle porte: il prossimo punto verso g, o g stesso se non serve.
 func _way_out(p: Vector3, g: Vector3) -> Vector3:
@@ -285,7 +309,12 @@ func hurt(id: int, dmg: float, from: Vector3) -> void:
 	z.hp -= dmg
 	z.mood = HUNT
 	z.lost = 0.0
-	if not z.see: z.last = from
+	if not z.see:
+		z.last = from
+		z.who = enemies.nearest_to(from)
+	if z.hp > 0.0:      # gli altri lo sentono; chi cade sul colpo non avvisa nessuno
+		for o in men.values():
+			if o.mood == IDLE and o.pos.distance_to(z.pos) < Bal.ANGRY_MATES: o.mood = HUNT; o.last = from; o.who = z.who; o.lost = 0.0
 	var away: Vector3 = z.pos - from
 	away.y = 0.0
 	if z.hp > 0.0:
@@ -346,7 +375,7 @@ static func look_of(id: int) -> int:
 	return 2 if id >= GUARD else id * 3 % Body.NAMES.size()
 
 func moan(id: int, loud := 0.0) -> void:
-	if vis.has(id): Sfx.at("growl", vis[id].position + Vector3.UP * 1.5, -9.0 + loud, randf_range(1.25, 1.6))
+	if vis.has(id): Sfx.at("ferita",vis[id].position+Vector3.UP*1.5,-13.+loud,randf_range(.53,.66))
 
 func gone(id: int) -> void:
 	if not vis.has(id): return

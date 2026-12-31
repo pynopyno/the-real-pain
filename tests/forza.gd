@@ -48,7 +48,7 @@ func _ready():
 	# ragno vero
 	for id in E.zombies.vis.keys(): E.zombies.vis[id].queue_free(); E.zombies.vis.erase(id)
 	E.zombies.men.clear(); var n = {"pos": o + dir * 4 - Vector3.UP * 0.3, "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}
-	E._spawn(n); E.nests.append(n); var s = n.sp[0]; s.size = 1; s.hp = 100.0; s.skill = ""; s.pos = n.pos; s.up = Vector3.UP; for i in 30: E._broadcast(); await get_tree().physics_frame
+	E._spawn(n, true); E.nests.append(n); var s = n.sp[0]; s.size = 1; s.hp = 100.0; s.skill = ""; s.pos = n.pos; s.up = Vector3.UP; for i in 30: E._broadcast(); await get_tree().physics_frame
 	var v = (E._vis[s.id].n.transform * Vector3(0, 0.14, -0.48) - p.cam.global_position).normalized(); p.yaw = atan2(-v.x, -v.z); p.pitch = asin(v.y); await w(0.1); var pt = p.pitch
 	var shots = 0
 	while E.sims.has(s.id) and shots < 40: p.pitch = pt; p._rc_to = Vector2.ZERO; p._rc = Vector2.ZERO; p.focus = 1.0; p._bloom = 0.0; p.aim_open = 0.0; await get_tree().process_frame; p._fire(Bal.WEAPONS.pistol3, "pistol3"); shots += 1; await get_tree().process_frame

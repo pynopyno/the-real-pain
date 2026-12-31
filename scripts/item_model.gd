@@ -493,6 +493,14 @@ static func _draw(p: Node3D, k: String) -> bool:
 		"fire":
 			for i in 5: _stick(p, 0.36, 0.022, [WOOD, BARK][i % 2], Vector3(-0.05 + (i % 3) * 0.05 + float(i > 2) * 0.025, 0.024 + float(i > 2) * 0.042, 0), (i - 2) * 0.05)
 			for z: float in [-0.09, 0.09]: _box(p, Vector3(0.165, 0.10, 0.018), RAG, Vector3(0, 0.046, z))
+		"ichor":
+			_put(p,_lump(.094,.018,.087,3,14),c.darkened(.22),Vector3(0,.012,0))
+			for j in 5:
+				_put(p,_lump(.026,.017,.024,j,8),c.lightened(.23),Vector3(cos(j*2.4)*.068,.022,sin(j*2.4)*.06))
+		"sea_meat":      # un trancio e un pezzo di tentacolo arricciato
+			_put(p, _slab([Vector2(-0.085, -0.03), Vector2(0.0, -0.062), Vector2(0.075, -0.022), Vector2(0.06, 0.035), Vector2(-0.03, 0.055)], 0.038, 0.012), c, Vector3(-0.015, 0.024, 0.02), LAY)
+			_put(p, _horn([Vector3(-0.09, 0.022, -0.03), Vector3(-0.02, 0.026, -0.075), Vector3(0.065, 0.024, -0.055), Vector3(0.10, 0.022, 0.0), Vector3(0.082, 0.020, 0.038), Vector3(0.058, 0.018, 0.022)], 0.024, 0.006, 6), c.darkened(0.28))
+			for i in 4: _put(p, _lump(0.009, 0.006, 0.009, i, 6), c.lightened(0.25), Vector3(-0.055 + i * 0.036, 0.046 - i * 0.002, -0.055 - sin(i * 1.05) * 0.02))
 		"meat":
 			_put(p, _slab([Vector2(-0.09, -0.04), Vector2(-0.02, -0.075), Vector2(0.08, -0.05), Vector2(0.105, 0.02), Vector2(0.04, 0.07), Vector2(-0.07, 0.05)], 0.045, 0.012), c.darkened(0.15), Vector3(0, 0.03, 0), LAY)
 			_put(p, _slab([Vector2(-0.10, -0.045), Vector2(-0.02, -0.083), Vector2(0.088, -0.056), Vector2(0.115, 0.02), Vector2(0.045, 0.078), Vector2(-0.078, 0.056)], 0.018), BONE.darkened(0.1), Vector3(0, 0.022, 0), LAY)

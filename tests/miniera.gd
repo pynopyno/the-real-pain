@@ -26,8 +26,10 @@ func _ready():
 	var D = find_vein(); var tot = 0; var i = 0
 	while (D.is_empty() or not await stand(D)) and i < 40:
 		if not D.is_empty(): Net.opened[D.id] = true
-		var u = g.gen.nodes[(i * 7 + 3) % g.gen.nodes.size()] if "nodes" in g.gen else null; if u == null: break
-		p.global_position = g.gen.drop((u.pos if u is Dictionary else u) + Vector3.UP, 30.0) + Vector3.UP * 0.2; p.velocity = Vector3.ZERO; i += 1; await w(0.9); D = find_vein()
+		var U = g.gen.rooms + g.gen.halls; var u = U[(i * 7 + 3) % U.size()]
+		p.global_position = g.gen.drop((u.pos if u is Dictionary else u) + Vector3.UP, 30.0) + Vector3.UP * 0.2; p.velocity = Vector3.ZERO; i += 1; g.world.focus = p.global_position; var wt = 0
+		while not g.world.area_loaded(p.global_position) and wt < 2000: await get_tree().process_frame; wt += 1
+		await w(0.9); D = find_vein()
 	ok("ci sono vene", not D.is_empty() and p.target.get("vein", false), [i, D.get("kind", "")]); if D.is_empty(): print("FALLITI ", fails); get_tree().quit(); return
 	print("vene caricate: ", g.world.digs.values().map(func(l): return l.filter(func(x): return Bal.VEIN_KINDS.has(x.kind)).size()).reduce(func(a, b): return a + b, 0), " su ", g.world.digs.size(), " blocchi")
 	ok("dice che serve il piccone", p.target.text == "Serve il piccone", p.target.text); await pic("vena")

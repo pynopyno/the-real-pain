@@ -20,7 +20,7 @@ func _ready():
 	# zaino pieno: in mano lo stesso
 	full(1); p._select(Bal.HAND_ITEMS.find("fist")); var n0 = p.count("metal"); await lay("axe2", 1, 20.0); ok("lo dice", p.target.get("text", "").contains("impugna"), p.target); if foto: await pic("im_mira")
 	await long(); ok("impugnata a zaino pieno", p.item() == "axe2" and p.bag.held().get("k", "") == "axe2" and ids("drop").is_empty() and p.count("metal") == n0, [p.item(), p.bag.held(), ids("drop").size()])
-	ok("tiene l'usura", p.bag.uses("axe2") == 20, p.bag.uses("axe2")); ok("pesa", is_equal_approx(p.bag.weight(), n0 * 0.5 + 3.4), p.bag.weight())
+	ok("tiene l'usura", p.bag.uses("axe2") == 20, p.bag.uses("axe2")); ok("pesa", is_equal_approx(p.bag.weight(), n0 * Bal.info("metal").kg + Bal.info("axe2").kg), p.bag.weight())
 	p._blow_t = 0; p.stamina = 100; await tap("use"); await w(0.8); ok("si usa", p.item() == "axe2" and p.melee() == "axe2")
 	U.toggle(); await w(0.2); U._m = BagUi.HELD.get_center(); ok("si vede nella borsa", U._ask().get("k", "") == "axe2", U._ask()); if foto: await pic("im_borsa")
 	U._m = BagUi.HELD.get_center(); U._press(false); ok("si prende col mouse", U._drag.get("s", {}).get("k", "") == "axe2" and p.bag.held().is_empty()); U._back(); ok("e torna in mano", p.bag.held().get("k", "") == "axe2"); U.close()

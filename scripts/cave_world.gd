@@ -242,6 +242,8 @@ func clear() -> void:
 	statues.clear()
 	for i in homes: if homes[i]: homes[i].queue_free()
 	homes.clear()
+	for i in coves: if coves[i]: coves[i].queue_free()
+	coves.clear()
 	digs.clear()
 	masks.clear()
 	_pending.clear()
@@ -254,6 +256,7 @@ func is_loaded(p: Vector3) -> bool:
 	if gen == null:
 		return false
 	var k := CaveGen.cell(p)
+	if gen._ki.has(k): for e: Array in gen._ki[k]: if coves.get(e[0]) == null and (e[3] as AABB).has_point(p): return false
 	return chunks.has(k) or not gen.has_cell(k)
 
 func area_loaded(p: Vector3) -> bool:
@@ -307,6 +310,12 @@ func _housed(i: int, drawn: Array, me: int) -> void:
 	homes[i] = Homes.node(h, drawn, wall, prop_mat)
 	add_child(homes[i])
 
+var coves := {}                ## indice -> nodo dell'insenatura, null mentre si costruisce
+func _coved(i: int, arr: Array, me: int) -> void:
+	if me != _gen_id or gen == null: return
+	coves[i] = CaveGen.Insenature.node(arr, rock_mat, prop_mat, water_mat)
+	add_child(coves[i])
+
 func _scan() -> void:
 	var c := CaveGen.cell(focus)
 	for k: Vector3i in chunks.keys():
@@ -329,6 +338,16 @@ func _scan() -> void:
 		elif far > 100.0 and homes.get(i):
 			homes[i].queue_free()
 			homes.erase(i)
+	for i in gen.coves.size():
+		var far: float = gen.coves[i].box.get_center().distance_to(focus) - gen.coves[i].box.size.length() * 0.5
+		if far < 45.0 and not coves.has(i):
+			coves[i] = null
+			var me := _gen_id
+			var g := gen
+			_tasks.append(WorkerThreadPool.add_task(func(): _coved.call_deferred(i, CaveGen.Insenature.draw(g, i, _merge), me)))
+		elif far > 70.0 and coves.get(i):
+			coves[i].queue_free()
+			coves.erase(i)
 	for i in gen.statues.size():
 		var st: Dictionary = gen.statues[i]
 		var far: float = focus.distance_to(st.pos + Vector3.UP * st.h * 0.5)
@@ -408,7 +427,7 @@ static func _su_pendio(g: CaveGen, v: Vector3) -> float:
 	return INF
 
 ## Porta i vertici sulle facce piane e quelli di confine sullo spigolo.
-static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: PackedVector3Array) -> void:
+static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: PackedVector3Array, doors: Array) -> void:
 	var known := {}
 	for i in verts.size():
 		var v := org + verts[i]
@@ -419,6 +438,9 @@ static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: 
 			if piano!=INF:
 				if absf(piano-v.y)<0.68: verts[i].y = piano-org.y
 				continue
+		var soft := 1.0      # attorno agli imbocchi delle insenature la roccia resta com'e': il collare deve combaciare
+		for q: Vector3 in doors: soft = minf(soft, smoothstep(1.8, 3.4, q.distance_to(v)))
+		if soft <= 0.0: continue
 		var c := Vector3i((v / FACET - Vector3(0.5, 0.5, 0.5)).floor())
 		var a := []
 		var b := []
@@ -437,13 +459,13 @@ static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: 
 		var e: float = (db - da) / (2.0 * l)
 		var t := dir - n * dir.dot(n)
 		var edge := e < 0.55 and t.length_squared() > 0.3
-		if edge: v += t * (e / t.length_squared())
+		if edge: v += t * (e / t.length_squared() * soft)
 		var m := 0.0
 		var na: Vector3 = a[2]
 		var nb: Vector3 = b[2]
 		if n.dot(na) > 0.55: m = (a[1] - v).dot(na) / n.dot(na)
 		if edge and n.dot(nb) > 0.55: m = (m + (b[1] - v).dot(nb) / n.dot(nb)) * 0.5
-		verts[i] = v + n * clampf(m, -0.35, 0.18) - org
+		verts[i] = v + n * clampf(m, -0.35, 0.18) * soft - org
 
 ## Spezza solo i lati lunghi. La soglia quantizzata dipende dai due estremi,
 ## anche tra chunk. La correzione di curvatura resta sotto 4 cm e svanisce sul piano.
@@ -553,8 +575,10 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 						if mo > 0.0: tn = Color(lerpf(tn.r, MOSS.r, mo), lerpf(tn.g, MOSS.g, mo), lerpf(tn.b, MOSS.b, mo), tn.a)
 					cols.append(tn)
 				i += 1
-	_facets(g, org, verts, norms)
 	var idx := PackedInt32Array()
+	var mouths := g.coves.filter(func(c): return c.box.grow(4.0).intersects(AABB(org, Vector3.ONE * 16.0)))
+	CaveGen.Insenature.sill(mouths, org, verts)
+	_facets(g, org, verts, norms, CaveGen.Insenature.doors(mouths, AABB(org, Vector3.ONE * 16.0).grow(5.0)))
 	for z in range(1, N + 1):
 		for y in range(1, N + 1):
 			i = 1 + y * S + z * 324
@@ -567,6 +591,7 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 				if a != (d[i + 324] < 0.0):
 					_quad(idx, verts, vid[i - 1 - S], vid[i - S], vid[i], vid[i - 1], a)
 				i += 1
+	if not mouths.is_empty(): idx = CaveGen.Insenature.open(g, mouths, org, verts, norms, cols, idx)
 	if idx.is_empty():
 		return {"empty": true, "mask": mask}
 	# ogni triangolo ha i suoi vertici: normale piatta
@@ -584,8 +609,16 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		fn[j] = nf; fn[j + 1] = nf; fn[j + 2] = nf
 	# dettagli fusi in due sole mesh: roccia (con stalattiti) e oggetti
 	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
+	if not mouths.is_empty():
+		for j in range(pr.spike.size() - 1, -1, -1):
+			if CaveGen.Insenature.at_mouth(mouths, org + (pr.spike[j] as Transform3D).origin, 2.3): pr.spike.remove_at(j); pr.col.remove_at(j)
+		# e niente oggetti, ossa o ciottoli: starebbero sospesi sul foro o nasconderebbero l'imbocco
+		var clear := func(t: Transform3D) -> bool: return not CaveGen.Insenature.at_mouth(mouths, org + t.origin, 2.1)
+		for w: String in ["cap", "rim", "red", "bone"]: pr[w] = pr[w].filter(clear)
+		for w: String in ["junk", "plant"]: pr[w] = pr[w].filter(func(x): return clear.call(x[2]))
 	# pietre staccate ai piedi delle pareti: le piu' grosse sono solide, le altre solo da vedere
 	var loose := _scree(g, k, org, verts, norms, cols, pr)
+	if not mouths.is_empty(): loose = loose.filter(func(x): return not CaveGen.Insenature.at_mouth(mouths, org + (x[1] as Transform3D).origin, 2.3))      # un sasso non tappa l'imbocco
 	# La fisica conserva la triangolazione originale e i proxy degli ostacoli.
 	for x in loose:
 		if x[3]:
@@ -681,35 +714,7 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		parr[Mesh.ARRAY_COLOR] = pc
 		tags.resize(pv.size())
 		parr[Mesh.ARRAY_TEX_UV] = tags
-	return {"empty": false, "mask": mask, "arr": arr, "parr": parr, "warr": _water(g, k, org), "shape": shape, "lights": pr.lights, "digs": digs, "bugs": pr.bugs}
-
-## Nastro d'acqua dei fiumi che passano nel blocco, appoggiato sul pavimento vero.
-static func _water(g: CaveGen, k: Vector3i, org: Vector3) -> Array:
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
-	for key in g.river_points(k):
-		var i := key >> 16
-		var j := key & 0xffff
-		var R: Dictionary = g.rivers[i]
-		var p: PackedVector3Array = R.pts
-		if CaveGen.cell(p[j]) != k: continue
-		var q := PackedVector3Array()
-		for o in 2:
-			var a := p[maxi(j + o - 1, 0)]
-			var b := p[mini(j + o + 1, p.size() - 1)]
-			var s := Vector3(a.z - b.z, 0, b.x - a.x).normalized() * float(R.w) * 1.3
-			var m := Vector3(p[j + o].x, g.river_y(i, j + o), p[j + o].z) - org
-			q.append(m - s); q.append(m + s)
-		var nn := (q[1] - q[0]).cross(q[2] - q[0]).normalized()
-		if nn.y < 0.0: nn = -nn
-		for t: int in [0, 1, 3, 0, 3, 2]:
-			v.append(q[t]); n.append(nn); c.append(Color(0.9 if R.push else 0.35, clampf(minf(j + t / 2, p.size() - 1 - j - t / 2) / 3.0, 0.0, 1.0), 0))
-			uv2.append(Vector2(t % 2, 0))
-			uv.append(Vector2(float(t % 2) * float(R.w), (j + t / 2) * 2.0))
-	if v.is_empty(): return []
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2
-	return arr
+	return {"empty": false, "mask": mask, "arr": arr, "parr": parr, "shape": shape, "lights": pr.lights, "digs": digs, "bugs": pr.bugs}
 
 ## Il quadrato si taglia sulla diagonale che piega di meno: gli spigoli cadono dove la roccia gira davvero.
 static func _quad(idx: PackedInt32Array, p: PackedVector3Array, a: int, b: int, c: int, e: int, fwd: bool) -> void:
@@ -1176,14 +1181,6 @@ func _attach(r: Dictionary) -> void:
 			for D in r.digs:
 				D.mesh = pm
 				if Net.opened.has(D.id): clear_dig(D.id)
-	if not r.warr.is_empty():
-		var wm := ArrayMesh.new()
-		wm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r.warr)
-		var wi := MeshInstance3D.new()
-		wi.mesh = wm
-		wi.material_override = water_mat
-		wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(wi)
 	for l in r.lights:
 		var o := OmniLight3D.new()
 		o.position = l[0]
@@ -1251,16 +1248,25 @@ func _visibility() -> void:
 	var c := CaveGen.cell(cam.global_position)
 	var seen := {c: true}
 	var q: Array = [[c, 0]]
+	# le insenature non fanno parte dei blocchi: da vicino si guarda anche oltre i loro imbocchi
+	for j in coves:
+		var cv: Dictionary = gen.coves[j]
+		var near: bool = cv.box.grow(26.0).has_point(cam.global_position)
+		if coves[j]: coves[j].visible = near
+		if near: for e: Vector3 in cv.mouths:
+			var ek := CaveGen.cell(e)
+			if not seen.has(ek): seen[ek] = true; q.append([ek, 0])
+	var first := q.size()
 	var i := 0
 	while i < q.size():
 		var k: Vector3i = q[i][0]
 		var went: int = q[i][1]
 		i += 1
 		if not masks.has(k):
-			if i > 1: continue
+			if i > first: continue
 		var m: int = masks.get(k, 63)
 		for d in 6:
-			if (i > 1 and not (m & (1 << d))) or (went & (1 << (d ^ 1))):
+			if (i > first and not (m & (1 << d))) or (went & (1 << (d ^ 1))):
 				continue
 			var t: Vector3i = k + DIRS[d]
 			if not seen.has(t):

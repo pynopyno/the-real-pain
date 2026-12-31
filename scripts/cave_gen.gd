@@ -51,6 +51,9 @@ var _biomes := [0, 1, 2]
 const BIOME_NAME := ["Gole d'ocra", "Budella di basalto", "Marmo gelido", "Pietra viva"]
 const BIOME_COL := [Color(0.55, 0.40, 0.26), Color(0.22, 0.29, 0.26), Color(0.24, 0.49, 0.50), Color(0.42, 0.21, 0.18)]
 
+const Insenature := preload("res://scripts/insenature.gd")
+var coves: Array[Dictionary] = []      ## insenature, vedi insenature.gd: fuori dai cubi della roccia, hanno una mesh loro
+var _ki := {}                          ## cella -> [[insenatura, primo tratto, ultimo tratto]]
 var _ci := {}
 var corsie: Array[Dictionary] = []
 var borghi: Array[Dictionary] = []
@@ -116,6 +119,11 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 	_scatter()
 	if limite != 0 and (dens.x > 0 or dens.y > 0):
 		preload("res://scripts/borghi.gd").new().genera(self, dens, limite)
+	Insenature.dig(self)
+	flow = Hydrology.new(self)
+
+const Hydrology = preload("res://scripts/hydrology.gd")
+var flow: Hydrology
 
 ## Case e gruppi di case (vedi Homes): contro le pareti di hall e sale, e dentro le rientranze scavate apposta.
 ## Come le statue non toccano mai le vie; per nemici e sguardi i muri sono roccia, la mesh della caverna non li vede.
@@ -530,6 +538,33 @@ func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, m
 		caches.append({"pos": pos + b * P.crate, "kind": "crate", "items": it, "loot": [g.randi_range(0, Bal.LOOT.size() - 1)] if g.randf() < 0.5 else [], "yaw": yaw})
 	return true
 
+## Tane possibili dei boss: quella solita e quella in fondo (opzione dell'host). Li' dentro niente colossi.
+func lair() -> int:
+	var last: int = halls[-1].band
+	var out := -1
+	var best := -1e9
+	for i in range(1, halls.size() - 1):
+		var H: Dictionary = halls[i]
+		if H.band < 1 or H.band >= last or H.r < 8.0: continue
+		if rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
+		var twin: bool = range(halls.size()).any(func(j): return j != i and halls[j].band == H.band)
+		var s: float = H.r + H.band * 1.5 + (8.0 if twin else 0.0) - (12.0 if H.lake else 0.0)
+		if s > best: best = s; out = i
+	return out
+
+func deep_lair() -> int:
+	var end := halls.size() - 1
+	var top: float = halls[0].pos.y
+	var out := end      # nei livelli corti solo la sala della botola e' abbastanza in fondo: aspetta li'
+	var best := -1e9
+	for i in range(1, end):
+		var H: Dictionary = halls[i]
+		if (top - H.pos.y) / (top - halls[end].pos.y) < Bal.BOSS_DEEP or H.r < 8.0: continue
+		if rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
+		var s: float = H.r - (12.0 if H.lake else 0.0)
+		if s > best: best = s; out = i
+	return out
+
 ## Statue nelle sale grandi: {pos, kind, look, h, inv, r}. Mai sulle vie, sugli orli o in acqua; quelle enormi si
 ## rimpiccioliscono finche' ci stanno. Per i nemici sono roccia (sdf), la mesh della caverna non le vede (bare).
 var statues: Array[Dictionary] = []
@@ -546,6 +581,7 @@ func _statues() -> void:
 	for k in marks:
 		for m in marks[k]: keep.append(m[0])
 	var wide: Array[Dictionary] = halls + rooms
+	var dens := [lair(), deep_lair()]
 	for hi in wide.size():
 		var H: Dictionary = wide[hi]
 		var hall := hi < halls.size()
@@ -560,7 +596,8 @@ func _statues() -> void:
 		for k in keep:
 			if k.distance_to(H.pos) < H.r * 2.0 + 10.0: near.append(k)
 		var tall := []
-		if hall and g.randf() < Bal.STATUES.z: tall.append(H.r * 1.4)
+		if hall and hi in dens: tall.append(g.randf_range(2.2, 4.0))
+		elif hall and g.randf() < Bal.STATUES.z: tall.append(H.r * 1.4)
 		elif hall: tall.append(g.randf_range(4.0, 9.0))
 		else: tall.append(g.randf_range(2.2, 5.0))
 		for i in (g.randi_range(0, 3) if hall else 0): tall.append(g.randf_range(1.9, 4.5))
@@ -572,15 +609,20 @@ func _statues() -> void:
 				if o.kind == kind and o.pos.distance_to(H.pos) < H.r * 2.0: kind = list[(list.find(kind) + 1) % list.size()]
 			var lean := g.randf_range(0.05, 0.2) if g.randf() < 0.3 and want < 12.0 else 0.0
 			var best := {}
-			for t in (120 if hi == 0 else 26):
+			var giant := hi > 0 and want > 12.0      # colossi: si cerca a lungo, e si prova anche con le figure piu' strette
+			for t in (150 if giant else 120 if hi == 0 else 26):
+				if giant and t % 14 == 13: kind = Statues.BIG[(t / 14 + hi) % Statues.BIG.size()]
 				# le vie si fermano a mezzo raggio dal centro: i colossi stanno li' in mezzo, le altre dove capita
-				var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * (g.randf() * 0.25 if t % 2 == 0 and want > 9.0 else sqrt(g.randf()) * 0.95)
+				var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * (g.randf() * 0.25 if t % (4 if giant else 2) == 0 and want > 9.0 else sqrt(g.randf()) * 0.95)
 				var turn := g.randf_range(-0.5, 0.5)
 				var side := g.randf() * TAU
 				if sdf(p) > -1.5: continue
 				var f := drop(p, 40.0)
 				if p.y - f.y > 38.0: continue
 				var h := want
+				if giant:      # mai piu' alta del soffitto li' sopra: si evitano tentativi inutili
+					var top := march(f + Vector3.UP * 2.0, Vector3.UP, want)
+					if top >= 0.0: h = minf(h, top + 2.0)
 				while h > maxf(1.8, want * 0.3):
 					if not best.is_empty() and h <= best.h: break
 					var to: Vector3 = H.pos - f
@@ -1703,10 +1745,6 @@ func _springs() -> void:
 		H.spring = [a, b]
 
 func _index_water() -> void:
-	for f in falls:      # le cascate dei fiumi: dalla superficie sull'orlo al fondo del salto
-		f[0] = drop(f[0], 3.0) + Vector3.UP * 0.32
-		f[1] = Vector3(f[0].x, f[0].y, f[0].z) + _flat(f[1] - f[0]) * 0.25
-		f[2] = drop(f[2] + Vector3.UP * 2.0, 8.0)
 	for i in rivers.size():
 		var p: PackedVector3Array = rivers[i].pts
 		for j in p.size() - 1:
@@ -1722,16 +1760,14 @@ func _index_water() -> void:
 func river_points(k: Vector3i) -> PackedInt32Array:
 	return _iw.get(k, _none)
 
-## Superficie del fiume nel punto j: il pavimento vero, appena smussato.
-func river_y(i: int, j: int) -> float:
-	var p: PackedVector3Array = rivers[i].pts
-	var s := 0.0
-	for o in [-1, 0, 1]:
-		s += drop(p[clampi(j + o, 0, p.size() - 1)], 3.0).y
-	return s / 3.0 + (0.32 if rivers[i].push else 0.10)
-
 ## Acqua nel punto p (i piedi): x = profondita' sopra i piedi, yzw = corrente.
 func water_at(p: Vector3) -> Vector4:
+	if flow != null:
+		for l in lakes:
+			if p.y < l.pos.y and p.y > l.pos.y - 5.0 and Hydrology.lake_contains(l,p):
+				return Vector4(l.pos.y-p.y,0,0,0)
+		return flow.at(p)
+	# Durante il layout conserva le esclusioni originali per non alterare il seed.
 	for l in lakes:
 		if p.y < l.pos.y and p.y > l.pos.y - 5.0 and Vector2(p.x - l.pos.x, p.z - l.pos.z).length() < l.r:
 			return Vector4(l.pos.y - p.y, 0, 0, 0)
@@ -1740,7 +1776,9 @@ func water_at(p: Vector3) -> Vector4:
 	for k in river_points(cell(p)):
 		var d: float = rivers[k >> 16].pts[k & 0xffff].distance_squared_to(p)
 		if d < bd: bd = d; bk = k
-	if bk < 0: return Vector4.ZERO
+	if bk < 0:
+		var c := cove_at(p + Vector3.UP * 0.25)
+		return Vector4(0.08, 0, 0, 0) if not c.is_empty() and coves[c[1]].wet else Vector4.ZERO
 	var R: Dictionary = rivers[bk >> 16]
 	var j := bk & 0xffff
 	var q: Vector3 = R.pts[j]
@@ -1753,6 +1791,9 @@ func water_at(p: Vector3) -> Vector4:
 ## Quanto si sente l'acqua da qui: 0..1.
 func water_near(p: Vector3) -> float:
 	var v := 0.0
+	if flow != null:
+		for h in flow.impacts:
+			v = maxf(v, minf(h.v/12.0,1.0) * (1.0 - p.distance_to(h.p)/32.0))
 	for l in lakes:
 		if not l.fall.is_empty():
 			v = maxf(v, 1.0 - l.fall[2].distance_to(p) / 34.0)
@@ -2102,6 +2143,7 @@ func foam_near(p: Vector3, m: float) -> int:
 func sdf(p: Vector3) -> float:
 	var k := cell(p)
 	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	if _ki.has(k): d = minf(d, Insenature.near(self, k, p)[0])
 	if _hi.has(k):
 		for i in _hi[k]: d = maxf(d, -Homes.dist(homes[i], p))
 	if _si.has(k):
@@ -2113,7 +2155,29 @@ func sdf(p: Vector3) -> float:
 ## Solo roccia, senza statue ne' schiuma: la forma vera della caverna.
 func bare(p: Vector3) -> float:
 	var k := cell(p)
-	return sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+	return minf(d, Insenature.near(self, k, p)[0]) if _ki.has(k) else d
+
+## L'insenatura in cui sta p: [distanza, indice, tratto, quota del fondo], [] se non e' dentro a nessuna.
+func cove_at(p: Vector3) -> Array:
+	var k := cell(p)
+	if not _ki.has(k): return []
+	var n: Array = Insenature.near(self, k, p)
+	return n if n[0] < 0.05 else []
+
+## Dentro un'insenatura e non nella caverna davanti al suo imbocco: indice, -1 altrimenti. Ci entrano solo bestiole e ragni piccoli.
+func in_cove(p: Vector3) -> int:
+	if not _ki.has(cell(p)): return -1
+	var c := cove_at(p)
+	return c[1] if not c.is_empty() and rock(p) > -0.2 else -1
+
+## Verso in cui l'acqua di un'insenatura fa scivolare chi striscia, ZERO all'asciutto.
+func slide_at(p: Vector3) -> Vector3:
+	var c := cove_at(p + Vector3.UP * 0.25)
+	if c.is_empty() or not coves[c[1]].wet: return Vector3.ZERO
+	if flow != null and flow.at(p).x <= 0.0: return Vector3.ZERO
+	var q: PackedVector3Array = coves[c[1]].pts
+	return _flat(q[c[2] + 1] - q[c[2]]).normalized()
 
 func sdf_with(p: Vector3, pl: PackedInt32Array, sl: PackedInt32Array) -> float:
 	var n := _n1.get_noise_3dv(p)
@@ -2195,6 +2259,8 @@ func normal(p: Vector3, e := 0.45) -> Vector3:
 
 ## Lascia cadere un punto fino al pavimento.
 func drop(p: Vector3, maxd := 40.0) -> Vector3:
+	var low := cove_at(p)
+	if not low.is_empty() and sdf_with(p, _ip.get(cell(p), _none), _is.get(cell(p), _none)) > 0.2: return Vector3(p.x, low[3], p.z)      # troppo basso per cercare il pavimento a tentoni
 	var guard := 0
 	while sdf(p) > -0.4 and guard < 40:
 		p += normal(p, 0.8) * 0.4
@@ -2205,6 +2271,19 @@ func drop(p: Vector3, maxd := 40.0) -> Vector3:
 			break
 		y += 0.25
 	return p + Vector3.DOWN * y
+
+## La roccia dei cubi soltanto, come se le insenature non ci fossero.
+func rock(p: Vector3) -> float:
+	var k := cell(p)
+	return sdf_with(p, _ip.get(k, _none), _is.get(k, _none))
+
+func march_rock(p: Vector3, d: Vector3, maxd: float) -> float:
+	var t := 0.0
+	while t < maxd:
+		var s := rock(p + d * t)
+		if s > -0.02: return t
+		t += clampf(-s * 0.6, 0.05, 1.0)
+	return -1.0
 
 ## Avanza nell'aria lungo una direzione: distanza dalla roccia o -1.
 func march(p: Vector3, d: Vector3, maxd: float) -> float:

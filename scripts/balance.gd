@@ -39,6 +39,17 @@ const SWIM_DEPTH := 1.25           ## oltre questa profondita' si galleggia
 const WALK := 3.6
 const SPRINT := 5.8
 const CROUCH := 1.7
+const COVE_POOLS := 0.30           ## insenature asciutte con una pozza per le pozioni
+const COVE_PETS := 0.45            ## con bestiole da carne
+const COVE_SPIDERS := 0.10         ## con uno o due ragni piccoli
+const COVE_WORMS := 0.04           ## col verme
+const COVE_WORM := 0.05            ## agitazione al secondo per chi ci striscia
+const CRAWL := 1.05                ## m/s strisciando
+const CRAWL_WATER := 3.1           ## scivolando in discesa nell'acqua di un'insenatura
+const CRAWL_UP := 0.75             ## risalendola
+const CRAWL_BACK := 0.75           ## a ritroso
+const NECK := 1.25                 ## quanto si gira la testa da sdraiati, in radianti
+const PRONE_H := 0.56              ## altezza del corpo sdraiato
 const STEP_UP := 0.52              ## gradini che si salgono camminando, senza saltare
 const JUMP := 4.6
 const JUMP_BUFFER := 0.13          ## secondi: Spazio premuto poco prima di atterrare vale lo stesso
@@ -134,15 +145,20 @@ const LEAP_NEAR := 8.0             ## mai piu' vicino di cosi': l'ultimo tratto 
 const LEAP_HOP := 3.5              ## ...salvo un saltello oltre una sporgenza, e mai addosso (LEAP_HOP + 1 m)
 const SPIDER_SENSE := 32.0         ## metri a cui si accorgono di te
 const SPIDER_LEASH := 40.0         ## oltre questa distanza dalla tana rinunciano
+const ROAM_FAR := 26.0             ## chi non ha una preda gira: metri al massimo per una meta
+const ROAM_DEN := 45.0             ## oltre questa distanza da dov'e' nato preferisce tornare indietro
+const ROAM_PACE := 0.42            ## quota della velocita' di caccia
+const ROAM_HEAR := 28.0            ## uno sparo entro questi metri: vengono a vedere
+const ANGRY := 14.0                ## secondi in cui chi e' stato colpito sa chi e' stato, anche da lontano e al buio
+const ANGRY_SENSE := 90.0
+const ANGRY_MATES := 13.0          ## metri: gli altri se ne accorgono, se il primo non muore sul colpo
 const SPIDER_LOST := 5.0           ## secondi senza vederti e perdono le tracce
 const SPIDER_CHASE := Vector2(18.0, 38.0)  ## inseguono al massimo cosi' a lungo, poi rinunciano (ferirli li rianima)
 const SPIDER_REST := 25.0          ## secondi prima che chi ha rinunciato torni a cacciare dalla tana
 const ROOM_NESTS := Vector2(0.04, 0.16)    ## probabilita' di una tana nelle sale delle gallerie, da 7,5 m in su
 
 # --- Ragnatele e sputi ---
-const WEAVERS := 0.2               ## quota di ragni che lancia ragnatele
-const SPITTERS := 0.2              ## quota che sputa
-const WEB_RANGE := Vector2(4.5, 15.0)      ## metri: ragnatela
+const WEB_RANGE := Vector2(4.5, 26.0)      ## metri: ragnatela
 const SPIT_RANGE := Vector2(5.0, 20.0)     ## metri: sputo
 const WEB_EVERY := Vector2(7.0, 13.0)      ## secondi tra una ragnatela e l'altra
 const SPIT_EVERY := Vector2(2.8, 5.5)
@@ -150,11 +166,16 @@ const SHOT_AIM := 0.6              ## secondi in cui si ferma, si impenna e fa b
 const SHOT_LOCK := 0.3             ## secondi prima del lancio in cui la mira resta ferma
 const WEB_SPEED := 26.0
 const WEB_HIT := 0.75
-const WEB_TIME := 1.7              ## secondi di trazione
-const WEB_PULL := 9.0              ## m/s verso il ragno
+const WEB_TIME := 3.2              ## secondi di trazione
+const WEB_PULL := 10.5              ## m/s verso il ragno
 const SPIT_SPEED := 14.0
 const SPIT_HIT := 0.7
 const SPIT_DAMAGE := 0.8           ## in morsi
+## Chi tira da lontano (specie BGE e Recluse) scappa sempre (0.51, richiesta del committente): metri a cui si sente al sicuro.
+## Piu' vicino corre via, piu' lontano resta dov'e' e tira. Non accorcia mai la distanza e non morde.
+const SHY := {1: 14.0, 2: 18.0}
+const SHY_RUN := 1.2               ## quanto corre in fuga, rispetto alla sua taglia
+const SHY_LEAP := 2.5              ## secondi fra un balzo di fuga e l'altro
 const SPIDER_LIGHT := 22.0         ## metri a cui il fascio della torcia li abbaglia
 const SPIDER_DAZZLE := 0.9         ## secondi di fuga dal fascio, poi per 4 secondi lo ignorano. I grossi lo ignorano sempre
 const SPIDER_EYES := [Color(0.95, 0.58, 0.20), Color(0.24, 0.95, 0.48), Color(0.90, 0.14, 0.09)]   ## piccoli, medi, grossi
@@ -287,6 +308,7 @@ const ZED_SAFE := 45.0                      ## metri attorno alla partenza senza
 const ZED_SIGHT := Vector2(11.0, 26.0)      ## metri a cui ti notano: al buio, con la torcia accesa
 const ZED_HEAR := 45.0                      ## uno sparo entro questa distanza li richiama
 const ZED_RUN := Vector2(2.5, 3.9)          ## m/s: camminando se ne semina qualcuno, correndo tutti
+const ZED_PACE := 0.9                       ## m/s mentre gira senza preda
 const ZED_LOST := 12.0
 const ZED_REACH := 1.45
 const ZED_WIND := 0.5                       ## secondi con le braccia alzate prima del colpo
@@ -428,104 +450,106 @@ const VENOM_MAX := 40.0
 const FIST := {"name": "Mani nude", "kg": 0.0, "text": "Per scavare ci vuole il doppio. Contro i mostri, solo i più piccoli."}
 ## Cio' che si compra al campo. size = caselle, stack = quanti in una pila.
 const ITEMS := {
-	"piton": {"name": "Picchetto", "kg": 0.4, "kit": 18, "stack": 12, "text": "Tre martellate nella roccia, poi corda o cordino."},
-	"rope": {"name": "Corda 40 m", "kg": 4.0, "kit": 1, "size": Vector2i(2, 2), "text": "Si lega a un picchetto: ci sale e scende tutto il gruppo. Si recupera solo da lì."},
-	"ladder": {"name": "Scala", "kg": 7.0, "kit": 0, "size": Vector2i(1, 3), "text": "Si posa dove miri, fino a 8 metri. Resta lì per tutti."},
-	"ration": {"name": "Razione", "kg": 0.6, "kit": 0, "stack": 3, "text": ""},
-	"bandage": {"name": "Benda", "kg": 0.2, "kit": 1, "stack": 4, "text": "Rimette in sesto: circa 38 di vita, di più in mani esperte. Ferma il veleno."},
-	"battery": {"name": "Batteria", "kg": 0.15, "kit": 0, "stack": 3, "text": "Entra da sola nella torcia quando la vecchia muore."},
+	"piton": {"name": "Picchetto", "kg": 0.2, "kit": 18, "stack": 48, "text": "Tre martellate nella roccia, poi corda o cordino."},
+	"rope": {"name": "Corda 40 m", "kg": 2, "stack": 10, "kit": 1, "size": Vector2i(2, 2), "text": "Si lega a un picchetto: ci sale e scende tutto il gruppo. Si recupera solo da lì."},
+	"ladder": {"name": "Scala", "kg": 3.5, "stack": 10, "kit": 0, "size": Vector2i(1, 3), "text": "Si posa dove miri, fino a 8 metri. Resta lì per tutti."},
+	"ration": {"name": "Razione", "kg": 0.6, "kit": 0, "stack": 30, "text": ""},
+	"bandage": {"name": "Benda", "kg": 0.2, "kit": 1, "stack": 40, "text": "Rimette in sesto: circa 38 di vita, di più in mani esperte. Ferma il veleno."},
+	"battery": {"name": "Batteria", "kg": 0.15, "kit": 0, "stack": 30, "text": "Entra da sola nella torcia quando la vecchia muore."},
 }
 ## Cio' che si trova o si costruisce.
 const THINGS := {
-	"machete": {"name": "Machete", "kg": 1.1, "size": Vector2i(1, 2), "uses": 90, "text": "Per i mostri e per tutto ciò che trovi in terra. Regge una novantina di colpi."},
-	"pickaxe": {"name": "Piccone", "kg": 2.2, "size": Vector2i(2, 2), "uses": 60, "text": "Rompe le vene di minerale nella roccia. Regge 60 colpi. Come arma è lento."},
-	"pistol": {"name": "Pistola logora", "kg": 1.0, "size": Vector2i(2, 1), "text": "Debole e lentissima da caricare. Una mano sola: va anche in parete."},
-	"pistol2": {"name": "Pistola d'ordinanza", "kg": 1.1, "size": Vector2i(2, 1), "text": "Più colpi, e si carica in metà tempo. Una mano sola: va anche in parete."},
-	"pistol3": {"name": "Pistola pesante", "kg": 1.4, "size": Vector2i(2, 1), "text": "Potente e svelta, ma scalcia. Una mano sola: va anche in parete."},
-	"shotgun": {"name": "Pompa logora", "kg": 3.2, "size": Vector2i(3, 1), "text": "Tre cartucce, lenta da caricare. Serve solo da vicino e vuole due mani."},
-	"shotgun2": {"name": "Fucile a pompa", "kg": 3.6, "size": Vector2i(3, 1), "text": "Forte entro 4 metri, oltre 14 fa poco. Vuole due mani."},
-	"shotgun3": {"name": "Pompa da guerra", "kg": 4.2, "size": Vector2i(3, 1), "text": "Devastante da vicino, scalcia moltissimo. Vuole due mani."},
-	"staff": {"name": "Bastone runico", "kg": 1.4, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mano: un clic colpisce, tenuto premuto carica l'ultima runa scelta."},
+	"machete": {"name": "Machete", "kg": 0.55, "size": Vector2i(1, 2), "uses": 90, "text": "Per i mostri e per tutto ciò che trovi in terra. Regge una novantina di colpi."},
+	"pickaxe": {"name": "Piccone", "kg": 1.1, "size": Vector2i(2, 2), "uses": 60, "text": "Rompe le vene di minerale nella roccia. Regge 60 colpi. Come arma è lento."},
+	"pistol": {"name": "Pistola logora", "kg": 0.5, "size": Vector2i(2, 1), "text": "Debole e lentissima da caricare. Una mano sola: va anche in parete."},
+	"pistol2": {"name": "Pistola d'ordinanza", "kg": 0.55, "size": Vector2i(2, 1), "text": "Più colpi, e si carica in metà tempo. Una mano sola: va anche in parete."},
+	"pistol3": {"name": "Pistola pesante", "kg": 0.7, "size": Vector2i(2, 1), "text": "Potente e svelta, ma scalcia. Una mano sola: va anche in parete."},
+	"shotgun": {"name": "Pompa logora", "kg": 1.6, "size": Vector2i(3, 1), "text": "Tre cartucce, lenta da caricare. Serve solo da vicino e vuole due mani."},
+	"shotgun2": {"name": "Fucile a pompa", "kg": 1.8, "size": Vector2i(3, 1), "text": "Forte entro 4 metri, oltre 14 fa poco. Vuole due mani."},
+	"shotgun3": {"name": "Pompa da guerra", "kg": 2.1, "size": Vector2i(3, 1), "text": "Devastante da vicino, scalcia moltissimo. Vuole due mani."},
+	"staff": {"name": "Bastone runico", "kg": 0.7, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mano: un clic colpisce, tenuto premuto carica l'ultima runa scelta."},
 	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
 	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
 	"r_light": {"name": "Runa del lume", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "12 mana. Un lume resta sospeso dove miri, anche a 24 metri. I ragni lo evitano."},
 	"r_heal": {"name": "Runa del soffio", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "45 mana. Cura te, e un po' meno chi ti sta entro 6 metri. Sulla stessa persona torna a valere dopo un minuto."},
 	"r_feather": {"name": "Runa della piuma", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "26 mana. Per un po' tutti, entro 8 metri, cadono più piano. Da molto in alto ci si fa male lo stesso."},
 	"r_bark": {"name": "Runa della scorza", "kg": 0.3, "col": Color(0.44, 0.72, 0.52), "text": "36 mana. Una scorza assorbe i colpi, a te e a chi ti sta entro 6 metri. Sulla stessa persona torna a valere dopo un minuto."},
-	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 64, "text": "Per la pistola."},
-	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 30, "text": "Per il fucile a pompa."},
-	"foam": {"name": "Sparaschiuma", "kg": 2.6, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
-	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 2, "text": "Otto grumi per lo sparaschiuma."},
-	"stone": {"name": "Pietra", "kg": 0.35, "stack": 5, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
-	"slime": {"name": "Borsa di melma", "kg": 0.0, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
-	"wood": {"name": "Legno", "kg": 0.5, "stack": 6, "col": Color(0.58, 0.40, 0.23)},
-	"rubber": {"name": "Gomma", "kg": 0.4, "stack": 6, "col": Color(0.44, 0.50, 0.50)},
-	"parts": {"name": "Parti elettriche", "kg": 0.2, "stack": 6, "col": Color(0.20, 0.58, 0.50)},
-	"metal": {"name": "Scarti metallici", "kg": 0.5, "stack": 6, "col": Color(0.56, 0.62, 0.62)},
-	"cloth": {"name": "Stoffa", "kg": 0.15, "stack": 8, "col": Color(0.72, 0.62, 0.52)},
-	"fiber": {"name": "Fibra", "kg": 0.05, "stack": 10, "col": Color(0.52, 0.52, 0.30), "text": "Sta nell'erba alta, una volta su dieci. Due fanno una stoffa."},
-	"powder": {"name": "Polvere da sparo", "kg": 0.1, "stack": 8, "col": Color(0.72, 0.42, 0.24)},
-	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
-	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
-	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
-	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 18, "text": "Legno e chiodi: picchia forte, dura poco."},
-	"club2": {"name": "Mazza ferrata", "kg": 2.3, "size": Vector2i(1, 3), "uses": 32, "text": "Testa di ferro coi denti."},
-	"club3": {"name": "Mazza a flange", "kg": 2.8, "size": Vector2i(1, 3), "uses": 55, "text": "Sei alette d'acciaio attorno a un cuore che pulsa."},
-	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 24, "text": "Un ferro affilato e uno straccio. Più svelta della mazza."},
-	"blade2": {"name": "Spada corta", "kg": 1.3, "size": Vector2i(1, 2), "uses": 40, "text": "Svelta, ben bilanciata."},
-	"blade3": {"name": "Lama d'ossidiana", "kg": 1.5, "size": Vector2i(1, 3), "uses": 65, "text": "Denti di vetro nero. La più svelta di tutte."},
-	"bow": {"name": "Arco ricurvo", "kg": 1.2, "size": Vector2i(1, 3), "text": "Tieni premuto per tendere, lascia per scoccare. Destro: rinunci. Non fa rumore."},
-	"crossbow": {"name": "Balestra", "kg": 3.4, "size": Vector2i(2, 2), "text": "Una freccia alla volta: lenta da caricare, molto potente. Non fa rumore."},
-	"arrow": {"name": "Frecce", "kg": 0.05, "stack": 20, "size": Vector2i(1, 2), "col": Color(0.72, 0.62, 0.52), "text": "Per arco e balestra. Spesso si riprendono da terra."},
-	"axe": {"name": "Ascia rozza", "kg": 3.0, "size": Vector2i(2, 3), "uses": 28, "text": "Due mani. Un colpo solo ne prende fino a due."},
-	"axe2": {"name": "Ascia da guerra", "kg": 3.4, "size": Vector2i(2, 3), "uses": 45, "text": "Due mani. Un colpo solo ne prende fino a tre."},
-	"axe3": {"name": "Ascia bipenne", "kg": 4.0, "size": Vector2i(2, 3), "uses": 70, "text": "Due mani. Un colpo solo ne prende fino a quattro."},
-	"maul": {"name": "Maglio di pietra", "kg": 5.0, "size": Vector2i(2, 3), "uses": 30, "text": "Due mani. Molto lento: chi lo prende resta stordito."},
-	"maul2": {"name": "Maglio ferrato", "kg": 5.4, "size": Vector2i(2, 3), "uses": 48, "text": "Due mani. Lento: chi lo prende resta stordito."},
-	"maul3": {"name": "Spaccaossa", "kg": 6.0, "size": Vector2i(2, 3), "uses": 75, "text": "Due mani. Il colpo più pesante che ci sia: stordisce."},
-	"spear": {"name": "Lancia rozza", "kg": 1.8, "size": Vector2i(1, 4), "uses": 24, "text": "Due mani. Arriva dove le lame non arrivano."},
-	"spear2": {"name": "Lancia ferrata", "kg": 2.2, "size": Vector2i(1, 4), "uses": 40, "text": "Due mani. Punta di ferro e arresto: arriva lontano."},
-	"spear3": {"name": "Partigiana", "kg": 2.6, "size": Vector2i(1, 4), "uses": 64, "text": "Due mani. Lama larga con due ali: arriva lontano."},
+	"bullets": {"name": "Colpi da pistola", "kg": 0.012, "stack": 256, "text": "Per la pistola."},
+	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 120, "text": "Per il fucile a pompa."},
+	"foam": {"name": "Sparaschiuma", "kg": 1.3, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
+	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 8, "text": "Otto grumi per lo sparaschiuma."},
+	"stone": {"name": "Pietra", "kg": 0.035, "stack": 50, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
+	"slime": {"name": "Borsa di melma", "kg": 0.0, "stack": 10, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
+	"wood": {"name": "Legno", "kg": 0.05, "stack": 60, "col": Color(0.58, 0.40, 0.23)},
+	"rubber": {"name": "Gomma", "kg": 0.04, "stack": 60, "col": Color(0.44, 0.50, 0.50)},
+	"parts": {"name": "Parti elettriche", "kg": 0.02, "stack": 60, "col": Color(0.20, 0.58, 0.50)},
+	"metal": {"name": "Scarti metallici", "kg": 0.05, "stack": 60, "col": Color(0.56, 0.62, 0.62)},
+	"cloth": {"name": "Stoffa", "kg": 0.015, "stack": 80, "col": Color(0.72, 0.62, 0.52)},
+	"fiber": {"name": "Fibra", "kg": 0.005, "stack": 100, "col": Color(0.52, 0.52, 0.30), "text": "Sta nell'erba alta, una volta su dieci. Due fanno una stoffa."},
+	"powder": {"name": "Polvere da sparo", "kg": 0.01, "stack": 80, "col": Color(0.72, 0.42, 0.24)},
+	"exotic": {"name": "Materiale esotico", "kg": 0.02, "stack": 60, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
+	"pick": {"name": "Piccozza", "kg": 0.5, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
+	"hook": {"name": "Rampino", "kg": 2.25, "stack": 10, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
+	"club": {"name": "Mazza chiodata", "kg": 0.9, "size": Vector2i(1, 3), "uses": 18, "text": "Legno e chiodi: picchia forte, dura poco."},
+	"club2": {"name": "Mazza ferrata", "kg": 1.15, "size": Vector2i(1, 3), "uses": 32, "text": "Testa di ferro coi denti."},
+	"club3": {"name": "Mazza a flange", "kg": 1.4, "size": Vector2i(1, 3), "uses": 55, "text": "Sei alette d'acciaio attorno a un cuore che pulsa."},
+	"blade": {"name": "Lama di scarti", "kg": 0.5, "size": Vector2i(1, 2), "uses": 24, "text": "Un ferro affilato e uno straccio. Più svelta della mazza."},
+	"blade2": {"name": "Spada corta", "kg": 0.65, "size": Vector2i(1, 2), "uses": 40, "text": "Svelta, ben bilanciata."},
+	"blade3": {"name": "Lama d'ossidiana", "kg": 0.75, "size": Vector2i(1, 3), "uses": 65, "text": "Denti di vetro nero. La più svelta di tutte."},
+	"bow": {"name": "Arco ricurvo", "kg": 0.6, "size": Vector2i(1, 3), "text": "Tieni premuto per tendere, lascia per scoccare. Destro: rinunci. Non fa rumore."},
+	"crossbow": {"name": "Balestra", "kg": 1.7, "size": Vector2i(2, 2), "text": "Una freccia alla volta: lenta da caricare, molto potente. Non fa rumore."},
+	"arrow": {"name": "Frecce", "kg": 0.05, "stack": 80, "size": Vector2i(1, 2), "col": Color(0.72, 0.62, 0.52), "text": "Per arco e balestra. Spesso si riprendono da terra."},
+	"axe": {"name": "Ascia rozza", "kg": 1.5, "size": Vector2i(2, 3), "uses": 28, "text": "Due mani. Un colpo solo ne prende fino a due."},
+	"axe2": {"name": "Ascia da guerra", "kg": 1.7, "size": Vector2i(2, 3), "uses": 45, "text": "Due mani. Un colpo solo ne prende fino a tre."},
+	"axe3": {"name": "Ascia bipenne", "kg": 2, "size": Vector2i(2, 3), "uses": 70, "text": "Due mani. Un colpo solo ne prende fino a quattro."},
+	"maul": {"name": "Maglio di pietra", "kg": 2.5, "size": Vector2i(2, 3), "uses": 30, "text": "Due mani. Molto lento: chi lo prende resta stordito."},
+	"maul2": {"name": "Maglio ferrato", "kg": 2.7, "size": Vector2i(2, 3), "uses": 48, "text": "Due mani. Lento: chi lo prende resta stordito."},
+	"maul3": {"name": "Spaccaossa", "kg": 3, "size": Vector2i(2, 3), "uses": 75, "text": "Due mani. Il colpo più pesante che ci sia: stordisce."},
+	"spear": {"name": "Lancia rozza", "kg": 0.9, "size": Vector2i(1, 4), "uses": 24, "text": "Due mani. Arriva dove le lame non arrivano."},
+	"spear2": {"name": "Lancia ferrata", "kg": 1.1, "size": Vector2i(1, 4), "uses": 40, "text": "Due mani. Punta di ferro e arresto: arriva lontano."},
+	"spear3": {"name": "Partigiana", "kg": 1.3, "size": Vector2i(1, 4), "uses": 64, "text": "Due mani. Lama larga con due ali: arriva lontano."},
 	# pezzi per le armi: si montano nei posti accanto all'equipaggiamento e valgono per ogni arma di quel tipo
-	"m_scope": {"name": "Lente da mira", "kg": 0.2, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"aim": 0.15}},
-	"m_barrel": {"name": "Canna rigata", "kg": 0.5, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"gun_dmg": 0.08}},
-	"m_spring": {"name": "Molla temprata", "kg": 0.2, "col": Color(0.70, 0.50, 0.28), "wear": "gun", "fx": {"reload": 0.25, "recoil": 0.15}},
-	"m_grip": {"name": "Impugnatura antica", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "gun", "fx": {"draw": 0.60, "crit": 0.04}},
-	"m_edge": {"name": "Filo d'ossidiana", "kg": 0.3, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.12, "crit": 0.03}},
-	"m_weight": {"name": "Contrappeso di piombo", "kg": 1.0, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.16, "atk_speed": -0.10}},
-	"m_wrap": {"name": "Fasciatura di cuoio", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "blade", "fx": {"atk_speed": 0.12, "guard": 0.15}},
-	"m_glyph": {"name": "Runa sul filo", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "blade", "fx": {"hit_mana": 3.0, "spell_dmg": 0.05}},
-	"veil": {"name": "Velo di cenere", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mres": 0.20}},
+	"m_scope": {"name": "Lente da mira", "kg": 0.2, "stack": 10, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"aim": 0.15}},
+	"m_barrel": {"name": "Canna rigata", "kg": 0.5, "stack": 10, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"gun_dmg": 0.08}},
+	"m_spring": {"name": "Molla temprata", "kg": 0.2, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "gun", "fx": {"reload": 0.25, "recoil": 0.15}},
+	"m_grip": {"name": "Impugnatura antica", "kg": 0.2, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "gun", "fx": {"draw": 0.60, "crit": 0.04}},
+	"m_edge": {"name": "Filo d'ossidiana", "kg": 0.3, "stack": 10, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.12, "crit": 0.03}},
+	"m_weight": {"name": "Contrappeso di piombo", "kg": 1.0, "stack": 10, "col": Color(0.56, 0.62, 0.62), "wear": "blade", "fx": {"melee_dmg": 0.16, "atk_speed": -0.10}},
+	"m_wrap": {"name": "Fasciatura di cuoio", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "blade", "fx": {"atk_speed": 0.12, "guard": 0.15}},
+	"m_glyph": {"name": "Runa sul filo", "kg": 0.2, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "blade", "fx": {"hit_mana": 3.0, "spell_dmg": 0.05}},
+	"veil": {"name": "Velo di cenere", "kg": 0.1, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mres": 0.20}},
 	"armor": {"name": "Protezioni di gomma", "kg": 2.0, "size": Vector2i(2, 2), "wear": "body", "uses": 60, "text": "Assorbono gran parte dei colpi finché reggono."},
-	"lamp": {"name": "Lampada da campo", "kg": 0.6, "stack": 2, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
-	"serum": {"name": "Siero", "kg": 0.2, "stack": 3, "col": Color(0.66, 0.36, 0.34), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
-	"meat": {"name": "Carne di bestia", "kg": 0.25, "stack": 6, "col": Color(0.66, 0.30, 0.25), "text": ""},
+	"lamp": {"name": "Lampada da campo", "kg": 0.3, "stack": 20, "text": "Posala: illumina cinque minuti e tiene lontani i ragni."},
+	"serum": {"name": "Siero", "kg": 0.2, "stack": 30, "col": Color(0.66, 0.36, 0.34), "text": "Ridà 60 di vita e cancella fatica, paura e veleno."},
+	"sea_meat": {"name":"Carne degli abissi","kg": 0.032,"stack": 60,"col":Color(.46,.69,.66),"text":"Polpa delle creature marine. Cuocila in padella o in pentola."},
+	"ichor": {"name":"Icore abissale","kg": 0.012,"stack": 80,"col":Color(.15,.83,.68),"text":"Secrezione luminescente. Con radice e fiala restituisce mana."},
+	"meat": {"name": "Carne di bestia", "kg": 0.025, "stack": 60, "col": Color(0.66, 0.30, 0.25), "text": ""},
 	# bisogni e cucina (0.28): cosa fanno da mangiati sta in FOOD
-	"flask": {"name": "Borraccia", "kg": 0.6, "uses": 4, "text": "Quattro sorsi. In mano, tieni premuto per bere; si riempie con E dove c'è acqua."},
+	"flask": {"name": "Borraccia", "kg": 0.3, "uses": 4, "text": "Quattro sorsi. In mano, tieni premuto per bere; si riempie con E dove c'è acqua."},
 	"water": {"name": "Sorso d'acqua", "kg": 0.0, "col": Color(0.20, 0.50, 0.52)},
-	"fire": {"name": "Falò da campo", "kg": 1.4, "stack": 2, "text": "Posalo: scalda, cuoce, fa luce per quattro minuti."},
-	"fungus": {"name": "Fungo di grotta", "kg": 0.1, "stack": 6, "col": Color(0.70, 0.52, 0.34)},
-	"root": {"name": "Radice amara", "kg": 0.1, "stack": 6, "col": Color(0.42, 0.60, 0.44)},
-	"leg": {"name": "Zampa di ragno", "kg": 0.2, "stack": 6, "col": Color(0.52, 0.30, 0.25)},
+	"fire": {"name": "Falò da campo", "kg": 1.4, "stack": 20, "text": "Posalo: scalda, cuoce, fa luce per quattro minuti."},
+	"fungus": {"name": "Fungo di grotta", "kg": 0.01, "stack": 60, "col": Color(0.70, 0.52, 0.34)},
+	"root": {"name": "Radice amara", "kg": 0.01, "stack": 60, "col": Color(0.42, 0.60, 0.44)},
+	"leg": {"name": "Zampa di ragno", "kg": 0.02, "stack": 60, "col": Color(0.52, 0.30, 0.25)},
 	# cucina e liquidi (0.42): cosa c'e' in una pentola piena o in una porzione lo dice `d`, vedi Cook
-	"moss": {"name": "Muschio dolce", "kg": 0.05, "stack": 6, "col": Color(0.36, 0.55, 0.30), "text": "Sta nell'erba bassa, ogni tanto."},
-	"pot": {"name": "Pentola", "kg": 1.8, "size": Vector2i(2, 2), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per zuppe, stufati e infusi."},
-	"pan": {"name": "Padella", "kg": 1.2, "size": Vector2i(2, 1), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per arrosti e saltati."},
-	"potful": {"name": "Pentola piena", "kg": 3.4, "size": Vector2i(2, 2), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
-	"panful": {"name": "Padella piena", "kg": 2.4, "size": Vector2i(2, 1), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
-	"bowl": {"name": "Ciotola vuota", "kg": 0.2, "stack": 4, "col": Color(0.58, 0.40, 0.23), "text": "Contiene una porzione, un quarto di pentola o padella. Dopo aver mangiato resta."},
-	"dish": {"name": "Porzione", "kg": 0.5, "col": Color(0.70, 0.52, 0.34), "text": "Tieni premuto per mangiarla. Vale solo l'ultimo piatto mangiato."},
-	"vial": {"name": "Ampolla vuota", "kg": 0.1, "stack": 4, "col": Color(0.56, 0.62, 0.62), "text": "Raccoglie un quarto di pozza. Serve anche per distillare."},
-	"l_piss": {"name": "Ampolla di urina", "kg": 0.3, "stack": 4, "col": Color(0.70, 0.56, 0.24), "text": "Se ne cava salnitro."},
-	"l_blood": {"name": "Ampolla di sangue", "kg": 0.3, "stack": 4, "col": Color(0.46, 0.14, 0.12), "text": "Non chiederti di chi."},
-	"l_oil": {"name": "Ampolla d'olio", "kg": 0.3, "stack": 4, "col": Color(0.36, 0.27, 0.13), "text": "Per la padella, per il fuoco, per le lame."},
-	"l_sap": {"name": "Ampolla di linfa", "kg": 0.3, "stack": 4, "col": Color(0.19, 0.69, 0.38), "text": "La perdono i funghi. Luccica."},
-	"clothes": {"name": "Vestiti", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.72, 0.62, 0.52), "text": "Da smontare."},
-	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
+	"moss": {"name": "Muschio dolce", "kg": 0.005, "stack": 60, "col": Color(0.36, 0.55, 0.30), "text": "Sta nell'erba bassa, ogni tanto."},
+	"pot": {"name": "Pentola", "kg": 0.9, "size": Vector2i(2, 2), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per zuppe, stufati e infusi."},
+	"pan": {"name": "Padella", "kg": 0.6, "size": Vector2i(2, 1), "col": Color(0.56, 0.62, 0.62), "text": "Al fuoco, [E]: sei ingredienti, quattro porzioni. Per arrosti e saltati."},
+	"potful": {"name": "Pentola piena", "kg": 1.7, "size": Vector2i(2, 2), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
+	"panful": {"name": "Padella piena", "kg": 1.2, "size": Vector2i(2, 1), "col": Color(0.70, 0.52, 0.34), "text": "In mano, clic per posarla: chi ha una ciotola vuota si serve."},
+	"bowl": {"name": "Ciotola vuota", "kg": 0.2, "stack": 40, "col": Color(0.58, 0.40, 0.23), "text": "Contiene una porzione, un quarto di pentola o padella. Dopo aver mangiato resta."},
+	"dish": {"name": "Porzione", "kg": 0.5, "stack": 10, "col": Color(0.70, 0.52, 0.34), "text": "Tieni premuto per mangiarla. Vale solo l'ultimo piatto mangiato."},
+	"vial": {"name": "Ampolla vuota", "kg": 0.01, "stack": 40, "col": Color(0.56, 0.62, 0.62), "text": "Raccoglie un quarto di pozza. Serve anche per distillare."},
+	"l_piss": {"name": "Ampolla di urina", "kg": 0.03, "stack": 40, "col": Color(0.70, 0.56, 0.24), "text": "Se ne cava salnitro."},
+	"l_blood": {"name": "Ampolla di sangue", "kg": 0.03, "stack": 40, "col": Color(0.46, 0.14, 0.12), "text": "Non chiederti di chi."},
+	"l_oil": {"name": "Ampolla d'olio", "kg": 0.03, "stack": 40, "col": Color(0.36, 0.27, 0.13), "text": "Per la padella, per il fuoco, per le lame."},
+	"l_sap": {"name": "Ampolla di linfa", "kg": 0.03, "stack": 40, "col": Color(0.19, 0.69, 0.38), "text": "La perdono i funghi. Luccica."},
+	"clothes": {"name": "Vestiti", "kg": 0.09, "stack": 10, "size": Vector2i(2, 2), "col": Color(0.72, 0.62, 0.52), "text": "Da smontare."},
+	"oldpack": {"name": "Zaino di un morto", "kg": 1.0, "stack": 10, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "mettilo, o cucilo al tuo", "text": "Se non hai uno zaino te lo metti, altrimenti allarga il tuo. Oppure si smonta."},
 	# da indossare: wear = posto (Gear.SLOTS), fx = effetti con i nomi di Hero, quick = slot rapidi in piu'
 	"coat": {"name": "Giacca imbottita", "kg": 2.2, "size": Vector2i(2, 2), "wear": "body", "fx": {"tough": 0.08, "hp": 10.0, "cold": 0.35}},
-	"buckler": {"name": "Scudo di assi", "kg": 3.0, "size": Vector2i(2, 2), "wear": "shield", "uses": 140, "block": 0.80, "text": "Mano sinistra. Tieni il destro per parare, anche proiettili e sputi."},
-	"shield": {"name": "Scudo di lamiera", "kg": 5.5, "size": Vector2i(2, 3), "wear": "shield", "uses": 340, "block": 0.92, "text": "Mano sinistra. Para quasi tutto e dura a lungo, ma pesa."},
+	"buckler": {"name": "Scudo di assi", "kg": 1.5, "size": Vector2i(2, 2), "wear": "shield", "uses": 140, "block": 0.80, "text": "Mano sinistra. Tieni il destro per parare, anche proiettili e sputi."},
+	"shield": {"name": "Scudo di lamiera", "kg": 2.75, "size": Vector2i(2, 3), "wear": "shield", "uses": 340, "block": 0.92, "text": "Mano sinistra. Para quasi tutto e dura a lungo, ma pesa."},
 	"helmet": {"name": "Casco da minatore", "kg": 1.2, "size": Vector2i(2, 2), "wear": "head", "fx": {"tough": 0.06, "fall": 0.03}},
 	"hood": {"name": "Cappuccio di stracci", "kg": 0.3, "wear": "head", "fx": {"fear": 0.20, "venom": 0.10, "cold": 0.15, "mres": 0.10}},
 	"bandana": {"name": "Bandana bagnata", "kg": 0.1, "wear": "head", "fx": {"heat": 0.40}},
@@ -539,38 +563,38 @@ const THINGS := {
 	"belt0": {"name": "Cintura logora", "kg": 0.3, "wear": "belt", "quick": 1},
 	"belt": {"name": "Cintura da attrezzi", "kg": 0.7, "size": Vector2i(2, 1), "wear": "belt", "quick": 3},
 	"pouch": {"name": "Marsupio", "kg": 0.4, "size": Vector2i(2, 1), "wear": "belt", "quick": 2},
-	"key": {"name": "Chiave antica", "kg": 0.1, "stack": 4, "col": Color(0.70, 0.50, 0.28), "text": "Apre una porta sigillata dei villaggi. Poi si spezza."},
+	"key": {"name": "Chiave antica", "kg": 0.1, "stack": 40, "col": Color(0.70, 0.50, 0.28), "text": "Apre una porta sigillata dei villaggi. Poi si spezza."},
 	"charm": {"name": "Ninnolo", "kg": 0.1, "col": Color(0.66, 0.36, 0.34), "text": "In una casella ocra dello zaino apre un angolo rosso."},
-	"tooth": {"name": "Dente di ragno", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"atk_speed": 0.06}},
-	"eye": {"name": "Occhio di vetro", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"crit": 0.05}},
-	"compass": {"name": "Bussola rotta", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"luck": 0.08}},
-	"medal": {"name": "Medaglia al merito", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"hp": 8.0}},
-	"rune": {"name": "Amuleto runico", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fear": 0.15, "rest": 0.20, "mres": 0.08}},
-	"copper": {"name": "Bracciale di rame", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"stamina": 7.0}},
-	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
-	"feather": {"name": "Piuma di corvo", "kg": 0.1, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.05}},
+	"tooth": {"name": "Dente di ragno", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"atk_speed": 0.06}},
+	"eye": {"name": "Occhio di vetro", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"crit": 0.05}},
+	"compass": {"name": "Bussola rotta", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"luck": 0.08}},
+	"medal": {"name": "Medaglia al merito", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"hp": 8.0}},
+	"rune": {"name": "Amuleto runico", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fear": 0.15, "rest": 0.20, "mres": 0.08}},
+	"copper": {"name": "Bracciale di rame", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"stamina": 7.0}},
+	"casing": {"name": "Bossolo portafortuna", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"reload": 0.10, "gun_dmg": 0.04}},
+	"feather": {"name": "Piuma di corvo", "kg": 0.1, "stack": 10, "col": Color(0.70, 0.50, 0.28), "wear": "acc", "fx": {"fall": 0.05}},
 	# pozioni, ampolle e reperti da studiare, canti (0.37)
-	"p_life": {"name": "Pozione di vita", "kg": 0.3, "stack": 3, "col": Color(0.66, 0.30, 0.25), "text": "Circa 45 di vita in un sorso, di più se sei pratico di Alchimia. Non chiude le ferite."},
-	"p_vigor": {"name": "Pozione di vigore", "kg": 0.3, "stack": 3, "col": Color(0.70, 0.50, 0.28), "text": "Fiato pieno, subito."},
-	"p_fury": {"name": "Olio di furia", "kg": 0.3, "stack": 3, "col": Color(0.72, 0.42, 0.24)},
-	"p_stone": {"name": "Pelle di pietra", "kg": 0.3, "stack": 3, "col": Color(0.56, 0.62, 0.62)},
-	"p_sight": {"name": "Occhio di gatto", "kg": 0.3, "stack": 3, "col": Color(0.44, 0.80, 0.55)},
-	"p_mana": {"name": "Infuso di luce", "kg": 0.3, "stack": 3, "col": Color(0.20, 0.58, 0.50), "text": "Ridà circa 60 di mana, di più se sei pratico di Alchimia."},
-	"acid": {"name": "Fiala d'acido", "kg": 0.3, "stack": 3, "col": Color(0.42, 0.60, 0.44), "text": "Clic per lanciarla: scoppia e brucia tutto ciò che sta vicino."},
-	"odd_brew": {"name": "Ampolla senza nome", "kg": 0.3, "stack": 4, "col": Color(0.42, 0.55, 0.46), "text": "In mano, tieni premuto per studiarla."},
-	"odd_relic": {"name": "Reperto incrostato", "kg": 0.6, "stack": 2, "col": Color(0.70, 0.50, 0.28), "text": "In mano, tieni premuto per studiarlo. Con più Intelletto si rovina meno."},
-	"lute": {"name": "Liuto da viaggio", "kg": 1.0, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "use": "prendi in mano", "text": "Tre canti: tieni B e scegli. Aiutano te e chi ti resta vicino."},
+	"p_life": {"name": "Pozione di vita", "kg": 0.3, "stack": 30, "col": Color(0.66, 0.30, 0.25), "text": "Circa 45 di vita in un sorso, di più se sei pratico di Alchimia. Non chiude le ferite."},
+	"p_vigor": {"name": "Pozione di vigore", "kg": 0.3, "stack": 30, "col": Color(0.70, 0.50, 0.28), "text": "Fiato pieno, subito."},
+	"p_fury": {"name": "Olio di furia", "kg": 0.3, "stack": 30, "col": Color(0.72, 0.42, 0.24)},
+	"p_stone": {"name": "Pelle di pietra", "kg": 0.3, "stack": 30, "col": Color(0.56, 0.62, 0.62)},
+	"p_sight": {"name": "Occhio di gatto", "kg": 0.3, "stack": 30, "col": Color(0.44, 0.80, 0.55)},
+	"p_mana": {"name": "Infuso di luce", "kg": 0.3, "stack": 30, "col": Color(0.20, 0.58, 0.50), "text": "Ridà circa 60 di mana, di più se sei pratico di Alchimia."},
+	"acid": {"name": "Fiala d'acido", "kg": 0.3, "stack": 30, "col": Color(0.42, 0.60, 0.44), "text": "Clic per lanciarla: scoppia e brucia tutto ciò che sta vicino."},
+	"odd_brew": {"name": "Ampolla senza nome", "kg": 0.3, "stack": 40, "col": Color(0.42, 0.55, 0.46), "text": "In mano, tieni premuto per studiarla."},
+	"odd_relic": {"name": "Reperto incrostato", "kg": 0.6, "stack": 20, "col": Color(0.70, 0.50, 0.28), "text": "In mano, tieni premuto per studiarlo. Con più Intelletto si rovina meno."},
+	"lute": {"name": "Liuto da viaggio", "kg": 0.5, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "use": "prendi in mano", "text": "Tre canti: tieni B e scegli. Aiutano te e chi ti resta vicino."},
 	"s_march": {"name": "Marcia dei vivi", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "18 mana. Passo e scalata più svelti."},
 	"s_war": {"name": "Canto di rissa", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "18 mana. Colpi, spari e rune più forti."},
 	"s_rest": {"name": "Ninna nanna", "kg": 0.0, "col": Color(0.70, 0.50, 0.28), "text": "22 mana. Le ferite si chiudono pian piano, la paura cala. Non sveglia nessuno."},
-	"ring": {"name": "Anello dei senza nome", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mana": 18.0, "spell_dmg": 0.06}},
-	"idol": {"name": "Idolo di basalto", "kg": 0.3, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"tough": 0.05, "hp": 12.0}},
-	"claw": {"name": "Artiglio inciso", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"melee_dmg": 0.08, "atk_speed": 0.04}},
-	"shell": {"name": "Conchiglia fossile", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"fear": 0.18, "mana_regen": 0.14}},
-	"horn": {"name": "Corno d'osso", "kg": 0.2, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"song": 0.25, "stamina": 8.0}},
-	"seed": {"name": "Seme di luce", "kg": 0.1, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"luck": 0.12, "dark": 0.30}},
-	"nail": {"name": "Chiodo nero", "kg": 0.1, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"melee_dmg": 0.13, "gun_dmg": 0.13, "hp": -20.0}},
-	"mask": {"name": "Maschera avida", "kg": 0.2, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"luck": 0.35, "need": -0.50}},
+	"ring": {"name": "Anello dei senza nome", "kg": 0.1, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"mana": 18.0, "spell_dmg": 0.06}},
+	"idol": {"name": "Idolo di basalto", "kg": 0.3, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"tough": 0.05, "hp": 12.0}},
+	"claw": {"name": "Artiglio inciso", "kg": 0.1, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"melee_dmg": 0.08, "atk_speed": 0.04}},
+	"shell": {"name": "Conchiglia fossile", "kg": 0.1, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"fear": 0.18, "mana_regen": 0.14}},
+	"horn": {"name": "Corno d'osso", "kg": 0.2, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"song": 0.25, "stamina": 8.0}},
+	"seed": {"name": "Seme di luce", "kg": 0.1, "stack": 10, "col": Color(0.44, 0.80, 0.55), "wear": "acc", "fx": {"luck": 0.12, "dark": 0.30}},
+	"nail": {"name": "Chiodo nero", "kg": 0.1, "stack": 10, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"melee_dmg": 0.13, "gun_dmg": 0.13, "hp": -20.0}},
+	"mask": {"name": "Maschera avida", "kg": 0.2, "stack": 10, "col": Color(0.66, 0.36, 0.34), "wear": "acc", "fx": {"luck": 0.35, "need": -0.50}},
 	"sack": {"name": "Borsa", "kg": 0.8, "size": Vector2i(2, 2), "col": Color(0.42, 0.55, 0.46), "use": "prendi in mano", "text": "Sedici caselle in più, ma occupa una mano."},
 }
 const FIRST_PACK := {"out": "pack", "name": "Zaino", "need": {"cloth": 3, "wood": 1}}      ## si parte con le sole tasche
@@ -652,6 +676,7 @@ const RECIPES := [
 	{"out": "p_stone", "need": {"fungus": 1, "metal": 2, "l_piss": 1}},
 	{"out": "p_sight", "need": {"fungus": 1, "leg": 1, "l_sap": 1}},
 	{"out": "p_mana", "need": {"root": 1, "exotic": 1, "l_sap": 1}},
+	{"out": "p_mana", "need": {"ichor": 1, "root": 1, "vial": 1}},      # la via di chi caccia nell'acqua
 	{"out": "acid", "need": {"leg": 1, "powder": 1, "l_piss": 1}},
 	{"out": "lute", "need": {"wood": 4, "metal": 1, "cloth": 1}},
 ]
@@ -661,6 +686,7 @@ const FOOD := {
 	"ration": {"food": 45.0, "rest": 28.0},
 	"dish": {"time": 300.0},      # il resto lo dice Cook.food(d)
 	"flask": {"drink": 30.0},
+	"sea_meat": {"food":14.0,"venom":8.0},
 	"meat": {"food": 12.0, "venom": 10.0},
 	"leg": {"food": 8.0, "venom": 10.0},
 	"fungus": {"food": 8.0},
@@ -682,6 +708,9 @@ const ODD := {"corpse": Vector2(0.14, 0.05), "crate": Vector2(0.10, 0.05), "stas
 const RELICS := ["ring", "idol", "claw", "shell", "horn", "seed", "nail", "mask", "veil"]
 const STUDY := 6.0
 const STUDY_LIT := 1.6             ## accanto a un fuoco si studia tanto piu' in fretta
+const SHOPS := Vector3(0.3, 2, 10)      ## mercanti per hall, almeno, al massimo
+const SHOP_HALL := 16.0            ## raggio delle hall in cui si cerca prima il posto per un mercante...
+const SHOP_LEAST := 14.0           ## ...e sotto cui non se ne mette mai
 const CAVE_CUT := 0.6              ## quota del valore a cui il mercante nella grotta compra i tesori
 const APPRAISE := 40               ## crediti: al campo te lo dice il mercante...
 const APPRAISE_WIT := 0.2          ## ...che ne sa cosi'
@@ -758,7 +787,15 @@ const RUNE_REST := 60.0            ## secondi perche' un altro soffio, o un'altr
 const RUNE_STALE := 0.10           ## quota che vale subito dopo
 const HEAL_OTHERS := 0.6           ## il soffio cura chi lancia; ai compagni arriva questa quota
 const STAFF := 1.2                 ## il bastone fra le proprie cose rinforza le rune
+## Rune lanciate prima che la carica sia piena (0.51, richiesta del committente). A 1 tutto; appena sotto CAST_CUT, e da li' giu' fin quasi a niente.
+const CAST_CUT := 0.7
+const CAST_BEND := 1.6             ## quanto in fretta cala: a meta' carica resta un quarto scarso
+const CAST_LEAST := 0.1            ## sotto non parte: un clic scappato non costa mana
+## Volo di braci e lumi: a carica piena dritti fino a BOLT_FLAT metri, poi scendono; altrimenti piu' lenti e in caduta da subito.
 const BOLT_SPEED := 27.0
+const BOLT_SLOW := Vector2(9.0, 23.0)      ## velocita' a carica zero, e appena sotto il pieno
+const BOLT_FLAT := 40.0
+const BOLT_FALL := 8.0             ## meno di GRAVITY: arco piu' teso di quello dei sassi
 const ORBS := 3                    ## lumi accesi per ciascuno
 const ORB_R := 12.0
 const FEATHER_FALL := 0.75         ## con la piuma si precipita con tre quarti del peso: aiuta, non salva (0.43)
@@ -797,7 +834,7 @@ const GLADES := 0.05               ## idem per le aiuole di fiori luminosi
 const RECESS := Vector3(0.35, 0.16, 0.12)      ## rientranze: due tentativi per hall, uno per sala, uno ogni cinquanta metri di galleria
 const HOMES := Vector3(0.4, 0.28, 0.75)       ## case: probabilita' per hall, per sala, per rientranza
 const FRONTS := Vector2(0.45, 0.14)            ## facciate scolpite in parete: probabilita' per hall, per sala alta
-const STATUES := Vector3(0.6, 0.3, 0.6)      ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
+const STATUES := Vector3(0.85, 0.3, 0.9)     ## statue: probabilita' per hall, per sala larga, che in una hall sia un colosso
 const POOLS := Vector2(0.5, 0.12)  ## pozze di melma: per hall, per sala
 ## Pozze di liquidi (concept, 0.42): fino a quattro quarti, un'ampolla vuota ne prende uno. Quanto spesso capita ciascuno.
 const LIQUIDS := {"l_piss": 3.0, "l_blood": 2.5, "l_oil": 2.5, "l_sap": 2.0}
@@ -818,7 +855,7 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
 	"flask", "fire", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist", "moss", "dish", "potful", "panful", "pistol2", "pistol3", "shotgun2", "shotgun3",
-	"club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]
+	"club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3", "sea_meat"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
@@ -846,12 +883,12 @@ static func list(d: Dictionary) -> String:
 	return ", ".join(out)
 
 const LOOT := [
-	{"name": "Moneta senza volto", "kg": 0.3, "val": 25, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Idolo runico", "kg": 3.5, "val": 110, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Cristallo nero", "kg": 6.0, "val": 170, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Maschera d'osso", "kg": 1.2, "val": 80, "size": Vector2i(2, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Cuore di pietra", "kg": 11.0, "val": 320, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
-	{"name": "Dente di qualcosa", "kg": 2.0, "val": 65, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Moneta senza volto", "kg": 0.3, "stack": 10, "val": 25, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Idolo runico", "kg": 3.5, "stack": 10, "val": 110, "size": Vector2i(1, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cristallo nero", "kg": 6.0, "stack": 10, "val": 170, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Maschera d'osso", "kg": 1.2, "stack": 10, "val": 80, "size": Vector2i(2, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Cuore di pietra", "kg": 11.0, "stack": 10, "val": 320, "size": Vector2i(2, 2), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
+	{"name": "Dente di qualcosa", "kg": 2.0, "stack": 10, "val": 65, "size": Vector2i(1, 1), "col": Color(0.70, 0.50, 0.28), "text": "Bottino: vale solo se torni in superficie."},
 ]
 
 ## Nube (0.43, richiesta del committente): "difficile" e' la facile di prima; "facile" parte dopo 40 minuti, quanto e' lungo il livello non conta;

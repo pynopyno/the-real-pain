@@ -9,7 +9,7 @@ const BOARD := 5                   ## contratti nuovi a ogni spedizione conclusa
 const SELL := 0.25                 ## quota del prezzo che il mercante paga per la roba; i tesori li paga per intero
 const PRICE := {
 	"metal": 8, "cloth": 7, "wood": 7, "rubber": 9, "parts": 11, "powder": 9, "exotic": 90, "fiber": 3, "bullets": 1, "shells": 3, "foamcan": 60,
-	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "moss": 6, "pot": 60, "pan": 45, "bowl": 5, "vial": 6, "l_piss": 14, "l_blood": 16, "l_oil": 18, "l_sap": 22,
+	"meat": 10, "fungus": 6, "root": 8, "leg": 8, "ration": 24, "moss": 6, "pot": 60, "pan": 45, "bowl": 5, "vial": 6, "l_piss": 14, "l_blood": 16, "l_oil": 18, "l_sap": 22, "sea_meat": 14, "ichor": 32,
 	"bandage": 20, "battery": 30, "serum": 95, "flask": 25, "fire": 32, "lamp": 32, "rope": 45, "ladder": 45, "hook": 90, "pick": 130, "machete": 60, "pickaxe": 55, "club": 30, "club2": 95, "club3": 260, "blade": 30, "blade2": 95, "blade3": 260, "axe2": 170, "axe3": 390, "maul2": 190, "maul3": 430, "spear2": 125, "spear3": 310,
 	"pistol": 90, "pistol2": 230, "pistol3": 520, "shotgun": 140, "shotgun2": 330, "shotgun3": 700, "foam": 300, "armor": 110, "oldpack": 120, "sack": 40, "clothes": 20, "schema": 220,
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
@@ -24,7 +24,7 @@ const OFFERS := 5
 const OFFERED := ["schema", "schema", "oldpack", "shotgun", "pistol", "shotgun2", "pistol2", "foam", "foamcan", "serum", "hook", "pick", "machete", "pickaxe", "armor", "buckler", "shield", "exotic", "lamp", "fire", "glove", "helmet", "gasmask", "coat", "trousers", "cargo", "boots", "belt", "pouch", "crampons",
 	"tooth", "eye", "compass", "medal", "rune", "copper", "casing", "feather", "charm", "staff", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "lute", "odd_relic", "bow", "crossbow", "axe", "maul", "spear", "club2", "blade2", "axe2", "maul2", "spear2", "veil", "m_scope", "m_barrel", "m_spring", "m_grip", "m_edge", "m_weight", "m_wrap", "m_glyph"]
-const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "moss", "l_piss", "l_blood", "l_oil", "l_sap", "clothes"]
+const SCRAPS := ["metal", "cloth", "fiber", "wood", "rubber", "parts", "powder", "exotic", "meat", "fungus", "root", "leg", "moss", "l_piss", "l_blood", "l_oil", "l_sap", "clothes", "sea_meat", "ichor"]
 
 ## Cosa si chiede: nome al singolare e al plurale.
 const PREY := {"spider": ["ragno", "ragni"], "zombie": ["zombie", "zombie"], "raider": ["razziatore", "razziatori"], "critter": ["bestia", "bestie"], "boss": ["boss", "boss"]}
@@ -85,9 +85,8 @@ func put(k: String, n: int, d := -1.0, force := false) -> int:
 	var most: int = I.get("stack", 1)
 	if d < 0.0: d = float(I.get("uses", -1))
 	for s in P().stash:
-		if n > 0 and s[0] == k and most > 1:
+		if n > 0 and s[0] == k and int(s[1]) < most and Bag.same(k, float(s[2]), d):
 			var m := mini(n, most - int(s[1]))
-			if m > 0: s[2] = Bag.blend(k, float(s[2]), int(s[1]), d, m)
 			s[1] = int(s[1]) + m; n -= m
 	while n > 0 and (force or not full()):
 		var m := mini(n, most)

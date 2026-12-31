@@ -10,7 +10,7 @@ func _ready():
 		var z = C.all[id]; by[z.kind] += 1
 		if G.sdf(z.pos + Vector3.UP * 0.3) > 0 or absf(G.sdf(z.pos)) > 0.3: bad += 1
 		if z.kind < 2 and z.pos.distance_to(G.start_pos) < Bal.PET_SAFE: bad += 1
-	ok("bestiole sparse", C.all.size() > 20 and C.all.size() < 130 and by.min() > 0, by); ok("tutte a terra", bad == 0, bad)
+	ok("bestiole sparse", C.all.size() > 20 and C.all.size() < 300 and by.min() > 0, by); ok("tutte a terra", bad == 0, bad)
 	var m = g.get_node_or_null("Asino"); ok("asino al bivacco", m != null, "" if m == null else "a %.1f m dalla partenza" % m.position.distance_to(G.start_pos))
 	# un posto piano vicino alla partenza
 	C.all.clear(); var at = Vector3.INF

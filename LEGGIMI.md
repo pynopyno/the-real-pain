@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.50
+# The Real Pain, prototipo 0.52
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -39,6 +39,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | Tasto | Azione |
 |---|---|
 | WASD, Shift, Spazio, C | muoviti, corri, salta (tieni Spazio per salire di piu'), accovacciati |
+| Ctrl | sdraiati e striscia nelle insenature; di nuovo Ctrl o Spazio per rialzarti |
 | Clic destro veloce | afferra o lascia la parete. In caduta afferra appena premi: strisci fino a fermarti e perdi fino a meta' della stamina |
 | Tasto destro tenuto | con pistola, pompa o balestra **mira**; con un'arma da mischia o lo scudo alza la guardia; in parete estrae l'arma e ti regge una mano sola |
 | Spazio in parete | slancio nella direzione in cui ti muovi |
@@ -100,6 +101,7 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - **Zaino:** cinque grandezze. Ogni volta che lo ingrandisci, o ci cuci quello di un morto, si apre un altro pezzo della griglia.
 - **Addosso:** testa, corpo, due guanti, pantaloni, scarpe, due cinture e sei accessori. Si trovano su cadaveri e casse, o si cuciono nella scheda Vestiti. Clic destro per indossare o togliere, oppure trascina.
 - **Peso:** conta zaino, tasche, borsa e vestiti; la cintura no. Fino a meta' del limite cammini a passo pieno, poi rallenti; in parete ogni chilo si sente un poco. Il numero e' chiaro, ambra oltre la meta', rosso oltre l'85%: passaci sopra il mouse per il dettaglio.
+- **Quanto si porta (0.52):** i materiali pesano un decimo di prima, armi e attrezzi la meta'. Una pila tiene 60 pezzi di legno o metallo, 48 picchetti, 256 colpi di pistola. Cibi e ingredienti si ammucchiano solo se danno esattamente gli stessi effetti.
 - **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.
@@ -147,7 +149,7 @@ Passa il mouse su qualunque oggetto, nello zaino, nella borsa, addosso, al campo
 La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
 
 ## Il mercante nella grotta
-Sta al bivacco di ogni livello e, quasi sempre, anche in un ristoro piu' in basso. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
+Uno sta sempre al bivacco di partenza. Gli altri, due o tre al primo livello e fino a dieci nei piu' profondi, stanno solo nelle hall grandi, lontano da crateri e buchi. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
 
 ## Pozze di liquidi
 Nelle sale ci sono pozze di **urina**, **sangue**, **olio** e **linfa** luminosa, da due a quattro quarti ciascuna. Con un'**ampolla vuota** nello zaino premi **E**: ne riempi una e la pozza cala, per tutti. Servono per le pozioni, per la cucina (tranne l'urina) e per costruire: con l'urina si fa la polvere da sparo, con l'olio i falo' costano meno. Finito il liquido, l'ampolla torna vuota.
@@ -176,7 +178,8 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Officina:** migliorie permanenti e schemi.
 
 ## Magia
-- Ogni **runa** e' una pietra che si tiene in mano e si carica **tenendo premuto** il click. In basso, sopra gli slot rapidi, si riempie una barra: quando e' piena si accende, e lasciando parte. Prima non parte niente e non spendi mana; il destro rinuncia. Non si consuma: consuma **mana**.
+- Ogni **runa** e' una pietra che si tiene in mano e si carica **tenendo premuto** il click. In basso, sopra gli slot rapidi, si riempie una barra: quando e' piena si accende. Lasciando prima la runa parte lo stesso, ma rende molto meno: danno, area, cure e durata calano in fretta (al 99% circa il 70%, a meta' carica meno di un quarto) e il mana speso segue la carica. Nella barra la parte accesa e' la forza che avrebbe lasciandola in quel momento. Il destro rinuncia senza spendere.
+- **Braci e lumi volano ad arco:** a carica piena vanno dritti fino a circa 40 metri e poi scendono; con meno carica sono piu' lenti e cadono da subito, quindi bisogna mirare piu' in alto. Non si consuma: consuma **mana**.
 - Piu' la runa conta, piu' ci mette: Lume 0,5 secondi, Piuma 0,6, Brace 0,9, Scorza 1,2, Soffio 1,5, Frana 1,6.
 - **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) fa cadere piu' piano per un po': un volo da 9 metri fa un terzo di danno in meno, da molto in alto si muore lo stesso. **Scorza** (36) assorbe i colpi.
 - Soffio e Scorza valgono per intero **una volta al minuto per persona**, chiunque li lanci: subito dopo fanno quasi niente. Per le ferite servono anche bende, pozioni e riposo.
@@ -279,6 +282,8 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - E' quasi buio: i **funghetti color petrolio** in terra segnano la via principale. Seguili, ma tieni pronti corda e picchetti: a piedi non si scende per molto.
 - La **torcia** sta al petto e lascia le mani libere. Una batteria dura circa il 5% della discesa (almeno 75 secondi): usala a tratti. Le batterie si trovano nelle casse, addosso ai morti e a volte ai ragni; munizioni e batterie si raccolgono passandoci sopra.
 - **Statue:** nelle sale grandi, da due metri fino a colossi alti quasi quanto la sala, con dei lumini ai piedi. Sono di pietra vera: ci si arrampica e ci si ripara dietro.
+- **Insenature:** cunicoli bassi in tutta la caverna, circa il doppio delle gallerie. Quelle percorribili hanno all'imbocco un funghetto e un po' d'erba: sdraiati con **Ctrl** e striscia. Le altre sono solo crepe. Molte sbucano in un altro tunnel, in una sala o in un'altra insenatura, qualcuna e' cieca. Quelle asciutte sono corte; quelle bagnate scendono e si scivola in fretta, ma risalirle e' lento. Ogni tanto c'e' una stanzetta dove rialzarsi e girarsi. Dentro vivono bestiole, a volte un ragno piccolo e di rado un verme: lo annuncia la terra che trema. I mostri grossi, gli zombie e gli esploratori non ci passano.
+- **Acqua:** fiumi, cascate e laghi seguono la roccia. Le cascate cadono davvero e dove toccano schizzano.
 - La caverna e' un labirinto di stanze di ogni misura, brevi tunnel e buchi a strapiombo. Da ogni grande sala parte almeno una via segnata dai funghi petrolio, pochi e ai lati del cammino: ha salti e voragini, sempre superabili con corda e picchetti, ed e' la piu' battuta dai nemici.
 - **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
 - **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
@@ -288,6 +293,13 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 
 ## Cosa c'e' laggiu'
 - **Ragni**, in tre taglie. Al buio li riconosci dagli occhi: gialli i piccoli, verdi i medi, rossi i grossi. Il fascio della torcia abbaglia i primi due per un attimo; solo la melma, i bracieri e il bivacco li tengono lontani. Un colpo in testa vale doppio.
+- **Bestiario (dal menu principale):** otto specie si dividono le tane con i ragni. Li' le vedi da vicino, con vita e modo di attaccare.
+  - **BGE Spider** sputa saliva, **Recluse Spider** ti trascina con la tela da 26 metri (tre colpi di V per liberarti). Colpiscono solo da lontano e **scappano se ti avvicini**.
+  - **Chupcabra** corre a terra e ignora la torcia. **Roach** vola, e scarta se lo tieni nel mirino per due secondi. **Lizard Monster** morde e lancia magie: servono almeno cinque colpi.
+  - **Backroom Entity** e **Creature** stanno nell'acqua; la seconda ha una corazza da rompere prima. Lasciano **carne degli abissi**, da cuocere, e **icore**: con una radice e un'ampolla da' l'Infuso di luce.
+  - **Monster** e' cieco e segue i rumori: non fa male, ma ti stringe per otto secondi.
+- **Nessuno aspetta fermo:** mostri e zombie sono sparsi fra sale e gallerie e girano di continuo, gli esploratori nemici pattugliano. Chi abita una casa si muove fra le sue stanze.
+- **Se colpisci da lontano o al buio, se ne accorgono:** ti vengono a cercare, rispondono al fuoco o scappano, e avvisano chi hanno vicino. Solo chi cade al primo colpo non avvisa nessuno. Uno sparo fa venire a vedere chi e' nei dintorni.
 - I ragni **non inseguono per sempre**: se non ti vedono per qualche secondo perdono le tracce, e dopo mezzo minuto di caccia di solito rinunciano. Ferirli li fa tornare alla carica.
 - Alcuni lanciano una **ragnatela** che ti tira verso di loro: tagliala con V o uccidi il ragno. Altri **sparano** dalla bocca un piccolo raggio luminoso, del colore dei loro occhi, al massimo da 20 metri. Prima si impennano e gli occhi brillano: spostati in quel momento.
 - I ragni **finiscono**: ripulita una zona, resta ripulita.
@@ -325,7 +337,7 @@ Apri la cartella con Godot 4.6.3 (versione standard) importando `project.godot`,
 - `scripts/shots.gd`: ragnatele e sputi
 - `scripts/dread.gd`: paura e presenze
 - `scripts/net.gd`: rete
-Font: Grenze Gotisch e Barlow Condensed, licenza OFL. Suoni e texture sono generati dal progetto.
+Font: Grenze Gotisch e Barlow Condensed, licenza OFL. Texture e suoni d'ambiente sono generati dal progetto. Una parte dei suoni di colpi, mostri e spari e' elaborata da registrazioni di *Totally Accurate Battle Simulator* (Landfall): fa parte del gioco, non estrarla e non ridistribuirla da sola.
 
 ## Crediti
 I quattro corpi giocabili sono modellati per il gioco. Scheletro e animazioni: Quaternius, *Ultimate Modular Men* (CC0).
