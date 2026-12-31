@@ -6,6 +6,9 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.48", "notes": [
+		["+", "Al banco del campo, \"Smonta\" è acceso: si distingue da dove si costruisce."],
+	]},
 	{"v": "0.47", "notes": [
 		["+", "Armi e attrezzi appesi alla cintura non pesano più."],
 	]},

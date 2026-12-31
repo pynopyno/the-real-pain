@@ -167,7 +167,10 @@ func stash() -> void:
 	var d: VBoxContainer = m._col(h, 430)
 	m._lab(d, "Banco", 30, Hud.BONE, true)
 	var tr := _grid(d, 3)
-	for i in 6: m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia", "Armi", "Smonta"][i], func(): tab = i; _do(func(): return "", "stash"), 139).disabled = tab == i
+	for i in 6:
+		var tb: Button = m._btn(tr, ["Attrezzi", "Vestiti", "Cucina", "Alchimia", "Armi", "Smonta"][i], func(): tab = i; _do(func(): return "", "stash"), 139)
+		tb.disabled = tab == i
+		if i == 5: _lit(tb)
 	var r := _list(d, "banco%d" % tab, 430, 430)
 	if tab == 5: _junk(r)
 	if tab == 2: m._btn(r, "Accendi il fuoco e cucina", fire, 424)
@@ -185,6 +188,16 @@ func stash() -> void:
 		Tip.on(bt, func(): return {"k": R.out, "n": R.get("n", 1), "need": R.need, "own": c.count})
 	m._lab(d, "Usa solo ciò che sta nel deposito." if tab < 5 else "I materiali vanno nel deposito.", 18, DIMMED)
 	_foot(v)
+
+## Smonta e' l'unica scheda che disfa invece di costruire: accesa, ambra, diversa dalle altre (0.48, richiesta del committente).
+func _lit(b: Button) -> void:
+	for x in [["normal", Hud.OCHRE, 7], ["hover", Hud.OCHRE.lightened(0.18), 11], ["pressed", Hud.YEL, 11], ["disabled", Hud.YEL, 11]]:
+		var s: StyleBoxFlat = m._sb(x[1], Hud.YEL.lightened(0.3))
+		s.shadow_color = Color(Hud.YEL, 0.38)
+		s.shadow_size = x[2]
+		b.add_theme_stylebox_override(x[0], s)
+	for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(q, Hud.BONE.lightened(0.6))
+	b.add_theme_color_override("font_disabled_color", Hud.PANEL)
 
 ## Smontare: ogni pila del deposito, dello zaino e della borsa, con cio' che se ne ricava.
 func _junk(p: Node) -> void:
