@@ -161,7 +161,10 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 		var spot: Array = g.men.filter(func(m): return not m.prey.is_empty())[0].prey
 		for m in g.men: if m.prey.is_empty(): m.last = spot[1]; m.who = spot[0]
 	for m in g.men.duplicate():
-		if vet(m): _man(m, g, dt, tg)
+		if vet(m):
+			var was: Vector3 = m.pos
+			_man(m, g, dt, tg)
+			if gen.sheltered(m.pos) and not gen.sheltered(was): m.pos = was; m.erase("ro")
 		else: _drop_man(m)
 
 func _drop_man(m: Dictionary) -> void:

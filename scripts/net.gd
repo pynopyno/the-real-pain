@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 44
+const VERSION := 45
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -38,6 +38,9 @@ var level := 0
 var size := 1.0          ## lunghezza del livello in corso, vedi Bal.SIZES
 var borghi := Bal.BORGHI          ## villaggi nella roccia, li sceglie l'host
 var limite_borghi := Bal.BORGHI_MAX
+var cave_form := Bal.CAVE_FORM
+var depth_scale := 1
+var generating := false
 var sandbox := false     ## vero: la lunghezza e' quella scelta e non cresce
 var bots := 0            ## compagni bot, conta solo per l'host
 var hope: Callable       ## solo host: vero se un bot sta andando a rialzare qualcuno (vedi Mates)
@@ -118,6 +121,7 @@ func leave() -> void:
 	_udp = null
 	players.clear(); states.clear(); objs.clear(); opened.clear(); lit.clear()
 	running = false
+	generating = false
 	players_changed.emit()
 
 func _new_player(n: String, c: Color, b: int) -> Dictionary:
@@ -163,7 +167,7 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
 		swarm = count_foes()      # da adesso ne arrivano di piu'
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, boss, borghi, limite_borghi)
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale)
 	_push()
 	_say.rpc("man|" + n.left(18) + " si è unito")
 
@@ -173,9 +177,11 @@ func _refuse(r: String) -> void:
 	failed.emit(r)
 
 @rpc("authority", "reliable")
-func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int) -> void:
+func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int) -> void:
 	borghi = dens
 	limite_borghi = tetto
+	cave_form = form
+	depth_scale = clampi(mult,1,5)
 	boss = bs
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
@@ -223,7 +229,7 @@ func _say(t: String) -> void:
 ## fixed = 0: spedizione, livelli sempre piu' lunghi. Se no sandbox, tutti lunghi cosi'.
 func start_expedition(s := 0, fixed := 1.0) -> void:
 	sandbox = fixed > 0.0
-	size = fixed
+	size = minf(fixed * clampi(depth_scale, 1, 5), Bal.CAVE_MAX)
 	for id in players:
 		players[id].status = "cave"
 		players[id].loot = 0
@@ -236,12 +242,14 @@ func _begin(s: int, l: int) -> void:
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
 	_push()
-	_level.rpc(s, l, size if sandbox else Bal.size_of_level(l), sandbox, count_foes(), cloud, loot, boss, borghi, limite_borghi)
+	_level.rpc(s, l, size if sandbox else minf(Bal.size_of_level(l) * depth_scale, Bal.CAVE_MAX), sandbox, count_foes(), cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale)
 
 @rpc("authority", "call_local", "reliable")
-func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int) -> void:
+func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int) -> void:
 	borghi = dens
 	limite_borghi = tetto
+	cave_form = form
+	depth_scale = clampi(mult,1,5)
 	boss = bs
 	loot = clampi(lt, 0, Bal.LOOTS.size() - 1)
 	size = sz; sandbox = sb; swarm = mb; cloud = clampi(cl, 0, Bal.CLOUDS.size() - 1)
@@ -594,7 +602,7 @@ func _time(e: float) -> void:
 # -------------------------------------------- ricerca partite in Radmin/LAN
 
 func _process(dt: float) -> void:
-	if running:
+	if running and not generating:
 		_elapsed += dt
 	if is_host():
 		_sync -= dt

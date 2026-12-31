@@ -37,7 +37,7 @@ var magic: Magic
 var _loading := true
 
 func _ready() -> void:
-	gen = CaveGen.new(Net.seed_v, Net.level, Net.size, Net.borghi, Net.limite_borghi)
+	if gen == null: gen = CaveGen.new(Net.seed_v, Net.level, Net.size, Net.borghi, Net.limite_borghi, Net.cave_form)
 	_make_env()
 	world = CaveWorld.new()
 	world.quality = int(main.profile.quality)

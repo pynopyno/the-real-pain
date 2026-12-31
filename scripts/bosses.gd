@@ -120,10 +120,12 @@ func _physics_process(dt: float) -> void:
 	b.t -= step
 	b.cool -= step
 	b.shot -= step
+	var previous: Vector3 = b.pos
 	match b.kind:
 		MOTHER: _mother(step, tg)
 		GIANT: _giant(step, tg)
 		WORM: _worm(step, tg)
+	if gen.sheltered(b.pos): b.pos = previous
 
 func eye() -> Vector3:
 	return b.pos + (Vector3.UP * 3.0 if b.kind == GIANT else b.up * 0.8)

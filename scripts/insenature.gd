@@ -96,7 +96,7 @@ static func _mouth(g: CaveGen, from: Vector3, d: Vector3) -> Dictionary:
 		var q := p + o
 		if g.sdf(q) > -0.2 or absf(g.drop(q, 4.0).y - g0.y) > 0.5: return {}
 	var at := Vector3(p.x, g0.y, p.z)
-	if g.water_at(at).x > 0.0 or g.home_near(at, 4.0) or g.statue_near(at, 2.5): return {}
+	if g.near_opening(at) or g.water_at(at).x > 0.0 or g.home_near(at, 4.0) or g.statue_near(at, 2.5): return {}
 	for L: PackedVector3Array in [g.piles, g.altars, g.pools, g.braziers]: for o in L: if o.distance_squared_to(at) < 6.0: return {}
 	for o in g.caches: if o.pos.distance_squared_to(at) < 6.0: return {}
 	return {"p": at, "d": d, "into": -1}

@@ -283,6 +283,9 @@ const ZED_HP := [35.0, 70.0, 110.0]         ## due, tre o cinque colpi di machet
 const ZED_HALLS := Vector2(0.38, 0.62)      ## probabilita' per hall, sala, tratto di galleria: in alto, sul fondo
 const ZED_ROOMS := Vector2(0.18, 0.32)
 const ZED_HOMES := 0.9                      ## probabilita' che una casa sia abitata
+# Impostazioni host: variazione locale, ingressi verticali, rami ciechi.
+const CAVE_FORM := Vector3i(3,1,1)
+const CAVE_MAX := 2.0                       ## taglia piu' grande, qualunque profondita' scelga l'host: oltre, generarla prende minuti
 const BORGHI := Vector4i(45, 15, 20, 100)   ## villaggi: % di hall, % di gallerie, posti letto minimi e massimi
 const BORGHI_MAX := -1                      ## quanti per livello, -1 = quanti ne escono, 0 = nessuno
 const BORGHI_CASSE := 0.5                   ## probabilita' di una cassa in una stanza qualunque di un villaggio

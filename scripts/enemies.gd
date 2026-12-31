@@ -121,7 +121,7 @@ func _place() -> void:
 			var x: Dictionary = hid[pick % hid.size()]
 			p = x.pos + gen.normal(x.pos, 1.0) * 0.6
 		for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
-		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
+		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p) or gen.sheltered(p): continue
 		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
 		for i in nest.max: _spawn(nest)
 		_scatter(nest)
@@ -145,7 +145,7 @@ func _place() -> void:
 				if t < 1.0: continue
 				var p := q + Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6) * (t - HOVER)
 				for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
-				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p): continue
+				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p) or gen.sheltered(p): continue
 				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
 				for k in nest.max: _spawn(nest)
 				_scatter(nest)
@@ -267,7 +267,7 @@ func _scatter(nest: Dictionary) -> void:
 				for n in 8: q += gen.normal(q, 0.5) * clampf(gen.sdf(q) + s.hov, -0.6, 0.6)
 				if absf(gen.sdf(q) + s.hov) > 0.25: continue
 				up = gen.normal(q, 0.6)
-			if q == Vector3.INF or _fixed_light(q) or gen.in_cove(q) >= 0: continue
+			if q == Vector3.INF or _fixed_light(q) or gen.in_cove(q) >= 0 or gen.sheltered(q): continue
 			s.pos = q
 			s.up = up
 			s.origin = q
@@ -287,6 +287,7 @@ func _targets() -> Array:
 	for id in Net.states:
 		if not Net.players.has(id) or Net.players[id].status != "cave": continue
 		var s: Array = Net.states[id]
+		if gen.sheltered(s[0]): continue      # nei rifugi in fondo ai vicoli ciechi non entra e non mira nessuno
 		var m := int(s[3]) % 10
 		var hang := int(s[3]) >= 10 and int(s[3]) < 20
 		out.append([id, s[0] + Vector3.UP * (0.35 if int(s[3]) >= 40 else 1.0), bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2]), s[5]])
@@ -431,6 +432,17 @@ func _leap(s: Dictionary, goal: Vector3) -> bool:
 	return true
 
 func _think(s: Dictionary, dt: float, tg: Array) -> void:
+	var was: Vector3 = s.pos
+	var up: Vector3 = s.up
+	_pursue(s, dt, tg)
+	if gen.sheltered(s.pos) and not gen.sheltered(was):      # sulla soglia di un rifugio torna indietro
+		s.pos = was
+		s.up = up
+		s.st = HOME
+		s.skill = ""
+		s.erase("ro")
+
+func _pursue(s: Dictionary, dt: float, tg: Array) -> void:
 	s.cool -= dt
 	s.t -= dt
 	s.angry = s.get("angry", 0.0) - dt

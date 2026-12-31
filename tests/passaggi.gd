@@ -8,7 +8,7 @@ func _init():
 func check(s, size):
 	var t0 = Time.get_ticks_msec(); var g = load("res://scripts/cave_gen.gd").new(s, 1, size); t0 = Time.get_ticks_msec() - t0
 	var none = PackedInt32Array(); var st = 0; var by = {}; var shut = {}; var rock = 0; var nar = {}; var ex = []
-	for l in g.links:
+	for l in g.links + g.ends:
 		var P = l.pts
 		for i in range(1, P.size()):
 			var v = P[i] - P[i-1]; var h = Vector2(v.x, v.z).length()

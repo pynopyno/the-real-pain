@@ -2,9 +2,9 @@ extends "res://tests/meccaniche.gd"
 ## Il giocatore vero percorre le vie a piedi con W premuto: dove si ferma, qualcosa lo blocca. --da=0 --quante=6
 func _ready():
 	await get_tree().process_frame
-	main._do_host(); Net.start_expedition(int(dev.a.get("seed", "1000")), float(dev.a.get("taglia", "0.2"))); g = main.game
+	main._do_host(); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1000")), float(dev.a.get("taglia", "0.2"))); g = main.game
 	while g.loading(): await get_tree().process_frame
-	p = g.player; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
+	p = g.player; p._safe = 1e6; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
 	var L = G.links.filter(func(l): return l.kind == "galleria"); var tot = 0.0; var stuck = 0; var jumps = 0; var where = []
 	var from = int(dev.a.get("da", "0"))
 	for l in L.slice(from, from + int(dev.a.get("quante", "6"))):

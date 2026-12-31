@@ -16,7 +16,7 @@ func _ready():
 		await put(at + Vector3.UP * 0.2); var hurt = false; var t = 0.0; var saw = false; var hits = 0
 		while main.profile.trophies.max() == 0 and t < 45:
 			await get_tree().physics_frame; t += 1.0 / 60; hurt = hurt or p.hp < 100; p.hp = 100; saw = saw or not B.shown().is_empty()
-			if t > 12 and int(t * 60) % 15 == 0 and not B.balls().is_empty(): Net.strike("boss", B.balls()[0][0], 60.0, p.chest()); hits += 1
+			if (hurt or t > 32) and t > 12 and int(t * 60) % 15 == 0 and not B.balls().is_empty(): Net.strike("boss", B.balls()[0][0], 60.0, p.chest()); hits += 1
 		ok("C vede il boss e la barra", saw); ok("C viene colpito", hurt); print("  colpi ", hits, " tempo ", int(t))
 	var t2 = 0.0
 	while main.profile.trophies.max() == 0 and t2 < 60: await get_tree().process_frame; t2 += get_process_delta_time()

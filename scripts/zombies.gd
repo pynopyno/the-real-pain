@@ -154,7 +154,9 @@ func _physics_process(dt: float) -> void:
 			men.erase(id)
 			if z.has("borgo"): _left(z.borgo)
 			continue
+		var was: Vector3 = z.pos
 		_think(z, _acc, tg)
+		if gen.sheltered(z.pos) and not gen.sheltered(was): z.pos = was; z.erase("ro")
 		if z.has("nest") and z.lost > 30.0 and not enemies.director._watched(z.pos + Vector3.UP, tg): men.erase(id)      # orda persa: sparisce
 	_acc = 0.0
 

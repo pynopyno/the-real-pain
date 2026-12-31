@@ -128,7 +128,7 @@ func _trova(s: Array, r: float, piccolo: bool, alto: bool) -> Array:
 				break
 			port = foot
 		if not ok or (not tunnel and port.distance_to(base)<s[4]*0.45): continue
-		if gen.statue_near(port,1.5) or gen.bare(port+SU*1.4) > -0.55: continue
+		if gen.near_opening(port) or gen.statue_near(port,1.5) or gen.bare(port+SU*1.4) > -0.55: continue
 		var b := Basis.looking_at(d,SU)
 		var lung := r + (8.5 if piccolo else (12.0 if tunnel else (21.5 if alto else 17.0)))
 		var o := port + d*lung
@@ -139,7 +139,7 @@ func _trova(s: Array, r: float, piccolo: bool, alto: bool) -> Array:
 		if not ok: continue
 		for j in range(1,ceili(lung-r)+2):
 			var q := port+d*j+SU*1.3
-			if gen.statue_near(q,2.0) or (j>(6 if tunnel else 10) and gen.bare(q)<0.55): ok=false; break
+			if gen.near_opening(q) or gen.statue_near(q,2.0) or (j>(6 if tunnel else 10) and gen.bare(q)<0.55): ok=false; break
 			if gen.bare(q-SU*3.0)<0.25: ok=false; break
 		if not ok: continue
 		# No scavi a contatto con un'altra sala o con pilastri. Sonda anche sotto il pavimento.
@@ -149,7 +149,7 @@ func _trova(s: Array, r: float, piccolo: bool, alto: bool) -> Array:
 			for z in range(-ceili(extent/step),roundi((r+0.3)/step)+1):
 				if absf(x*step)>r+2 and (absf(z*step)>r+2 or z*step>r-1): continue
 				var q := o+b*Vector3(x*step,0,z*step)
-				if gen.bare(q+SU*1.5)<2.9 or gen.bare(q-SU*2.5)<2.8 or gen.bare(q+SU*5.0)<2.7:
+				if gen.near_opening(q) or gen.bare(q+SU*1.5)<2.9 or gen.bare(q-SU*2.5)<2.8 or gen.bare(q+SU*5.0)<2.7:
 					ok=false; break
 				if not gen.solids_of(gen.cell(q)).is_empty():
 					for i in gen.solids_of(gen.cell(q)):
@@ -648,7 +648,7 @@ func _piede(p: Vector3) -> Vector3:
 	return q
 
 func _libera_via(p: Vector3) -> bool:
-	if gen.statue_near(p+SU,1.75) or gen.water_at(p).x>0.04: return false
+	if gen.near_opening(p) or gen.statue_near(p+SU,1.75) or gen.water_at(p).x>0.04: return false
 	for i in gen.solids_of(gen.cell(p)):
 		var delta: Vector3=(p-gen._sc[i]).abs()
 		var sr: Vector3=gen._sr[i]

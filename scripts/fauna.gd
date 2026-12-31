@@ -49,7 +49,7 @@ func survey(gen, lair: int) -> void:
 	water.shuffle()
 
 func _water_point(gen,p:Vector3,lair:int) -> void:
-	if p.distance_to(gen.start_pos)<60.0: return
+	if gen.sheltered(p) or p.distance_to(gen.start_pos)<60.0: return
 	if lair>=0 and p.distance_to(gen.halls[lair].pos)<gen.halls[lair].r+4.:return
 	if gen.water_at(p-Vector3.UP*.15).x>0 and gen.sdf(p+Vector3.UP*.4)<-.7:
 		water.append(p)
@@ -84,7 +84,8 @@ func assign(s:Dictionary,gen,k:int) -> void:
 			var v:=center+Vector3(cos(j*2.4),0,sin(j*2.4))*(.4*j)
 			if gen.sdf(v)>-.35:continue
 			found=floor_at(gen,v,HEIGHT[k],65.)
-			if found!=Vector3.INF:break
+			if found!=Vector3.INF and not gen.sheltered(found):break
+			found=Vector3.INF
 		if found==Vector3.INF:k=ROACH
 		else:s.pos=found
 	if k==ROACH:

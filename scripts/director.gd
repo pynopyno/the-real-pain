@@ -139,6 +139,7 @@ static func _next_phase(c: Dictionary, f: float, pace: float, mob := 1.0) -> voi
 			c.queue = maxi(1, Enemies.some(int(c.queue * minf(pace, 1.2)) * mob))
 
 func _resting(p: Vector3) -> bool:
+	if gen.sheltered(p): return true
 	for r in gen.rests:
 		if r.pos.distance_to(p) < 9.0: return true
 	return false
@@ -227,6 +228,7 @@ func _horde(t: Array, tg: Array, c: Dictionary, dt: float) -> void:
 
 ## Nessuno ha una linea libera fin li', nemmeno voltandosi.
 func _hidden(p: Vector3, tg: Array, near: float) -> bool:
+	if gen.sheltered(p): return false
 	for o in tg:
 		if p.distance_to(o[1]) < near or raider_sees(p, o[1]) or raider_sees(p + Vector3.UP * 0.6, o[1] + Vector3.UP * 0.6): return false
 	return true

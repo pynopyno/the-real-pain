@@ -59,7 +59,226 @@ var corsie: Array[Dictionary] = []
 var borghi: Array[Dictionary] = []
 var scavi: Array[Dictionary] = [] # indici negativi in _ip, solo a generazione base terminata
 
-func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite := Bal.BORGHI_MAX) -> void:
+# Parametri di spedizione. Con la forma classica i nuovi sorteggi non consumano l'RNG originale.
+var variety := 1
+var high_ports := false
+var blind_paths := false
+var ends: Array[Dictionary] = []
+var shelters := PackedVector3Array()
+var _floor_ports := {}
+var _roof_ports := {}
+var _form := RandomNumberGenerator.new()
+var _stretch := 1.0
+var _width := 1.0
+
+func _factor(x: float) -> float:
+	if variety == 1: return 1.0
+	if x < 0.36: return lerpf(0.62, 1.0, x / 0.36)
+	return 1.0 + (variety - 1) * pow((x - 0.36) / 0.64, 3.35)
+
+func _shape_halls() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "forme"])
+	for i in range(1, halls.size() - 1):
+		var h := halls[i]
+		var y: float = h.pos.y
+		var r: float = h.r
+		var trial: float = r * _factor(g.randf())
+		h.pos.y += g.randf_range(-6., 6.) * (variety - 1)
+		var upper := INF
+		for j in halls.size():
+			if i == j: continue
+			var other := halls[j]
+			var d: float = h.pos.distance_to(other.pos) - 16.
+			upper = minf(upper, d / 1.45 - other.r)
+		if upper < 9.:
+			h.pos.y = y
+			continue
+		h.r = clampf(trial, 9., upper)
+		h.floor = h.pos.y - h.r * 0.42
+
+func _spacing(g: RandomNumberGenerator) -> float:
+	var dist := g.randf_range(Bal.TUNNEL.x, Bal.TUNNEL.y)
+	return dist if variety == 1 else dist * _factor(g.randf())
+
+# Un pozzo nel pavimento lascia libero il tragitto diretto fra gli imbocchi sicuri.
+func _open_floor(i: int, p: Vector3) -> bool:
+	var ways := PackedVector3Array()
+	for l in links:
+		if not l.safe: continue
+		if l.a == i: ways.append(l.pts[0])
+		if l.b == i: ways.append(l.pts[-1])
+	for x in ways.size():
+		if ways[x].distance_to(p) < 6.: return false
+		for y in range(x):
+			if Geometry3D.get_closest_point_to_segment(p, ways[x], ways[y]).distance_to(p) < 5.5: return false
+	return true
+
+# Le percentuali sono pesi di proposta. Dopo i tentativi incompatibili si riprova di lato.
+func _mouths(c: Dictionary, ia: int, ib: int, da: Vector3, db: Vector3, tries: int) -> void:
+	if tries >= 17: return
+	var a := halls[ia]
+	var b := halls[ib]
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v,level,ia,ib,"bocche",tries])
+	var roll := g.randf()
+	var fall: float = a.floor - b.pos.y
+	var down: bool = roll < .15 and ia > 0 and not a.lake and a.r >= 12. and not _floor_ports.has(ia)
+	# I pozzi si possono presentare in coppia, oppure avere un solo imbocco verticale.
+	var roof: bool = ((roll >= .15 and roll < .35) or (down and g.randf() < .6)) and ib < halls.size()-1 and not _roof_ports.has(ib)
+	var u: Vector3 = Vector3(a.pos.x,a.floor+1.35,a.pos.z) + da * a.r * g.randf_range(.12,.26)
+	var y1: float = a.pos.y - 1.41*a.r - 7.
+	var y2: float = b.pos.y + 1.41*b.r + 7.
+	if down and (y1 < b.floor + 12. or not _open_floor(ia,u)): down = false
+	if roof and ((y1 if down else a.floor) < y2+6. or fall < 25.): roof = false
+	if down:
+		c.a0 = u
+		c.a1 = Vector3(u.x,y1,u.z)
+		c.inlet = "pavimento"
+	if roof:
+		var v: Vector3 = b.pos + db*b.r*g.randf_range(.03,.24)
+		c.b0 = v + Vector3.UP*b.r*.58
+		c.b1 = Vector3(v.x,y2,v.z)
+		c.outlet = "volta"
+	if down or roof: return
+	if roll >= .65 or roll < .35: return
+	var incoming := (g.randf() < .5 or ia == 0) and ib < halls.size()-1
+	if not incoming and ia == 0: return
+	var hall := b if incoming else a
+	var tilt := roll >= .55
+	var d: float = minf(hall.r*.72,g.randf_range(5.5,15.0))
+	var rise := Vector3.UP*d
+	var outer := rise + Vector3.UP * minf(7.,hall.r*.28) if tilt else rise
+	var tag := "obliquo" if tilt else "parete"
+	if incoming:
+		c.b0 += rise
+		c.b1 += outer
+		c.outlet = tag
+	else:
+		c.a0 += rise
+		c.a1 += outer
+		c.inlet = tag
+
+func sheltered(p: Vector3) -> bool:
+	for center in shelters:
+		if p.distance_squared_to(center) < 144.: return true
+	return false
+
+# Scavati per ultimi. Nessuna destinazione fittizia nel grafo della via sicura.
+# Proiezioni sotto gli imbocchi alti: niente facciate o colonne dove atterra chi scende.
+var _walk_space: Array[Dictionary] = []
+var _reserved := {}
+func _protect(pts: PackedVector3Array) -> void:
+	for i in range(1,pts.size()):
+		var grid := {}
+		_insert(grid,0,AABB(pts[i-1],Vector3.ZERO).expand(pts[i]).grow(10.))
+		for key in grid:
+			if not _reserved.has(key): _reserved[key]=[]
+			_reserved[key].append([pts[i-1],pts[i]])
+
+func near_opening(p: Vector3) -> bool:
+	for seg in _reserved.get(cell(p),[]):
+		if Geometry3D.get_closest_point_to_segment(p,seg[0],seg[1]).distance_squared_to(p)<81.: return true
+	return false
+
+func _reserve_landings() -> void:
+	_walk_space.assign(links)
+	_walk_space.append_array(ends)
+	for end in ends: _protect(end.pts)
+	if not high_ports: return
+	for l in links:
+		for start in [true,false]:
+			if l.get("inlet" if start else "outlet","") not in ["parete","obliquo","volta","pavimento"]: continue
+			var h := halls[l.a if start else l.b]
+			var u: Vector3 = l.pts[0 if start else -1]
+			var v: Vector3 = l.pts[1 if start else -2]
+			var y: float = h.floor + 1.4
+			var low := Vector3(u.x,y,u.z)
+			_protect(PackedVector3Array([v,u,low,Vector3(v.x,y,v.z)]))
+			if low.distance_to(u)>.1: _walk_space.append({"pts":PackedVector3Array([u,low])})
+			if _flat(v-u).length() < 1.: continue
+			_walk_space.append({"pts":PackedVector3Array([low,Vector3(v.x,y,v.z)])})
+
+
+func _blind_alleys() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v,level,"ritorno"])
+	var index := {}
+	for j in _pa.size():
+		var bb := AABB(_pa[j],Vector3.ZERO).expand(_pa[j]+_ab[j]).grow(maxf(_ra[j],_rb[j])*1.3+2.)
+		_insert(index,j,bb)
+	var kinds := ["pozza", "riparo", "scorta", "vuoto"]
+	for i in range(kinds.size()-1,0,-1):
+		var j := g.randi_range(0,i)
+		var tmp: String = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = tmp
+	for i in range(1,halls.size()-1):
+		if ends.size() >= 4 and g.randf() > .68: continue
+		var h := halls[i]
+		for t in 14:
+			var a := g.randf_range(0, TAU)
+			var free := true
+			for angle in h.ports:
+				if absf(angle_difference(angle,a)) < .48: free = false; break
+			if not free: continue
+			var kind: String = kinds[ends.size() % 4] if ends.size()<4 else kinds[g.randi_range(0,3)]
+			if _blind_cut(i,a,kind,g,index): break
+
+func _blind_cut(i: int, angle: float, kind: String, g: RandomNumberGenerator, index: Dictionary) -> bool:
+	var h := halls[i]
+	var p: Vector3 = Vector3(h.pos.x,h.floor+1.35,h.pos.z) + _dir(angle)*h.r*.67
+	var path_pts := PackedVector3Array([p])
+	var pr := []
+	var a := angle
+	var first := _pa.size()
+	for k in g.randi_range(3,6):
+		var span: float = g.randf_range(9.,17.) + (h.r*.87 if k==0 else 0.)
+		var q: Vector3 = p + _dir(a)*span
+		if k>0: q.y += span*g.randf_range(-.18,.16)
+		pr.append([p,q,2.7,2.7,.5,0.])
+		path_pts.append(q)
+		p = q
+		a = angle + g.randf_range(-.72,.72)
+	var r := g.randf_range(5.8,8.2)
+	var e := p + _dir(a)*r*.8
+	e.y += r*.42 - 1.35
+	pr.append([p+Vector3.UP*(r*.42-1.35),e,r,r,.42,0.])
+	if _hits(pr,i,i,0)>0: return false
+	# I cunicoli e le nicchie non sempre sono in _busy. Controlla la capsula completa.
+	for q in pr:
+		var cells := {}
+		_insert(cells,0,AABB(q[0],Vector3.ZERO).expand(q[1]).grow(q[2]*1.3+1.))
+		var seen := {}
+		for key in cells:
+			for idx in index.get(key,[]): seen[idx]=true
+		for j in seen:
+			var pair := Geometry3D.get_closest_points_between_segments(q[0],q[1],_pa[j],_pa[j]+_ab[j])
+			if q==pr[0] and pair[0].distance_to(h.pos) < h.r*1.35: continue
+			if pair[0].distance_to(pair[1]) < 1.25*(q[2]+maxf(_ra[j],_rb[j]))+2.: return false
+	for q in pr:
+		_insert(index,_pa.size(),AABB(q[0],Vector3.ZERO).expand(q[1]).grow(q[2]*1.3+2.))
+		_prim(q[0],q[1],q[2],q[3],q[4],q[5])
+		var steps := ceili(q[0].distance_to(q[1])/5.)
+		for n in steps+1: _occupy(q[0].lerp(q[1],float(n)/steps),q[2]*1.3)
+	h.ports.append(angle)
+	path_pts.append(e)
+	ends.append({"hall":i,"kind":kind,"pos":e,"pts":path_pts,"first":first})
+	match kind:
+		"scorta": _cache(e,true)
+		"riparo": shelters.append(e)
+		"pozza":
+			var water := e - Vector3.UP*(r*.42+.32)
+			var bed := water - Vector3.UP*.15
+			_prim(bed,bed+_dir(a)*.25,3.,3.,.46)
+			lakes.append({"pos":water,"r":3.35,"fall":PackedVector3Array(),"pool":true})
+	return true
+
+
+func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite := Bal.BORGHI_MAX, form := Bal.CAVE_FORM) -> void:
+	variety = clampi(form.x,1,5)
+	high_ports = form.y > 0
+	blind_paths = form.z > 0
 	size = p_size
 	seed_v = p_seed
 	level = p_level
@@ -121,6 +340,8 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 		preload("res://scripts/borghi.gd").new().genera(self, dens, limite)
 	Insenature.dig(self)
 	flow = Hydrology.new(self)
+	_reserved.clear()
+	_walk_space.clear()
 
 const Hydrology = preload("res://scripts/hydrology.gd")
 var flow: Hydrology
@@ -193,6 +414,7 @@ func _homes() -> void:
 	keep.append_array(braziers)
 	keep.append_array(heaps)
 	for n in niches: keep.append(n.lip)
+	for end in ends: keep.append_array(end.pts)
 	for k in marks:
 		for m in marks[k]: keep.append(m[0])
 	for R in recesses:
@@ -276,6 +498,7 @@ func _front_fits(P: Dictionary, from: Vector3, d: Vector3, far: float, ctx: Arra
 	var l := march(from, d, far)
 	if l < 3.0: return false
 	var hit := from + d * l
+	if near_opening(hit): return false
 	var nn := normal(hit, 1.2)
 	if absf(nn.y) > 0.55: return false
 	var out := _flat(nn).normalized()
@@ -342,7 +565,7 @@ func _down(p: Vector3, far: float) -> float:
 var _ways := {}
 func _home_ctx(c: Vector3, m: float, keep: PackedVector3Array) -> Array:
 	if _ways.is_empty():
-		for l in links:
+		for l in _walk_space:
 			var pts: PackedVector3Array = l.pts
 			for i in range(1, pts.size()):
 				var bb := AABB(pts[i - 1], Vector3.ZERO).expand(pts[i])
@@ -391,6 +614,7 @@ func _stair_fits(P: Dictionary, pos: Vector3, b: Basis, drop_: float) -> bool:
 	var foot := top + Vector3(0, -Homes.H - drop_, (Homes.H + drop_) / Homes.RISE * Homes.RUN)
 	# al piede c'e' gia' posto e il terreno non sta piu' in basso dell'ultimo scalino
 	var end := pos + b * (foot + Vector3(0, 0, 0.6))
+	if near_opening(end): return false
 	if bare(end + Vector3.UP * 1.0) > -0.75 or bare(end + Vector3.UP * 1.9) > -0.75 or bare(end + Vector3.DOWN * 0.15) < 0.0: return false
 	var shut := false
 	for k in 6:
@@ -406,6 +630,7 @@ func _stair_fits(P: Dictionary, pos: Vector3, b: Basis, drop_: float) -> bool:
 
 ## Mette la casa con la facciata centrata in o, se ci sta: aria dentro, terreno quasi piano, porte raggiungibili, vie libere.
 func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, must := false) -> bool:
+	if near_opening(o): return false
 	const M := Homes.M
 	var b := Basis(Vector3.UP, yaw)
 	var x0 := o - b * Vector3((P.nx - 1) * M * 0.5, 0, 0)      # origine: centro della facciata della prima cella
@@ -416,7 +641,7 @@ func _home_fits(P: Dictionary, o: Vector3, yaw: float, ctx: Array, off: float, m
 	for h in homes:
 		if h.mid.distance_to(c0) < h.r + minf(w0, P.nz * M) * 0.5: return false
 	for s: Vector3 in ctx[0]:
-		if absf(s.y - o.y) > 2.0: continue
+		if s.y - o.y < -2.0 or s.y - o.y > (14.0 if high_ports else 2.0): continue
 		var q: Vector3 = binv * (s - x0)
 		if core.has_point(Vector2(q.x, q.z)): return false
 	for c: Vector2i in P.up:
@@ -580,6 +805,19 @@ func _statues() -> void:
 	for n in niches: keep.append(n.lip)
 	for k in marks:
 		for m in marks[k]: keep.append(m[0])
+	# Le statue rispettano anche i punti di atterraggio e i percorsi a ritroso.
+	var grid := {}
+	for l in _walk_space:
+		var pts: PackedVector3Array = l.pts
+		for i in range(1,pts.size()):
+			var from := _bcell(pts[i-1].min(pts[i]))
+			var to := _bcell(pts[i-1].max(pts[i]))
+			for x in range(from.x,to.x+1):
+				for y in range(from.y,to.y+1):
+					for z in range(from.z,to.z+1):
+						var key := Vector3i(x,y,z)
+						if not grid.has(key): grid[key]=[]
+						grid[key].append([pts[i-1],pts[i]])
 	var wide: Array[Dictionary] = halls + rooms
 	var dens := [lair(), deep_lair()]
 	for hi in wide.size():
@@ -588,10 +826,14 @@ func _statues() -> void:
 		if not hall and H.r < 7.0: continue
 		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y) and hi > 0: continue
 		var segs := []
-		for l in links:
-			var pts: PackedVector3Array = l.pts
-			for i in range(1, pts.size()):
-				if Geometry3D.get_closest_point_to_segment(H.pos, pts[i - 1], pts[i]).distance_to(H.pos) < H.r * 1.8 + 12.0: segs.append([pts[i - 1], pts[i]])
+		var radius: float = H.r*1.8+12.
+		var low := _bcell(H.pos-Vector3.ONE*radius)
+		var high := _bcell(H.pos+Vector3.ONE*radius)
+		for x in range(low.x,high.x+1):
+			for y in range(low.y,high.y+1):
+				for z in range(low.z,high.z+1):
+					for seg in grid.get(Vector3i(x,y,z),[]):
+						if Geometry3D.get_closest_point_to_segment(H.pos,seg[0],seg[1]).distance_to(H.pos)<radius: segs.append(seg)
 		var near := PackedVector3Array()
 		for k in keep:
 			if k.distance_to(H.pos) < H.r * 2.0 + 10.0: near.append(k)
@@ -652,7 +894,7 @@ func _statue_fits(kind: String, f: Vector3, b: Basis, h: float, segs: Array, nea
 		for y: float in [1.5, h * 0.5, h]:
 			var q := Geometry3D.get_closest_point_to_segment(f + Vector3.UP * y, s[0], s[1])
 			var up := q.y - f.y
-			if up > -5.0 and up < h + 3.0 and Vector2(q.x - f.x, q.z - f.z).length() < (low if up < 5.0 and h > 5.0 else wide) + 2.3: return {}
+			if up > -5.0 and up < maxf(h + 3.0, 14.0 if high_ports or variety > 1 else 0.) and Vector2(q.x - f.x, q.z - f.z).length() < (low if up < 5.0 and h > 5.0 else wide) + 2.3: return {}
 	for k in near:
 		if Vector2(k.x - f.x, k.z - f.z).length() < wide + 2.5 and k.y - f.y > -9.0 and k.y - f.y < h + 4.0: return {}
 	for o in homes:
@@ -825,6 +1067,7 @@ func _layout() -> void:
 	bands.append([_hall(Vector3(mid.x, -target, mid.z), _r(13, 16), nb, false)])
 	var fin: Dictionary = halls[-1]
 	depth = target
+	if variety>1: _shape_halls()
 	for i in halls.size(): _build_hall(i)
 
 	# 1) le discese sicure, che nessun altro collegamento potra' poi bucare
@@ -862,7 +1105,7 @@ func _layout() -> void:
 				_connect(j, i, "camino", false)
 	# 3) vicoli ciechi con qualcosa in fondo
 	for i in range(1, halls.size() - 1):
-		if _rng.randf() < 0.45: _branch(i)
+		if not blind_paths and _rng.randf() < 0.45: _branch(i)
 
 	exit_pos = Vector3(fin.pos.x, fin.floor + 2.0, fin.pos.z)
 	braziers.append(fin.pos + _dir(fin.h + 1.4) * 5.0)
@@ -870,7 +1113,9 @@ func _layout() -> void:
 	_holes()
 	_niches()
 	_recesses()
+	if blind_paths: _blind_alleys()
 	_route()
+	_reserve_landings()
 
 ## Quanto lontano dall'asse puo' stare una hall: la rete si apre fino a meta' e poi si richiude.
 func _spread(b: int, nb: int) -> float:
@@ -1087,8 +1332,12 @@ func _curve(p: Vector3, dp: Vector3, q: Vector3, dq: Vector3, slope: float, step
 ## Galleria lungo una serie di punti. mode: 0 normale, 1 strettoia, 2 fiume.
 func _tube(c: Dictionary, pts: PackedVector3Array, mode := 0) -> void:
 	var r0 := 2.9
+	var width := .55*_width + .45*_factor(_form.randf())
 	for i in range(1, pts.size()):
 		var r1 := 2.9 if i == pts.size() - 1 else _r(2.6, 4.4)
+		if variety>1 and mode==0:
+			var ramp := minf(1.,mini(i,pts.size()-1-i)*.48)
+			r1=maxf(2.2,r1*lerpf(1.,width,ramp))
 		if mode == 1: r0 = 1.65; r1 = 1.65
 		elif mode == 2: r0 = 2.3; r1 = 2.3
 		# pavimento continuo: la quota dell'asse segue il raggio
@@ -1129,12 +1378,20 @@ func _descend(c: Dictionary, p: Vector3, dp: Vector3, q: Vector3, dq: Vector3, m
 	var cross := 0
 	if mode != 2 and (ups or span > 30.0): cross = int(_rng.randf() < Bal.CROSSINGS.x) + int(_rng.randf() < Bal.CROSSINGS.y)
 	# la strada in pianta, lunga abbastanza da distanziare i salti; se non basta _curve fa un giro
-	var want := ev.size() * 20.0 + cross * 32.0 + 24.0
+	var want := ev.size() * 20.0 * _stretch + cross * 32.0 + 24.0
 	var e := Vector3(q.x, p.y - signf(walk if walk != 0.0 else 1.0) * maxf(absf(walk), 1.0), q.z)
 	var pts := _curve(p, dp, e, dq, minf(maxf(absf(walk), 1.0) / want, SAFE_SLOPE))
 	var m := pts.size() - 1
 	var at := {}
-	for k in ev.size(): at[clampi(roundi(m * (k + 0.8) / (ev.size() + 0.6)), 1, m - 1)] = 0.0
+	if variety==1 or m<=ev.size():
+		for k in ev.size(): at[clampi(roundi(m * (k + 0.8) / (ev.size() + 0.6)), 1, m - 1)] = 0.0
+	else:
+		var step := [0.]
+		for k in ev.size()+1: step.append(step.back()+_factor(_form.randf()))
+		var prev := 0
+		for k in ev.size():
+			prev = clampi(roundi(m * float(step[k+1]) / float(step.back())),prev+1,m-ev.size()+k)
+			at[prev] = 0.
 	var ks := at.keys()
 	for k in ev.size(): at[ks[mini(k, ks.size() - 1)]] += ev[k]
 	var gaps := {}
@@ -1251,6 +1508,9 @@ func _well(c: Dictionary, lip: Vector3, dep: float, r: float, d: Vector3) -> Vec
 
 func _connect(ia: int, ib: int, kind: String, safe: bool) -> bool:
 	if ia == ib: return false
+	_form.seed = hash([seed_v,level,ia,ib,kind,"gallerie"])
+	_stretch = _factor(_form.randf())
+	_width = _factor(_form.randf())
 	var best := {}
 	var bh := 1 << 30
 	for t in (32 if safe else 22):
@@ -1273,7 +1533,9 @@ func _connect(ia: int, ib: int, kind: String, safe: bool) -> bool:
 	halls[ia].ports.append(best.ha)
 	halls[ib].ports.append(best.hb)
 	if best.has("heap"): heaps.append(best.heap)
-	links.append({"a": ia, "b": ib, "kind": kind, "safe": safe, "hidden": best.hidden, "pts": best.pts, "climb": best.climb, "drops": best.drops, "gaps": best.gaps})
+	if best.inlet=="pavimento": _floor_ports[ia]=true
+	if best.outlet=="volta": _roof_ports[ib]=true
+	links.append({"a": ia, "b": ib, "kind": kind, "safe": safe, "hidden": best.hidden, "pts": best.pts, "climb": best.climb, "drops": best.drops, "gaps": best.gaps, "inlet": best.inlet, "outlet": best.outlet})
 	_rims(best.edges, best.rims)
 	if kind == "fiume":
 		for r in best.runs: _add_river(r[0], 1.9, true, r[1], r[2])
@@ -1298,7 +1560,7 @@ func _candidate(ia: int, ib: int, kind: String, safe: bool, tries: int) -> Dicti
 	var fb := Vector3(B.pos.x, B.floor + 1.45, B.pos.z)
 	var mode := 1 if kind == "strettoia" else (2 if kind == "fiume" else 0)
 	# le scorciatoie si nascondono: in alto sulla parete, o dietro un cumulo di rifiuti
-	if not safe and ia > 0 and kind != "fiume" and _rng.randf() < Bal.HIDDEN:
+	if not safe and ia > 0 and kind != "fiume" and (not high_ports or tries>=17) and _rng.randf() < Bal.HIDDEN:
 		c.hidden = true
 		if _rng.randf() < 0.55:
 			fa.y += _r(4.5, 8.0)
@@ -1309,10 +1571,25 @@ func _candidate(ia: int, ib: int, kind: String, safe: bool, tries: int) -> Dicti
 	var a1: Vector3 = fa + da * (A.r * 1.4 + 3.0)
 	var b1: Vector3 = fb + db * (B.r * 1.4 + 3.0)
 	var b0: Vector3 = fb + db * B.r * 0.55
+	c.inlet = "lato"
+	c.outlet = "lato"
+	if high_ports and not safe and kind != "fiume" and not c.hidden:
+		c.a0 = a0; c.a1 = a1; c.b0 = b0; c.b1 = b1
+		_mouths(c, ia, ib, da, db, tries)
+		a0=c.a0; a1=c.a1; b0=c.b0; b1=c.b1
+		if c.inlet == "pavimento": da = _flat(b1-a1).normalized()
+		if c.outlet == "volta": db = _flat(a1-b1).normalized()
 	var small := 1.65 if c.hidden or mode == 1 else (2.3 if mode == 2 else 2.9)
-	c.prims.append([a0, a1, small, small, 0.5, 0.0])
+	if c.inlet == "pavimento":
+		c.prims.append([a0, a1, small, small, 0., 0., true])
+		c.edges.append([a0,da,small])
+		c.drops += 1
+	else:
+		c.prims.append([a0,a1,small,small,0.5,0.])
 	c.pts.append(a0)
 	match kind:
+		"pozzo", "abisso", "camino" when c.inlet == "pavimento" or c.outlet == "volta":
+			_descend(c, a1, da, b1, db, 0, false)
 		"pozzo", "abisso", "camino":
 			var r := _r(4.5, 8.5) if kind == "pozzo" else (_r(14, 19) if kind == "abisso" else _r(2.7, 3.6))
 			var gap_h := _flat(b1 - a1).length()
@@ -1340,7 +1617,12 @@ func _candidate(ia: int, ib: int, kind: String, safe: bool, tries: int) -> Dicti
 			_descend(c, a1, da, b1, db, 2, false)
 		_:
 			_descend(c, a1, da, b1, db, 0, tries < 20 and _rng.randf() < Bal.SAFE_CLIMBS)
-	c.prims.append([b1, b0, 2.9 if mode == 0 else small, 2.9 if mode == 0 else small, 0.5, 0.0])
+	if c.outlet == "volta":
+		c.prims.append([b1,b0,small,small,0.,0.,true])
+		c.edges.append([b1,-db,small])
+		c.drops += 1
+	else:
+		c.prims.append([b1, b0, 2.9 if mode == 0 else small, 2.9 if mode == 0 else small, 0.5, 0.0])
 	c.pts.append(b0)
 	return c
 
@@ -1380,10 +1662,11 @@ func _rooms() -> void:
 		var total := acc[acc.size() - 1]
 		var from: float = halls[l.a].r * 0.9          # fin qui si e' ancora nella hall di partenza
 		var end: float = total - halls[l.b].r * 0.9
-		var s := from + g.randf_range(Bal.TUNNEL.x, Bal.TUNNEL.y)
+		var s := from + _spacing(g)
 		while s < end - Bal.TUNNEL.x:
 			var x := g.randf()
 			var r := g.randf_range(5.5, 7.5) if x < Bal.ROOMS.x else (g.randf_range(7.5, 11.5) if x < Bal.ROOMS.y else g.randf_range(11.5, 18.0))
+			if variety>1: r=maxf(5.,r*_factor(g.randf()))
 			var fl := g.randf_range(0.2, 0.5)
 			var long := g.randf_range(0.15, 0.75)
 			var off := g.randf_range(-0.35, 0.35)
@@ -1393,7 +1676,7 @@ func _rooms() -> void:
 			while r > 4.8 and not done:
 				done = _room(li, acc, s + r * 0.6, r, long, fl, off, te, g)
 				if not done: r *= 0.78
-			s += (r * (1.6 + long) if done else 4.0) + (g.randf_range(Bal.TUNNEL.x, Bal.TUNNEL.y) if done else 0.0)
+			s += (r * (1.6 + long) if done else 4.0) + (_spacing(g) if done else 0.0)
 
 static func _along(pts: PackedVector3Array, acc: PackedFloat32Array, s: float) -> Vector3:
 	var i := 1
@@ -1830,7 +2113,7 @@ func _rubble() -> void:
 	# tratti dei collegamenti per cella: cercarli tutti per ogni sala costava due terzi della generazione
 	var grid := {}
 	var count := 0
-	for l in links:
+	for l in _walk_space:
 		var pts: PackedVector3Array = l.pts
 		for i in range(1, pts.size()):
 			var lo := _bcell(pts[i - 1].min(pts[i]))
@@ -2033,7 +2316,7 @@ func _clear_passages() -> void:
 ## quelli che entrano in un corridoio largo 3,6 m e alto quanto una persona. first = primo solido da controllare.
 func _open_ways(first := 0) -> void:
 	var gone := {}
-	for l in links:
+	for l in _walk_space:
 		var pts: PackedVector3Array = l.pts
 		for i in range(1, pts.size()):
 			var v := pts[i] - pts[i - 1]
@@ -2044,7 +2327,7 @@ func _open_ways(first := 0) -> void:
 			for k in n + 1:
 				var c := pts[i - 1] + v * (float(k) / n)
 				var near := PackedInt32Array()
-				for w: Vector3 in [c, c + side * 1.8, c - side * 1.8, c + Vector3.DOWN * 3.0]:
+				for w: Vector3 in [c, c + side * 1.8, c - side * 1.8, c + Vector3.DOWN * 3.0, c + Vector3.DOWN * 10.0]:
 					for j in solids_of(cell(w)):
 						if j < first or gone.has(j) or near.has(j): continue
 						var q := _sc[j] - c

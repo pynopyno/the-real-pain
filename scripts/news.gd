@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.55", "notes": [
+		["+", "Caverne più varie: sale enormi o strette, pozzi nel pavimento, discese dalla volta, imbocchi in alto."],
+		["+", "Vicoli ciechi: una pozza, una scorta, il vuoto o un rifugio dove i mostri non entrano."],
+		["+", "Al campo l'host sceglie profondità e forma con il pulsante Caverna."],
+	]},
 	{"v": "0.54", "notes": [
 		["+", "Ogni mostro ha la sua voce: quando aspetta, quando attacca e quando muore. Anche i boss."],
 		["-", "I tuoi passi si sentono la metà."],

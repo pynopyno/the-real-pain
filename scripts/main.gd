@@ -620,7 +620,8 @@ func _lobby() -> void:
 	if Net.is_host():
 		var cap := int(profile.get("v_limit", Bal.BORGHI_MAX))
 		var desc := "No" if cap == 0 else ("max %d" % cap if cap > 0 else "Auto")
-		_btn(pr, "Villaggi: " + desc + "   ›", _borghi_ui, 350)
+		_btn(pr, "Villaggi: " + desc, _borghi_ui, 190).add_theme_font_size_override("font_size",19)
+		_btn(pr, "Caverna ×%d" % _depth_scale(), _cave_ui, 154).add_theme_font_size_override("font_size",19)
 	var team := GridContainer.new()      # due colonne: in otto non si esce dallo schermo
 	team.columns = 2
 	team.add_theme_constant_override("h_separation", 24)
@@ -642,10 +643,11 @@ func _lobby() -> void:
 		_btn(a, "Inizia la spedizione", func(): _go(0.0))
 		_lab(a, "Il primo livello è corto, ogni livello dopo è più lungo.", 20, Color(Hud.BONE, 0.6))
 		var n := clampi(int(profile.sandbox), 0, Bal.SIZES.size() - 1)
-		var sz: float = Bal.SIZES[n]
+		var base_size: float = Bal.SIZES[n]
+		var sz: float = minf(base_size * _depth_scale(), Bal.CAVE_MAX)
 		var sr := _row(a)
 		_btn(sr, "−", func(): _sandbox(n - 1), 48).disabled = n == 0
-		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(sz), 370)
+		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(base_size), 370)
 		_btn(sr, "+", func(): _sandbox(n + 1), 48).disabled = n == Bal.SIZES.size() - 1
 		var cl := clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
 		if cl == Bal.CLOUD_OFF: _lab(a, "Circa %d m. Senza nube." % int(1500 * sz), 20, Color(Hud.BONE, 0.6))
@@ -746,6 +748,8 @@ func _go(sz: float) -> void:
 	Net.boss = int(profile.boss) > 0
 	Net.borghi = Vector4i(int(profile.get("v_hall", Bal.BORGHI.x)), int(profile.get("v_gal", Bal.BORGHI.y)), int(profile.get("v_min", Bal.BORGHI.z)), int(profile.get("v_max", Bal.BORGHI.w)))
 	Net.limite_borghi = int(profile.get("v_limit", Bal.BORGHI_MAX))
+	Net.depth_scale = _depth_scale()
+	Net.cave_form = _cave_form()
 	Net.start_expedition(0, sz)
 
 func _rule(k: String, n: int) -> void:
@@ -761,6 +765,8 @@ func _sandbox(n: int) -> void:
 # --------------------------------------------------------------------- partita
 
 func _drop_game() -> void:
+	_generation += 1
+	Net.generating = false
 	camp_ui.leave()
 	if _pause:
 		_pause.queue_free(); _pause = null
@@ -784,7 +790,14 @@ func _on_level() -> void:
 	if ui:
 		ui.queue_free(); ui = null
 	Net.listen_servers(false)
+	var prepared: CaveGen
+	if Net.size >= .45 and (_dev == null or not _dev.a.has("script") or _dev.a.has("async")):
+		prepared = await _prepare_map()
+		if not prepared: return
+		if ui:
+			ui.queue_free(); ui = null
 	game = Game.new()
+	game.gen = prepared
 	game.main = self
 	game.sens = profile.sens
 	add_child(game)
@@ -901,8 +914,117 @@ func perf_text() -> String:
 		here = "   caverna %d-%d (%.2f)   punto %d %d %d" % [Net.seed_v, Net.level, Net.size, roundi(q.x), roundi(q.y), roundi(q.z)]
 	return here.strip_edges() + "   " + "%d fps   GPU %.1f ms   CPU %.1f ms   risoluzione %d%%   disegni %d   %s" % [Engine.get_frames_per_second(), _gpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, int(vp.scaling_3d_scale * 100), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_video_adapter_name()]
 
+## Se si chiude mentre un filo scava non lo si puo' aspettare: ci metterebbe anche mezzo minuto.
+func _exit_tree() -> void:
+	if _job and _job.is_alive(): OS.kill(OS.get_process_id())
+	elif _job and _job.is_started(): _job.wait_to_finish()
+
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
+
+func _depth_scale() -> int:
+	return clampi(int(profile.get("cave_scale",1)),1,5)
+
+func _cave_form() -> Vector3i:
+	return Vector3i(clampi(int(profile.get("cave_var",Bal.CAVE_FORM.x)),1,5),
+		int(bool(profile.get("cave_mouth",true))),int(bool(profile.get("cave_blind",true))))
+
+func _cave_ui() -> void:
+	var v := _page("Caverna")
+	_lab(v, "Forma della caverna", 48, Hud.BONE, true)
+	_lab(v, "Valori dell'host per la prossima spedizione o sandbox", 22, Hud.YEL)
+	var form := _cave_form()
+	var row := _row(v,60)
+	var controls := _col(row,700)
+	var info := _col(row,600)
+	var fields := []
+	for item in [["Profondità",_depth_scale()],["Variabilità locale",form.x]]:
+		var line := _row(controls,16)
+		_lab(line,item[0],23).custom_minimum_size = Vector2(220,48)
+		var bar := HSlider.new()
+		bar.min_value = 1
+		bar.max_value = 5
+		bar.step = 1
+		bar.tick_count = 5
+		bar.custom_minimum_size = Vector2(335,48)
+		line.add_child(bar)
+		bar.value = item[1]
+		fields.append(bar)
+		var label := _lab(line,"×%d" % int(bar.value),26,Hud.YEL)
+		bar.value_changed.connect(func(x): label.text = "×%d" % int(x))
+	var doors := CheckBox.new()
+	doors.text = "Ingressi alti, obliqui e pozzi centrali"
+	doors.button_pressed = form.y > 0
+	controls.add_child(doors)
+	var ends := CheckBox.new()
+	ends.text = "Varia i vicoli ciechi"
+	ends.button_pressed = form.z > 0
+	controls.add_child(ends)
+	_lab(info,"Dislivello stimato",28,Hud.BONE,true)
+	var desc := _lab(info,"",23,Hud.YEL)
+	var update := func(_x=0.):
+		var n := clampi(int(profile.sandbox),0,Bal.SIZES.size()-1)
+		var one := minf(Bal.size_of_level(1) * fields[0].value, Bal.CAVE_MAX)
+		var box := minf(Bal.SIZES[n] * fields[0].value, Bal.CAVE_MAX)
+		desc.text = "Primo livello    %d – %d m\nSandbox    %d – %d m" % [
+			roundi(Bal.DEPTH_MIN*one),roundi(Bal.DEPTH_MAX*one),roundi(Bal.DEPTH_MIN*box),roundi(Bal.DEPTH_MAX*box)]
+	fields[0].value_changed.connect(update)
+	update.call()
+	var hint := _lab(info,"Più profondità aggiunge fasce e sale. Le mappe più estese richiedono più tempo e memoria durante la generazione.",21,Hud.BONE)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_lab(v,"La variabilità cambia lunghezza e larghezza delle gallerie, dimensione e quota delle sale.",22)
+	_lab(v,"I passaggi verticali sono facoltativi. Una galleria può finire in acqua, in un riparo, con una scorta o nel nulla.",22)
+	_lab(v,"Disattivando le varianti dei vicoli tornano le diramazioni classiche con bottino.",20,Color(Hud.BONE,.7))
+	var presets := _row(v)
+	for p in [["Classica",1,1,false,false],["Mista",1,3,true,true],["Abissi",5,5,true,true]]:
+		_btn(presets,p[0],func():
+			fields[0].value = p[1]
+			fields[1].value = p[2]
+			doors.button_pressed = p[3]
+			ends.button_pressed = p[4],196)
+	var footer := _row(v)
+	_btn(footer,"Salva e torna al campo",func():
+		profile.cave_scale = int(fields[0].value)
+		profile.cave_var = int(fields[1].value)
+		profile.cave_mouth = doors.button_pressed
+		profile.cave_blind = ends.button_pressed
+		save()
+		_lobby(),420)
+	_btn(footer,"Annulla",_lobby,190)
+
+# Solo dati nel worker. La scena e l'indice della schiuma restano sul thread principale.
+var _generation := 0
+var _job: Thread
+func _prepare_map() -> CaveGen:
+	var id := _generation
+	var dest := {}
+	var key := Net.seed_v
+	var lv := Net.level
+	var sz := Net.size
+	var villages := Net.borghi
+	var cap := Net.limite_borghi
+	var form := Net.cave_form
+	var screen := _page("Discesa")
+	_lab(screen,"Preparazione della discesa",46,Hud.BONE,true)
+	_lab(screen,"Livello %d   /   Seme %d   /   Circa %d m" % [lv,key,roundi(1500*sz)],25,Hud.YEL)
+	var clock := _lab(screen,"Scavo delle gallerie",22)
+	var start := Time.get_ticks_msec()
+	Net.generating = true
+	# un filo tutto suo: dentro, la generazione usa gia' WorkerThreadPool e da li' si aspetterebbe da sola
+	_job = Thread.new()
+	var job := _job
+	job.start(func(): dest.map = CaveGen.new(key,lv,sz,villages,cap,form))
+	while job.is_alive():
+		await get_tree().process_frame
+		if id == _generation and is_instance_valid(clock):
+			clock.text = "Scavo delle gallerie   ·   %d s" % int((Time.get_ticks_msec()-start)/1000.)
+	job.wait_to_finish()
+	if id != _generation: return null
+	Net.generating = false
+	if not Net.running or not dest.has("map"): return null
+	dest.map._main_id = OS.get_thread_caller_id()
+	return dest.map
+
 
 func _borghi_ui() -> void:
 	var v := _page("Borghi")

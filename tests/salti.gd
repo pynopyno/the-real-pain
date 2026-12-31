@@ -4,9 +4,9 @@ extends "res://tests/meccaniche.gd"
 func floor_ok(): return p.is_on_floor() and p.hp > 0
 func _ready():
 	await get_tree().process_frame
-	main._do_host(); Net.start_expedition(int(dev.a.get("seed", "1000")), float(dev.a.get("taglia", "0.2"))); g = main.game
+	main._do_host(); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1000")), float(dev.a.get("taglia", "0.2"))); g = main.game
 	while g.loading(): await get_tree().process_frame
-	p = g.player; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
+	p = g.player; p._safe = 1e6; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
 	var S = []; var pts = G.path
 	for i in range(1, pts.size() - 1): if absf(pts[i].y - pts[i-1].y) > 5.0 and Vector2(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z).length() < 6.0: S.append(i)
 	var from = int(dev.a.get("da", "0")); var nude = 0; var roped = 0; var on = 0; var downs = 0; var ups = 0; var upok = 0
