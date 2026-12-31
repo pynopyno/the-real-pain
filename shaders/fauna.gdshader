@@ -28,8 +28,8 @@ void vertex(){
 		VERTEX.x+=.048*sin(phase)*smoothstep(.15,.5,-rest.z);
 		VERTEX.y+=.068*front*bite;
 	}else if(species==4){
-		VERTEX.y+=sin(phase*1.7)*.035+turn*rest.x*.78;
-		VERTEX.z+=.04*limb*sin(phase*2.)*side;
+		VERTEX.y+=sin(phase)*.012+turn*rest.x*.78;
+		VERTEX.z+=.022*limb*sin(phase+side);
 	}else if(species==6){
 		VERTEX.x+=.023*sin(phase*1.4+rest.z*6.);
 		// Il muso guarda +Z come le braccia in affondo.
@@ -42,6 +42,11 @@ void vertex(){
 		VERTEX.y+=feet*(.075*abs(sin(phase+rest.z*15.))*walk+.08*bite);
 		VERTEX.x+=side*shell*.022*(1.0-feet);
 	}else if(species==8){
+		if(eye>.5){      // nel modello sono dischetti di taglio, invisibili da davanti: si girano verso chi guarda
+			vec3 c=rest.x<-.005 ? vec3(-.035,.382,.2506):vec3(.025,.382,.243);
+			vec3 o=VERTEX-c;
+			VERTEX=c+vec3(o.x,o.z*1.25,o.y+.003);
+		}
 		float arms=smoothstep(.103,.178,abs(rest.x))*(1.0-smoothstep(.22,.40,rest.y));
 		float hands=arms*(1.0-smoothstep(-.33,.26,rest.y));
 		VERTEX.z+=walk*side*sin(phase)*(.075*limb-.12*hands)*(1.-bite);

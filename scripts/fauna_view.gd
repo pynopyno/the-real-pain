@@ -2,7 +2,9 @@ extends RefCounted
 const F=preload("res://scripts/fauna.gd")
 const IRIS=["f6af83","bbff39","6ae6ff","ff542e","ffba45","9c7fff","f7fbff","5dffbc","aec7d2"]
 const DYE=["ffffff","be9a73","cbb7ac","b99582","afc3b9","a2a687","a6b0bd","b2c5bd","d7e6eb"]
-const RATES=[1.,2.15,2.4,1.9,3.8,1.3,1.12,1.58,.69]
+const RATES=[1.,2.15,2.4,1.9,.42,1.3,1.12,1.58,.69]
+const FLAP=11.4      ## battiti d'ala al secondo
+const STRIDE=1.5     ## Lizard: strada di un ciclo di corsa, in unita' del modello
 static var materials:Dictionary={}
 static var models:Dictionary={}
 
@@ -27,6 +29,8 @@ static func bind(v:Dictionary,k:int) -> void:
 	v.reach=0.
 	v.bank=0.
 	v.walk=0.
+	v.pace=0.
+	v.flap=randf()
 	v.voice=randf_range(1.,5.)
 	v.old_frame=-1
 	v.wings=[]
@@ -62,7 +66,10 @@ static func tick(v:Dictionary,dt:float,speed:float) -> void:
 		cry(v,.83,-13.)
 		v.voice=randf_range(5.,10.)
 	v.walk=lerpf(v.walk,clampf(speed*.48,0.,1.),1.-exp(-dt*9.))
-	v.phase=fposmod(v.phase+dt*RATES[k]*(1. if k==4 else .16+.84*v.walk),1.)
+	v.pace=lerpf(v.pace,speed,1.-exp(-dt*6.))
+	var rate:float=RATES[k]*(1. if k==4 else .16+.84*v.walk)
+	if k==5:rate=clampf(v.pace/(STRIDE*v.scale),.2,1.9)      # le zampe fanno la strada che fa il corpo
+	v.phase=fposmod(v.phase+dt*rate,1.)
 	v.lunge=maxf(0.,v.lunge-dt)
 	v.reach=move_toward(v.reach,float(v.get("hug",false)),dt*3.)
 	v.bank=move_toward(v.bank,0.,dt*1.35)
@@ -71,7 +78,10 @@ static func tick(v:Dictionary,dt:float,speed:float) -> void:
 	n.set_instance_shader_parameter("hit",v.hit)
 	n.set_instance_shader_parameter("shell",float(v.shell))
 	n.set_instance_shader_parameter("turn",v.bank)
-	for wing in v.wings:wing.rotation.z=signf(wing.position.x)*(.32+.51*sin(v.phase*TAU*3.))
+	if k==4:      # in volo battono solo le ali: il ciclo del modello e' una camminata e scuoterebbe tutto il corpo
+		v.flap=fposmod(v.flap+dt*FLAP,1.)
+		for wing in v.wings:wing.rotation.z=signf(wing.position.x)*(.32+.51*sin(v.flap*TAU))
+		return
 	var count:=n.get_blend_shape_count()+1
 	if count==1:return
 	var x:float=v.phase*count

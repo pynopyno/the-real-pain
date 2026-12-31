@@ -6,6 +6,10 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.53", "notes": [
+		["+", "Il Roach vola senza agitarsi e i mostri non si compenetrano più."],
+		["+", "Occhi accesi al Monster. Lizard grande la metà, veloce come prima."],
+	]},
 	{"v": "0.52", "notes": [
 		["+", "Insenature in tutta la caverna: Ctrl per sdraiarti e strisciare, di nuovo Ctrl per rialzarti."],
 		["-", "Le segna un funghetto. Nelle strettoie non ci si gira: si esce a ritroso."],

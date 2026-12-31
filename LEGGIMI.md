@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.52
+# The Real Pain, prototipo 0.53
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.

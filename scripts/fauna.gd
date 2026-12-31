@@ -5,12 +5,13 @@ enum { BASE, BGE, RECLUSE, CHUP, ROACH, LIZARD, ENTITY, CREATURE, FRIEND }
 const NAMES := ["Ragno","BGE Spider","Recluse Spider","Chupcabra","Roach","Lizard Monster","Backroom Entity","Creature","Monster"]
 const WEIGHTS := [12,7,6,10,20,15,8,7,15]
 const SKILLS := ["","spit","web","","","spell","","",""]
-const SPAN := [1.,2.05,2.25,1.65,1.42,3.8,2.72,2.5,2.85]
-const HEIGHT := [0.,.32,.30,.60,.50,.88,.76,.93,1.425]
+const SPAN := [1.,2.05,2.25,1.65,1.42,1.9,2.72,2.5,2.85]
+const HEIGHT := [0.,.32,.30,.60,.50,.44,.76,.93,1.425]
 const HEALTH := [0.,0.,0.,50.,100.,350.,130.,165.,180.]
 const SPEED := [0.,0.,0.,5.2,5.7,4.,3.7,2.9,1.35]
 const BITE := [0.,0.,0.,5.,7.,16.,12.,16.,0.]
-const REACH := [0.,0.,0.,1.5,1.55,2.25,1.98,2.1,1.78]
+const REACH := [0.,0.,0.,1.5,1.55,1.9,1.98,2.1,1.78]
+const ROOM := [0.,0.,0.,.75,.95,.85,1.15,1.1,.6]      ## mezzo ingombro: due corpi non stanno mai uno dentro l'altro
 const HOLD := 8.0
 const LOOT := {"sea_meat":1,"ichor":1}
 const HUNTERS := [BASE,CHUP,ROACH,LIZARD]      ## chi puo' stare in un'ondata: gli altri scappano, vivono nell'acqua o aspettano un rumore
@@ -158,8 +159,57 @@ func steer(s:Dictionary,tg:Array,dt:float,e) -> void:
 	s.dodge=(axis.cross(Vector3.UP).normalized()*s.side+axis*.38+Vector3.UP*.24).normalized()
 	Net.send_effect("roach_turn",[s.id,s.side])
 
+static func room_of(s:Dictionary) -> float:
+	var k:int=s.get("species",0)
+	return ROOM[k] if k>=CHUP else Bal.SPIDER_SIZES[s.size].scale*.45
+
+## Quanto due corpi si entrano dentro, il peggiore fra i vicini: 0 se c'e' spazio.
+func squeeze(s:Dictionary,p:Vector3,near:Array) -> float:
+	var worst:=0.
+	for o:Dictionary in near:worst=maxf(worst,room_of(s)+room_of(o)-p.distance_to(o.pos))
+	return worst
+
+func neighbours(e,s:Dictionary) -> Array:
+	var out:=[]
+	for r in e._roll:
+		var o:Dictionary=r[1]
+		if o!=s and e.sims.has(o.id) and s.pos.distance_squared_to(o.pos)<9.:out.append(o)
+	return out
+
+## Il punto q, se quella specie ci puo' stare: INF altrimenti.
+func place(e,s:Dictionary,q:Vector3) -> Vector3:
+	var k:int=s.species
+	if k==ROACH:return q if e.gen.sdf(q)<=-.39 else Vector3.INF
+	if k in [ENTITY,CREATURE]:
+		q.y=s.surface
+		if e.gen.water_at(q-Vector3.UP*.24).x<=0.:return Vector3.INF
+		q.y+=.27
+		return q if e.gen.sdf(q)<=-.46 else Vector3.INF
+	var from:Vector3=s.pos
+	q=floor_at(e.gen,q+Vector3.UP*.48,s.hov,s.hov+1.25)
+	return q if q!=Vector3.INF and absf(q.y-from.y)<=.68 else Vector3.INF
+
+## Chi e' troppo stretto si scosta, anche mentre morde o aspetta.
+func apart(e,s:Dictionary,dt:float,near:Array) -> void:
+	var push:=Vector3.ZERO
+	for o:Dictionary in near:
+		var v:Vector3=s.pos-o.pos
+		var over:=room_of(s)+room_of(o)-v.length()
+		if over<=0.:continue
+		if s.species!=ROACH:v.y=0.
+		if v.length()<.05:v=Vector3(cos(s.id*2.4),.3*sin(s.id*1.7) if s.species==ROACH else 0.,sin(s.id*2.4))
+		push+=v.normalized()*over
+	if push.length()<.02:return
+	for angle:float in [0.,.8,-.8,1.6,-1.6]:
+		var q:=place(e,s,s.pos+push.normalized().rotated(Vector3.UP,angle)*minf(push.length(),dt*3.2))
+		if q==Vector3.INF:continue
+		s.pos=q
+		return
+
 func step(e,s:Dictionary,dt:float,tg:Array) -> void:
 	var k:int=s.species
+	var near:=neighbours(e,s)
+	if s.victim==0 and not near.is_empty():apart(e,s,dt,near)
 	var p:Vector3=s.pos
 	if s.victim!=0:
 		s.grab-=dt
@@ -260,19 +310,12 @@ func step(e,s:Dictionary,dt:float,tg:Array) -> void:
 	if s.st==2 and not roam and k!=ROACH and v.length()<.6:s.loaf=3.      # le sta proprio sotto
 	if v.length()<.05:return
 	var stride:=minf(v.length(),dt*(10. if dodging else SPEED[k]*pace))
+	var tight:=squeeze(s,p,near) if not near.is_empty() else -1.
 	for angle:float in [0.,.74,-.74,1.38,-1.38]:
 		var dir:=v.normalized().rotated(Vector3.UP,angle*s.side)
-		var q:=p+dir*stride
-		if k==ROACH:
-			if e.gen.sdf(q)>-.39:continue
-		elif k in [ENTITY,CREATURE]:
-			q.y=s.surface
-			if e.gen.water_at(q-Vector3.UP*.24).x<=0.:continue
-			q.y+=.27
-			if e.gen.sdf(q)>-.46:continue
-		else:
-			q=floor_at(e.gen,q+Vector3.UP*.48,s.hov,s.hov+1.25)
-			if q==Vector3.INF or absf(q.y-p.y)>.68:continue
+		var q:=place(e,s,p+dir*stride)
+		if q==Vector3.INF:continue
+		if tight>-1. and squeeze(s,q,near)>maxf(0.,tight):continue      # non si entra addosso a un altro
 		s.pos=q
 		return
 	if s.st==2 and not roam:s.loaf=3.

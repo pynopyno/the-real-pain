@@ -304,6 +304,7 @@ static func aim_dir(yaw: float, pitch: float) -> Vector3:
 	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
 
 static func reach_of(s: Dictionary) -> float:
+	if s.get("species", 0) == Fauna.LIZARD: return Fauna.REACH[Fauna.LIZARD]
 	return 1.1 + 0.65 * Bal.SPIDER_SIZES[s.size].scale
 
 ## Vero se il punto sta nel fascio di una torcia.
