@@ -6,6 +6,12 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.46", "notes": [
+		["+", "Mazza, lama, ascia, maglio e lancia: tre livelli ciascuna."],
+		["+", "Si costruiscono senza schema, ognuna partendo dalla precedente."],
+		["-", "Le prime ora sono più deboli e durano poco."],
+		["+", "Fame e sete calano il 20% più piano."],
+	]},
 	{"v": "0.45", "notes": [
 		["+", "I picchetti piantati hanno un contorno ambra, fino a 8 metri."],
 	]},

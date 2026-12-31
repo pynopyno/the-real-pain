@@ -157,7 +157,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
-- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene); la 0.41 no (37: erba bassa da tagliare, numeri nuovi), la 0.42 no (38: piatti, pozze, pentola a terra, boss garantito), la 0.43 no (39: armi a gradini, tempi della nube).
+- `Net.VERSION` si alza solo se cambia cio' che i giocatori si scambiano o il mondo generato: la 0.23 si collegava con la 0.22, la 0.24, la 0.25, la 0.26, la 0.27 e la 0.28 no, la 0.29 si' (con la 0.28), la 0.30 no (27: rune e altari), la 0.31 no (28: razza nel corpo), la 0.32 no (29: parata e scudi), la 0.33 no (30: case, rifiuti, corpi, stato in parete), la 0.34 no (31: rifiuti), la 0.35 no (32: villaggi), la 0.36 no (33: porte e trappole), la 0.37 no (34: canti, fiale, zaini al campo), la 0.38 no (35: frecce, incantesimi, sciamani), la 0.39 no (36: fibra, mani nude, vene); la 0.41 no (37: erba bassa da tagliare, numeri nuovi), la 0.42 no (38: piatti, pozze, pentola a terra, boss garantito), la 0.43 no (39: armi a gradini, tempi della nube), la 0.44 e la 0.45 si' (con la 0.43), la 0.46 no (40: mischia a tre livelli).
 
 ## Bestiole (0.22)
 - `critters.gd`: host simula, pacchetti da `BASE` 50000 (numero * 4 + tipo), cinque piu' vicine per giocatore. Costanti `Bal.PET_*`, `Bal.VENOM_*`. Scorpione e serpente avvertono (`PET_PATIENCE`), poi `Net.hit_player(.., "venom", ..)` e `Player.poison()`. Tre `meat` = una `ration`.
@@ -275,6 +275,10 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `liquids.gd`: pozze da `CaveGen.liquids`; i quarti presi sono indici di `Net.opened` da `Bal.LIQ`. Pentola a terra: oggetto di rete "pot", porzioni date dall'host (`Net.serve`).
 - Prove: `cucina` (`--foto=1` con finestra: cu_*), `rete_cucina` (due processi).
 
+## Mischia a tre livelli (0.46, richiesta del committente)
+- `Bal.BLADES` = club, blade (una mano), axe, maul, spear (due mani); `...2` e `...3` sono i gradini. **Confrontare sempre con `Bal.kin(k)`**, mai la chiave nuda. Nessun livello di maestria richiesto: il freno sono i materiali (terzo = esotico). Niente schemi.
+- Arma nuova: `THINGS`, `MELEE` (l'ordine decide cosa prende V), `TIERS`, `TWO` se a due mani, `HAND_ITEMS` in fondo, `QUICK`, `RECIPES`, `SCRAP`, `Camp.PRICE`, `Bag.HANGS`, modello in `ViewModel.build_gun` e lista in `_extras`, `ItemModel._draw`. Nelle casse passano da `Bal.better`. Prova: `mischia` (`--foto=1`: ma_mi_*).
+
 ## Rune da caricare e mana (0.44, richieste del committente)
 - `Player._charge()`: `charge` 0→1 in `Bal.RUNES[k].cast` secondi col click tenuto, parte lasciando solo a 1; mana pagato al lancio. `Player.rune()` = quella in mano, o col bastone l'ultima scelta (`_rune`). Sotto `STAFF_TAP` il bastone colpisce. Una runa nuova deve avere `cast`. Canti e acido restano immediati.
 - **Mana:** `MANA_REGEN` = un ventesimo di `STAMINA_REGEN`, piu' 15% per punto di Spirito. La maestria Rune non lo tocca piu' (solo l'attesa). Seduti al fuoco e altari come prima.
@@ -285,7 +289,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Mira:** destro tenuto con un'arma che ha `hip` = `aiming`; `focus` 0→1 in `aim_time()`, azzerato da ogni colpo; `spread()` va da `hip` alla rosa vera. Con lo scudo si mira e si para insieme.
 - `Enemies.trace`: il colpo va al nemico piu' vicino. Una lambda in GDScript copia le variabili semplici quando nasce: non affidarle un minimo da aggiornare.
 - **Cadere resta difficile:** tetto 20% (`CAPS.fall`), tutto l'equipaggiamento insieme sotto; la piuma riduce solo il peso (`FEATHER_FALL`). Bonus di rune, canti, pozioni e carte circa dimezzati: non rialzarli.
-- **Nube:** difficile = la facile della 0.42, facile = 40 minuti fissi, medio a meta'. Fame e sete quattro volte piu' veloci. Morsi dei ragni circa -40%, Matriarca compresa.
+- **Nube:** difficile = la facile della 0.42, facile = 40 minuti fissi, medio a meta'. Fame e sete quadruplicate, poi -20% nella 0.46 (`HUNGER`, `THIRST`). Morsi dei ragni circa -40%, Matriarca compresa.
 - **Vestirsi al campo:** pagina `CampUi.wear()`; `Camp.wardrobe(posto)` e `Camp.dress(i, da_dove, posto)`.
 - **Smontare al campo:** `Camp.junk()` e `Camp.scrap()`, scheda "Smonta" del Banco; ora il Banco ha anche "Armi" (prima quelle ricette al campo non comparivano).
 - **Riordina:** `BagUi.TIDY`, `Bag.sort` prova tre ordini e se non entra tutto lascia com'era.

@@ -212,13 +212,16 @@ const FOE_GUNS := {
 }
 const NOBODY := 10                 ## chi gioca senza esploratore vale come questo livello
 ## Tipo di un'arma, senza il gradino: "pistol3" -> "pistol".
-static func kin(k: String) -> String: return k.left(-1) if k in ["pistol2", "pistol3", "shotgun2", "shotgun3"] else k
+static func kin(k: String) -> String: return k.left(-1) if k in TIERS else k
+## Le armi migliorate, da fuoco e da mischia (0.46). La chiave senza numero e' la prima, la piu' scarsa.
+const TIERS := ["pistol2", "pistol3", "shotgun2", "shotgun3", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]
+const BLADES := ["club", "blade", "axe", "maul", "spear"]      ## famiglie da mischia a tre livelli
 ## Gradino dell'arma trovata: piu' si scende piu' e' facile che sia migliore. r fra 0 e 1, deep da 0 in cima a 1 in fondo.
 static func better(k: String, r: float, level: int, deep: float) -> String:
 	var up := minf(0.55, 0.06 + 0.07 * (level - 1) + 0.16 * deep)
 	return k + "3" if r < up * 0.25 else (k + "2" if r < up else k)
 
-const TWO := ["shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear"]      ## vogliono due mani: niente scudo, borsa o parete
+const TWO := ["shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]      ## vogliono due mani: niente scudo, borsa o parete
 const DRAW := {"pistol": 0.2, "pistol2": 0.2, "pistol3": 0.25, "shotgun": 0.45, "shotgun2": 0.45, "shotgun3": 0.5, "foam": 0.3, "bow": 0.35, "crossbow": 0.45}      ## secondi per estrarla
 const PULL_MIN := 0.3              ## tesa meno di cosi' la freccia non parte
 const PULL_WEAK := 0.35            ## danno di una freccia appena tesa
@@ -381,7 +384,7 @@ const UPGRADES := {
 }
 const STOCKS := [{}, {"cloth": 3, "wood": 1}, {"cloth": 4, "wood": 2, "metal": 2, "rubber": 1}]
 ## Ricette da imparare trovando gli schemi. Le altre si sanno gia'.
-const SCHEMAS := ["pick", "hook", "armor", "shield", "serum", "club", "blade", "battery", "foamcan", "bow", "crossbow", "axe", "maul"]
+const SCHEMAS := ["pick", "hook", "armor", "shield", "serum", "battery", "foamcan", "bow", "crossbow"]
 const SCHEMA_PER := Vector2i(1, 2)  ## schemi per livello: corto, da mezzo in su
 const SCHEMA_PAID := 60            ## crediti se li sai gia' tutti
 
@@ -462,14 +465,24 @@ const THINGS := {
 	"exotic": {"name": "Materiale esotico", "kg": 0.2, "stack": 6, "col": Color(0.66, 0.36, 0.34), "text": "Pulsa. Esce dai mostri, ogni tanto."},
 	"pick": {"name": "Piccozza", "kg": 1.0, "size": Vector2i(1, 2), "uses": 50, "text": "In mano, si scala senza consumare stamina. Si spezza dopo 50 metri di parete. Clic: tirata rapida."},
 	"hook": {"name": "Rampino", "kg": 4.5, "size": Vector2i(2, 2), "text": "Si aggancia fino a 20 m sopra di te e cala una corda. Un solo utilizzo."},
-	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 18, "text": "Fa molto male, dura poco."},
-	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 24, "text": "Più svelta della mazza."},
+	"club": {"name": "Mazza chiodata", "kg": 1.8, "size": Vector2i(1, 3), "uses": 18, "text": "Legno e chiodi: picchia forte, dura poco."},
+	"club2": {"name": "Mazza ferrata", "kg": 2.3, "size": Vector2i(1, 3), "uses": 32, "text": "Testa di ferro coi denti."},
+	"club3": {"name": "Mazza a flange", "kg": 2.8, "size": Vector2i(1, 3), "uses": 55, "text": "Sei alette d'acciaio attorno a un cuore che pulsa."},
+	"blade": {"name": "Lama di scarti", "kg": 1.0, "size": Vector2i(1, 2), "uses": 24, "text": "Un ferro affilato e uno straccio. Più svelta della mazza."},
+	"blade2": {"name": "Spada corta", "kg": 1.3, "size": Vector2i(1, 2), "uses": 40, "text": "Svelta, ben bilanciata."},
+	"blade3": {"name": "Lama d'ossidiana", "kg": 1.5, "size": Vector2i(1, 3), "uses": 65, "text": "Denti di vetro nero. La più svelta di tutte."},
 	"bow": {"name": "Arco ricurvo", "kg": 1.2, "size": Vector2i(1, 3), "text": "Tieni premuto per tendere, lascia per scoccare. Destro: rinunci. Non fa rumore."},
 	"crossbow": {"name": "Balestra", "kg": 3.4, "size": Vector2i(2, 2), "text": "Una freccia alla volta: lenta da caricare, molto potente. Non fa rumore."},
 	"arrow": {"name": "Frecce", "kg": 0.05, "stack": 20, "size": Vector2i(1, 2), "col": Color(0.72, 0.62, 0.52), "text": "Per arco e balestra. Spesso si riprendono da terra."},
-	"axe": {"name": "Ascia da guerra", "kg": 3.2, "size": Vector2i(2, 3), "uses": 40, "text": "Due mani. Un colpo solo ne prende fino a tre."},
-	"maul": {"name": "Maglio", "kg": 5.0, "size": Vector2i(2, 3), "uses": 45, "text": "Due mani. Lento: chi lo prende resta stordito."},
-	"spear": {"name": "Lancia", "kg": 2.0, "size": Vector2i(1, 4), "uses": 32, "text": "Due mani. Arriva dove le lame non arrivano."},
+	"axe": {"name": "Ascia rozza", "kg": 3.0, "size": Vector2i(2, 3), "uses": 28, "text": "Due mani. Un colpo solo ne prende fino a due."},
+	"axe2": {"name": "Ascia da guerra", "kg": 3.4, "size": Vector2i(2, 3), "uses": 45, "text": "Due mani. Un colpo solo ne prende fino a tre."},
+	"axe3": {"name": "Ascia bipenne", "kg": 4.0, "size": Vector2i(2, 3), "uses": 70, "text": "Due mani. Un colpo solo ne prende fino a quattro."},
+	"maul": {"name": "Maglio di pietra", "kg": 5.0, "size": Vector2i(2, 3), "uses": 30, "text": "Due mani. Molto lento: chi lo prende resta stordito."},
+	"maul2": {"name": "Maglio ferrato", "kg": 5.4, "size": Vector2i(2, 3), "uses": 48, "text": "Due mani. Lento: chi lo prende resta stordito."},
+	"maul3": {"name": "Spaccaossa", "kg": 6.0, "size": Vector2i(2, 3), "uses": 75, "text": "Due mani. Il colpo più pesante che ci sia: stordisce."},
+	"spear": {"name": "Lancia rozza", "kg": 1.8, "size": Vector2i(1, 4), "uses": 24, "text": "Due mani. Arriva dove le lame non arrivano."},
+	"spear2": {"name": "Lancia ferrata", "kg": 2.2, "size": Vector2i(1, 4), "uses": 40, "text": "Due mani. Punta di ferro e arresto: arriva lontano."},
+	"spear3": {"name": "Partigiana", "kg": 2.6, "size": Vector2i(1, 4), "uses": 64, "text": "Due mani. Lama larga con due ali: arriva lontano."},
 	# pezzi per le armi: si montano nei posti accanto all'equipaggiamento e valgono per ogni arma di quel tipo
 	"m_scope": {"name": "Lente da mira", "kg": 0.2, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"aim": 0.15}},
 	"m_barrel": {"name": "Canna rigata", "kg": 0.5, "col": Color(0.56, 0.62, 0.62), "wear": "gun", "fx": {"gun_dmg": 0.08}},
@@ -573,9 +586,20 @@ const RECIPES := [
 	{"out": "club", "need": {"wood": 2, "metal": 1}},
 	{"out": "blade", "need": {"metal": 2, "cloth": 1}},
 	{"out": "staff", "need": {"wood": 3, "exotic": 1}},
-	{"out": "spear", "need": {"wood": 4, "metal": 2}},
-	{"out": "axe", "need": {"wood": 3, "metal": 5, "cloth": 1}},
-	{"out": "maul", "need": {"wood": 3, "metal": 7}},
+	{"out": "spear", "need": {"wood": 4, "metal": 1}},
+	{"out": "axe", "need": {"wood": 3, "metal": 3, "cloth": 1}},
+	{"out": "maul", "need": {"wood": 3, "metal": 4, "cloth": 1}},
+	# da mischia, un gradino alla volta: si parte dalla precedente, anche consumata
+	{"out": "club2", "need": {"club": 1, "metal": 4, "rubber": 1}},
+	{"out": "blade2", "need": {"blade": 1, "metal": 4, "cloth": 2}},
+	{"out": "spear2", "need": {"spear": 1, "metal": 4, "wood": 1}},
+	{"out": "axe2", "need": {"axe": 1, "metal": 6, "cloth": 1}},
+	{"out": "maul2", "need": {"maul": 1, "metal": 8, "wood": 1}},
+	{"out": "club3", "need": {"club2": 1, "metal": 7, "exotic": 1}},
+	{"out": "blade3", "need": {"blade2": 1, "metal": 6, "exotic": 1}},
+	{"out": "spear3", "need": {"spear2": 1, "metal": 7, "exotic": 1}},
+	{"out": "axe3", "need": {"axe2": 1, "metal": 9, "exotic": 1}},
+	{"out": "maul3", "need": {"maul2": 1, "metal": 11, "exotic": 1}},
 	{"out": "bow", "need": {"wood": 4, "cloth": 2, "rubber": 1}},
 	{"out": "crossbow", "need": {"wood": 3, "metal": 3, "parts": 1, "rubber": 1}},
 	{"out": "pistol2", "need": {"pistol": 1, "metal": 4, "parts": 2}},
@@ -668,8 +692,8 @@ const SONG_TIME := 45.0
 const SONG_R := 14.0
 const SONG_HEARD := 18.0           ## fin qui sveglia gli zombie, ninna nanna esclusa
 ## Bisogni: fame e sete vanno da 100 (a posto) a 0, il calore da -100 (gelo) a 100 (arsura).
-const HUNGER := 9.6                ## punti al minuto: quattro volte tanto dalla 0.43, richiesta del committente
-const THIRST := 14.4
+const HUNGER := 7.68               ## punti al minuto: quadruplicata nella 0.43, poi -20% nella 0.46, richieste del committente
+const THIRST := 11.52
 const NEED_LOW := 35.0             ## sotto qui si comincia a sentirne il peso
 const NEED_HURT := 0.2             ## vita al secondo a zero, o gelati, o arsi...
 const NEED_FLOOR := 25.0           ## ...ma da soli non uccidono: sotto questa vita si fermano
@@ -696,13 +720,18 @@ const SCRAP := {
 	"pot": {"metal": 2}, "pan": {"metal": 1}, "l_piss": {"vial": 1}, "l_blood": {"vial": 1}, "l_oil": {"vial": 1}, "l_sap": {"vial": 1}, "dish": {"bowl": 1}, "potful": {"pot": 1}, "panful": {"pan": 1},
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
 	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
-	"pistol": {"metal": 2, "parts": 1}, "pistol2": {"metal": 4, "parts": 2}, "pistol3": {"metal": 6, "parts": 3}, "shotgun": {"metal": 3, "wood": 1}, "shotgun2": {"metal": 5, "wood": 1, "parts": 1}, "shotgun3": {"metal": 8, "wood": 1, "parts": 2}, "club": {"wood": 1}, "blade": {"metal": 1}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 2}, "maul": {"wood": 1, "metal": 3}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "pickaxe": {"metal": 1, "wood": 1}, "machete": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
+	"pistol": {"metal": 2, "parts": 1}, "pistol2": {"metal": 4, "parts": 2}, "pistol3": {"metal": 6, "parts": 3}, "shotgun": {"metal": 3, "wood": 1}, "shotgun2": {"metal": 5, "wood": 1, "parts": 1}, "shotgun3": {"metal": 8, "wood": 1, "parts": 2}, "club": {"wood": 1}, "club2": {"wood": 1, "metal": 2}, "club3": {"wood": 1, "metal": 5}, "blade": {"metal": 1}, "blade2": {"metal": 3}, "blade3": {"metal": 5}, "axe2": {"wood": 1, "metal": 4}, "axe3": {"wood": 1, "metal": 8}, "maul2": {"wood": 1, "metal": 6}, "maul3": {"wood": 1, "metal": 10}, "spear2": {"wood": 2, "metal": 2}, "spear3": {"wood": 2, "metal": 5}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 1}, "maul": {"wood": 1, "metal": 2}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "pickaxe": {"metal": 1, "wood": 1}, "machete": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
 }
-const MELEE := {"club": {"dmg": 60.0, "cool": 0.7}, "blade": {"dmg": 45.0, "cool": 0.42}, "machete": {"dmg": 27.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
+const MELEE := {
+	# tre livelli (0.46): i primi sotto le armi della 0.45, i secondi circa uguali, i terzi poco sopra. Prima le migliori: V prende la prima che c'e'
+	"club3": {"dmg": 74.0, "cool": 0.64}, "blade3": {"dmg": 50.0, "cool": 0.39}, "club2": {"dmg": 56.0, "cool": 0.68}, "blade2": {"dmg": 38.0, "cool": 0.42},
+	"club": {"dmg": 42.0, "cool": 0.72}, "blade": {"dmg": 28.0, "cool": 0.45}, "machete": {"dmg": 27.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
 	# a due mani: "land" = quando arriva, "cost" = stamina, "reach" = metri, "arc" = quanti ne prende, "stun" = stordisce
-	"axe": {"dmg": 78.0, "cool": 0.95, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "maul": {"dmg": 120.0, "cool": 1.3, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "spear": {"dmg": 58.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7},
+	"axe3": {"dmg": 98.0, "cool": 0.92, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 4}, "axe2": {"dmg": 74.0, "cool": 0.98, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "axe": {"dmg": 56.0, "cool": 1.05, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 2},
+	"maul3": {"dmg": 158.0, "cool": 1.25, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "maul2": {"dmg": 118.0, "cool": 1.32, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "maul": {"dmg": 88.0, "cool": 1.4, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true},
+	"spear3": {"dmg": 74.0, "cool": 0.71, "land": 0.14, "cost": 8.0, "reach": 3.7}, "spear2": {"dmg": 56.0, "cool": 0.75, "land": 0.14, "cost": 8.0, "reach": 3.7}, "spear": {"dmg": 42.0, "cool": 0.78, "land": 0.14, "cost": 8.0, "reach": 3.7},
 	"pickaxe": {"dmg": 42.0, "cool": 0.85, "land": 0.18, "cost": 9.0}, "fist": {"dmg": 20.0, "cool": 0.42, "cost": 4.0, "reach": 2.2}}      ## con V si usa la prima che hai. Ragni piccoli: 50 di vita
 # --- Parata (0.32) ---
 const GUARD_ARC := 0.35            ## coseno: si para cio' che arriva da davanti, circa 70 gradi per lato
@@ -785,12 +814,13 @@ const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
 const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
 	"flask", "fire", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
-	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist", "moss", "dish", "potful", "panful", "pistol2", "pistol3", "shotgun2", "shotgun3"]
+	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist", "moss", "dish", "potful", "panful", "pistol2", "pistol3", "shotgun2", "shotgun3",
+	"club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]
 ## Tenendo premuto Q o G si apre un ventaglio con questi.
 const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
 ## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club", "blade", "axe", "maul", "spear", "staff", "pistol3", "pistol2", "pistol", "shotgun3", "shotgun2", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life", "pickaxe"]
+const QUICK := ["machete", "club3", "blade3", "axe3", "maul3", "spear3", "club2", "blade2", "axe2", "maul2", "spear2", "club", "blade", "axe", "maul", "spear", "staff", "pistol3", "pistol2", "pistol", "shotgun3", "shotgun2", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life", "pickaxe"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Si prepara solo accanto a un fuoco.

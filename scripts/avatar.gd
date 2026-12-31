@@ -96,7 +96,7 @@ const LIKE := {"pistol": "pistol", "pistol2": "pistol", "pistol3": "pistol", "sh
 	"machete": "machete", "club": "machete", "blade": "machete", "staff": "machete", "axe": "machete", "maul": "machete", "pickaxe": "machete"}
 ## Si costruiscono quando servono.
 func _arm(k: String) -> void:
-	if zed or _guns.has(k) or not LIKE.has(k): return
+	if zed or _guns.has(k) or not LIKE.has(Bal.kin(k)): return
 	var g := Node3D.new()
 	ViewModel.build_gun(g, k)
 	g.visible = false
@@ -149,14 +149,14 @@ func _process(dt: float) -> void:
 		_man.lunge=move_toward(_man.lunge,1.0 if preparing else 0.0,dt*(3.0 if preparing else 9.0))
 	var sh: int = int(s[12]) % 100 if s.size() > 12 else 0      # scudo: 1 assi, 2 lamiera, +10 guardia alzata
 	_man.guard = 0 if down else ([0, 3, 3][sh % 10] if sh < 10 else (2 if sh == 10 else 1))
-	_man.both = gun in ["axe", "maul"]
+	_man.both = Bal.kin(gun) in ["axe", "maul"]
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
 	if float(s[6]) < _hp - 3.0:
 		if not zed:_man.hurt()
 		elif _man.reaction.recent>0.24:flinch(_body.global_basis.z,clampf((_hp-float(s[6]))/45.0,0.35,1.2))
 	_hp = float(s[6])
-	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, LIKE.get(gun, gun))
+	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, LIKE.get(Bal.kin(gun), gun))
 	if _guns.has(gun): _guns[gun].transform = grip
 	if s.size() > 11 and s[11] and _sack == null:
 		_sack = ViewModel.part(_body, ViewModel.box(Vector3(0.24, 0.42, 0.36)), ViewModel.mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(-0.42, 0.55, 0.05))

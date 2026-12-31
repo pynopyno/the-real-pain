@@ -44,7 +44,7 @@ func _ready():
 	await w(2.6); ok("si ricarica da sola", p.mags.crossbow == 1, p.mags)
 	p.sack = Bag.new(10); await tap("use"); await w(0.2); ok("con la borsa in mano no", p.mags.crossbow == 1); p.sack = null
 	# due mani: ascia
-	p.bag.remove("crossbow"); Z = await dummies([o + f * 1.9, o + f * 1.8 + s * 1.0, o + f * 1.8 - s * 1.0, o - f * 2.5]); p.global_position = Z[0].pos - f * 1.8 + Vector3.UP * 0.1; await hold_rune("axe"); await aim(Z[0].pos + Vector3.UP * 1.1); if foto: await pic("ar_ascia")
+	p.bag.remove("crossbow"); p.bag.remove("axe"); p.add_item("axe2", 1); Z = await dummies([o + f * 1.9, o + f * 1.8 + s * 1.0, o + f * 1.8 - s * 1.0, o - f * 2.5]); p.global_position = Z[0].pos - f * 1.8 + Vector3.UP * 0.1; await hold_rune("axe2"); await aim(Z[0].pos + Vector3.UP * 1.1); if foto: await pic("ar_ascia")
 	p.stamina = 100; await tap("use"); await w(0.1); if foto: await pic("ar_ascia2")
 	await w(0.6); var hit = Z.filter(func(z): return z.hp < 900.0); ok("l'ascia ne prende tre, non chi sta dietro", hit.size() == 3 and Z[3].hp == 900.0, Z.map(func(z): return z.hp)); ok("costa fiato e si consuma", p.stamina < 95, p.stamina)
 	ok("niente scudo con due mani", p.two() and p.shield() == "" and p.guard_with() == "weapon")
@@ -55,7 +55,7 @@ func _ready():
 	await w(0.5); ok("la lancia arriva lontano", Z[0].hp < 900.0, [Z[0].hp, p.cam.global_position.distance_to(Z[0].pos + Vector3.UP * 1.2)])
 	Z[0].stun = 1e6; p.global_position = Z[0].pos - f * 3.3 + Vector3.UP * 0.1; p._select(Bal.HAND_ITEMS.find("machete")); await w(0.6); await aim(Z[0].pos + Vector3.UP * 1.1); Z[0].hp = 900.0; p._blow_t = 0; await tap("use"); await w(0.5); ok("il machete no", Z[0].hp == 900.0, Z[0].hp)
 	# maglio
-	p.bag.remove("axe"); p.bag.remove("spear"); p.add_item("maul", 1); Z = await dummies([o + f * 1.9]); Z[0].stun = 0.0; p.global_position = Z[0].pos - f * 1.8 + Vector3.UP * 0.1; await hold_rune("maul"); await aim(Z[0].pos + Vector3.UP * 1.1)
+	p.bag.remove("axe2"); p.bag.remove("spear"); p.add_item("maul", 1); Z = await dummies([o + f * 1.9]); Z[0].stun = 0.0; p.global_position = Z[0].pos - f * 1.8 + Vector3.UP * 0.1; await hold_rune("maul"); await aim(Z[0].pos + Vector3.UP * 1.1)
 	if foto: await pic("ar_maglio")
 	await tap("use"); await w(0.34); ok("il maglio stordisce", Z[0].hp < 800 and Z[0].stun > 0.8, [Z[0].hp, Z[0].stun])
 	# in parete serve una mano: si passa a una lama

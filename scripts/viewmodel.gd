@@ -144,24 +144,61 @@ static func build_gun(p: Node3D, kind: String) -> void:
 	var st := mat(Color(0.16, 0.16, 0.18), 0.38, Color.BLACK, 0.85)
 	var rust := mat(Color(0.30, 0.19, 0.12), 0.7, Color.BLACK, 0.5)
 	var wood := mat(Color(0.30, 0.17, 0.08), 0.7)
+	var edge := mat(Color(0.52, 0.55, 0.54), 0.3, Color.BLACK, 0.8)
+	var iron := mat(Color(0.36, 0.36, 0.36), 0.5, Color.BLACK, 0.55)
+	var wine := mat(Color(0.33, 0.14, 0.13), 0.95)
+	var rag := mat(Color(0.46, 0.38, 0.30), 0.95)
+	var dark := mat(Color(0.14, 0.10, 0.09), 0.8)
+	var mint := mat(Color(0.12, 0.30, 0.20), 0.4, Color(0.10, 0.42, 0.26))      # materiale esotico: solo le armi di terzo livello
 	if kind == "machete":      # tenuto dritto davanti a se'
 		var b := Node3D.new()
 		b.rotation.x = -0.35
 		p.add_child(b)
 		machete(b, mat(Color(0.46, 0.47, 0.49), 0.35, Color.BLACK, 0.7), wood)
-	elif kind in ["axe", "maul", "club", "blade", "staff", "pickaxe"]:      # in piedi nel pugno, come il machete
+	elif Bal.kin(kind) in ["axe", "maul", "club", "blade", "staff", "pickaxe"]:      # in piedi nel pugno, come il machete
 		var b := Node3D.new()
 		b.rotation.x = -0.35
 		p.add_child(b)
 		match kind:
-			"axe":
+			"axe":      # una scheggia di lamiera legata a un ramo
+				part(b, cyl(0.013, 0.018, 0.82), wood, Vector3(0, 0.18, 0))
+				part(b, box(Vector3(0.016, 0.15, 0.17)), rust, Vector3(0, 0.52, -0.08), Vector3(0.22, 0, 0))
+				part(b, box(Vector3(0.007, 0.17, 0.05)), st, Vector3(0, 0.535, -0.17), Vector3(0.22, 0, 0))
+				for s: float in [-1.0, 1.0]: part(b, box(Vector3(0.042, 0.020, 0.075)), rag, Vector3(0, 0.52 + s * 0.028, -0.005), Vector3(s * 0.5, 0, 0))
+			"axe3":      # due lame a mezzaluna e una punta
+				part(b, cyl(0.015, 0.018, 0.92), dark, Vector3(0, 0.20, 0))
+				part(b, box(Vector3(0.042, 0.12, 0.07)), iron, Vector3(0, 0.55, 0))
+				for s: float in [-1.0, 1.0]:
+					part(b, box(Vector3(0.022, 0.13, 0.08)), iron, Vector3(0, 0.55, s * 0.07))
+					for i in 3: part(b, box(Vector3(0.010, 0.13, 0.055)), edge, Vector3(0, 0.55 + (i - 1) * 0.105, s * (0.150 if i == 1 else 0.125)), Vector3((i - 1) * s * -0.42, 0, 0))
+					part(b, box(Vector3(0.046, 0.022, 0.022)), mint, Vector3(0, 0.55, s * 0.045), Vector3(PI / 4, 0, 0))
+				part(b, cyl(0.002, 0.016, 0.13), edge, Vector3(0, 0.71, 0))
+				part(b, cyl(0.021, 0.021, 0.16), wine, Vector3(0, 0.02, 0))
+				part(b, cyl(0.026, 0.020, 0.03), iron, Vector3(0, -0.26, 0))
+			"axe2":
 				part(b, cyl(0.014, 0.017, 0.86), wood, Vector3(0, 0.20, 0))
 				part(b, box(Vector3(0.036, 0.11, 0.10)), rust, Vector3(0, 0.55, -0.03))
 				part(b, box(Vector3(0.022, 0.18, 0.09)), st, Vector3(0, 0.55, -0.11))
 				part(b, box(Vector3(0.009, 0.27, 0.05)), mat(Color(0.52, 0.55, 0.54), 0.3, Color.BLACK, 0.8), Vector3(0, 0.55, -0.17))
 				part(b, box(Vector3(0.024, 0.05, 0.07)), st, Vector3(0, 0.55, 0.06))
 				part(b, cyl(0.020, 0.020, 0.12), mat(Color(0.33, 0.14, 0.13), 0.95), Vector3(0, 0.02, 0))
-			"maul":
+			"maul":      # un sasso legato
+				part(b, cyl(0.015, 0.020, 0.80), wood, Vector3(0, 0.16, 0))
+				var rock := cyl(0.060, 0.075, 0.20)
+				rock.radial_segments = 6
+				rock.rings = 1
+				part(b, rock, mat(Color(0.30, 0.29, 0.27), 0.95), Vector3(0, 0.57, 0), Vector3(PI / 2, 0, 0.3))
+				for s: float in [-1.0, 1.0]: part(b, box(Vector3(0.155, 0.155, 0.022)), rag, Vector3(0, 0.57, s * 0.035), Vector3(0, s * 0.25, 0.2))
+			"maul3":      # testa d'acciaio, punte da un lato
+				part(b, cyl(0.018, 0.020, 0.90), dark, Vector3(0, 0.18, 0))
+				part(b, box(Vector3(0.13, 0.14, 0.24)), iron, Vector3(0, 0.61, 0))
+				part(b, box(Vector3(0.155, 0.165, 0.055)), edge, Vector3(0, 0.61, 0.125))
+				for x: float in [-1.0, 1.0]:
+					for y: float in [-1.0, 1.0]: part(b, cyl(0.002, 0.026, 0.09), edge, Vector3(x * 0.034, 0.61 + y * 0.037, -0.16), Vector3(-PI / 2, 0, 0))
+					part(b, box(Vector3(0.012, 0.075, 0.075)), mint, Vector3(x * 0.064, 0.61, 0.02), Vector3(PI / 4, 0, 0))
+				part(b, cyl(0.024, 0.024, 0.16), wine, Vector3(0, 0.02, 0))
+				part(b, cyl(0.030, 0.022, 0.035), iron, Vector3(0, -0.27, 0))
+			"maul2":
 				part(b, cyl(0.016, 0.019, 0.84), wood, Vector3(0, 0.18, 0))
 				part(b, box(Vector3(0.12, 0.13, 0.25)), mat(Color(0.25, 0.27, 0.26), 0.85), Vector3(0, 0.60, 0))
 				for s: float in [-1.0, 1.0]: part(b, box(Vector3(0.135, 0.145, 0.035)), rust, Vector3(0, 0.60, s * 0.095))
@@ -174,6 +211,38 @@ static func build_gun(p: Node3D, kind: String) -> void:
 					part(b, box(Vector3(0.022, 0.030, 0.13)), st, Vector3(0, 0.460, s * 0.225), Vector3(s * 0.45, 0, 0))
 				part(b, cyl(0.002, 0.014, 0.07), mat(Color(0.52, 0.55, 0.54), 0.3, Color.BLACK, 0.8), Vector3(0, 0.405, -0.31), Vector3(-2.2, 0, 0))
 				part(b, box(Vector3(0.055, 0.012, 0.06)), mat(Color(0.52, 0.55, 0.54), 0.3, Color.BLACK, 0.8), Vector3(0, 0.415, 0.30), Vector3(0.6, 0, 0))
+			"club2":      # testa di ferro coi denti
+				part(b, cyl(0.016, 0.015, 0.54), wood, Vector3(0, 0.16, 0))
+				part(b, cyl(0.040, 0.030, 0.17), iron, Vector3(0, 0.42, 0))
+				for i in 2: part(b, cyl(0.044, 0.044, 0.018), iron, Vector3(0, 0.36 + i * 0.13, 0))
+				for i in 10: part(b, cyl(0.002, 0.012, 0.035), iron, Vector3(sin(i * TAU / 5 + (i / 5) * 0.63) * 0.050, 0.395 + (i / 5) * 0.052, cos(i * TAU / 5 + (i / 5) * 0.63) * 0.050), Vector3(PI / 2, i * TAU / 5 + (i / 5) * 0.63, 0))
+				part(b, cyl(0.019, 0.019, 0.11), rag, Vector3(0, 0.0, 0))
+			"club3":      # sei alette attorno a un cuore che pulsa
+				part(b, cyl(0.014, 0.016, 0.56), dark, Vector3(0, 0.17, 0))
+				part(b, cyl(0.026, 0.026, 0.15), mint, Vector3(0, 0.45, 0))
+				for i in 6:
+					var a := i * TAU / 6
+					part(b, box(Vector3(0.010, 0.17, 0.045)), edge, Vector3(sin(a) * 0.044, 0.45, cos(a) * 0.044), Vector3(0, a, 0))
+				for i in 2: part(b, cyl(0.036, 0.036, 0.020), iron, Vector3(0, 0.365 + i * 0.17, 0))
+				part(b, cyl(0.003, 0.022, 0.06), edge, Vector3(0, 0.575, 0))
+				part(b, cyl(0.020, 0.020, 0.13), wine, Vector3(0, 0.0, 0))
+				part(b, cyl(0.026, 0.020, 0.03), iron, Vector3(0, -0.10, 0))
+			"blade2":      # spada corta: guardia, pomo, punta
+				part(b, box(Vector3(0.012, 0.40, 0.052)), edge, Vector3(0, 0.28, 0))
+				part(b, box(Vector3(0.016, 0.34, 0.012)), st, Vector3(0, 0.25, 0))
+				part(b, cyl(0.001, 0.037, 0.10), edge, Vector3(0, 0.53, 0), Vector3(0, PI / 4, 0), Vector3(1, 1, 1) * Vector3(0.7, 1, 0.7))
+				part(b, box(Vector3(0.030, 0.020, 0.14)), rust, Vector3(0, 0.075, 0))
+				part(b, cyl(0.015, 0.015, 0.13), wine, Vector3(0, 0.0, 0))
+				part(b, cyl(0.022, 0.018, 0.028), rust, Vector3(0, -0.075, 0))
+			"blade3":      # anima d'acciaio e denti d'ossidiana sui due fili
+				part(b, box(Vector3(0.018, 0.54, 0.040)), iron, Vector3(0, 0.34, 0))
+				part(b, box(Vector3(0.022, 0.44, 0.008)), mint, Vector3(0, 0.33, 0))
+				var glass := mat(Color(0.05, 0.10, 0.11), 0.12, Color.BLACK, 0.5)
+				for i in 14: part(b, box(Vector3(0.009, 0.052, 0.052)), glass, Vector3(0, 0.13 + (i / 2) * 0.072, 0.024 * (1 - 2 * (i % 2))), Vector3(PI / 4, 0, 0))
+				part(b, box(Vector3(0.012, 0.055, 0.055)), glass, Vector3(0, 0.61, 0), Vector3(PI / 4, 0, 0))
+				part(b, box(Vector3(0.034, 0.022, 0.10)), iron, Vector3(0, 0.075, 0))
+				part(b, cyl(0.016, 0.016, 0.14), wine, Vector3(0, 0.0, 0))
+				part(b, box(Vector3(0.030, 0.030, 0.030)), mint, Vector3(0, -0.085, 0), Vector3(PI / 4, 0, 0))
 			"club":
 				part(b, cyl(0.034, 0.015, 0.58), wood, Vector3(0, 0.20, 0))
 				for i in 5: part(b, cyl(0.003, 0.005, 0.13), st, Vector3(0, 0.34 + i * 0.03, 0), Vector3(0, i * 1.1, PI / 2))
@@ -181,6 +250,21 @@ static func build_gun(p: Node3D, kind: String) -> void:
 				part(b, box(Vector3(0.010, 0.40, 0.045)), st, Vector3(0, 0.26, -0.005))
 				part(b, cyl(0.014, 0.014, 0.12), wood, Vector3(0, 0.0, 0))
 			"staff": Magic.staff(b)
+	elif kind == "spear2":      # punta di ferro, arresto a croce
+		part(p, cyl(0.014, 0.014, 1.55), wood, Vector3(0, 0.02, -0.28), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.002, 0.036, 0.27), edge, Vector3(0, 0.02, -1.22), Vector3(-PI / 2, 0, 0), Vector3(1, 1, 0.35))
+		part(p, cyl(0.021, 0.019, 0.13), rust, Vector3(0, 0.02, -1.03), Vector3(PI / 2, 0, 0))
+		part(p, box(Vector3(0.17, 0.018, 0.022)), rust, Vector3(0, 0.02, -1.05))
+		part(p, cyl(0.004, 0.018, 0.09), rust, Vector3(0, 0.02, 0.53), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.018, 0.018, 0.16), rag, Vector3(0, 0.02, -0.10), Vector3(PI / 2, 0, 0))
+	elif kind == "spear3":      # lama larga con due ali
+		part(p, cyl(0.015, 0.015, 1.46), dark, Vector3(0, 0.02, -0.25), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.002, 0.050, 0.34), edge, Vector3(0, 0.02, -1.22), Vector3(-PI / 2, 0, 0), Vector3(1, 1, 0.25))
+		part(p, box(Vector3(0.012, 0.026, 0.26)), mint, Vector3(0, 0.02, -1.17))
+		for s: float in [-1.0, 1.0]: part(p, cyl(0.002, 0.026, 0.17), edge, Vector3(s * 0.075, 0.02, -1.08), Vector3(-PI / 2, 0, -s * 0.9), Vector3(1, 1, 0.35))
+		part(p, cyl(0.024, 0.020, 0.13), st, Vector3(0, 0.02, -0.99), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.020, 0.020, 0.22), wine, Vector3(0, 0.02, -0.10), Vector3(PI / 2, 0, 0))
+		part(p, cyl(0.004, 0.022, 0.10), st, Vector3(0, 0.02, 0.51), Vector3(PI / 2, 0, 0))
 	elif kind == "spear":      # puntata in avanti, impugnata a meta'
 		part(p, cyl(0.013, 0.013, 1.75), wood, Vector3(0, 0.02, -0.22), Vector3(PI / 2, 0, 0))
 		part(p, cyl(0.004, 0.030, 0.24), st, Vector3(0, 0.02, -1.21), Vector3(-PI / 2, 0, 0), Vector3(1, 1, 0.4))
@@ -212,7 +296,7 @@ static func build_gun(p: Node3D, kind: String) -> void:
 		arrow(a)
 		p.add_child(a)
 	elif kind == "pistol":      # logora: canna sottile e rugginosa, calcio fasciato
-		var rag := mat(Color(0.42, 0.38, 0.31), 0.95)
+		rag = mat(Color(0.42, 0.38, 0.31), 0.95)
 		part(p, box(Vector3(0.030, 0.034, 0.17)), rust, Vector3(0, 0.05, -0.07))
 		part(p, cyl(0.010, 0.012, 0.11), rust, Vector3(0, 0.054, -0.20), Vector3(PI / 2, 0, 0))
 		part(p, box(Vector3(0.028, 0.12, 0.046)), wood, Vector3(0, -0.02, 0.0), Vector3(0.25, 0, 0))
@@ -237,7 +321,7 @@ static func build_gun(p: Node3D, kind: String) -> void:
 		part(p, box(Vector3(0.006, 0.014, 0.012)), brass, Vector3(0, 0.083, -0.27))
 		part(p, box(Vector3(0.026, 0.012, 0.012)), st, Vector3(0, 0.082, 0.008))
 	elif kind == "shotgun":      # logora: corta, rappezzata col nastro
-		var rag := mat(Color(0.42, 0.38, 0.31), 0.95)
+		rag = mat(Color(0.42, 0.38, 0.31), 0.95)
 		part(p, cyl(0.018, 0.019, 0.46), rust, Vector3(0, 0.068, -0.33), Vector3(PI / 2, 0, 0))
 		part(p, cyl(0.013, 0.013, 0.32), rust, Vector3(0, 0.035, -0.27), Vector3(PI / 2, 0, 0))
 		part(p, box(Vector3(0.040, 0.070, 0.18)), rust, Vector3(0, 0.045, -0.02))
@@ -411,7 +495,7 @@ func _ready() -> void:
 		n = Node3D.new()
 		Magic.lute(n)
 		_items[k] = n
-	for k in ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "pickaxe"]:
+	for k in ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]:
 		n = Node3D.new()
 		build_gun(n, k)
 		n.position = Vector3(0, 0.02, -0.05) if Bal.MELEE.has(k) else Vector3(-0.02, 0.08, -0.08)
@@ -559,7 +643,7 @@ func swap() -> void:
 
 func strike() -> void:
 	_stick = 0.0
-	if not player.item() in SLASHERS:
+	if not Bal.kin(player.item()) in SLASHERS:
 		_swing = 1.0
 		_combo = 1 - mini(_combo, 1)      # a mani nude: destro, sinistro
 		return
@@ -617,7 +701,7 @@ func _sweep() -> void:
 	_trail.visible = _cut_t >= 0.0 and t1 - t0 > 0.004
 	if not _trail.visible: return
 	var glow := 0.30 if player.torch_on else 0.07
-	var tip := Vector3(0, 0.72, 0) if _shown in ["axe", "maul", "pickaxe"] else Vector3(0, 0.66, 0) if _shown == "machete" else Vector3(0, 0.44, 0)
+	var tip := Vector3(0, 0.72, 0) if Bal.kin(_shown) in ["axe", "maul", "pickaxe"] else Vector3(0, 0.66, 0) if _shown in ["machete", "blade3"] else Vector3(0, 0.44, 0)
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 13:
 		var k := i / 12.0
@@ -673,9 +757,9 @@ func _process(dt: float) -> void:
 	_charging()
 	if _stick > 0.0: _stick -= dt
 	else:
-		_swing = maxf(0.0, _swing - dt * (3.2 if player.item() == "spear" else 4.5))
+		_swing = maxf(0.0, _swing - dt * (3.2 if Bal.kin(player.item()) == "spear" else 4.5))
 		if _cut_t >= 0.0: _cut_t += dt * _pace()
-	if _cut_t > CUT_END or not player.item() in SLASHERS: _cut_t = -1.0
+	if _cut_t > CUT_END or not Bal.kin(player.item()) in SLASHERS: _cut_t = -1.0
 	var jab := sin(_swing * PI)
 	_swap = maxf(0.0, _swap - dt * 4.0)
 	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or (player.hang() and not player.guarding)
@@ -707,15 +791,15 @@ func _process(dt: float) -> void:
 	var g := player.gun()
 	if g != "" and player.reloading > 0.0: rl = sin(PI * clampf(player.reloading / Bal.WEAPONS[g].reload, 0.0, 1.0))
 	right.visible = show_r or right.position.y > -0.62      # con due mani sulla roccia l'arma e' riposta: non deve spuntare
-	if _shown == "spear" and show_r:      # affondo
+	if Bal.kin(_shown) == "spear" and show_r:      # affondo
 		right.position.z -= jab * 0.10
-		_items.spear.position.z = -0.05 - jab * 0.30
-		_items.spear.rotation = Vector3(0.10, 0.16, 0)
+		_items[_shown].position.z = -0.05 - jab * 0.30
+		_items[_shown].rotation = Vector3(0.10, 0.16, 0)
 	right.position.z += _kick * _kick * 0.075 * _force
-	right.rotation.y = REST[2] if _shown in SLASHERS else -0.07 * ads
-	right.rotation.x = -jab * (0.0 if _shown == "spear" else 0.8) + _kick * _kick * 0.38 * _force - rl * 0.5
+	right.rotation.y = REST[2] if Bal.kin(_shown) in SLASHERS else -0.07 * ads
+	right.rotation.x = -jab * (0.0 if Bal.kin(_shown) == "spear" else 0.8) + _kick * _kick * 0.38 * _force - rl * 0.5
 	right.rotation.z = rl * 0.35
-	if _items.has(_shown) and _shown in SLASHERS:
+	if _items.has(_shown) and Bal.kin(_shown) in SLASHERS:
 		_now = cut_pose(_combo, _cut_t, _from) if _cut_t >= 0.0 else REST
 		if _cut_t >= 0.0: right.transform = _hand_tr(_now)
 		_items[_shown].transform = _wrist(_now[5])
@@ -743,7 +827,7 @@ var _pl := 0.0
 ## Dove va la sinistra con un'arma a due mani. Per l'arco sposta anche la destra, che tiene la corda.
 func _two_hands(dt: float) -> Vector3:
 	var it: Node3D = _items[_shown]
-	match _shown:
+	match Bal.kin(_shown):
 		"bow":
 			_pl = lerpf(_pl, player.pull, 1.0 - exp(-dt * (18.0 if player.pull > 0.0 else 45.0)))
 			var up := float(player.pull > 0.0)

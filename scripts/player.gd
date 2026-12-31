@@ -2675,7 +2675,7 @@ func _blow() -> void:
 	_vm.strike()
 	game.enemies.shots.cut()
 	_swing = {"t": M_.get("land", Bal.BLOW_LAND), "mk": mk, "dmg": M_.dmg}
-	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if mk == "club" else 0.65 if mk in ["axe", "maul"] else 1.0), _vm._combo])
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if Bal.kin(mk) == "club" else 0.65 if Bal.kin(mk) in ["axe", "maul"] else 1.0), _vm._combo])
 
 var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
 

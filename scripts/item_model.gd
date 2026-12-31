@@ -379,12 +379,13 @@ static func _draw(p: Node3D, k: String) -> bool:
 				var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2))
 				_put(n, _horn([Vector3(0, 0.09, 0), d * 0.05 + Vector3.UP * 0.13, d * 0.10 + Vector3.UP * 0.09, d * 0.125 + Vector3.UP * 0.01], 0.014, 0.003, 5), STEEL, Vector3.ZERO, Vector3.ZERO, 0.7)
 		# --- armi
-		"pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "crossbow", "pickaxe", "machete", "axe", "maul", "club", "blade", "bow":
-			var n := _sub(p, Vector3.ZERO, Vector3(-PI / 2, 0, 0) if k in ["machete", "pickaxe", "axe", "maul", "club", "blade"] else Vector3.ZERO)
-			if k in ["machete", "pickaxe", "axe", "maul", "club", "blade"]: ViewModel.build_gun(_sub(n, Vector3.ZERO, Vector3(0, PI / 2, 0)), k)
+		"pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "crossbow", "pickaxe", "machete", "axe", "maul", "club", "blade", "bow", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3":
+			var n := _sub(p, Vector3.ZERO, Vector3(-PI / 2, 0, 0) if Bal.kin(k) in ["machete", "pickaxe", "axe", "maul", "club", "blade"] else Vector3.ZERO)
+			if Bal.kin(k) in ["machete", "pickaxe", "axe", "maul", "club", "blade"]: ViewModel.build_gun(_sub(n, Vector3.ZERO, Vector3(0, PI / 2, 0)), k)
 			else: _gun(p, k)
 			if Bal.kin(k) == "pistol": p.scale = Vector3.ONE * 1.15
 		"spear": _gun(p, k)
+		"spear2", "spear3": _gun(_sub(p, Vector3.ZERO, Vector3(0, 0, PI / 2)), k)      # di piatto: hanno le ali
 		"staff": Magic.staff(_sub(p, Vector3.ZERO, LAY))
 		"arrow": ViewModel.arrow(p)
 		"foam":

@@ -174,7 +174,7 @@ func _arm() -> void:
 		if i < 2: it["pistol"] = 1
 		if it.has("pistol"): it["bullets"] = it.get("bullets", 0) + 16
 		if it.has("shotgun"): it["shells"] = it.get("shells", 0) + 8
-		for k: String in ["pistol", "shotgun"]:      # piu' giu', armi migliori
+		for k: String in ["pistol", "shotgun"] + Bal.BLADES:      # piu' giu', armi migliori
 			if not it.has(k): continue
 			it.erase(k)
 			it[Bal.better(k, g.randf(), gen.level, clampf(all[i].pos.y / gen.halls[-1].pos.y, 0.0, 1.0))] = 1

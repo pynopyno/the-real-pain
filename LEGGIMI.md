@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.45
+# The Real Pain, prototipo 0.46
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -105,10 +105,23 @@ Si scelgono creando l'esploratore, insieme alla professione.
 ## Armi a distanza, a due mani e pezzi
 - **Arco:** tieni il clic per tendere, lascia per scoccare. Piu' e' teso, piu' fa male e va lontano; a corda tesa costa fiato. Il tasto destro rinuncia.
 - **Balestra:** un colpo solo e molto forte, si ricarica da sola ma lentamente. Arco e balestra usano le stesse **frecce** (1 legno e 1 metallo ne danno 6), non fanno rumore, e spesso le frecce si riprendono da terra.
-- **Ascia:** prende fino a tre nemici. **Maglio:** lento, stordisce. **Lancia:** arriva piu' lontano di ogni lama.
+- **Armi da mischia a tre livelli:** la prima e' scarsa e si rompe presto, la seconda si fa partendo dalla prima, la terza dalla seconda piu' un materiale esotico. Va bene anche un'arma quasi rotta: quella nuova e' intera. Nessuno schema da trovare.
+
+| Una mano | Danno | Un colpo ogni | Colpi |
+|---|---|---|---|
+| Mazza chiodata, ferrata, a flange | 42 / 56 / 74 | 0,72 / 0,68 / 0,64 s | 18 / 32 / 55 |
+| Lama di scarti, spada corta, lama d'ossidiana | 28 / 38 / 50 | 0,45 / 0,42 / 0,39 s | 24 / 40 / 65 |
+
+| Due mani | Danno | Un colpo ogni | Colpi |
+|---|---|---|---|
+| Ascia rozza, da guerra, bipenne | 56 / 74 / 98 | 1,05 / 0,98 / 0,92 s | 28 / 45 / 70 |
+| Maglio di pietra, ferrato, Spaccaossa | 88 / 118 / 158 | 1,40 / 1,32 / 1,25 s | 30 / 48 / 75 |
+| Lancia rozza, ferrata, partigiana | 42 / 56 / 74 | 0,78 / 0,75 / 0,71 s | 24 / 40 / 64 |
+
+- **Ascia:** prende due, tre o quattro nemici secondo il livello. **Maglio:** lento, stordisce. **Lancia:** arriva piu' lontano di ogni lama.
 - Le armi a due mani non vanno con scudo o borsa. In parete passi da solo a un'arma da una mano.
 - **Pezzi per le armi:** quattro caselle ai lati dell'equipaggiamento, due per le armi a distanza e due per la mischia. Valgono per qualunque arma di quel tipo. Si trovano, si comprano, e alcuni si costruiscono: Tab, **Armi**.
-- Schema da trovare per arco, balestra, ascia e maglio.
+- Schema da trovare per arco e balestra.
 
 ## Vene di minerale
 Certe pietre scure hanno noduli in vista: ferro (color ruggine), salnitro (chiaro), cristallo (verde, luminoso). Si aprono solo col **piccone**, in tre o quattro colpi: legno 2 e metallo 3, senza schema, dalla scheda degli attrezzi. Regge 60 colpi ed esce da solo quando colpisci una vena. Non e' la piccozza, che serve per scalare. La maestria Mining cresce solo cosi'.
@@ -171,7 +184,7 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - Lo **Sciamano** parte col bastone e la runa della brace.
 
 ## Fame, sete, freddo e cucina
-- **Fame e sete** calano in fretta: da pieno a vuoto in circa dieci minuti la fame, sette la sete. Porta cibo e riempi la borraccia a ogni pozza. Sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
+- **Fame e sete** calano in fretta: da pieno a vuoto in circa tredici minuti la fame, quasi nove la sete. Porta cibo e riempi la borraccia a ogni pozza. Sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
 - **Freddo e caldo:** il ghiaccio gela, le viscere bruciano, e piu' scendi peggio e'. L'acqua bagna: raffredda per quasi un minuto. Vestiti pesanti riparano dal freddo, bandana e pantaloni da lavoro dal caldo. La costituzione aiuta con tutto.
 - **Borraccia:** ne hai una, quattro sorsi. In mano, tieni premuto per bere; con **E** guardando l'acqua bevi e la riempi. Al bivacco si riempie da sola. Senza borraccia bevi dalle mani, e a volte ti avveleni.
 - **Fuoco:** bivacco, bracieri accesi e **falo' da campo** (3 legno e 1 stoffa, dura 4 minuti). Scalda, si siede con E e la vita torna piano.
@@ -212,7 +225,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 
 ## Crediti, schemi e boss
 - **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' scorte alla partenza, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
-- **Schemi:** piccozza, rampino, protezioni, siero, mazza, lama, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
+- **Schemi:** piccozza, rampino, protezioni, scudo, siero, arco, balestra, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
 - **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche al primo livello, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
   - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.

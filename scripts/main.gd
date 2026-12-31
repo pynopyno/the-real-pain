@@ -717,7 +717,7 @@ func _workshop() -> void:
 	var b := _col(h, 480)
 	_lab(b, "Trofei", 30, Hud.BONE, true)
 	for i in 3: _lab(b, "%s: %d" % [Bal.BOSS_NAMES[i], int(profile.trophies[i])], 22, Hud.BONE if int(profile.trophies[i]) > 0 else Hud.DIM)
-	_lab(b, "Schemi   %d / %d" % [profile.know.size(), Bal.SCHEMAS.size()], 30, Hud.BONE, true)
+	_lab(b, "Schemi   %d / %d" % [profile.know.filter(func(k): return k in Bal.SCHEMAS).size(), Bal.SCHEMAS.size()], 30, Hud.BONE, true)
 	var two := GridContainer.new()
 	two.columns = 2
 	two.add_theme_constant_override("h_separation", 24)

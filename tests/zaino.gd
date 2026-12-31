@@ -180,7 +180,7 @@ func _ready():
 	await put(G.start_pos + Vector3.UP * 0.3); p.bag = Bag.new(1); p.bag.add("club", 1, 1)
 	var ns = {"pos": p.chest(), "n": Vector3.UP, "sp": [], "max": 1, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}; g.enemies._spawn(ns); var S1 = ns.sp[0]
 	S1.hp = 500; S1.pos = p.cam.global_position + Vector3.FORWARD * 1.5; g.enemies.nests.append(ns); g.enemies._broadcast(); await w(0.1); g.enemies._broadcast(); await aim(S1.pos); g.enemies._broadcast(); await tap("melee"); await w(0.3)
-	ok("mazza: male e si rompe", S1.hp == 440 and p.count("club") == 0, S1.hp)
+	ok("mazza: male e si rompe", S1.hp == 500 - Bal.MELEE.club.dmg and p.count("club") == 0, S1.hp)
 	# morte: lo zaino resta
 	p.bag.add("metal", 3); p.damage(999, "prova"); await w(0.3); ok("lo zaino del morto resta a terra, le tasche a lui", things("bag").size() == 1 and p.bag.kind == 0)
 	print("FALLITI ", fails); get_tree().quit()

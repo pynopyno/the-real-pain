@@ -16,7 +16,7 @@ const STEPS := [
 const MAX_PACK := 5
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
-const HANGS := ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
+const HANGS := ["pistol", "pistol2", "pistol3", "shotgun", "shotgun2", "shotgun3", "machete", "club", "blade", "staff", "bow", "crossbow", "axe", "maul", "spear", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3", "arrow", "pickaxe", "pick", "hook", "rope", "ladder", "piton", "foam", "lamp", "flask", "pot", "pan", "potful", "panful"]
 static var pockets := 0            ## tasche in piu', dalle migliorie di chi gioca su questo PC: tre caselle ciascuna, sopra le altre
 
 var kind := 1
