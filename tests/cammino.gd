@@ -6,6 +6,15 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p._safe = 1e6; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
 	var L = G.links.filter(func(l): return l.kind == "galleria"); var tot = 0.0; var stuck = 0; var jumps = 0; var where = []
+	if dev.a.has("settore"):
+		L = L.filter(func(l): return l.get("settore","")==dev.a.settore)
+		if L.is_empty(): printerr("Settore assente"); get_tree().quit(2); return
+	if dev.a.get("carico","0")=="1":
+		p.bag.grow(Bag.MAX_PACK)
+		for turno in 4:
+			p.bag.add("piton",maxi(0,floori((p.carry_limit()-p.weight())/0.2+0.001)))
+		print("CARICO %.2f / %.2f kg" % [p.weight(),p.carry_limit()])
+		if p.load_f()<0.99: get_tree().quit(2); return
 	var from = int(dev.a.get("da", "0"))
 	for l in L.slice(from, from + int(dev.a.get("quante", "6"))):
 		await put(G.drop(l.pts[0]) + Vector3.UP*0.2); var i = 1; var best = 1e9; var still = 0.0; var hop = false; var t = 0.0; var last = p.global_position

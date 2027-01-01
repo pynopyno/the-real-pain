@@ -23,7 +23,7 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 	# Un candidato per tratto percorribile di circa 45 metri. Evita pozzi, fiumi e salti.
 	for i in g.links.size():
 		var l: Dictionary = g.links[i]
-		if l.kind != "galleria": continue
+		if l.kind != "galleria" or l.has("settore"): continue
 		var acc := 15.0
 		for j in range(2, l.pts.size() - 2):
 			var delta: Vector3 = l.pts[j] - l.pts[j-1]
@@ -34,7 +34,10 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 	# Ordine stabile, intercalato fra hall e gallerie anche con un tetto basso.
 	for s in siti:
 		s.append(hash([g.seed_v,g.level,"borgo",s[0],s[1]]))
-	siti.sort_custom(func(a,b): return a[6] < b[6])
+		# La Hall a terrazze ha precedenza solo fra i candidati abilitati.
+		# Rimangono invariati il tiro di densità, il limite e i controlli fisici.
+		s.append(s[0] == "hall" and dens.x > 0 and g.halls[s[1]].get("schema", "") == "borgo")
+	siti.sort_custom(func(a,b): return a[7] if a[7] != b[7] else a[6] < b[6])
 	for s in siti:
 		if limite > 0 and g.borghi.size() >= limite: break
 		rng.seed = s[6]
@@ -43,7 +46,7 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 		var pop := rng.randi_range(lo,hi) if not piccolo else 0
 		var f := 3 if pop<=32 else (4 if pop<=61 else 5)
 		var r := 2.0 if piccolo else maxf(7.5,f*M*0.5+1.5)
-		var alto: bool = s[0]=="hall" and s[4]>=15.0 and s[6]%8!=1
+		var alto: bool = s[0]=="hall" and s[4]>=15.0 and (s[7] or s[6]%8!=1)
 		var sito := _trova(s, r, piccolo,alto)
 		if sito.is_empty() and alto: sito=_trova(s,r,piccolo,false)
 		if sito.is_empty(): continue
@@ -95,6 +98,9 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 func _trova(s: Array, r: float, piccolo: bool, alto: bool) -> Array:
 	var tunnel: bool = s[0] == "tunnel"
 	var fase := rng.randf()*TAU
+	if s[7]:
+		# La prima prova guarda la parete libera di fronte alle terrazze.
+		fase = PI - gen.halls[s[1]].schema_angolo
 	var p: Vector3 = s[2]
 	if not tunnel: p.y+=1.2
 	if gen.sdf(p) > -0.45: return []

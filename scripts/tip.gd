@@ -155,6 +155,7 @@ func _body() -> float:
 			_str(Vector2(x + w - f_h.get_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, y + 16), f[1], 18, Hud.BONE, f_h)
 			x += w + 20.0
 		y += 28.0
+	if k == Sling.K: y = _para(y, Sling.tell(d) + ".", 18, Hud.SLIME)
 	var fx := "" if pack or k == "dish" else Gear.tell(k)
 	if fx != "": y = _para(y, fx.left(1).to_upper() + fx.substr(1) + ".", 18, Hud.SLIME)
 	y = _para(y, I.get("text", ""), 18, Color(Hud.BONE, 0.85))
@@ -217,6 +218,8 @@ static func numbers(k: String) -> Array:
 		if Bal.RUNES[k].has("dmg"): out.append(["Danno", "%d" % Bal.RUNES[k].dmg])
 		out.append(["Carica", "%s s" % String.num(Bal.RUNES[k].cast, 1)])
 	elif k == "acid": out.append(["Danno", "%d" % Bal.ACID.dmg])
+	elif k == "stone": out.append_array([["Danno", "%d" % Bal.STONE_DAMAGE], ["Borsa", "2 unità"]])
+	elif k == "boom": out.append_array([["Danno", "%d" % Bal.BOOM_DAMAGE], ["Raggio", "%d m" % Bal.BOOM_R], ["Borsa", "1 unità"]])
 	var b: float = Bal.info(k).get("block", 0.0) if k != "pack" else 0.0
 	if b > 0.0: out.append(["Para", "%d%%" % roundi(b * 100.0)])
 	return out

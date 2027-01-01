@@ -30,5 +30,5 @@ func _ready():
 		Net.send_effect("test_firma", f); await until(func(): return seen.any(func(x): return x[0] == "test_zed")); await until(func(): return not E.zombies.vis.is_empty()); await w(0.5)
 		var id = E.zombies.vis.keys()[0]; var v = E.zombies.vis[id]; var top = 0.0; await put(v.position + Vector3(1.3, 0.3, 0)); await aim(v.position + Vector3.UP * 1.2); p.stamina = 100; await tap("use")
 		for i in 14: await get_tree().physics_frame; top = maxf(top, v._fl)
-		ok("C lo zombie si piega subito", top > 0.4, top); await w(1); p.bag.add("stone", 1); p._select(Bal.HAND_ITEMS.find("stone")); await w(0.5); p.pitch = 0.3; p.yaw += 2.0; await tap("use"); ok("C lanciata", p.count("stone") == 0); await w(3)
+		ok("C lo zombie si piega subito", top > 0.4, top); await w(1); p.gear.on.sling1.d = Sling.code("stone", 2); p._select(Bal.HAND_ITEMS.find("slimebag")); await w(0.5); p.pitch = 0.3; p.yaw += 2.0; await tap("use"); ok("C lanciata", Sling.kind(p.pouch()) == ""); await w(3)
 	print(n, "FALLITI ", fails); await w(4); get_tree().quit()

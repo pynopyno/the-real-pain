@@ -15,7 +15,7 @@ const PRICE := {
 	"buckler": 60, "shield": 150, "glove": 50, "knuckle": 55, "hood": 40, "bandana": 30, "helmet": 75, "gasmask": 110, "trousers": 65, "cargo": 65, "boots": 75, "coat": 85, "belt": 60, "pouch": 60, "crampons": 120,
 	"tooth": 140, "eye": 140, "compass": 140, "medal": 140, "rune": 140, "copper": 140, "casing": 140, "feather": 140, "charm": 160, "key": 30,
 	"staff": 150, "r_fire": 160, "r_slide": 200, "r_light": 150, "r_heal": 220, "r_feather": 180, "r_bark": 200,
-	"p_life": 45, "p_vigor": 40, "p_fury": 50, "p_stone": 50, "p_sight": 40, "p_mana": 90, "acid": 45, "lute": 90, "bow": 150, "crossbow": 230, "arrow": 3, "axe": 85, "maul": 95, "spear": 55, "veil": 240,
+	"p_life": 45, "p_vigor": 40, "p_fury": 50, "p_stone": 50, "p_sight": 40, "p_mana": 90, "slimebag": 30, "boom": 8, "acid": 45, "lute": 90, "bow": 150, "crossbow": 230, "arrow": 3, "axe": 85, "maul": 95, "spear": 55, "veil": 240,
 	"m_scope": 110, "m_barrel": 170, "m_spring": 90, "m_grip": 220, "m_edge": 150, "m_weight": 120, "m_wrap": 110, "m_glyph": 220, "odd_brew": 40, "odd_relic": 160,
 	"ring": 240, "idol": 240, "claw": 240, "shell": 240, "horn": 240, "seed": 240, "nail": 200, "mask": 200,
 }
@@ -251,7 +251,7 @@ func cost(k: String, n := 1) -> int:
 func worth(k: String, n := 1) -> int:
 	var v := int(Bal.info(k).get("val", 0))
 	if v > 0: return floori(v * n * (1.0 + deal()))
-	if Bal.ITEMS.has(k) or k in ["flask", "belt0"] or Hero.JOBS.values().any(func(j): return j.kit.has(k)): return 0
+	if Bal.ITEMS.has(k) or k in ["flask", "belt0", "slimebag"] or Hero.JOBS.values().any(func(j): return j.kit.has(k)): return 0
 	return floori(PRICE.get(k, 0) * n * SELL * (1.0 + deal()))
 
 ## Il mercante nella grotta paga meno i tesori: chi li porta fuori guadagna di piu'.

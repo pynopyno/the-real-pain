@@ -9,7 +9,7 @@ func _ready():
 	var sh=[]
 	for i in G._pa.size(): if G._fl[i]==0.0 and G._ab[i].y<-30: sh.append(i)
 	for k in int(dev.a.get("prove", "48")):
-		var i=sh[k%6]; var c=G._pa[i]+G._ab[i]*rng.randf_range(0.2,0.85); var a=rng.randf()*TAU; var d=Vector3(cos(a),0,sin(a)); var t=G.march(c,d,40)
+		var i=sh[k%mini(6,sh.size())]; var c=G._pa[i]+G._ab[i]*rng.randf_range(0.2,0.85); var a=rng.randf()*TAU; var d=Vector3(cos(a),0,sin(a)); var t=G.march(c,d,40)
 		if t<2: continue
 		await put(c+d*(t-0.65)-Vector3.UP*1.1)
 		await aim(c+d*(t+1)); await tap("grab")

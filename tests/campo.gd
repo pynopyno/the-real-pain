@@ -11,7 +11,7 @@ func _ready():
 	for k in Camp.OFFERED + Camp.COUNTER.map(func(x): return x[0]): if not Camp.PRICE.has(k): ok("in vendita " + k, false)
 	for r in Bal.RECIPES:      # costruire per rivendere non rende
 		var o = "oldpack" if r.out == "pack" else r.out; var mats = 0
-		for k in r.need: if k != "water": mats += Camp.PRICE[k] * r.need[k]
+		for k in r.need: if k != "water": mats += Camp.PRICE.get(k, 0) * r.need[k]
 		if c.worth(o, r.get("n", 1)) > mats: ok("rivendita di " + o, false, [c.worth(o, r.get("n", 1)), mats])
 	for k in Camp.PRICE: if k != "schema" and c.worth(k) >= c.cost(k): ok("compra e rivendi " + k, false)
 	for j in Hero.JOBS.values(): for k in j.kit: ok("non compra la dotazione: " + k, c.worth(k) == 0)

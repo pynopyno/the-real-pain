@@ -3,6 +3,7 @@ extends "res://tests/meccaniche.gd"
 var pin = 0
 func hang_at(at: Vector3) -> void:
 	p.untie(); await put(at - Vector3.UP * 5.5); if pin == 0: Net.place("piton", {"pos": at, "n": Vector3.DOWN, "q": 1.0}); await w(0.05); pin = Net.objs.keys().filter(func(x): return Net.objs[x].kind == "piton")[-1]; await put(at - Vector3.UP * 5.5)
+	p.global_position = at - Vector3.UP * 5.5; p.reset_physics_interpolation()      # in una sala alta intanto era caduto oltre la corda, che lo fiondava in su
 	p.mode = Player.M.WALK; p.clip_cord(pin); p.tie.len = 4.5; p.tie.max = 20.0; p.velocity = Vector3.ZERO; p.stamina = 100.0; p.bot = {"x": 1}; p.yaw = 0.0; p.pitch = 0.0
 	for i in 180: if not p.hang() or i < 40: await get_tree().physics_frame
 	p.velocity = Vector3.ZERO

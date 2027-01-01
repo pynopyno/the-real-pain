@@ -218,6 +218,7 @@ static func _mouths(g: CaveGen, r: RandomNumberGenerator) -> Array[Dictionary]:
 	var tries := []
 	for l: Dictionary in g.links:
 		if l.kind != "galleria" and l.kind != "strettoia": continue
+		if l.get("settore","") in ["risalita","verticale"]: continue
 		var pts: PackedVector3Array = l.pts
 		for j in range(1, pts.size()):
 			var t := CaveGen._flat(pts[j] - pts[j - 1])

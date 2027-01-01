@@ -67,11 +67,11 @@ const JOBS := {
 const RACES := {
 	"umano": {"name": "Umano", "gift": "Adattabile: impara il 15% più in fretta.", "good": "", "bad": "Nessun dono, nessun peso.", "fx": {"xp": 0.15}, "eye": 1.62, "size": 1.0},
 	"goblino": {"name": "Goblino", "gift": "Furtivo: gli zombie lo notano da metà distanza.", "good": "Svelto a piedi e in parete, fortunato, veleno dimezzato, digerisce la carne cruda.", "bad": "-20 vita, porta il 20% in meno, si spaventa facilmente.",
-		"fx": {"quiet": 0.5, "raw": 1.0, "speed": 0.06, "climb_speed": 0.10, "luck": 0.10, "venom": 0.50, "hp": -20.0, "carry": -0.20, "fear": -0.40}, "eye": 1.42, "size": 0.84, "hide": Color(0.62, 0.56, 0.20)},
+		"fx": {"quiet": 0.5, "raw": 1.0, "speed": 0.06, "climb_speed": 0.10, "luck": 0.10, "venom": 0.50, "hp": -20.0, "carry": -0.20, "fear": -0.40}, "eye": 1.42, "size": 0.94, "hide": Color(0.62, 0.56, 0.20)},
 	"troll": {"name": "Troll", "gift": "Carne viva: le ferite si chiudono da sole. I colpi non lo staccano dalla parete.", "good": "+40 vita, +15% in mischia, porta il 30% in più, sente poco il freddo.", "bad": "Scalare gli costa il 25% in più, ha più fame e sete, patisce il caldo.",
-		"fx": {"regrow": 0.30, "firm": 1.0, "hp": 40.0, "melee_dmg": 0.15, "carry": 0.30, "cold": 0.40, "speed": -0.05, "climb_cost": -0.25, "need": -0.50, "heat": -0.50}, "eye": 1.66, "size": 1.13, "hide": Color(0.27, 0.36, 0.32)},
+		"fx": {"regrow": 0.30, "firm": 1.0, "hp": 40.0, "melee_dmg": 0.15, "carry": 0.30, "cold": 0.40, "speed": -0.05, "climb_cost": -0.25, "need": -0.50, "heat": -0.50}, "eye": 1.66, "size": 1.06, "hide": Color(0.27, 0.36, 0.32)},
 	"talpa": {"name": "Uomo talpa", "gift": "Sente la terra: da fermo avverte i mostri entro 22 m, anche oltre la roccia.", "good": "Vede meglio al buio, rompe tutto con un colpo, scalare gli costa il 10% in meno, non teme quasi nulla.", "bad": "Miopia: -15% danno a distanza e mira più larga.",
-		"fx": {"sense": 22.0, "dark": 0.9, "dig": 1.0, "dig_luck": 0.15, "climb_cost": 0.10, "fear": 0.60, "cold": 0.20, "gun_dmg": -0.15, "aim": -0.35}, "eye": 1.52, "size": 0.93, "hide": Color(0.50, 0.27, 0.20)},
+		"fx": {"sense": 22.0, "dark": 0.9, "dig": 1.0, "dig_luck": 0.15, "climb_cost": 0.10, "fear": 0.60, "cold": 0.20, "gun_dmg": -0.15, "aim": -0.35}, "eye": 1.52, "size": 0.96, "hide": Color(0.50, 0.27, 0.20)},
 }
 const RARITY := ["Comune", "Raro", "Epico"]
 const RAR_COL := [Color(0.66, 0.62, 0.56), Color(0.44, 0.80, 0.55), Color(0.80, 0.54, 0.28)]

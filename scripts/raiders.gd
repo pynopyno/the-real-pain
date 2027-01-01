@@ -174,11 +174,18 @@ func ground(p: Vector3) -> Vector3:
 	if gen.sdf(g + Vector3.UP * 1.55) > -0.12: return NONE
 	return g
 
+## Chi ha la torcia: lo dice il numero, cosi' e' uguale sullo schermo di tutti e non viaggia in rete.
+static func has_torch(id: int) -> bool:
+	return hash([id, "torcia"]) % 1000 < int(Bal.RAIDER_TORCH * 1000.0)
+
+static func beam(m: Dictionary) -> Vector3:
+	return Enemies.aim_dir(m.yaw, m.pitch if absf(m.pitch) > 0.02 else -Bal.TORCH_PATH_TILT)
+
 func as_targets() -> Array:
 	var out := []
 	for g in groups:
 		if g.awake:
-			for m in g.men: out.append([-m.id, m.pos + Vector3.UP * (.65 if m.duck else 1.0), true, false, Enemies.aim_dir(m.yaw, m.pitch)])
+			for m in g.men: out.append([-m.id, m.pos + Vector3.UP * (.65 if m.duck else 1.0), has_torch(m.id), false, beam(m)])
 	return out
 
 func sees(a: Vector3, b: Vector3) -> bool:
@@ -270,7 +277,7 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 		for t in candidates:
 			var d: float = m.pos.distance_to(t[1])
 			# al buio ti vedono solo da vicino, o se finisci nel loro fascio; la tua torcia accesa ti tradisce
-			var lit: bool = t[2] or g.get("spot", 0.0) > 0.0 or Enemies.in_beam(t[1], [0, m.pos + Vector3.UP * 1.3, true, false, Enemies.aim_dir(m.yaw, m.pitch)], 40.0)
+			var lit: bool = t[2] or g.get("spot", 0.0) > 0.0 or Enemies.in_beam(t[1], [0, m.pos + Vector3.UP * 1.3, has_torch(m.id), false, beam(m)], 40.0)
 			if d < (bd if lit else minf(bd, 20.0)) and sees(m.pos + Vector3.UP * 1.5, t[1]):
 				bd = d; m.prey = t; m.half = false
 			elif d < (bd if lit else minf(bd, 20.0)) and Net.states.has(t[0]):
@@ -545,6 +552,7 @@ func _blade(m:Dictionary,target:Vector3,id:int,beast:bool,dt:float) -> void:
 		if m.swing>0.0:return
 		if m.lock_on!=id or m.beast!=beast or dist>reach+.16 or not sees(eye,target) or m.thrust.dot(delta.normalized())<.52:return
 		var dmg:=Rules.damage(m,dist)
+		Net.send_effect("esito_mischia",[m.id,"carne"])
 		if beast:enemies._on_struck("spider",id,dmg,eye)
 		else:_hit_actor(id,dmg,eye,"raider_melee")
 		return
@@ -554,7 +562,8 @@ func _blade(m:Dictionary,target:Vector3,id:int,beast:bool,dt:float) -> void:
 		m.beast=beast
 		m.thrust=delta.normalized()
 		m.gun=m.swing+Bal.MELEE[m.wpn].cool
-		Net.send_effect("swing",[m.id,eye,.86,0,m.wpn])
+		m.taglio=(int(m.get("taglio",-1))+1)%3
+		Net.send_effect("swing",[m.id,eye,.86,m.taglio,m.wpn,m.swing])
 	elif dist>reach*.80:
 		var side:Vector3=delta.cross(Vector3.UP).normalized()*m.flank
 		var goal:=target-Vector3.UP*.95
@@ -1026,7 +1035,7 @@ func see(a: PackedFloat32Array) -> void:
 	var id := int(a[0])
 	var state:=Rules.unpack(int(a[7]))
 	var duck:bool=bool(int(a[7]) & (1<<21))
-	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], Player.M.LADDER if int(a[7]) & (1<<22) else (20 if duck else 0), true, state.wpn, 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
+	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], Player.M.LADDER if int(a[7]) & (1<<22) else (20 if duck else 0), has_torch(id), state.wpn, 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
 	if not vis.has(id):
 		var v := Avatar.new()
 		v.ext = s

@@ -21,10 +21,10 @@ func _ready():
 	ok("li sa tutti", main.profile.know.size() == Bal.SCHEMAS.size() and p.can_craft(ri.call("hook"))); var cr = main.profile.credits; main.learn(3); ok("doppione in crediti", main.profile.credits == cr + Bal.SCHEMA_PAID)
 	# ventaglio
 	p.bag = Bag.new(3); p.bag.add("machete", 1); p.bag.add("piton", 6); p.bag.add("rope", 1); p.bag.add("ladder", 1); p._select(Bal.HAND_ITEMS.find("machete")); p.slime = 100.0
-	await tap("piton"); await w(0.1); ok("Q: picchetti", p.item() == "piton"); await tap("slime"); await w(0.1); ok("G: melma in mano, non lanciata", p.item() == "slime" and p.slime > 99, p.item())
-	await tap("use"); await w(0.1); ok("clic: melma lanciata", p.slime < 90, p.slime); p.bag.add("foam", 1); await tap("slime"); await w(0.1); ok("G ancora: schiuma", p.item() == "foam", p.item())
+	await tap("piton"); await w(0.1); ok("Q: picchetti", p.item() == "piton"); await tap("slime"); await w(0.1); ok("G: borsa in mano, non lanciata", p.item() == "slimebag" and p.slime > 99, p.item())
+	await tap("use"); await w(0.1); ok("clic: melma lanciata", p.slime < 91, p.slime); p.bag.add("foam", 1); await tap("slime"); await w(0.1); ok("G ancora: mai la schiuma", p.item() == "slimebag", p.item())
 	await hold("piton", 0.4); ok("ventaglio aperto", p.wheel_open()); var y0 = p.yaw; var o = Bal.WHEELS.piton; p.look(Vector2.from_angle(Player.wheel_angle(1, 5)) * 60); ok("punta la corda", p.wheel.pick == "rope" and p.yaw == y0, p.wheel); p.bot = {"x": 1}; await w(0.1); ok("rilascio: corda", p.item() == "rope" and not p.wheel_open())
 	await hold("piton", 0.4); p.look(Vector2.from_angle(Player.wheel_angle(3, 5)) * 60); p.bot = {"x": 1}; await w(0.1); ok("cio' che manca non si prende", p.item() == "rope", p.item())
-	await hold("slime", 0.4); p.look(Vector2.LEFT.rotated(0.9) * 60); ok("a sinistra la melma", p.wheel.pick == "slime"); p.look(Vector2.from_angle(PI / 2) * 200); ok("in basso annulla", p.wheel.pick == ""); p.bot = {"x": 1}; await w(0.1); ok("annullato", p.item() == "rope")
+	await hold("piton", 0.4); p.look(Vector2.from_angle(PI / 2) * 200); ok("in basso annulla", p.wheel.pick == ""); p.bot = {"x": 1}; await w(0.1); ok("annullato", p.item() == "rope")
 	for i in o.size(): await hold("piton", 0.3); p.look(Vector2.from_angle(Player.wheel_angle(i, 5)) * 60); ok("opzione " + o[i], p.wheel.pick == o[i]); p.bot = {"x": 1}; await w(0.1)
 	print("FALLITI ", fails); get_tree().quit()

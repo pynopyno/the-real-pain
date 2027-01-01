@@ -439,6 +439,10 @@ static func _facets(g: CaveGen, org: Vector3, verts: PackedVector3Array, norms: 
 				if absf(piano-v.y)<0.68: verts[i].y = piano-org.y
 				continue
 		var soft := 1.0      # attorno agli imbocchi delle insenature la roccia resta com'e': il collare deve combaciare
+		if g.passo_continuo>0.0:
+			# Il reticolo delle faccette è locale, quello di Surface Nets è condiviso.
+			soft = smoothstep(1.25,4.0,minf(absf(v.y),absf(v.y+g.passo_continuo)))
+			if n.y>0.42: soft*=0.12
 		for q: Vector3 in doors: soft = minf(soft, smoothstep(1.8, 3.4, q.distance_to(v)))
 		if soft <= 0.0: continue
 		var c := Vector3i((v / FACET - Vector3(0.5, 0.5, 0.5)).floor())

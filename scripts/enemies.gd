@@ -1389,7 +1389,7 @@ func felt(h: Array) -> void:
 				_ab_voice(id,h[2],true)
 		"raider":
 			if raiders.vis.has(id):
-				raiders.vis[id].flinch(dir, force)
+				raiders.vis[id].flinch(dir, force, h[2])
 				_ab_voice(id,h[2],false)
 		"boss": bosses.felt(dir, force, h[2])
 		"critter": critters.felt(id, dir, force)

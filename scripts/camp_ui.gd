@@ -31,6 +31,7 @@ class Spot extends Button:
 	var k := ""
 	var slot := ""
 	var left := 0.0
+	var d := -1.0
 	var on := false
 	func _init() -> void:
 		custom_minimum_size = Vector2(74, 74)
@@ -38,9 +39,10 @@ class Spot extends Button:
 			if on: draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), Hud.YEL, false, 2.0)
 			if k != "":
 				Hud.draw_icon(self, k, size * 0.5 - Vector2(0, 3), Bal.info(k).get("col", Hud.BONE), 1.0)
+				if k == Sling.K: Sling.mark(self, Rect2(Vector2.ONE * 3, size - Vector2.ONE * 6), d)
 				if left > 0.0: draw_rect(Rect2(8, size.y - 9, (size.x - 16) * clampf(left, 0.0, 1.0), 3), Hud.YEL)
 				return
-			var nm: String = {"handl": "mano sx", "handr": "mano dx", "belt1": "cintura", "belt2": "marsupio", "gun": "arma", "blade": "lama"}.get(slot, {"gun": "canna", "blade": "lama", "acc": "ninnolo"}.get(Gear.SLOTS[slot][0], Gear.SLOTS[slot][1].to_lower()))
+			var nm: String = {"handl": "mano sx", "handr": "mano dx", "belt1": "cintura", "belt2": "marsupio", "gun": "arma", "blade": "lama"}.get(slot, {"gun": "canna", "blade": "lama", "acc": "ninnolo", "sling": "borsa"}.get(Gear.SLOTS[slot][0], Gear.SLOTS[slot][1].to_lower()))
 			draw_string(get_theme_font("font", "Label"), Vector2(0, size.y * 0.5 + 5), nm, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(Hud.BONE, 0.45)))
 
 func _init(main: Node) -> void:
@@ -248,6 +250,9 @@ func wear() -> void:
 		q.add_theme_constant_override("separation", 8)
 		q.alignment = BoxContainer.ALIGNMENT_CENTER
 		for s: String in SEATS[i]: _spot(q, s)
+	var sl: HBoxContainer = m._row(a, 8)
+	sl.alignment = BoxContainer.ALIGNMENT_CENTER
+	for s: String in Sling.SLOTS: _spot(sl, s)
 	_wrap(m._lab(a, "Clic su un posto vuoto: vedi solo ciò che ci sta. Clic su un capo: lo togli, e va nel deposito.", 18, DIMMED), 550)
 	var b: VBoxContainer = m._col(h, 420)
 	m._lab(b, "Da indossare" if pick == "" else Gear.SLOTS[pick][1], 30, Hud.BONE, true)
@@ -287,6 +292,7 @@ func _spot(p: Node, s: String) -> void:
 	t.on = pick == s
 	if on.has(s):
 		t.k = on[s].k
+		t.d = float(on[s].d)
 		t.left = float(on[s].d) / float(Bal.info(t.k).uses) if Bal.info(t.k).has("uses") else 0.0
 		Tip.on(t, func(): return {"k": t.k, "d": on[s].d, "own": _own, "acts": ["[Clic] toglilo", "[Clic destro] cosa ci sta"]})
 	else: Tip.on(t, func(): return {"title": Gear.SLOTS[s][1], "text": BagUi.SPOT[Gear.SLOTS[s][0]], "acts": ["[Clic] cosa ci sta"]})

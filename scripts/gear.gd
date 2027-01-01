@@ -9,8 +9,9 @@ const SLOTS := {
 	"belt1": ["belt", "Cintura"], "belt2": ["belt", "Marsupio"], "legs": ["legs", "Pantaloni"], "feet": ["feet", "Scarpe"],
 	"acc1": ["acc", "Accessorio"], "acc2": ["acc", "Accessorio"], "acc3": ["acc", "Accessorio"], "acc4": ["acc", "Accessorio"], "acc5": ["acc", "Accessorio"], "acc6": ["acc", "Accessorio"],
 	"gun1": ["gun", "Pezzo per armi a distanza"], "gun2": ["gun", "Pezzo per armi a distanza"], "blade1": ["blade", "Pezzo per armi da mischia"], "blade2": ["blade", "Pezzo per armi da mischia"],
+	"sling1": ["sling", "Borsa porta melma"], "sling2": ["sling", "Borsa porta melma"], "sling3": ["sling", "Borsa porta melma"],
 }
-const START := {"belt1": {"k": "belt0", "d": -1}}
+const START := {"belt1": {"k": "belt0", "d": -1}, "sling1": {"k": "slimebag", "d": Sling.FULL}}
 const QUICK := 3               ## slot rapidi senza cintura
 const QUICK_MAX := 8
 

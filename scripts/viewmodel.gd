@@ -14,9 +14,14 @@ var _force := 1.0
 var _flash := 0.0
 var _hands: Array[Node3D] = []
 var _sack: Node3D
+var _pouch: Node3D
+var _loads := {}      ## cosa lanciabile -> modello nella destra
 var _fist := {}
 var _open_l: Node3D
 var _shut_l: Node3D
+var _pole_l: MeshInstance3D      ## lo stesso pugno senza braccio: asce e magli
+var _fore_l: MeshInstance3D      ## e il suo avambraccio, dal polso al gomito
+const ELBOW := Vector3(-0.62, -1.05, 0.10)
 static var _meshes := {}
 ## Mano che regge da sotto: manico lungo -Z, palmo in su. Destra e sinistra (gia' specchiata).
 const UNDER_R := Basis(Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3(1, 0, 0))
@@ -26,7 +31,7 @@ const AIMED := Vector3(0.02, -0.215, -0.50)      ## mano destra con l'arma in li
 const HOLD := {
 	"": ["presa", Vector3(-0.02, 0.03, -0.06)], "pistol": ["presa", Vector3(-0.02, 0.055, -0.08)], "shotgun": ["presa", Vector3(-0.02, 0.055, -0.08)], "crossbow": ["presa", Vector3(-0.02, 0.055, -0.08)],
 	"piton": ["presa", Vector3(0, 0.02, -0.04)], "rope": ["presa", Vector3(0, 0.02, -0.06)], "ladder": ["sotto", Vector3(0, 0.02, -0.06)],
-	"stone": ["larga", Vector3(-0.01, 0.05, -0.07)], "ration": ["larga", Vector3(-0.01, 0.05, -0.07)], "bandage": ["larga", Vector3(-0.01, 0.05, -0.07)],
+	"slimebag": ["larga", Vector3(-0.01, 0.05, -0.07)], "ration": ["larga", Vector3(-0.01, 0.05, -0.07)], "bandage": ["larga", Vector3(-0.01, 0.05, -0.07)],
 }
 var _grip: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _gn: Array[Vector3] = [Vector3.UP, Vector3.UP]
@@ -388,11 +393,47 @@ static func hand(look: int, pose: String, is_left := false) -> MeshInstance3D:
 		if src and src.resource_name == "Tinta":
 			mt.albedo_color = Net.my_color.darkened(0.2)
 			Patina.surface(mt,Patina.LINEN)
-		else: Patina.surface(mt,Patina.FUR if look==3 else Patina.SKIN)
+		else: Patina.surface(mt,Patina.HIDE if look==3 else Patina.SKIN)
 		i.set_surface_override_material(k, mt)
 	return i
 
+## Separa il pugno "presa" dall'avambraccio, che cosi' puo' seguire il gomito: asce e magli girano ovunque, il braccio no.
+## L'avambraccio resta col polso nell'origine, lungo +Z. WRIST e FOREARM sono quelli di strumenti/crea_mani.py.
+const WRIST := Vector3(0.0147, -0.01, 0.07)
+const FOREARM := Vector3(0.08, -0.115, 0.30)
+static func _cut_hand(h: MeshInstance3D, arm: bool) -> void:
+	var o := ArrayMesh.new()
+	var mats := []
+	var q := Basis(Quaternion(FOREARM.normalized(), Vector3.BACK))
+	for k in h.mesh.get_surface_count():
+		var a := h.mesh.surface_get_arrays(k)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		var keep := PackedInt32Array()
+		for i in range(0, ids.size(), 3):
+			var c := (v[ids[i]] + v[ids[i + 1]] + v[ids[i + 2]]) / 3.0
+			if ((c - WRIST).dot(FOREARM) > 0.0 and c.z > 0.066) == arm: keep.append_array([ids[i], ids[i + 1], ids[i + 2]])
+		if keep.is_empty(): continue
+		a[Mesh.ARRAY_INDEX] = keep
+		if arm:
+			var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			for i in v.size():
+				v[i] = q * (v[i] - WRIST)
+				nn[i] = q * nn[i]
+			a[Mesh.ARRAY_VERTEX] = v
+			a[Mesh.ARRAY_NORMAL] = nn
+			a[Mesh.ARRAY_TANGENT] = null
+		mats.append(h.get_surface_override_material(k))
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	h.mesh = o
+	for i in mats.size(): h.set_surface_override_material(i, mats[i])
+
 ## Allunga la manica all'indietro: nei fendenti ampi se ne vedrebbe la fine.
+static func _stretch_arm(h: MeshInstance3D) -> void:
+	var mats := range(h.mesh.get_surface_count()).map(func(i): return h.get_surface_override_material(i))
+	h.mesh = _longer(h.mesh)
+	for i in mats.size(): h.set_surface_override_material(i, mats[i])
+
 static func _longer(m: Mesh) -> ArrayMesh:
 	var o := ArrayMesh.new()
 	var z0 := m.get_aabb().end.z * 0.6
@@ -413,19 +454,23 @@ func _ready() -> void:
 	for k in ["presa", "larga", "sotto"]:
 		_fist[k] = hand(Net.my_body, k)
 		if k == "presa":
-			var mats := range(_fist[k].mesh.get_surface_count()).map(func(i): return _fist[k].get_surface_override_material(i))
-			_fist[k].mesh = _longer(_fist[k].mesh)
-			for i in mats.size(): _fist[k].set_surface_override_material(i, mats[i])
+			_stretch_arm(_fist[k])
 		right.add_child(_fist[k])
 	var gl := hand(Net.my_body, "sotto", true)
 	gl.basis = UNDER_L * Basis.from_scale(Vector3(-1, 1, 1))
 	left.add_child(gl)
 	_open_l = gl
-	_shut_l = Node3D.new()      # a mani nude anche la sinistra e' chiusa a pugno
+	_shut_l = Node3D.new()      # la sinistra chiusa a pugno: a mani nude e su ogni manico (_clench)
 	var fl := hand(Net.my_body, "presa", true)
-	fl.position = Vector3(-0.02, 0.03, -0.06)
+	_stretch_arm(fl)      # nel pugno va lontano: se ne vedeva la fine
 	_shut_l.add_child(fl)
-	_shut_l.scale.x = -1
+	_pole_l = hand(Net.my_body, "presa", true)
+	_cut_hand(_pole_l, false)
+	_shut_l.add_child(_pole_l)
+	_fore_l = hand(Net.my_body, "presa", true)
+	_cut_hand(_fore_l, true)
+	left.add_child(_fore_l)
+	_clench(Vector3.UP, LOOSE)
 	left.add_child(_shut_l)
 	_hold("")
 	_trail = MeshInstance3D.new()
@@ -443,18 +488,18 @@ func _ready() -> void:
 	part(n, cyl(0.013, 0.016, 0.34), wood, Vector3(0, 0.06, -0.06), Vector3(-0.5, 0, 0))
 	part(n, box(Vector3(0.05, 0.055, 0.13)), steel, Vector3(0, 0.21, -0.14), Vector3(-0.5, 0, 0))
 	_items["piton"] = n
-	n = Node3D.new()  # borsa di melma
-	part(n, caps(0.05, 0.12), mat(Color(0.10, 0.28, 0.12), 0.35, Color(0.06, 0.38, 0.18)), Vector3(0, 0.0, -0.07))
-	part(n, cyl(0.018, 0.028, 0.05), mat(Color(0.06, 0.05, 0.04), 0.95), Vector3(0, 0.07, -0.07))
-	_items["slime"] = n
+	n = Node3D.new()  # cio' che si sta per lanciare, preso dalla borsa porta melma (che sta nella sinistra)
+	for k: String in Sling.UNITS:
+		var it := ItemModel.make(k)
+		it.position = Vector3(-0.01, 0.03, -0.08)
+		n.add_child(it)
+		_loads[k] = it
+	_items[Sling.K] = n
 	n = Node3D.new()
 	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/rope.gdshader")
 	for i in 5:
 		part(n, torus(0.085, 0.11), rm, Vector3(-0.0975, 0.02, -0.096 + i * 0.018), Vector3(PI / 2, i * 0.15, 0))
 	_items["rope"] = n
-	n = Node3D.new()
-	Game._pebble(n).position = Vector3(-0.01, 0.06, -0.08)
-	_items["stone"] = n
 	n = Node3D.new()
 	for s in [-0.09, 0.09]:
 		part(n, box(Vector3(0.022, 0.03, 0.8)), steel, Vector3(s - 0.09, 0.02, -0.25))
@@ -514,6 +559,12 @@ func _ready() -> void:
 		add_child(h)
 		_own_layer(h)
 		_hands.append(h)
+	_rub = hand(Net.my_body, "aperta")      # quella che striscia sulla parete: avambraccio lungo, mano di misura giusta
+	_rub.mesh = _longer(_rub.mesh)
+	_rub.top_level = true
+	_rub.visible = false
+	add_child(_rub)
+	_own_layer(_rub)
 	_lamp = OmniLight3D.new()
 	_lamp.light_cull_mask = 2
 	_lamp.omni_range = 2.5
@@ -568,7 +619,12 @@ func _extras(wood: Material, steel: Material) -> void:
 	_sack = Node3D.new()      # la borsa nella sinistra
 	part(_sack, box(Vector3(0.2, 0.26, 0.34)), mat(Color(0.24, 0.27, 0.17), 0.95), Vector3(0, -0.17, -0.02))
 	part(_sack, box(Vector3(0.21, 0.05, 0.12)), rag, Vector3(0, -0.10, -0.02))
+	part(_sack, box(Vector3(0.15, 0.035, 0.03)), rag, Vector3(0, -0.01, -0.02))      # il manico
+	for s: float in [-1.0, 1.0]: part(_sack, box(Vector3(0.025, 0.06, 0.03)), rag, Vector3(s * 0.075, -0.03, -0.02))
 	left.add_child(_sack)
+	_pouch = Sling.model()
+	_pouch.position = Vector3(0.01, -0.13, -0.09)
+	left.add_child(_pouch)
 	for k: String in ["buckler", "shield"]:
 		_shields[k] = plate(k)
 		_shields[k].position = Vector3(0.02, 0.04, -0.12)
@@ -631,6 +687,16 @@ func _own_layer(n: Node) -> void:
 		if n is GeometryInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children(): _own_layer(c)
 
+## Pugno sinistro attorno a un manico che passa per at e va verso axis, dalla parte del pollice. Specchiato: e' una sinistra.
+## La presa "sotto", col palmo in su, sembrava una seconda destra (segnalato dal committente): resta solo sotto le canne e la lancia.
+const LOOSE := Vector3(0.02, 0.03, -0.06)
+func _clench(axis: Vector3, at := Vector3.ZERO, arm := Vector3(-0.10, -0.12, 1.0)) -> void:
+	var y := axis.normalized()
+	var z := arm - y * arm.dot(y)
+	if z.length() < 0.05: return
+	z = z.normalized()
+	_shut_l.transform = Transform3D(Basis(-y.cross(z), y, z), at)
+
 func _hold(k: String) -> void:
 	var d: Array = HOLD.ration if Bal.FOOD.has(k) or Bal.POTIONS.has(k) or k in ["fire", "acid", "odd_brew", "odd_relic", "potful", "panful"] or Bal.RUNES.has(k) else HOLD.get(Bal.kin(k), HOLD[""])
 	for f in _fist: _fist[f].visible = f == d[0]
@@ -641,9 +707,41 @@ func _hold(k: String) -> void:
 func swap() -> void:
 	_swap = 1.0
 
+## Solo animazione. Il danno e il momento del contatto restano in Player.
+var impatto_attivo := true
+var _arma_colpo := ""
+var _esito := "vuoto"
+var _pugno_t := -1.0
+var _ritmo := 1.0
+var _urto := Vector3.ZERO
+var _tempo_urto := 1.
+
+func ricevi_urto(direzione: Vector3, forza: float) -> void:
+	if not impatto_attivo or not direzione.is_finite(): return
+	_tempo_urto=0.
+	_urto=direzione.normalized()*clampf(forza,.25,1.2)
+
+func esito_impatto(tipo: String) -> void:
+	if not impatto_attivo or _arma_colpo.is_empty(): return
+	_esito = tipo if tipo in ["carne", "roccia", "parata"] else "vuoto"
+	# Il segnale arriva nel passo fisico. Allinea la prima posa visibile,
+	# anche quando l'ultimo fotogramma disegnato precede il contatto.
+	if _cut_t >= 0.0: _cut_t = Bal.BLOW_LAND
+	if _pugno_t >= 0.0: _pugno_t = Bal.BLOW_LAND
+
 func strike() -> void:
 	_stick = 0.0
-	if not Bal.kin(player.item()) in SLASHERS:
+	var mk := player.item()
+	var tipo := Bal.kin(mk)
+	_arma_colpo = tipo if impatto_attivo and tipo in ["machete", "axe", "fist"] else ""
+	# Il colpo rapido puo' equipaggiare l'arma nello stesso passo fisico.
+	# Non nascondere la carica dietro l'animazione di cambio oggetto.
+	if not _arma_colpo.is_empty() and _shown != mk: _swap = 0.0
+	_ritmo = Bal.BLOW_LAND / float(Bal.MELEE.get(mk, {}).get("land", Bal.BLOW_LAND))
+	_esito = "vuoto"
+	_pugno_t = 0.0 if _arma_colpo == "fist" else -1.0
+	if not tipo in SLASHERS:
+		if _pugno_t >= 0.0: _cut_t = -1.0
 		_swing = 1.0
 		_combo = 1 - mini(_combo, 1)      # a mani nude: destro, sinistro
 		return
@@ -684,6 +782,70 @@ static func cut_pose(n: int, t: float, from: Array) -> Array:
 	if t < K[3][0]: return _mix(K[2], K[3], ease((t - K[2][0]) / (K[3][0] - K[2][0]), 0.5))      # si spegne
 	return _mix(K[3], REST, smoothstep(K[3][0], CUT_END, t))
 
+## Tempo dell'animazione normalizzato. Il punto d'impatto e' comune
+## a tutti gli esiti e la scia campiona esattamente lo stesso arco.
+static func posa_impatto(arma: String, n: int, t: float, da: Array, tipo: String) -> Array:
+	var k: Array = CUTS[n]
+	var pesante := Bal.kin(arma) == "axe"
+	var verso := 1.0 if n == 0 else (-1.0 if n == 1 else 0.0)
+	var carica: Array = k[0].duplicate()
+	var contatto: Array = k[1]
+	var fine_carica := Bal.BLOW_LAND * (0.53 if pesante else 0.45)
+	if t < Bal.BLOW_LAND:
+		carica[1] += Vector3(0.055 * verso, 0.08, 0.09) if pesante else Vector3(0.032 * verso, 0.02, 0.045)
+		carica[5] -= 0.16 if pesante else 0.08
+		if t < fine_carica:
+			return _mix(da, carica, smoothstep(0.0, fine_carica, t))
+		var u := inverse_lerp(fine_carica, Bal.BLOW_LAND, t)
+		var slancio := _mix(carica, contatto, pow(u, 1.70 if pesante else 1.42))
+		slancio[1] += Vector3(0.0, 0.024, -0.054) * sin(PI * u)
+		return slancio
+	var dopo := t - Bal.BLOW_LAND
+	var arresto: Array
+	var durata: float
+	match tipo:
+		"roccia", "parata":
+			# Il filo rimbalza sulla pietra. Uno scudo lo devia di lato.
+			var devia := tipo == "parata"
+			arresto = _mix(contatto, carica, 0.17 if devia else 0.34)
+			var lato := 1.0 if n == 2 else verso
+			arresto[1] += Vector3(0.19 * lato, 0.075, 0.11) if devia else Vector3(0.01 * verso, 0.015, 0.065)
+			arresto[4] += (0.54 if devia else 0.11) * lato
+			arresto[5] -= 0.24 if devia else 0.18
+			durata = 0.10 if devia else 0.065
+		"carne":
+			# Dopo la breve presa della lama, la si estrae verso il corpo.
+			arresto = _mix(contatto, k[2], 0.52 if pesante else 0.64)
+			arresto[1] += Vector3(0, -0.045, 0.08)
+			durata = 0.135
+		_:
+			# Senza resistenza il braccio prosegue oltre il bersaglio.
+			arresto = k[3].duplicate()
+			arresto[1] += Vector3(-0.035 * verso, -0.055, 0.015)
+			durata = 0.16
+	if dopo < durata:
+		return _mix(contatto, arresto, 1.0 - pow(1.0 - dopo / durata, 2.4))
+	var rientro := clampf((dopo - durata) / (CUT_END - Bal.BLOW_LAND - durata), 0.0, 1.0)
+	var posa := _mix(arresto, REST, smoothstep(0.0, 1.0, rientro))
+	posa[1] += Vector3(0.0, -0.054, 0.10 if pesante else 0.067) * sin(PI * rientro)
+	return posa
+
+static func estensione_pugno(t: float, tipo: String) -> float:
+	var anticipo := Bal.BLOW_LAND * 0.30
+	if t < anticipo: return -0.13 * smoothstep(0.0, anticipo, t)
+	if t < Bal.BLOW_LAND: return lerpf(-0.13, 1.0, smoothstep(anticipo, Bal.BLOW_LAND, t))
+	var dopo := t - Bal.BLOW_LAND
+	match tipo:
+		"roccia": return 1.0 - smoothstep(0.0, 0.10, dopo)
+		"parata": return 1.0 - smoothstep(0.0, 0.14, dopo)
+		"carne": return 1.0 - smoothstep(0.0, 0.17, dopo)
+		_: return 1.0 + 0.10 * smoothstep(0.0, 0.035, dopo) - 1.10 * smoothstep(0.035, 0.24, dopo)
+
+func _posa_lama(t: float) -> Array:
+	if impatto_attivo and _arma_colpo in ["machete", "axe"]:
+		return posa_impatto(_arma_colpo, _combo, t, _from, _esito)
+	return cut_pose(_combo, t, _from)
+
 static func _hand_tr(k: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, k[2]) * Basis(Vector3.RIGHT, k[3]) * Basis(Vector3.BACK, k[4]), k[1])
 
@@ -696,8 +858,11 @@ static func _wrist(a: float) -> Transform3D:
 func _sweep() -> void:
 	var im: ImmediateMesh = _trail.mesh
 	im.clear_surfaces()
-	var t1 := minf(_cut_t, CUTS[_combo][3][0])
-	var t0 := maxf(_cut_t - 0.075, CUTS[_combo][0][0])
+	var nuovo := impatto_attivo and _arma_colpo in ["machete", "axe"]
+	var limite: float = Bal.BLOW_LAND if nuovo and _esito != "vuoto" else CUTS[_combo][3][0]
+	var t1 := minf(_cut_t, limite)
+	var t0 := maxf(_cut_t - 0.075 * (_ritmo if nuovo else 1.0), CUTS[_combo][0][0])
+	if nuovo and _esito != "vuoto" and _cut_t >= Bal.BLOW_LAND: t0 = t1
 	_trail.visible = _cut_t >= 0.0 and t1 - t0 > 0.004
 	if not _trail.visible: return
 	var glow := 0.30 if player.torch_on else 0.07
@@ -705,7 +870,8 @@ func _sweep() -> void:
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 13:
 		var k := i / 12.0
-		var tr := _hand_tr(cut_pose(_combo, lerpf(t0, t1, k), _from)) * _wrist(cut_pose(_combo, lerpf(t0, t1, k), _from)[5]) * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.02, -0.045))
+		var posa := _posa_lama(lerpf(t0, t1, k))
+		var tr := _hand_tr(posa) * _wrist(posa[5]) * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.02, -0.045))
 		im.surface_set_color(Color(0.80, 0.84, 0.90, glow * k * k))
 		im.surface_add_vertex(tr * tip)
 		im.surface_set_color(Color(0.80, 0.84, 0.90, 0.0))
@@ -755,16 +921,34 @@ func _charging() -> void:
 
 func _process(dt: float) -> void:
 	_charging()
+	# Il contraccolpo sposta le due mani insieme, senza influire su mira o camera.
+	if _tempo_urto<.37:
+		_tempo_urto+=dt
+		var f := smoothstep(0.,.057,_tempo_urto)*(1.-smoothstep(.061,.32,_tempo_urto))-.14*sin(PI*clampf((_tempo_urto-.19)/.18,0.,1.))
+		if not impatto_attivo or player.mode!=Player.M.WALK or player.hang() or player.mark_t>0.:
+			_tempo_urto=1.
+			f=0.
+		position=Vector3(.034*_urto.x,-.032*_urto.length(),.037*_urto.z)*f
+		rotation=Vector3(-.066*_urto.z,0.,-.092*_urto.x)*f
+	if not _arma_colpo.is_empty() and _arma_colpo != Bal.kin(player.item()):
+		_arma_colpo = ""
+		_pugno_t = -1.0
+		_cut_t = -1.0
+		_swing = 0.0
+		_stick = 0.0
 	if _stick > 0.0: _stick -= dt
 	else:
 		_swing = maxf(0.0, _swing - dt * (3.2 if Bal.kin(player.item()) == "spear" else 4.5))
-		if _cut_t >= 0.0: _cut_t += dt * _pace()
+		if _pugno_t >= 0.0:
+			_pugno_t += dt * _ritmo
+			if _pugno_t > Bal.BLOW_LAND + 0.24: _pugno_t = -1.0
+		if _cut_t >= 0.0: _cut_t += dt * (_ritmo if not _arma_colpo.is_empty() else _pace())
 	if _cut_t > CUT_END or not Bal.kin(player.item()) in SLASHERS: _cut_t = -1.0
 	var jab := sin(_swing * PI)
 	_swap = maxf(0.0, _swap - dt * 4.0)
 	var climbing := player.mode == Player.M.CLIMB or player.mode == Player.M.LADDER or (player.hang() and not player.guarding)
-	_lamp.light_energy = ((player._torch.light_energy / Bal.TORCH_ENERGY * 0.11 if player.torch_on else 0.0) + 0.012 + _flash * 0.5) * (4.0 if player.mode == Player.M.CLIMB else 1.0)
-	_lamp.position = Vector3(-0.30, 0.12, -0.75) if player.mode != Player.M.CLIMB else Vector3(-0.5, 0.6, 0.9)
+	_lamp.light_energy = ((player._torch.light_energy / Bal.TORCH_ENERGY * 0.11 if player.torch_on else 0.0) + 0.012 + _flash * 0.5) * (4.0 if player.mode == Player.M.CLIMB else 1.8 if player.mark_t > 0.0 else 1.0)
+	_lamp.position = Vector3(-0.30, 0.12, -0.75) if player.mode != Player.M.CLIMB and player.mark_t <= 0.0 else Vector3(-0.5, 0.6, 0.9) if player.mark_t <= 0.0 else Vector3(0.1, 0.1, -0.2)
 	var it := player.item() if player.count(player.item()) > 0 or player.item() == "piton" else ""   # il martello resta sempre
 	if it != _shown and _swap < 0.55:
 		_shown = it
@@ -773,19 +957,35 @@ func _process(dt: float) -> void:
 		_hold(it)
 	var t := Time.get_ticks_msec() * 0.001
 	var mv := player.moving * 0.004 if player.mode == Player.M.WALK else 0.0
-	var show_r := not climbing or player.one_hand() or (player.gun() != "" and player.mode != Player.M.CLIMB)
+	# Il passo arriva dallo stesso contatore usato per il suono. La mano segue
+	# la distanza percorsa, anche quando si accelera o si rallenta.
+	var onda_dx:=sin(t*8.)*mv
+	var onda_sx:=cos(t*8.)*mv
+	if impatto_attivo and player.mode==Player.M.WALK and not player.hang() and Bal.kin(_shown) in ["fist","machete","axe"]:
+		var fase:=player._step*PI
+		var peso:=player._gait*Bal.HEAD_BOB
+		var appoggio:=-.009*cos(2.*fase-.55)
+		var alterna:=.012*sin(fase-.27)
+		onda_dx=(appoggio+alterna)*peso
+		onda_sx=(appoggio-alterna)*peso
+	var show_r := player.mark_t <= 0.0 and (not climbing or player.one_hand() or (player.gun() != "" and player.mode != Player.M.CLIMB))
 	var ry := -0.30 if show_r else -0.75
 	_flash = maxf(0.0, _flash - dt * 7.0)
 	# la sinistra serve solo a reggere la pompa
 	var pump := Bal.kin(player.gun()) == "shotgun" and not climbing
 	var ly := -0.33 if pump else (-0.36 if player.sack and not climbing else -0.85)
 	_sack.visible = player.sack != null
+	var slung := _shown == Sling.K and not climbing and player.sack == null
+	_pouch.visible = slung
+	for k in _loads: _loads[k].visible = k == Sling.kind(player.pouch()) and (k != "slime" or Sling.units(player.pouch()) >= 1.0) and player._blow_t < 0.2
 	var bare := _shown == "fist" and not climbing
+	var pugno := impatto_attivo and bare and _pugno_t >= 0.0 and not player.sack and not player.guarding
+	if pugno: jab = estensione_pugno(_pugno_t, _esito)
 	var pr := jab if bare and _combo == 0 else 0.0
 	var pl := jab if bare and _combo == 1 else 0.0
 	if bare: jab = 0.0
 	var ads := smoothstep(0.0, 1.0, player.zoom) if player.gun() != "" else 0.0      # si mira: l'arma va davanti all'occhio
-	right.position = right.position.lerp(Vector3(0.30 - pr * 0.20, ry - _swap * 0.25 + sin(t * 8.0) * mv + pr * 0.14, -0.55 - jab * 0.14 - pr * 0.42).lerp(AIMED + Vector3(0, sin(t * 1.7) * 0.004 * (1.0 - player.focus) + sin(t * 8.0) * mv * 0.5, 0), ads), 1.0 - exp(-dt * 14.0))
+	right.position = right.position.lerp(Vector3(0.30 - pr * 0.20, ry - _swap * 0.25 + onda_dx + pr * 0.14, -0.55 - jab * 0.14 - pr * 0.42).lerp(AIMED + Vector3(0, sin(t * 1.7) * 0.004 * (1.0 - player.focus) + onda_dx * 0.5, 0), ads), 1.0 - exp(-dt * 14.0))
 	_kick = maxf(0.0, _kick - dt * 6.0)
 	var rl := 0.0
 	var g := player.gun()
@@ -800,34 +1000,67 @@ func _process(dt: float) -> void:
 	right.rotation.x = -jab * (0.0 if Bal.kin(_shown) == "spear" else 0.8) + _kick * _kick * 0.38 * _force - rl * 0.5
 	right.rotation.z = rl * 0.35
 	if _items.has(_shown) and Bal.kin(_shown) in SLASHERS:
-		_now = cut_pose(_combo, _cut_t, _from) if _cut_t >= 0.0 else REST
+		_now = _posa_lama(_cut_t) if _cut_t >= 0.0 else REST
 		if _cut_t >= 0.0: right.transform = _hand_tr(_now)
 		_items[_shown].transform = _wrist(_now[5])
 	_sweep()
 	if Bal.kin(g) == "shotgun": _items[g].get_node("pump").position.z = -0.38 + 0.14 * sin(PI * clampf(player._gun_t / 0.55, 0.0, 1.0))
-	var lp := Vector3(-0.36, ly + cos(t * 8.0) * mv, -0.55)
+	var lp := Vector3(-0.36, ly + onda_sx, -0.55)
 	if _shown in Bal.TWO and Bal.kin(_shown) != "shotgun" and not climbing and not player.sack: lp = _two_hands(dt)
-	if bare and not player.sack: lp = Vector3(-0.30 + pl * 0.20, -0.32 - _swap * 0.25 + cos(t * 8.0) * mv + pl * 0.16, -0.55 - pl * 0.42)
-	_shut_l.visible = bare and not player.sack and player.shield() == ""
-	_open_l.visible = not _shut_l.visible
+	if bare and not player.sack: lp = Vector3(-0.30 + pl * 0.20, -0.32 - _swap * 0.25 + onda_sx + pl * 0.16, -0.55 - pl * 0.42)
+	var two: bool = _shown in Bal.TWO and not climbing and not player.sack
+	_open_l.visible = pump or two and Bal.kin(_shown) in ["shotgun", "crossbow", "spear"]
+	_shut_l.visible = not _open_l.visible
+	var pole := two and not _open_l.visible and not Bal.kin(_shown) in ["bow", Sling.K]
+	_pole_l.visible = pole
+	_fore_l.visible = pole
+	_shut_l.get_child(0).visible = not pole
+	if player.sack: _clench(Vector3.RIGHT, Vector3(0, -0.01, -0.02))      # dorso in su, come si porta una borsa
+	elif slung: _clench(Vector3(0.10, 1, 0), Vector3(0.01, 0.01, -0.09), Vector3(-0.45, -0.35, 1.0))      # per il collo
+	elif two and not _open_l.visible:
+		var ax: Vector3 = right.basis * _items[_shown].basis * (Vector3.UP if Bal.kin(_shown) == "bow" else Basis(Vector3.RIGHT, -0.35) * Vector3.UP)
+		_clench(ax, Vector3.ZERO, Vector3(-0.45, -0.45, 0.8) if not pole else ELBOW - left.position)
+		if pole:
+			var wr := _shut_l.transform * WRIST
+			var to := ELBOW - left.position - wr
+			_fore_l.transform = Transform3D(Basis(Quaternion(Vector3.BACK, to.normalized())) * Basis.from_scale(Vector3(1, 1, clampf(to.length() / 0.36, 1.0, 5.0))), wr)
+	else: _clench(Vector3.UP, LOOSE)
 	if pump: lp = right.transform * (_items[g].transform * (_items[g].get_node("pump").position as Vector3))      # segue il carrello
 	var sh := player.shield() if not climbing else ""
 	for k in _shields: _shields[k].visible = k == sh
 	_gd = move_toward(_gd, float(player.guarding), dt * 9.0)
 	_jolt = maxf(0.0, _jolt - dt * 5.0)
 	var e := smoothstep(0.0, 1.0, _gd)
-	if sh != "": lp = Vector3(-0.46, -0.50 + cos(t * 8.0) * mv, -0.62).lerp(Vector3(-0.17, -0.24 if sh == "buckler" else -0.37, -0.58 + _jolt * 0.14), e)
+	if sh != "": lp = Vector3(-0.46, -0.50 + onda_sx, -0.62).lerp(Vector3(-0.17, -0.24 if sh == "buckler" else -0.37, -0.58 + _jolt * 0.14), e)
 	left.rotation = Vector3(0, 0.55 * (1.0 - e), 0.12 * (1.0 - e)) if sh != "" else Vector3.ZERO
 	if sh == "" and _gd > 0.0:      # con la sola arma: la lama di traverso davanti al viso
 		right.transform = right.transform.interpolate_with(Transform3D(Basis(Vector3.BACK, 1.15) * Basis(Vector3.RIGHT, 0.25), Vector3(0.24, -0.20, -0.52 + _jolt * 0.12)), e)
+	if _cut_t >= 0.0 and _shown in Bal.TWO and not player.sack: left.position = lp      # nel fendente non resta indietro
 	left.position = left.position.lerp(lp, 1.0 - exp(-dt * (22.0 if sh != "" or bare else 35.0 if (pump or _shown in Bal.TWO) and left.position.distance_to(lp) < 0.2 else 10.0)))
+	if pugno and sh == "" and show_r and _swap < 0.05 and _gd <= 0.0:
+		# La mano che non attacca si chiude a protezione del viso.
+		# Posa diretta per evitare il ritardo introdotto dal filtro di camminata.
+		var estensione := pr + pl
+		var devia := 0.0
+		if _esito == "parata":
+			devia = sin(PI * clampf((_pugno_t - Bal.BLOW_LAND) / 0.14, 0.0, 1.0))
+		right.position = Vector3(0.30 - pr * 0.21, ry + pr * 0.18 + pl * 0.10, -0.55 - pr * 0.37 + pl * 0.07)
+		left.position = Vector3(-0.30 + pl * 0.21, -0.32 + pl * 0.20 + pr * 0.10, -0.55 - pl * 0.37 + pr * 0.07)
+		var main := right if _combo == 0 else left
+		var segno := 1.0 if _combo == 0 else -1.0
+		main.position.x += segno * devia * 0.15
+		main.rotation.z = segno * (-0.44 * estensione + 0.37 * devia)
 	_climb_hands(player.mode == Player.M.CLIMB)
+	_mark_hand()
 
 var _pl := 0.0
 ## Dove va la sinistra con un'arma a due mani. Per l'arco sposta anche la destra, che tiene la corda.
 func _two_hands(dt: float) -> Vector3:
 	var it: Node3D = _items[_shown]
 	match Bal.kin(_shown):
+		"slimebag":
+			right.position += Vector3(0.05, 0.10, 0.24) * smoothstep(0.0, 1.0, player.heave) * (1.0 - exp(-dt * 14.0))      # il braccio si carica
+			return Vector3(-0.26, -0.24 - _swap * 0.25, -0.56)
 		"bow":
 			_pl = lerpf(_pl, player.pull, 1.0 - exp(-dt * (18.0 if player.pull > 0.0 else 45.0)))
 			var up := float(player.pull > 0.0)
@@ -843,6 +1076,31 @@ func _two_hands(dt: float) -> Vector3:
 			return right.transform * (it.transform * Vector3(-0.01, 0.0, -0.26))
 		"spear": return right.transform * (it.transform * Vector3(-0.02, 0.0, -0.42))
 	return right.transform * (it.transform * (Basis(Vector3.RIGHT, -0.35) * Vector3(-0.01, 0.24, 0.0)))      # piu' in alto sul manico
+
+var _smear := false
+var _rub: MeshInstance3D
+## La mano aperta striscia sulla parete mentre il segno compare (tasto Y).
+func _mark_hand() -> void:
+	var h := _rub
+	h.visible = player.mark_t > 0.0
+	if not h.visible:
+		_smear = false
+		return
+	var t := 1.0 - player.mark_t / Bal.TAG_TIME
+	var n: Vector3 = player.mark.n
+	var b := Segni.frame(n)
+	var at := Segni.stroke(t)
+	var q: Vector3 = player.mark.pos + b.x * at.x - b.z * at.y
+	var hit := player.ray(q + n * 0.5, q - n * 0.5)
+	if not hit.is_empty(): q = hit.position
+	q += n * 0.035
+	var c := player.cam.global_position
+	var sh := c + player.cam.global_basis.x * 0.28 - player.cam.global_basis.y * 0.45 - q
+	var z := (sh - n * sh.dot(n) * 0.6).normalized()
+	var bx := n.cross(z).normalized()
+	var tr := Transform3D(Basis(bx, z.cross(bx), z), q)
+	h.global_transform = Transform3D(tr.basis, h.global_position.lerp(q, 0.5)) if _smear else tr
+	_smear = true
 
 func _climb_hands(on: bool) -> void:
 	var c := player.cam.global_position

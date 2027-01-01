@@ -13,17 +13,18 @@ const HELD := Rect2(1346, 24, 70, 70)       ## cio' che si impugna senza averlo 
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  mira o para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  accessori: melma, pietre, schiuma, falò (tieni: scegli)", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala", "H  posa la borsa (con Tab aperto: lo zaino)", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  mira o para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  borse porta melma (ancora G: la prossima); destro mira, sinistro tenuto dà forza", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala; svuota la borsa in mano", "H  posa la borsa (con Tab aperto: lo zaino)", "Y  segno sulla parete", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
 	"belt1": Rect2(571, 208, 40, 40), "belt2": Rect2(615, 208, 40, 40), "legs": Rect2(582, 254, 62, 62), "feet": Rect2(582, 322, 62, 62),
 	"gun1": Rect2(488, 262, 36, 36), "gun2": Rect2(488, 304, 36, 36), "blade1": Rect2(702, 262, 36, 36), "blade2": Rect2(702, 304, 36, 36),
 	"acc1": Rect2(530, 262, 36, 36), "acc2": Rect2(530, 304, 36, 36), "acc3": Rect2(530, 346, 36, 36), "acc4": Rect2(660, 262, 36, 36), "acc5": Rect2(660, 304, 36, 36), "acc6": Rect2(660, 346, 36, 36),
+	"sling1": Rect2(702, 346, 36, 36), "sling2": Rect2(702, 388, 36, 36), "sling3": Rect2(702, 430, 36, 36),
 }
 ## A cosa serve un posto vuoto dell'equipaggiamento.
 const SPOT := {"head": "Caschi, cappucci, maschere.", "body": "Giacche e protezioni.", "hand": "Guanti. Nella mano sinistra sta anche lo scudo.", "belt": "Cinture e marsupi: aprono caselle e slot rapidi.", "legs": "Pantaloni.",
-	"feet": "Scarponi e ramponi.", "acc": "Ninnoli e reperti: ognuno dà un piccolo vantaggio, i doppioni non valgono.", "gun": "Lenti, canne, molle: valgono per ogni arma a distanza.", "blade": "Fili, contrappesi, fasciature: valgono per ogni arma da mischia."}
+	"feet": "Scarponi e ramponi.", "acc": "Ninnoli e reperti: ognuno dà un piccolo vantaggio, i doppioni non valgono.", "gun": "Lenti, canne, molle: valgono per ogni arma a distanza.", "blade": "Fili, contrappesi, fasciature: valgono per ogni arma da mischia.", "sling": "Con [G] la impugni e passi dall'una all'altra. Ognuna tiene dieci unità di una cosa sola."}
 const NEEDS := [["Sazietà", "Sotto un terzo la stamina cala. Mangia: il cibo cotto dà anche un vantaggio per qualche minuto."], ["Idratazione", "Sotto un terzo riprendi fiato più piano. Bevi dalla borraccia, si riempie dove c'è acqua."], ["Pasto", "Il vantaggio dell'ultima cosa mangiata, e quanto dura ancora."]]
 const PACK := Rect2(577, 392, 72, 66)
 const TIDY := Rect2(LEFT + 160, 30, 156, 34)      ## pulsante Riordina
@@ -36,6 +37,7 @@ var deeds := false    ## colonna di sinistra sui contratti
 var tab := 0          ## costruzione: 0 attrezzi, 1 vestiti, 2 cucina, 3 alchimia, 4 armi
 var tip: Tip          ## riquadro accanto al mouse
 var _drag := {}       ## {s, from, r}: pila sollevata e dove tornare; da un posto addosso: {s, slot}
+var _ask_n := {}      ## quanti metterne nella borsa: {to, b, s, at}
 var _m := Vector2.ZERO
 var _k := 1.0
 var _o := Vector2.ZERO
@@ -58,6 +60,7 @@ func toggle() -> void:
 
 func close() -> void:
 	if not visible: return
+	_ask_n = {}
 	_back()
 	visible = false
 	game.menu_open = false
@@ -109,6 +112,9 @@ func _gui_input(e: InputEvent) -> void:
 	if not e is InputEventMouseButton: return
 	accept_event()
 	_m = (e.position - _o) / _k
+	if not _ask_n.is_empty():      # prima si risponde
+		if e.pressed: _answer(e.button_index == MOUSE_BUTTON_LEFT)
+		return
 	if e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed: _press(e.shift_pressed)
 		elif not _drag.is_empty(): _release(hud.quick_at(e.position))
@@ -126,6 +132,9 @@ func _gui_input(e: InputEvent) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not e is InputEventKey or not e.pressed or e.echo: return
+	if not _ask_n.is_empty():
+		if e.physical_keycode == KEY_ESCAPE: _ask_n = {}
+		return
 	var u := _under()
 	if e.physical_keycode == KEY_R:
 		if _drag.is_empty(): _tidy()
@@ -215,6 +224,10 @@ func _release(bar: int) -> void:
 		_assign(bar, s.k)
 		return
 	var at := _slot()
+	var to := _pouch_here()
+	if not to.is_empty() and Sling.UNITS.has(s.k) and not _drag.has("slot"):
+		_pour(to)
+		return
 	if _drag.has("slot"):
 		_move_worn(s, at)
 		return
@@ -250,6 +263,48 @@ func _release(bar: int) -> void:
 		p().toss(s.k, s.n, s.d)
 		return
 	_back()
+
+## La borsa porta melma sotto il mouse, addosso o nello zaino: {k, d}, {} se non c'e'.
+func _pouch_here() -> Dictionary:
+	var at := _slot()
+	if at in Sling.SLOTS: return p().gear.on.get(at, {})
+	var u := _under()
+	return u[1] if not u.is_empty() and u[1].k == Sling.K else {}
+
+## Lasciato su una borsa: uno entra subito, di una pila si chiede quanti.
+func _pour(to: Dictionary) -> void:
+	var s: Dictionary = _drag.s
+	var b: Bag = _drag.from
+	_back()
+	if not Sling.takes(to.d, s.k): hud.say("Prima svuotala: in mano, [X] tenuto", Sling.K, true)
+	elif Sling.space(to.d, s.k) <= 0: hud.say("Già piena", Sling.K, true)
+	elif s.n == 1: p().fill_sling(to, b, s, 1)
+	else: _ask_n = {"to": to, "b": b, "s": s, "at": Vector2(clampf(_m.x - 105, 8, W - 218), clampf(_m.y - 104, 8, H - 100))}
+
+const MANY := [1, 5, 10]
+func _choice(i: int) -> Rect2:
+	return Rect2(_ask_n.at + Vector2(10 + i * 66, 40), Vector2(58, 42))
+
+func _answer(left: bool) -> void:
+	for i in 3:
+		if left and _choice(i).has_point(_m): p().fill_sling(_ask_n.to, _ask_n.b, _ask_n.s, MANY[i])
+	_ask_n = {}
+
+## "Quanti?" accanto al mouse. Cio' che non c'e' o non entra si vede spento: si mette quanto si puo'.
+func _ask_box() -> void:
+	if _ask_n.is_empty(): return
+	var r := Rect2(_ask_n.at, Vector2(210, 92))
+	draw_rect(r, Color(Hud.NIGHT, 0.97))
+	draw_rect(r, Hud.OCHRE, false, 2.0)
+	_txt(r.position + Vector2(10, 27), "Quanti ne metti?", 20, Hud.BONE, hud.f_h)
+	var most := mini(_ask_n.s.n, Sling.space(_ask_n.to.d, _ask_n.s.k))
+	_end(r.end.x - 10, r.position.y + 26, "max %d" % most, 16, Hud.DIM, hud.f_b)
+	for i in 3:
+		var c := _choice(i)
+		var over := c.has_point(_m)
+		draw_rect(c, Hud.BLOOD if over else Hud.ROW)
+		var t := str(MANY[i])
+		_txt(c.get_center() + Vector2(-hud.f_h.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x * 0.5, 9), t, 24, Color(Hud.BONE, 1.0 if MANY[i] <= most or over else 0.45), hud.f_h)
 
 ## Un capo sollevato da un posto addosso: in un altro posto, in una casella, a terra. Altrimenti resta dov'era.
 func _move_worn(s: Dictionary, at: String) -> void:
@@ -287,7 +342,7 @@ func _shown(i: int) -> bool:
 ## In quale scheda sta una ricetta.
 static func _sheet(k: String) -> int:
 	if k in ["pot", "pan", "bowl", "vial"]: return 2
-	if k == "pickaxe": return 0
+	if k in ["pickaxe", "slimebag", "boom"]: return 0
 	if k == "serum" or Bal.hot(k): return 3
 	if k in Bal.HAND_ITEMS and (Bal.WEAPONS.has(k) or Bal.MELEE.has(k)) or k in ["bullets", "shells", "foamcan", "arrow"] or Bal.info(k).get("wear", "") in ["gun", "blade"]: return 4
 	return int(k != "armor" and k != "pack" and (k == "charm" or Bal.info(k).has("wear")))
@@ -363,6 +418,7 @@ func _draw() -> void:
 	_end(LEFT + 440, BAR + 20, "%.1f/%d kg" % [pl.weight(), int(pl.carry_limit())], 24, Hud.load_col(pl, Hud.BONE), hud.f_h)
 	if pl.loot_value() > 0: _txt(Vector2(LEFT + 470, BAR + 19), "Bottino: %d crediti" % pl.loot_value(), 19, Hud.YEL)
 	_info(pl)
+	_ask_box()
 
 ## Contratti in corso: si riscuotono al campo.
 func _deeds() -> void:
@@ -420,7 +476,7 @@ func _info(pl: Player) -> void:
 ## Cosa dice il riquadro accanto al mouse.
 func _ask() -> Dictionary:
 	var pl := p()
-	if pl == null or not _drag.is_empty(): return {}
+	if pl == null or not _drag.is_empty() or not _ask_n.is_empty(): return {}
 	var u := _under()
 	var at := _slot()
 	if not u.is_empty():
@@ -428,6 +484,7 @@ func _ask() -> Dictionary:
 		var I := Bal.info(s.k)
 		var acts := []
 		if I.has("wear"): acts.append("[Clic destro] indossa")
+		elif Sling.UNITS.has(s.k): acts.append("[Clic destro] nella borsa porta melma")
 		elif s.k in Bal.HAND_ITEMS: acts.append("[Clic destro] in mano    [1…%d] slot rapido" % pl.gear.quick())
 		elif I.has("use"): acts.append("[Clic destro] %s" % I.use)
 		if s.k in ["pot", "pan"]: acts.append("[Clic destro] cucina, vicino a un fuoco")
@@ -482,17 +539,19 @@ func _worn(pl: Player) -> void:
 	_txt(Vector2(488, 52), "Equipaggiamento", 26, Hud.BONE, hud.f_t)
 	for id in SLOT:
 		var r: Rect2 = SLOT[id]
-		var ok: bool = not _drag.is_empty() and Gear.takes(id, _drag.s.k)
+		var ok: bool = not _drag.is_empty() and (Gear.takes(id, _drag.s.k) or id in Sling.SLOTS and pl.gear.on.has(id) and Sling.space(pl.gear.on[id].d, _drag.s.k) > 0)
 		draw_rect(r, Hud.MOSS if ok else Hud.NIGHT)
 		draw_rect(r, Color(Hud.BONE, 0.8 if r.has_point(_m) or ok else 0.35), false, 2.0)
 		if pl.gear.on.has(id) and _drag.get("slot", "") != id:
 			var x: Dictionary = pl.gear.on[id]
 			hud._icon(x.k, r.get_center(), Bal.info(x.k).get("col", Hud.BONE), self, r.size.x / 58.0)
 			if Camp.asked(x.k): Hud.quest(self, r)
-			if x.d > 0: draw_rect(Rect2(r.position + Vector2(4, r.size.y - 7), Vector2((r.size.x - 8) * x.d / float(Bal.info(x.k).uses), 3)), Hud.YEL)
+			if x.k == Sling.K: Sling.mark(self, r, x.d)
+			elif x.d > 0: draw_rect(Rect2(r.position + Vector2(4, r.size.y - 7), Vector2((r.size.x - 8) * x.d / float(Bal.info(x.k).uses), 3)), Hud.YEL)
 		elif r.size.x > 40:
 			var nm: String = Gear.SLOTS[id][1].split(" ")[0].to_lower()
 			_txt(r.get_center() + Vector2(-hud.f_b.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 5), nm, 14, Color(Hud.BONE, 0.35))
+		elif id in Sling.SLOTS: hud._icon(Sling.K, r.get_center(), Color(Hud.BONE, 0.16), self, 0.55)
 		elif Gear.SLOTS[id][0] in ["gun", "blade"]: hud._icon("pistol" if Gear.SLOTS[id][0] == "gun" else "machete", r.get_center(), Color(Hud.BONE, 0.16), self, 0.55)
 	draw_rect(PACK, Hud.NIGHT)
 	draw_rect(PACK, Color(Hud.BONE, 0.8 if PACK.has_point(_m) else 0.35), false, 2.0)
@@ -565,6 +624,7 @@ func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	draw_rect(r, Color(col, 0.55 * a), false, 1.5)
 	var z := Bag.size_of(s.k, s.r)
 	hud._icon(s.k, r.get_center(), Color(col, a), self, 0.72 if maxi(z.x, z.y) == 1 else (1.4 if mini(z.x, z.y) > 1 else 0.95))
+	if s.k == Sling.K: Sling.mark(self, r, s.d, a)
 	if Camp.asked(s.k): Hud.quest(self, r, a)
 	if s.n > 1 or I.get("stack", 1) > 1: _end(r.end.x - 4, r.end.y - 4, str(s.n), 16, Color(Hud.BONE, a), hud.f_h)
 	if Cook.FULL.values().has(s.k): for i in Cook.PORTIONS: draw_rect(Rect2(r.position + Vector2(5 + i * 19, r.size.y - 9), Vector2(16, 5)), Color(Hud.YEL if i < Cook.portions(s.d) else Color(Hud.BONE, 0.2), a))

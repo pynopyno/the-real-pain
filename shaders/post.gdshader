@@ -9,9 +9,9 @@ uniform float black = 0.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // Tavolozza del committente: restano solo i caldi spenti (vinaccia, sangue, ocra) e i verdi fino al petrolio.
 // Le altre tinte scivolano sulla piu' vicina, a pari luminosita'; dove si salta da una famiglia all'altra passano dal grigio.
-const int N = 14;
-const vec3 HUE[14] = {vec3(0.0, 6.0, 1.0), vec3(20.0, 20.0, 1.0), vec3(34.0, 31.0, 1.0), vec3(52.0, 33.0, 0.85), vec3(76.0, 36.0, 0.0), vec3(77.0, 138.0, 0.0), vec3(104.0, 139.0, 0.85),
-	vec3(145.0, 145.0, 1.0), vec3(172.0, 171.0, 1.0), vec3(196.0, 189.0, 1.0), vec3(232.0, 193.0, 0.85), vec3(272.0, 194.0, 0.0), vec3(273.0, 347.0, 0.0), vec3(325.0, 354.0, 0.9)};
+const int N = 16;      // da 300 a 335 resta un viola spento: lo usano solo i segni degli orchi (richiesta del committente)
+const vec3 HUE[16] = {vec3(0.0, 6.0, 1.0), vec3(20.0, 20.0, 1.0), vec3(34.0, 31.0, 1.0), vec3(52.0, 33.0, 0.85), vec3(76.0, 36.0, 0.0), vec3(77.0, 138.0, 0.0), vec3(104.0, 139.0, 0.85),
+	vec3(145.0, 145.0, 1.0), vec3(172.0, 171.0, 1.0), vec3(196.0, 189.0, 1.0), vec3(232.0, 193.0, 0.85), vec3(272.0, 194.0, 0.0), vec3(273.0, 312.0, 0.0), vec3(300.0, 316.0, 0.75), vec3(328.0, 326.0, 0.75), vec3(342.0, 354.0, 0.9)};
 vec3 palette(vec3 c) {
 	c = max(c, vec3(0.0));
 	float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), d = hi - lo;

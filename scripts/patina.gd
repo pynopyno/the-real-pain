@@ -79,12 +79,12 @@ static func bind_pose(src: Mesh) -> ArrayMesh:
 	_rest[src]=dst
 	return dst
 
-static func garment(tint:Color, infected:bool, kin:int, cloth:bool) -> ShaderMaterial:
+static func garment(tint:Color, infected:bool, _kin:int, cloth:bool) -> ShaderMaterial:
 	var m:=ShaderMaterial.new()
 	m.shader=preload("res://shaders/zombie.gdshader")
 	bank(m)
 	m.set_shader_parameter("pigment",tint)
 	m.set_shader_parameter("infected",infected)
-	m.set_shader_parameter("furry",kin==3)
+	m.set_shader_parameter("furry",false)
 	m.set_shader_parameter("cloth",cloth)
 	return m

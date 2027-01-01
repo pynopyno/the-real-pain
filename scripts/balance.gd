@@ -245,7 +245,7 @@ static func better(k: String, r: float, level: int, deep: float) -> String:
 	var up := minf(0.55, 0.06 + 0.07 * (level - 1) + 0.16 * deep)
 	return k + "3" if r < up * 0.25 else (k + "2" if r < up else k)
 
-const TWO := ["shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]      ## vogliono due mani: niente scudo, borsa o parete
+const TWO := ["shotgun", "shotgun2", "shotgun3", "bow", "crossbow", "axe", "maul", "spear", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3", "slimebag"]      ## vogliono due mani: niente scudo, borsa o parete
 const DRAW := {"pistol": 0.2, "pistol2": 0.2, "pistol3": 0.25, "shotgun": 0.45, "shotgun2": 0.45, "shotgun3": 0.5, "foam": 0.3, "bow": 0.35, "crossbow": 0.45}      ## secondi per estrarla
 const PULL_MIN := 0.3              ## tesa meno di cosi' la freccia non parte
 const PULL_WEAK := 0.35            ## danno di una freccia appena tesa
@@ -254,8 +254,16 @@ const PULL_SPEED := 0.65           ## passo ad arco teso
 const ARROW_LIFE := 5.0
 const ARROW_BACK := Vector2(0.60, 0.75)    ## quante si riprendono: finite in un mostro, nella roccia
 
+# --- Segni sulle pareti (tasto Y) ---
+const TAG_REST := 40.0             ## secondi fra un segno e l'altro (richiesta del committente)
+const TAG_SIZE := 1.0              ## metri
+const TAG_TIME := 1.3              ## quanto la mano ci mette a stenderlo
+const TAG_REACH := 1.9             ## metri dagli occhi alla parete
+
 # --- Esploratori nemici ---
 const RAIDER_GROUPS := Vector2(0.18, 0.40)  ## probabilita' per hall con una tana vicina: in alto, sul fondo
+const RAIDER_TORCH := 0.4          ## quota di esploratori con la torcia accesa; gli altri stanno al buio, e al buio vedono meno
+const TORCH_PATH_TILT := 0.16      ## quanto la tengono bassa camminando tranquilli, per fare luce sul sentiero (radianti)
 const RAIDER_SHARE := 0.60         ## Quota individuale al popolamento del piano.
 const RAIDER_WAVE := 0.0           ## Nessuna ondata di esploratori.
 const RAIDER_APART := 28.0         ## metri fra un gruppo e l'altro all'inizio
@@ -288,6 +296,13 @@ const ZED_ROOMS := Vector2(0.18, 0.32)
 const ZED_HOMES := 0.9                      ## probabilita' che una casa sia abitata
 # Impostazioni host: variazione locale, ingressi verticali, rami ciechi.
 const CAVE_FORM := Vector3i(3,1,1)
+# Geografia per settore. Stesso valore su ogni peer. 0 ripristina il generatore 0.60.
+const SETTORI := 1
+# Probabilità per tratto di sei fasce, senza obbligo di inserirle tutte.
+const SETTORI_PESI := {"verticale": 0.66, "piano": 0.69, "lungo": 0.78, "risalita": 0.48, "schema": 0.30}
+const SETTORI_TUNNEL := Vector2(150.0, 300.0)
+const SETTORI_PIANO := Vector2i(3, 7)
+const SETTORI_PASSO := Vector2(0.65, 1.40)
 const CAVE_MAX := 2.0                       ## taglia piu' grande, qualunque profondita' scelga l'host: oltre, generarla prende minuti
 const BORGHI := Vector4i(45, 15, 20, 100)   ## villaggi: % di hall, % di gallerie, posti letto minimi e massimi
 const BORGHI_MAX := -1                      ## quanti per livello, -1 = quanti ne escono, 0 = nessuno
@@ -407,8 +422,16 @@ const HOLE_FOES := 0.35                    ## tane e vermi nei buchi e nelle sal
 const MEET_BEHIND := 0.2                   ## quota che arriva alle spalle, sul percorso appena fatto
 const FOLD_STEP := Vector2(12.0, 26.0)     ## metri tra una piega e l'altra nei tunnel
 const DROP_AMMO := 0.5             ## probabilita' che un ragno morto lasci munizioni
-const SLIME_COST := 14.0
-const SLIME_REGEN := 0.55
+const SLIME_COST := 1.0            ## unita' di borsa per lancio (Sling), su dieci
+const SLIME_REGEN := 0.055         ## unita' al secondo, in ogni borsa addosso che contiene melma
+const SLIME_LIGHT := 3.0           ## unita' per accendere un braciere
+const SLIME_SPEED := 15.0
+const SLING_TIME := 0.9            ## secondi di sinistro tenuto, mirando, per il lancio piu' forte
+const SLING_PUSH := Vector2(0.35, 1.7)     ## velocita' rispetto al lancio col clic semplice: appena toccato, tutto carico
+const SLING_COOL := 0.45
+const SLING_EMPTY := 2.0           ## secondi di X per svuotarla
+const BOOM_DAMAGE := 85.0          ## sasso esplosivo, al centro: ai bordi un terzo. Solo ai nemici (committente)
+const BOOM_R := 4.0
 const SLIME_LIFE := 60.0
 
 # --- Dotazione ---
@@ -493,8 +516,10 @@ const THINGS := {
 	"shells": {"name": "Cartucce", "kg": 0.045, "stack": 120, "text": "Per il fucile a pompa."},
 	"foam": {"name": "Sparaschiuma", "kg": 1.3, "size": Vector2i(2, 2), "text": "La schiuma si indurisce e chiude il passaggio dietro di te."},
 	"foamcan": {"name": "Bombola di schiuma", "kg": 0.9, "stack": 8, "text": "Otto grumi per lo sparaschiuma."},
-	"stone": {"name": "Pietra", "kg": 0.035, "stack": 50, "col": Color(0.62, 0.60, 0.55), "text": "Clic per lanciarla. Fa male, e di solito si riprende da terra."},
-	"slime": {"name": "Borsa di melma", "kg": 0.0, "stack": 10, "text": "Clic per lanciarla: illumina e tiene lontani i ragni."},
+	"stone": {"name": "Pietra", "kg": 0.035, "stack": 50, "col": Color(0.62, 0.60, 0.55), "text": "Si lancia dalla borsa porta melma. Fa male, e di solito si riprende da terra."},
+	"slime": {"name": "Melma luminosa", "kg": 0.0, "stack": 10, "text": "Illumina e tiene lontani i ragni. Nella borsa si riforma da sola."},
+	"slimebag": {"name": "Borsa porta melma", "kg": 0.1, "wear": "sling", "col": Color(0.44, 0.50, 0.36), "text": "Dieci unità di una cosa sola: melma (dalle pozze), pietre o sassi esplosivi. Trascinali qui sopra. [G] la impugni."},
+	"boom": {"name": "Sasso esplosivo", "kg": 0.05, "stack": 20, "col": Color(0.66, 0.42, 0.24), "text": "Si lancia dalla borsa porta melma: scoppia al primo urto. Ferisce solo i nemici, ma il botto li chiama."},
 	"wood": {"name": "Legno", "kg": 0.05, "stack": 60, "col": Color(0.58, 0.40, 0.23)},
 	"rubber": {"name": "Gomma", "kg": 0.04, "stack": 60, "col": Color(0.44, 0.50, 0.50)},
 	"parts": {"name": "Parti elettriche", "kg": 0.02, "stack": 60, "col": Color(0.20, 0.58, 0.50)},
@@ -617,6 +642,8 @@ const RECIPES := [
 	{"out": "bandage", "need": {"cloth": 2}},
 	{"out": "cloth", "need": {"fiber": 2}},
 	{"out": "fire", "need": {"wood": 3, "cloth": 1}},
+	{"out": "slimebag", "need": {"cloth": 3, "rubber": 1}},
+	{"out": "boom", "n": 2, "need": {"stone": 2, "powder": 1}},
 	{"out": "bullets", "n": 12, "need": {"metal": 1, "powder": 1}},
 	{"out": "shells", "n": 5, "need": {"metal": 1, "powder": 1, "cloth": 1}},
 	{"out": "piton", "n": 2, "need": {"metal": 2}},
@@ -766,7 +793,7 @@ const WEAR_RARE := ["tooth", "eye", "compass", "medal", "rune", "copper", "casin
 const SCRAP := {
 	"pot": {"metal": 2}, "pan": {"metal": 1}, "l_piss": {"vial": 1}, "l_blood": {"vial": 1}, "l_oil": {"vial": 1}, "l_sap": {"vial": 1}, "dish": {"bowl": 1}, "potful": {"pot": 1}, "panful": {"pan": 1},
 	"clothes": {"cloth": 3, "rubber": 1}, "oldpack": {"cloth": 4, "rubber": 1}, "sack": {"cloth": 3},
-	"rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
+	"slimebag": {"cloth": 1}, "rope": {"cloth": 3}, "ladder": {"wood": 3, "metal": 1}, "piton": {"metal": 1}, "battery": {"parts": 1},
 	"pistol": {"metal": 2, "parts": 1}, "pistol2": {"metal": 4, "parts": 2}, "pistol3": {"metal": 6, "parts": 3}, "shotgun": {"metal": 3, "wood": 1}, "shotgun2": {"metal": 5, "wood": 1, "parts": 1}, "shotgun3": {"metal": 8, "wood": 1, "parts": 2}, "club": {"wood": 1}, "club2": {"wood": 1, "metal": 2}, "club3": {"wood": 1, "metal": 5}, "blade": {"metal": 1}, "blade2": {"metal": 3}, "blade3": {"metal": 5}, "axe2": {"wood": 1, "metal": 4}, "axe3": {"wood": 1, "metal": 8}, "maul2": {"wood": 1, "metal": 6}, "maul3": {"wood": 1, "metal": 10}, "spear2": {"wood": 2, "metal": 2}, "spear3": {"wood": 2, "metal": 5}, "bow": {"wood": 2, "cloth": 1}, "crossbow": {"wood": 1, "metal": 2, "parts": 1}, "axe": {"wood": 1, "metal": 1}, "maul": {"wood": 1, "metal": 2}, "spear": {"wood": 2, "metal": 1}, "pick": {"metal": 1}, "pickaxe": {"metal": 1, "wood": 1}, "machete": {"metal": 1}, "hook": {"metal": 2, "cloth": 1}, "armor": {"rubber": 2},
 	"coat": {"cloth": 4}, "helmet": {"metal": 2}, "hood": {"cloth": 1}, "bandana": {"cloth": 1}, "fire": {"wood": 2}, "gasmask": {"rubber": 2, "parts": 1}, "glove": {"cloth": 1}, "knuckle": {"metal": 1}, "trousers": {"cloth": 2}, "cargo": {"cloth": 3}, "boots": {"rubber": 2}, "crampons": {"metal": 2}, "belt": {"cloth": 2, "metal": 1}, "pouch": {"cloth": 2},
 	"buckler": {"wood": 2}, "shield": {"metal": 3}, "lamp": {"parts": 1}, "foam": {"metal": 2, "parts": 2, "rubber": 1}, "staff": {"wood": 2}, "L3": {"exotic": 1}, "L5": {"exotic": 1},
@@ -868,15 +895,15 @@ const FIBER := 0.30                ## quanta erba tagliata, mucchietti bassi com
 const JUNK := {"metal": 4.0, "cloth": 3.5, "wood": 3.0, "rubber": 2.5, "parts": 2.0, "powder": 1.8}
 
 ## Tutto cio' che si impugna: la rotella li scorre in quest'ordine.
-const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slime", "stone",
+const HAND_ITEMS := ["pistol", "shotgun", "machete", "pick", "rope", "ladder", "ration", "bandage", "foam", "lamp", "hook", "serum", "club", "blade", "piton", "slimebag",
 	"flask", "fire", "meat", "leg", "fungus", "root", "staff", "r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark",
 	"p_life", "p_vigor", "p_fury", "p_stone", "p_sight", "p_mana", "acid", "odd_brew", "odd_relic", "s_march", "s_war", "s_rest", "bow", "crossbow", "axe", "maul", "spear", "pickaxe", "fist", "moss", "dish", "potful", "panful", "pistol2", "pistol3", "shotgun2", "shotgun3",
 	"club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3", "sea_meat"]
-## Tenendo premuto Q o G si apre un ventaglio con questi.
-const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "slime": ["slime", "stone", "foam", "fire"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
+## Tenendo premuto Q o B si apre un ventaglio con questi. G non ne ha: gira fra le borse porta melma (Sling).
+const WHEELS := {"piton": ["piton", "rope", "ladder", "pick", "hook"], "rune": ["r_fire", "r_slide", "r_light", "r_heal", "r_feather", "r_bark", "s_march", "s_war", "s_rest"]}
 ## Slot rapidi 1..8 (concept): li riempie chi gioca, quanti sono lo dice la cintura. Queste cose, in quest'ordine, occupano
-## da sole gli slot vuoti; il resto sta gia' nei ventagli di Q e G.
-const QUICK := ["machete", "club3", "blade3", "axe3", "maul3", "spear3", "club2", "blade2", "axe2", "maul2", "spear2", "club", "blade", "axe", "maul", "spear", "staff", "pistol3", "pistol2", "pistol", "shotgun3", "shotgun2", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life", "pickaxe"]
+## da sole gli slot vuoti; il resto sta gia' nel ventaglio di Q.
+const QUICK := ["machete", "club3", "blade3", "axe3", "maul3", "spear3", "club2", "blade2", "axe2", "maul2", "spear2", "club", "blade", "axe", "maul", "spear", "staff", "pistol3", "pistol2", "pistol", "shotgun3", "shotgun2", "shotgun", "bow", "crossbow", "r_fire", "bandage", "ration", "flask", "serum", "lamp", "s_march", "p_life", "pickaxe", "foam", "fire"]
 const WHEEL_HOLD := 0.2            ## secondi: sotto e' un tocco
 
 ## Si prepara solo accanto a un fuoco.

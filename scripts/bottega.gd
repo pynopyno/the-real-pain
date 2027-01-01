@@ -123,7 +123,7 @@ func _stand(s: Dictionary) -> void:
 	n.rotation.y = s.yaw
 	add_child(n)
 	var man := Body.make(KIN, CLOTH)
-	man.scale = Vector3.ONE * float(Hero.race_at(KIN).size)
+	# Body.make applica gia la scala della razza.
 	n.add_child(man)
 	man.breathe = true
 	var wood := ViewModel.mat(Color(0.20, 0.12, 0.08), 0.95)

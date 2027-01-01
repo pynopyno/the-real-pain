@@ -1,4 +1,4 @@
-# The Real Pain, prototipo 0.59
+# The Real Pain, prototipo 0.60
 
 ## Giocare con gli amici (Radmin VPN)
 1. Tutti accendono Radmin VPN ed entrano nella stessa rete.
@@ -46,7 +46,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | 1 … 8 | slot rapidi della cintura: li riempi tu, con Tab |
 | Q | picchetti. Tenuto premuto: ventaglio con picchetti, corda, scala, piccozza e rampino |
 | B | rune: un tocco prende l'ultima usata, tenuto premuto apre il ventaglio. Si caricano tenendo premuto il click e partono lasciandolo |
-| G | accessori: melma, pietre e sparaschiuma. Un altro tocco passa al prossimo, tenuto premuto apre il ventaglio. Si usano col click |
+| G | borsa porta melma in mano; un altro tocco passa alla prossima. Click: lancio subito. Destro tenuto: mira, e poi quanto tieni il sinistro decide la forza. X per 2 secondi: la svuoti |
 | 4-9 e 0, rotella | gli altri oggetti che hai nello zaino |
 | Click | spara, o usa l'oggetto in mano (cibo, borraccia e benda: tieni premuto) |
 | R, V | ricarica, colpo da mischia (taglia anche le ragnatele) |
@@ -60,6 +60,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | F | accendi o spegni la torcia al petto |
 | T (tieni) | teletrasporto alla base |
 | H | posa a terra la borsa che hai in mano |
+| Y (vicino a una parete) | strisci la mano sulla roccia e lasci il tuo segno, uno ogni 40 secondi: serve a ricordare dove sei passato. Lo vedono tutti, ma solo se ci batte la luce |
 | K | scheda dell'esploratore e carte |
 | Tab, Esc | zaino, costruzione e comandi; pausa |
 
@@ -139,8 +140,14 @@ Il mirino si apre in una croce chiara del colore della runa (rossa se hai preso 
 ## Sciamani
 Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi parte l'incantesimo: spostati, oppure colpiscili in quel momento e si interrompe. Il bagliore arancio brucia, quello verde **maledice**: per qualche secondo vai piano e il mana non torna. Da vicino scagliano una **frana**. Curano i compagni e li coprono di **scorza**, che assorbe i colpi. Lo Spirito e alcuni oggetti danno **resistenza magica**; lo scudo para gli incantesimi, le armi no.
 
+## Forme della caverna
+Ogni mappa mescola tratti diversi: **navate** a picco da calarsi a tappe, **gallerie lunghe**, gruppi di sale alla stessa quota, **conche** da cui si esce solo risalendo una parete. Fra le sale grandi puoi trovare terrazze con un villaggio, una cisterna allagata o una gola col ponte spezzato.
+
+## Abisso (prova)
+Dal menu, tasto **Abisso**: una discesa senza fine, da soli e senza mostri. Ogni chilometro c'e' un rifugio: se ci entri, la volta dopo puoi ripartire da li'. Esploratore e crediti veri non vengono toccati.
+
 ## Corda e pendolo
-La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** ti spingono di lato rispetto a dove guardi, anche da fermo: il primo colpo e' piccolo, poi premi a tempo e il dondolio cresce. Premere contro il movimento frena. **W** guardando dritto spinge in avanti: se vai a destra, ti giri a destra e premi W, continui ad accelerare di la'. **W** sale solo se guardi verso l'alto; **S** scende sempre. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Prova corda** nel menu.
+La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** ti spingono di lato rispetto a dove guardi, anche da fermo: il primo colpo e' piccolo, poi premi a tempo e il dondolio cresce. Premere contro il movimento frena. **W** guardando dritto spinge in avanti: se vai a destra, ti giri a destra e premi W, continui ad accelerare di la'. **W** sale solo se guardi verso l'alto; **S** scende sempre. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Corda** nel menu.
 
 ## A cosa serve?
 Passa il mouse su qualunque oggetto, nello zaino, nella borsa, addosso, al campo o dal mercante: si apre un riquadro con peso, danno, quanto regge ancora, cosa ci si costruisce e cosa se ne ricava smontandolo. Funziona anche su ricette, posti vuoti, caselle chiuse, bisogni e, nella scheda [K], su attributi, maestrie e perk.
@@ -221,8 +228,10 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - A sinistra ci sono le **ricette**: in verde i materiali che hai, in rosso quelli che mancano. Clic per costruire.
 - **Materiali:** legno, gomma, parti elettriche, scarti metallici, stoffa, polvere da sparo e il raro materiale esotico. Si trovano rompendo i mucchi di rifiuti, o smontando vestiti e zaini.
 - **Rompere:** in terra c'e' di tutto (secchi, attrezzi, radio, valigie, mattoni, giocattoli, cespugli) e tutto si rompe in uno o due colpi: click con un'arma da mischia, o **V** se hai altro in mano. Solo una parte contiene qualcosa e la riconosci dal contorno grigio: al campo l'host sceglie quanta (12, 25, 50 o 100%). Quello che esce dipende dall'oggetto: parti elettriche da radio e televisori, stoffa da valigie, orsetti e cespugli, legno dalle cassette, bende dalla cassetta medica. I mucchi grandi danno sempre qualcosa.
-- **Pietre:** si raccolgono con E, si scelgono con G e si lanciano col click. Fanno male, di solito si riprendono da terra, e il rumore attira gli zombie dove cadono.
-- **Pozze di melma:** con E riempi la borsa. Ognuna torna pronta dopo un minuto e mezzo.
+- **Borsa porta melma:** se ne portano fino a tre, nei posti a destra dello zaino. Si parte con una piena di melma; le altre si costruiscono (3 stoffa, 1 gomma). Ognuna tiene 10 unita' di una cosa sola: melma 1 per lancio, pietre 2 l'una, sassi esplosivi 1 l'uno. Per riempirla trascinaci sopra pietre o sassi, o click destro sulla pila: di una pila ti chiede se metterne 1, 5 o 10. Per cambiare contenuto prima svuotala. Solo la melma si riforma da sola. Occupa due mani: in parete non si usa, appesi alla corda si'. Sparaschiuma e falo' ora vanno negli slot rapidi.
+- **Sassi esplosivi:** 2 pietre e 1 polvere da sparo ne fanno due. Scoppiano al primo urto, fino a 4 metri, e feriscono solo i nemici. Il rumore pero' si sente lontano.
+- **Pietre:** si raccolgono con E e si lanciano dalla borsa. Fanno male, di solito si riprendono da terra, e il rumore attira gli zombie dove cadono.
+- **Pozze di melma:** con E riempi le borse che hanno gia' melma, o una vuota. Ognuna torna pronta dopo un minuto e mezzo.
 - **Zaino:** si parte con le sole tasche (12 caselle) e una cintura logora (4). Lo zaino si costruisce con 3 stoffa e 1 legno, e poi si allarga con 6 stoffa e 2 gomma.
 - **Impugnare da terra:** tieni premuto **E** su un'arma o un attrezzo e ce l'hai in mano anche a zaino pieno: con Tab lo vedi in alto a destra, "In mano". Quando passi ad altro va nello zaino se c'e' posto, se no lo lasci a terra. Vestiti e zaini si indossano allo stesso modo; se hai gia' uno zaino, il tuo resta li' con le sue cose.
 - **Togliersi lo zaino:** con Tab aperto premi **H**. Resta a terra con cio' che contiene, le tasche restano a te. Chi non ha uno zaino se lo mette in spalla con **E**, chi ce l'ha gia' lo prende in mano come borsa.

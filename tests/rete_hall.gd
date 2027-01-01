@@ -15,15 +15,37 @@ func check(s, size):
 		up = max(up, l.climb)
 		var e = walk(g, l.pts, l.gaps)
 		if e != "": bad.append("%d->%d %s" % [l.a, l.b, e])
-	var safe = {g.halls.size() - 1: true}
-	for i in range(g.halls.size() - 1, -1, -1):
-		for l in g.links: if l.safe and l.a == i and safe.has(l.b): safe[i] = true
-	var reach = {0: true}
-	for i in g.halls.size(): for l in g.links: if l.a == i and reach.has(i) and l.safe: reach[l.b] = true
+	# Non assumere che gli indici siano ordinati per quota o per avanzamento.
+	var avanti := {}
+	var indietro := {}
+	for l in g.links:
+		if not l.safe: continue
+		if l.a < 0 or l.b < 0 or l.a >= g.halls.size() or l.b >= g.halls.size():
+			bad.append("indice hall %d->%d" % [l.a, l.b])
+			continue
+		if not avanti.has(l.a): avanti[l.a] = []
+		if not indietro.has(l.b): indietro[l.b] = []
+		avanti[l.a].append(l.b)
+		indietro[l.b].append(l.a)
+	var reach := visita(avanti, 0)
+	var safe := visita(indietro, g.halls.size() - 1)
 	var n = 0; var m = 0
 	for k in g._ip: n += g._ip[k].size(); m = max(m, g._ip[k].size())
 	print("seed %d | %s | hall %d link %d %s nascosti %d | uscite per hall %.1f | %d x %d m, prof %d | via sicura %d m, risalita max %.0f | laghi %d cascate %d fiumi %d | prim %d, per cella %.1f max %d | casse %d ristori %d | %d ms" % [s, "OK" if bad.is_empty() and safe.size() == g.halls.size() and reach.size() == g.halls.size() else "FAIL senza uscita %d non raggiunte %d" % [g.halls.size() - safe.size(), g.halls.size() - reach.size()], g.halls.size(), g.links.size(), kinds, hid, float(g.links.size()) / g.halls.size(), mx.x - mn.x, mx.z - mn.z, g.depth, g.length_of(g.path), up, g.lakes.size(), g.lakes.filter(func(x): return not x.fall.is_empty()).size(), g.rivers.filter(func(x): return x.push).size(), g._pa.size(), float(n) / g._ip.size(), m, g.caches.size(), g.rests.size(), t])
 	for b in bad: print("   BLOCCO ", b)
+
+func visita(archi: Dictionary, inizio: int) -> Dictionary:
+	var visti := {}
+	visti[inizio] = true
+	var pila: Array[int] = [inizio]
+	while not pila.is_empty():
+		var nodo: int = pila.pop_back()
+		for vicino in archi.get(nodo, []):
+			if visti.has(vicino): continue
+			visti[vicino] = true
+			pila.append(vicino)
+	return visti
+
 ## Segue il pavimento a passi di 0.5 m: spazio per il corpo e niente gradini verso l'alto oltre 2.6 m (salvo le risalite volute).
 func who(g, p):
 	var o = ""

@@ -18,7 +18,7 @@ func _ready():
 	var kk = b.gird(0); ok("senza cintura la roba esce", not kk.is_empty() and holes(b).is_empty(), kk.size())
 	for k in Bal.THINGS:
 		var I = Bal.THINGS[k]
-		if I.has("wear"): if Gear.new({}).place(k) == "" or (I.wear != "belt" and not I.has("fx") and k != "armor" and I.wear != "shield") or Gear.tell(k).contains("%d"): ok("capo " + k, false, Gear.tell(k))
+		if I.has("wear"): if Gear.new({}).place(k) == "" or (I.wear != "belt" and not I.has("fx") and k != "armor" and not I.wear in ["shield", "sling"]) or Gear.tell(k).contains("%d"): ok("capo " + k, false, Gear.tell(k))
 	# in gioco
 	main._set_hero(Hero.create("Prova", "veterano")); main._do_host(); await w(0.2); Net.start_expedition(int(dev.a.get("seed", "1001")), 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
@@ -75,5 +75,5 @@ func _ready():
 	Net.start_expedition(1001, 0.2); g = main.game
 	while g.loading(): await get_tree().process_frame
 	await w(0.5); p = g.player; ok("si riparte con tutto addosso", p.gear.on.keys().size() == keep.size() and p.bag.kind == 5 and p.gear.quick() == 8 and p.quicks[5] == "rope" and holes(p.bag).is_empty(), p.quicks)
-	p._safe = 0.0; p.damage(9999, "prova"); await w(7.0); ok("morto: perso tutto", not main.hero.exists() and main.hero.gear().on.keys() == ["belt1"] and main.packed()[0].kind == 0)
+	p._safe = 0.0; p.damage(9999, "prova"); await w(7.0); ok("morto: perso tutto", not main.hero.exists() and main.hero.gear().on.keys() == ["belt1", "sling1"] and main.packed()[0].kind == 0)
 	main.profile.graves = []; main._set_hero(mine); print("FALLITI ", fails); get_tree().quit()

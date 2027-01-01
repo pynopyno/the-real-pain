@@ -21,9 +21,9 @@ func _ready():
 		ok("arriva e lo zombie si piega", z.hp < h0 and z.stun < 1.0 and top > 0.5 and v._man._hit > 0.0, [z.hp, top]); ok("la lama resta piantata un istante", stop); z.stun = 1e6; await w(1); ok("poi si raddrizza", v._fl == 0.0 and v._body.position.length() < 0.01)
 		z.stun = 1e6; h0 = z.hp; p.bag.add("pistol", 1); p.mags["pistol"] = 5; p._select(Bal.HAND_ITEMS.find("pistol")); await w(0.8); await aim(z.pos + Vector3.UP * 1.1); await tap("use"); var f = v._fl; ok("anche da fuoco", z.hp < h0 and f > 0.2, [z.hp, f]); z.stun = 1e6
 		# pietra
-		await w(0.8); p.bag.add("stone", 2); p._select(Bal.HAND_ITEMS.find("stone")); await w(0.4); h0 = z.hp; await aim(z.pos + Vector3.UP * 1.25); await tap("use"); await w(0.6); ok("la pietra vola anche da vicino e ferisce", z.hp < h0 and p.count("stone") == 1, [h0, z.hp])
+		await w(0.8); p.gear.on.sling1.d = Sling.code("stone", 4); p._select(Bal.HAND_ITEMS.find("slimebag")); await w(0.4); h0 = z.hp; await aim(z.pos + Vector3.UP * 1.25); await tap("use"); await w(0.6); ok("la pietra vola anche da vicino e ferisce", z.hp < h0 and Sling.pieces(p.pouch()) == 1, [h0, z.hp])
 		ok("e resta a terra", Net.objs.values().any(func(o): return o.kind == "drop" and o.data.items.has("stone")))
-		E.zombies.men.clear(); await w(1.5); p.pitch = 0.2; await tap("use"); await w(3.0); ok("lanciata a vuoto si posa", g._rocks.is_empty() and p.count("stone") == 0); ok("finite, torna la lama", p.item() == "machete", p.item())
+		E.zombies.men.clear(); await w(1.5); p.pitch = 0.2; await tap("use"); await w(3.0); ok("lanciata a vuoto si posa", g._rocks.is_empty() and Sling.kind(p.pouch()) == ""); ok("finite, borsa vuota", p.item() == "slimebag", p.item())
 	for k in ["spider", "raider", "critter", "worm", "boss"]: E.felt([k, 999999, p.chest(), Vector3.FORWARD, 1.0])
 	ok("colpi a chi non c'e' piu': niente errori", true)
 	# pozze
@@ -31,7 +31,7 @@ func _ready():
 	for i in G.pools.size():
 		await put(G.pools[i] + Vector3(0.8, 0.4, 0)); await aim(G.pools[i] + Vector3.UP * 0.1); await w(0.2)
 		if p.target.get("type", "") != "pool": continue
-		p.slime = 5; await tap("interact"); ok("pozza: borsa piena", p.slime > 99); p.slime = 5; await tap("interact"); ok("poi deve riformarsi", p.slime < 10); used = true; break
+		p.gear.on.sling1.d = Sling.code("slime", 0.5); await tap("interact"); ok("pozza: borsa piena", p.slime > 99); p.slime = 5; await tap("interact"); ok("poi deve riformarsi", p.slime < 10); used = true; break
 	ok("una pozza raggiunta", used or G.pools.is_empty())
 	# geometria
 	var ks = G._ip.keys() if G.get("_ip") is Dictionary else W.chunks.keys(); var caps = 0; var mid = 0; var deep = 0; var pieces = 0; var lk = 0; var all = 0; var tt = 0; var blocks = 0; var worst = 0; var vert = 0

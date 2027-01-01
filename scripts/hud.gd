@@ -352,6 +352,7 @@ func _hands(S: Vector2, p: Player) -> void:
 	_c.draw_rect(Rect2(x, y, b, b), INK)
 	_c.draw_rect(Rect2(x + b + 4, y, b, b), INK)
 	if p.sack: _icon("sack", Vector2(x + b * 0.5, y + b * 0.5), MOSS.lightened(0.35))
+	elif it == Sling.K and two: _icon(it, Vector2(x + b * 0.5, y + b * 0.5), BONE)
 	elif two: _icon(it, Vector2(x + b * 0.5, y + b * 0.5), DIM)
 	elif p.shield() != "":
 		var h: Dictionary = p.gear.on.handl
@@ -359,7 +360,11 @@ func _hands(S: Vector2, p: Player) -> void:
 		_c.draw_rect(Rect2(x + 6, y + b - 9, (b - 12) * clampf(h.d / float(Bal.info(h.k).uses), 0.0, 1.0), 3), YEL)
 	else: _palm(Vector2(x + b * 0.5, y + b * 0.52), 1.0)
 	var xr := x + b + 4
-	if it != "fist" and (n > 0 or it != "piton"): _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
+	var load := Sling.kind(p.pouch())
+	if it == Sling.K:
+		if load != "": _icon(load, Vector2(xr + b * 0.5, y + b * 0.46), SLIME if load == "slime" else BONE)
+		else: _palm(Vector2(xr + b * 0.5, y + b * 0.52), -1.0)
+	elif it != "fist" and (n > 0 or it != "piton"): _icon(it, Vector2(xr + b * 0.5, y + b * 0.46), col)
 	else: _palm(Vector2(xr + b * 0.5, y + b * 0.52), -1.0)
 	var cnt := str(n)
 	if p.gun() != "":
@@ -371,7 +376,7 @@ func _hands(S: Vector2, p: Player) -> void:
 	elif Bal.info(it).has("uses") and p.bag.uses(it) > 0: cnt = str(p.bag.uses(it))
 	elif Cook.FULL.values().has(it): cnt = "%d/4" % Cook.portions(p.bag.first(it).get("d", -1.0))
 	if it == "fist": cnt = ""
-	if it == "slime": cnt = "%d%%" % int(p.slime)
+	if it == Sling.K: cnt = Sling.label(p.pouch())
 	_t(Vector2(xr + b - 5, y + b - 6), cnt, 21, col, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
 	if p.charge > 0.0:      # runa che si carica: barra appena sopra gli slot rapidi. Spenta la carica, accesa la forza che avrebbe lasciandola ora
 		var rk := p.rune()
@@ -382,6 +387,11 @@ func _hands(S: Vector2, p: Player) -> void:
 		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * Magic.worth(p.charge), bar.size.y)), tone.lightened(0.25) if p.charge >= 1.0 else Color(tone, 0.85))
 		if p.charge >= 1.0: _c.draw_rect(bar.grow(3.0), BONE, false, 2.0)
 		_icon(rk, bar.position + Vector2(-20, 4), tone, null, 0.55)
+	if p.heave > 0.0:      # potenza del lancio
+		var bar := Rect2(S.x * 0.5 - 144.0, S.y - 74.0, 288.0, 9.0)
+		_c.draw_rect(bar.grow(2.0), Color(NIGHT, 0.85))
+		_c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.heave, bar.size.y)), Sling.tint(load).lightened(0.15))
+		if p.heave >= 1.0: _c.draw_rect(bar.grow(3.0), BONE, false, 2.0)
 	for i in Gear.QUICK_MAX:
 		var r := _quick_rect(i)
 		if i >= p.gear.quick():
@@ -418,11 +428,17 @@ func _hands(S: Vector2, p: Player) -> void:
 			v.y = maxf(v.y, 19 - 38 * k)
 			pts.append(c + v)
 		return pts
-	_c.draw_colored_polygon(shape.call(1.0), Color(MOSS, 0.7))
-	if p.slime > 6.0: _c.draw_colored_polygon(shape.call(p.slime / 100.0), SLIME)
+	var own := p.slings()
+	var seen: String = p.sling if own.has(p.sling) else (own[0] if not own.is_empty() else "")
+	var inside: float = p.gear.on[seen].d if seen != "" else 0.0
+	_c.draw_colored_polygon(shape.call(1.0), Color(MOSS, 0.7 if seen != "" else 0.2))
+	if Sling.units(inside) > 0.6: _c.draw_colored_polygon(shape.call(Sling.units(inside) / Sling.ROOM), Sling.tint(Sling.kind(inside)))
 	_c.draw_polyline(shape.call(1.0), Color(0.03, 0.03, 0.03), 3.0)
 	_c.draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -29), c + Vector2(10, -29), c + Vector2(6, -21), c + Vector2(-6, -21)]), Color(0.03, 0.03, 0.03))
 	_t(Vector2(bx + 5, y + 15), "G", 15, DIM)
+	if Sling.kind(inside) in ["stone", "boom"]: _t(Vector2(bx + b - 5, y + b - 6), Sling.label(inside), 18, BONE, f_h, HORIZONTAL_ALIGNMENT_RIGHT)
+	if own.size() > 1:      # quante borse addosso, e quale e' scelta
+		for i in own.size(): _c.draw_circle(Vector2(bx + b - 8 - (own.size() - 1 - i) * 9, y + 9), 3.0, BONE if own[i] == seen else Color(BONE, 0.28))
 
 ## Mano vuota: palmo e dita. side = da che parte sta il pollice.
 func _palm(c: Vector2, side: float) -> void:
@@ -641,7 +657,7 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			for i in 4: L.call(Vector2(-14 + i * 9, -14), Vector2(-17 + i * 11, 18 - (i % 2) * 6), 4)
 		"machete":
 			L.call(Vector2(-5, 22), Vector2(-2, 9), 7); L.call(Vector2(-2, 9), Vector2(3, -14), 8); L.call(Vector2(4, -10), Vector2(6, -21), 11)
-		"stone":
+		"stone", "boom":
 			A.call(Vector2(-2, 3), 11, 5); L.call(Vector2(-6, -2), Vector2(6, -4), 5)
 		"club":
 			L.call(Vector2(-3, 22), Vector2(0, -4), 5); L.call(Vector2(0, -4), Vector2(2, -22), 11)
@@ -659,7 +675,7 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 		"lamp":
 			B.call(Vector2(-7, -8), Vector2(14, 20)); A.call(Vector2(0, -13), 6, 2)
 			for s in [-1, 1]: L.call(Vector2(s * 12, 0), Vector2(s * 19, 0), 2)
-		"slime":
+		"slimebag", "slime":
 			A.call(Vector2(0, 4), 13, 4); B.call(Vector2(-7, -18), Vector2(14, 7)); B.call(Vector2(-7, 0), Vector2(14, 10))
 		"venom":
 			o.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -19) * sc, c + Vector2(10, 2) * sc, c + Vector2(-10, 2) * sc]), col); o.draw_circle(c + Vector2(0, 6) * sc, 11 * sc, col)
@@ -756,7 +772,7 @@ static func draw_icon(o: CanvasItem, k: String, c: Vector2, col: Color, sc := 1.
 			for i in 4: L.call(Vector2.UP.rotated(i * PI / 2) * 15, Vector2.UP.rotated((i + 1) * PI / 2) * 15, 4)
 			B.call(Vector2(-4, -4), Vector2(8, 8))
 
-## Ventaglio di Q o G: si punta col mouse, si rilascia il tasto per scegliere.
+## Ventaglio di Q o B: si punta col mouse, si rilascia il tasto per scegliere.
 func _fan(c: Vector2, p: Player) -> void:
 	var opts := p.fan()
 	var half := absf(Player.wheel_angle(1, opts.size()) - Player.wheel_angle(0, opts.size())) * 0.5 - 0.02
@@ -771,8 +787,8 @@ func _fan(c: Vector2, p: Player) -> void:
 		pts.append(pts[0])
 		_c.draw_polyline(pts, Color(BONE, 0.8 if on else 0.25), 2.0)
 		var q := c + Vector2.from_angle(a) * 152.0
-		_icon(opts[i], q, Color(SLIME if opts[i] == "slime" else BONE, 1.0 if n > 0 else 0.22))
-		_t(q + Vector2(0, 40), "%d%%" % int(p.slime) if opts[i] == "slime" else str(n), 18, BONE if n > 0 else DIM, f_h, HORIZONTAL_ALIGNMENT_CENTER)
+		_icon(opts[i], q, Color(BONE, 1.0 if n > 0 else 0.22))
+		_t(q + Vector2(0, 40), str(n), 18, BONE if n > 0 else DIM, f_h, HORIZONTAL_ALIGNMENT_CENTER)
 	var v: Vector2 = p.wheel.v
 	_c.draw_circle(c + v * 0.7, 5.0, YEL)
 	var nm: String = Bal.info(p.wheel.pick).name if p.wheel.pick != "" else "Punta col mouse, poi rilascia"
@@ -819,6 +835,12 @@ func _center(S: Vector2, p: Player) -> void:
 			if p.reloading > 0.0:
 				_icon(Bal.WEAPONS[g].ammo, c + Vector2(0, 78), DIM, null, 0.6)
 				_c.draw_arc(c + Vector2(0, 78), 24.0, -PI / 2, -PI / 2 + TAU * (1.0 - clampf(p.reloading * p.reload_k() / Bal.WEAPONS[g].reload, 0.0, 1.0)), 30, BONE, 3.0)
+		var way := p.toss_path()
+		for i in way.size():      # dove arriverebbe il lancio
+			if p.cam.is_position_behind(way[i]) or i < 2: continue
+			var q := p.cam.unproject_position(way[i]) * S / get_viewport().get_visible_rect().size
+			if i == way.size() - 1: _c.draw_arc(q, 9.0, 0, TAU, 20, Color(BONE, 0.85), 2.0)
+			elif i % 2 == 0: _c.draw_circle(q, 2.0, Color(BONE, 0.5))
 		_c.draw_circle(c, 2.2, Color(BONE, 0.8))
 		if p.hug_time > 0.0:      # stretto da Monster: il cerchio si svuota finche' non lascia
 			var h := c + Vector2(0, 112)
@@ -843,7 +865,7 @@ func _center(S: Vector2, p: Player) -> void:
 				_c.draw_line(c + d * 7, c + d * (17 if p.hit_head else 13), RED if p.hit_head else BONE, 3)
 	if p.hold.what != "" and p.hold.t > 0.0:
 		_c.draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * p.hold.t / p.hold.need, 40, BONE, 5)
-		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "seize": "Lo prendi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
+		var nm := {"teleport": "Teletrasporto: non potrai tornare", "vault": "Scassini…", "trap": "Disinneschi…", "recover": "Recuperi…", "empty": "Svuoti la borsa…", "seize": "Lo prendi…", "revive": "Lo rianimi…", "bandage": "Ti fasci…", "serum": "Ti inietti il siero…"}
 		_t(c + Vector2(0, 58), nm.get(p.hold.what, "Studi…" if p.hold.what in ["odd_brew", "odd_relic"] else "Bevi…" if p.hold.what in ["flask"] or Bal.POTIONS.has(p.hold.what) else "Mangi…"), 22, BONE, f_b, C)
 	elif p.hammer.is_empty():
 		if ghost_text != "":

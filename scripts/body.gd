@@ -9,7 +9,7 @@ extends Node3D
 const NAMES := ["umano", "goblin", "troll", "talpa"]
 const FOE := Color(0.17, 0.19, 0.13)      ## tinta degli esploratori nemici: i compagni non l'hanno mai, e scurisce tutto l'abito
 const ZED := Color(0.10, 0.24, 0.15)      ## segna gli zombie: gli stessi corpi, scuri e verdognoli (zombie.gdshader)
-const STOOP := [0.80, 0.85, 0.80, 0.30]      ## schiena curva, in radianti
+const STOOP := [0.80, 0.62, 0.46, 0.30]      ## schiena curva, in radianti
 const BULGE := [0.0, 0.0, 0.05, 0.13]        ## quanto sporge il petto: sposta torcia e armi
 const HEIGHT := 0.96
 
@@ -64,6 +64,14 @@ func _cut_at(t: float) -> Array:
 var guard := 0                     ## 1 scudo alzato, 2 arma di traverso, 3 scudo al fianco
 const ZedReaction=preload("res://scripts/zed_reaction.gd")
 var reaction:ZedReaction
+const Gesto = preload("res://scripts/impatto/gesto.gd")
+const Contraccolpo = preload("res://scripts/impatto/contraccolpo.gd")
+var gesto := Gesto.new()
+var trauma := Contraccolpo.new()
+var impatto_attivo := true
+var _moto := Vector3.ZERO
+var _inclina := Vector3.ZERO
+var _presa_rapida := false
 var lunge := 0.0                   ## zombie: braccia da tese (0) ad alzate (1), pronte a calare
 static var _scenes := {}
 static var _cloth: StandardMaterial3D
@@ -178,7 +186,7 @@ func _reach(k: String, want: Vector3, pole: Vector3, dt: float, lift := 0.0) -> 
 	var on := want != Vector3.INF
 	var w: float = move_toward(_w.get(k, 0.0), 1.0 if on else 0.0, dt * 6.0)
 	_w[k] = w
-	if on: _goal[k] = want if not _goal.has(k) or w < 0.02 else (_goal[k] as Vector3).lerp(want, 1.0 - exp(-dt * 18.0))
+	if on: _goal[k] = want if not _goal.has(k) or w < 0.02 or (arm and _presa_rapida) else (_goal[k] as Vector3).lerp(want, 1.0 - exp(-dt * 18.0))
 	if w <= 0.0 and lift <= 0.001: return
 	var free: Vector3 = _at("Wrist" + s) if arm else _at("Foot" + s) - _foot[s]
 	var to: Vector3 = free.lerp(_to * (_goal[k] as Vector3), smoothstep(0.0, 1.0, w)) if w > 0.0 else free
@@ -215,18 +223,34 @@ func hurt() -> void:
 ## mode: "walk", "climb", "hang", "down". vel: velocita' vista dal corpo (-Z avanti). gun: "", "pistol", "shotgun", "bow", "spear", "machete".
 ## Restituisce dove sta l'impugnatura dell'arma, nello spazio del corpo.
 func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw: float, gun: String) -> Transform3D:
+	var libero := impatto_attivo and mode=="walk"
+	if not libero:
+		if trauma.attivo: trauma.azzera()
+		if gesto.attivo: swing=-1.
+		gesto.attivo=false
+		_inclina=Vector3.ZERO
+		_moto=Vector3.ZERO
+	trauma.avanza(dt)
+	gesto.campiona(swing)
+	_presa_rapida=gesto.attivo
+	# Il torace segue i cambi di direzione e la frenata senza toccare la capsula.
+	if libero:
+		var dv := (vel-_moto).limit_length(4.)
+		_moto=_moto.lerp(vel,1.-exp(-dt*7.))
+		var assetto := Vector3(.018*clampf(vel.z,-6.,6.)+.041*dv.z,-.017*dv.x,-.052*dv.x-.016*clampf(vel.x,-5.,5.))
+		_inclina=_inclina.lerp(assetto,1.-exp(-dt*13.))
 	var sp := Vector2(vel.x, vel.z).length()
 	var want := "Idle_Gun" if not gun in ["", "zed"] or mode == "hang" else "Idle"
 	var rate := 1.0
 	_hit -= dt
-	if reaction==null and mode == "walk" and _hit > 0.15: want = "HitRecieve"      # il colpo ferma anche chi corre
+	if reaction==null and not trauma.attivo and mode == "walk" and _hit > 0.15: want = "HitRecieve"
 	elif mode == "walk" and sp > 0.35:
 		# avanti piano al passo, per il resto corsa nella direzione giusta
 		if absf(vel.x) > absf(vel.z) * 1.2: want = "Run_Right" if vel.x > 0.0 else "Run_Left"
 		elif vel.z > 0.0: want = "Run_Back"
 		else: want = "Walk" if sp < 2.4 else "Run"
 		rate = clampf(sp / (1.5 if want == "Walk" else 4.6), 0.45, 1.6)
-	elif reaction==null and _hit > 0.0: want = "HitRecieve"
+	elif reaction==null and not trauma.attivo and _hit > 0.0: want = "HitRecieve"
 	if mode == "down": want = "Death"
 	if want != _now:
 		_now = want
@@ -246,18 +270,23 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		responding=reaction.active and mode=="walk"
 	var side := _to.basis * Vector3.RIGHT
 	var bent := stoop * (1.0 if mode == "walk" else 0.35) * (1.0 - 0.6 * c)      # in parete e in corda si raddrizza
+	if libero and reaction==null and not cane:
+		bent*=lerpf(.58,.88,smoothstep(1.,5.,sp))
 	var lean := bent + 0.55 * c
 	var low := maxf(c, 0.10 if stoop > 0.0 and mode == "walk" else 0.0)
 	if _tool: _tool.visible = gun == "" and mode == "walk"
 	var anchors:Array
-	if responding:
-		var normal_offset:=_to.basis*Vector3(0,-0.46*low,0.10*low)
+	var ferma_piedi := responding or trauma.attivo or gesto.attivo
+	if ferma_piedi:
+		var normal_offset:=Vector3.ZERO if libero else _to.basis*Vector3(0,-0.46*low,0.10*low)
 		anchors=[_at("Foot_L")-_foot["_L"]+normal_offset,_at("Foot_R")-_foot["_R"]+normal_offset]
-	if low > 0.0 or responding:
+	if low > 0.0 or ferma_piedi:
 		# le gambe si ripiegano perche' i piedi restano dove li mette l'animazione
 		var g := sk.get_bone_global_pose(_b["Body"])
 		g.origin += _to.basis * Vector3(0, -0.46 * low, 0.10 * low)
 		if responding:g.origin+=_to.basis*(reaction.pelvis*size)
+		if trauma.attivo or gesto.attivo:
+			g.origin+=_to.basis*((gesto.bacino+trauma.bacino).limit_length(.29)*size)
 		sk.set_bone_global_pose(_b["Body"], g)
 	if lean > 0.0:
 		_turn(_b["Abdomen"], Quaternion(side.normalized(), -lean * 0.6))
@@ -269,7 +298,16 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		for bone:String in ["Abdomen","Torso","Chest"]:
 			var part:=0.34 if bone=="Torso" else 0.33
 			_turn(_b[bone],(r0*Basis.from_euler(reaction.spine*part)*r0.inverse()).get_rotation_quaternion())
-	var C: Array = _cut_at(swing) if swing >= 0.0 and gun == "machete" else []
+	if libero:
+		var rot := _to.basis.orthonormalized()
+		var delta := (gesto.busto+trauma.busto+_inclina).limit_length(.96)
+		if delta.length_squared()>.000001:
+			for bone:String in ["Abdomen","Torso","Chest"]:
+				_turn(_b[bone],(rot*Basis.from_euler(delta/3.)*rot.inverse()).get_rotation_quaternion())
+	var C: Array = []
+	if swing>=0. and gun=="machete":
+		C=gesto.presa(swing) if gesto.attivo else _cut_at(swing)
+		if gesto.attivo: C[0]*=size
 	if not C.is_empty():      # il busto carica e accompagna
 		var up := (_to.basis * Vector3.UP).normalized()
 		_turn(_b["Abdomen"], Quaternion(up, C[5] * C[6] * 0.5))
@@ -281,6 +319,7 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 	if not C.is_empty():
 		var tb := Basis(Vector3.RIGHT, pitch) * Basis(Vector3.UP, C[1]) * Basis(Vector3.RIGHT, C[2]) * Basis(Vector3.BACK, C[3]) * Basis(Vector3.RIGHT, -C[4])
 		grip = Transform3D(Basis(grip.basis.get_rotation_quaternion().slerp(tb.get_rotation_quaternion(), C[6])), grip.origin.lerp(chest + Basis(Vector3.RIGHT, pitch) * (C[0] as Vector3), C[6]))
+	if trauma.attivo and gun=="machete": grip.origin+=trauma.mano_dx*size
 	var t := {"a_L": Vector3.INF, "a_R": Vector3.INF, "l_L": Vector3.INF, "l_R": Vector3.INF}
 	match mode:
 		"climb":
@@ -346,12 +385,32 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		var o := Vector3(0, maxf(0.0, sin(_step)) * 0.09, -cos(_step) * 0.13) * on
 		_tool.position = _to.basis * o
 		t["a_R"] = Vector3(0.288, 1.0, -0.345) * size + o
-	if gun == "" and swing >= 0.0 and swing < 0.34 and mode == "walk":      # un pugno, ora di destro ora di sinistro
+	if gesto.attivo and gesto.arma=="fist" and gun=="":
+		for s:String in ["_L","_R"]:
+			var k := "a"+s
+			var inizio := palm(s) if t[k]==Vector3.INF else t[k] as Vector3
+			t[k]=inizio.lerp(chest+Basis(Vector3.RIGHT,pitch)*gesto.pugno(swing,s=="_L")*size,gesto.peso)
+			_w[k]=maxf(_w.get(k,0.),gesto.peso)
+	elif gun == "" and swing >= 0.0 and swing < 0.34 and mode == "walk":
 		var out := sin(PI * swing / 0.34)
 		t["a_L" if cut == 1 else "a_R"] = chest + L * (0.22 + 0.42 * out) + Vector3(-0.08 if cut == 1 else 0.08, 0.06, 0)
+	if trauma.attivo:
+		if both or gun in ["shotgun","bow","spear"]:
+			# Le armi a due mani restano solidali con i polsi.
+			if gun!="machete":
+				grip.origin+=trauma.mano_dx*size
+				for k in ["a_L","a_R"]:
+					if t[k]!=Vector3.INF: t[k]+=trauma.mano_dx*size
+		else:
+			if t["a_L"]==Vector3.INF: t["a_L"]=palm("_L")
+			t["a_L"]+=trauma.mano_sx*size
+			if gun!="machete":
+				if t["a_R"]==Vector3.INF: t["a_R"]=palm("_R")
+				t["a_R"]+=trauma.mano_dx*size
+				grip.origin+=trauma.mano_dx*size
 	_reach("a_L", t["a_L"], Vector3(-1, -0.9, 0.25), dt)
 	_reach("a_R", t["a_R"], Vector3(1, -0.9, 0.25), dt)
-	if responding:
+	if ferma_piedi:
 		# Conserva le caviglie del passo base, il bacino può cedere senza trascinarle.
 		for i in 2:
 			var suffix:="_L" if i==0 else "_R"
@@ -372,6 +431,13 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 		_turn(_b["Head"],(r*extra*r.inverse()).get_rotation_quaternion())
 		head_rot=extra*Basis.from_euler(reaction.spine)*head_rot
 		_read()
+	if libero:
+		var testa := trauma.testa-.45*gesto.busto-.6*_inclina
+		if testa.length_squared()>.000001:
+			var extra := Basis.from_euler(testa)
+			_turn(_b["Head"],(r*extra*r.inverse()).get_rotation_quaternion())
+			head_rot=extra*Basis.from_euler(gesto.busto+trauma.busto+_inclina)*head_rot
+			_read()
 	return grip
 
 ## A terra, senza piu' animazioni: per i cadaveri. Il bacino sta sull'origine. live: si vede cadere.

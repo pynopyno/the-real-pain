@@ -46,7 +46,7 @@ static func known(k: String) -> bool:
 
 ## Quanti esemplari si vedono di una pila.
 static func copies(k: String, n: int) -> int:
-	if k in ["bullets", "shells", "powder", "slime"]: return 1
+	if k in ["bullets", "shells", "powder"]: return 1
 	return clampi(n, 1, 3 if k != "arrow" else 5)
 
 ## Tutto cio' che cade insieme, sparso attorno al punto. Al terreno lo adatta Game._lay_down.
@@ -412,8 +412,16 @@ static func _draw(p: Node3D, k: String) -> bool:
 				_put(n, _lathe([Vector2(0.018, 0.022), Vector2(0.018, 0.078), Vector2(0.012, 0.082)], 7), Color(0.42, 0.12, 0.09))
 				_put(n, _lathe([Vector2(0.021, 0), Vector2(0.019, 0.004), Vector2(0.019, 0.022)], 7), GOLD, Vector3.ZERO, Vector3.ZERO, 0.6)
 		"stone": _put(p, _lump(0.085, 0.06, 0.075, 4), Color(0.42, 0.40, 0.36))
+		"boom":
+			_put(p, _lump(0.075, 0.062, 0.07, 9), Color(0.34, 0.31, 0.27))
+			_put(p, _lathe([Vector2(0.079, 0.040), Vector2(0.081, 0.052), Vector2(0.077, 0.064)], 8), HIDE, Vector3.ZERO, Vector3(0, 0, 0.0))
+			_put(p, _horn([Vector3(0, 0.10, 0), Vector3(0.012, 0.135, 0), Vector3(0.034, 0.155, 0.008)], 0.007, 0.005, 5), Color(0.62, 0.52, 0.36))
+			_put(p, _lump(0.010, 0.010, 0.010, 3), Color(0.95, 0.45, 0.15), Vector3(0.036, 0.150, 0.008), Vector3.ZERO, 0.0, 1.2)
 		"slime":
-			_put(p, _lathe([Vector2(0.05, 0), Vector2(0.085, 0.04), Vector2(0.07, 0.10), Vector2(0.025, 0.135)], 8), Color(0.10, 0.34, 0.18), Vector3.ZERO, Vector3.ZERO, 0.0, 0.6)
+			_put(p, _lump(0.072, 0.040, 0.066, 5, 8, 0.10), Color(0.10, 0.42, 0.20), Vector3.ZERO, Vector3.ZERO, 0.0, 0.8)
+			_put(p, _lump(0.026, 0.016, 0.024, 7, 7, 0.10), Color(0.12, 0.46, 0.23), Vector3(0.078, 0, 0.034), Vector3.ZERO, 0.0, 0.8)
+		"slimebag":
+			_put(p, _lathe([Vector2(0.05, 0), Vector2(0.085, 0.04), Vector2(0.07, 0.10), Vector2(0.025, 0.135)], 8), Color(0.24, 0.25, 0.17))
 			_put(p, _lathe([Vector2(0.03, 0.13), Vector2(0.026, 0.145), Vector2(0.045, 0.175)], 7), HIDE)
 		# --- materiali
 		"wood":

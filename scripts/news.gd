@@ -6,13 +6,20 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.60", "notes": [
+		["+", "Caverne nuove: navate a picco, gallerie lunghe, sale a terrazze, cisterne e gole."],
+		["+", "Abisso, dal menu: prova da soli di una discesa senza fine."],
+		["+", "Colpi in mischia rifatti: si vede dove arrivano e chi è colpito si piega."],
+		["+", "Con Y, vicino a una parete, lasci il tuo segno: lo vede chi ci punta la luce."],
+		["+", "Fino a tre borse porta melma (G): melma, pietre o sassi esplosivi. X svuota."],
+		["+", "Goblin, troll e uomo talpa rifatti da capo. Agli esploratori non brillano gli occhi: qualcuno ha la torcia."],
+	]},
 	{"v": "0.59", "notes": [
-		["+", "Massi nelle sale grandi: i bassi coprono fino al petto, gli alti tutta la persona. Accovacciati dietro non ti vedono."],
+		["+", "Massi di copertura nelle sale grandi: accovacciati dietro non ti vedono."],
 		["-", "Sei nemici su dieci ora sono esploratori, in squadre da 2 a 7. Dal sesto livello anche bande fino a 20."],
 		["-", "Ogni squadra ha un capo e sei mestieri: si coprono, aggirano, si curano, si ritirano con le corde."],
 		["+", "Teschio sopra la testa = ostile, bandiera bianca = in pace. Con E parli, compri una scorta o risparmi chi si arrende."],
-		["+", "Le squadre a volte si combattono fra loro. Uccise, non ne arrivano altre."],
-		["-", "Lasciano molto meno: di solito una scorta del mestiere, di rado l'arma."],
+		["-", "Uccise, non ne arrivano altre, e lasciano molto meno: di rado l'arma."],
 	]},
 	{"v": "0.58", "notes": [
 		["+", "Gli esploratori nemici parlano: bisbigliano, ridono, si zittiscono. Se ti vedono, uno dà l'allarme."],

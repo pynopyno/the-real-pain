@@ -18,6 +18,7 @@ var zed := false              ## con ext: zombie, senza torcia ne' armi, occhi r
 var down := false
 var _guns := {}
 var _sack: Node3D
+var _pouch: Node3D
 var _plates := {}
 var _was := Vector3.INF
 var _flat := 0.0              ## 1 = sdraiato
@@ -34,19 +35,19 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 		_man.reaction.lead=-1.0 if id%2 else 1.0
 	_body.add_child(_man)
 	_body.add_child(_eyes)
-	# torcia al petto; gli esploratori nemici ce l'hanno fredda, e occhi viola che si vedono al buio
+	# torcia al petto, un po' piu' ambrata quella degli esploratori; gli occhi che brillano li hanno solo gli zombie (committente)
 	var foe := not ext.is_empty() and not mate
-	_light = Player.chest_lamp(Color(0.62, 0.90, 0.84) if foe else Color(1.0, 0.93, 0.78))
+	_light = Player.chest_lamp(Color(1.0, 0.80, 0.56) if foe else Color(1.0, 0.93, 0.78))
 	_light.light_energy *= 0.7
 	_bulb = ViewModel.part(_body, ViewModel.cyl(0.035, 0.045, 0.06), ViewModel.mat(Color(0.7, 0.7, 0.65), 0.3, Color(3.0, 3.0, 2.8)), Vector3(0.09, 1.3, -0.19), Vector3(-PI / 2, 0, 0))
-	if foe:
+	if zed:
 		var em := ShaderMaterial.new()
 		em.shader = load("res://shaders/creature.gdshader")
 		Patina.bank(em)
 		for sx: float in [-1.0, 1.0]:
-			var sp := SphereMesh.new(); sp.radius = 0.027 if zed else 0.02; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
+			var sp := SphereMesh.new(); sp.radius = 0.027; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
 			var e := ViewModel.part(_eyes, sp, em, Vector3(0.036 * sx, 0.10, -0.155))
-			e.set_instance_shader_parameter("eyes", Color(0.90, 0.12, 0.08) if zed else Color(0.20, 0.85, 0.75))
+			e.set_instance_shader_parameter("eyes", Color(0.90, 0.12, 0.08))
 			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light.position = Vector3(0.09, 1.3, -0.26)
 	_body.add_child(_light)
@@ -80,10 +81,21 @@ var _fl_dir := Vector3.FORWARD
 func zed_strike(contact:bool)->void:
 	if zed and not down and _man.reaction!=null:_man.reaction.strike(contact)
 
-func flinch(dir: Vector3, force: float, point:=Vector3.INF) -> void:
+func flinch(dir: Vector3, force: float, point:=Vector3.INF, parato:=false) -> void:
+	if down: return
+	if _man.impatto_attivo:
+		var locale := _body.to_local(point)/_man.size if point.is_finite() else Vector3(0,1.18,0)
+		_man.trauma.ricevi(_body.global_basis.orthonormalized().inverse()*dir,force,locale,zed,parato)
+		if not zed:
+			# Il predone interrompe già l'attacco nel simulatore quando viene ferito.
+			if not ext.is_empty() and not mate and _man.gesto.attivo and _man.swing<_man.gesto.contatto:
+				_man.swing=-1.
+				_man.gesto.attivo=false
+			_man._hit=0.
+			return
 	if zed and _man.reaction!=null:
 		if down:return
-		var place:=_body.to_local(point) if point.is_finite() else Vector3(0,1.18,0)
+		var place:=_body.to_local(point)/(_man.size if _man.impatto_attivo else 1.) if point.is_finite() else Vector3(0,1.18,0)
 		_fl=clampf(force,0.3,1.2)
 		_man.hurt()
 		_man.reaction.hit(_body.global_basis.orthonormalized().inverse()*dir,force,place)
@@ -104,9 +116,18 @@ func _arm(k: String) -> void:
 	_body.add_child(g)
 	_guns[k] = g
 
-func swing(n := 0) -> void:
+func swing(n := 0, arma := "", arrivo := 0.) -> void:
 	_man.swing = 0.0
 	_man.cut = clampi(n, 0, 2)
+	_man.gesto.attivo=false
+	if _man.impatto_attivo and arma!="":
+		var tempo: float=Bal.MELEE.get(arma,{}).get("land",Bal.BLOW_LAND)
+		_man.gesto.inizia(arma,_man.cut,arrivo if arrivo>0. else tempo)
+
+func esito_impatto(tipo: String) -> void:
+	if _man.gesto.attivo and _man.swing>=0.:
+		_man.gesto.esito=tipo
+		_man.swing=clampf(_man.swing,_man.gesto.contatto,_man.gesto.contatto+.05)
 
 func apply(s: Array) -> void:
 	if position.distance_to(s[0]) > 12.0:
@@ -129,7 +150,7 @@ func _process(dt: float) -> void:
 	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-dt * 12.0))
 	_fl = maxf(0.0, _fl - dt * 2.8)
 	if _man.swing >= 0.0: _man.swing += dt
-	if _man.swing > ViewModel.CUT_END: _man.swing = -1.0
+	if _man.swing > (_man.gesto.fine if _man.gesto.attivo else ViewModel.CUT_END): _man.swing = -1.0
 	var k := 0.0 if zed else _fl * _fl * (3.0 - 2.0 * minf(_fl, 1.0))
 	_body.basis = Basis(Vector3.UP.cross(_fl_dir).normalized(), 0.5 * k) * Basis(Vector3.UP, _yaw)
 	_body.position = _fl_dir * 0.20 * k
@@ -161,7 +182,8 @@ func _process(dt: float) -> void:
 	var v := _vel.rotated(Vector3.UP, -_yaw)
 	if mode == "climb": v = Vector3(float(s[9]), 0, 0)
 	if float(s[6]) < _hp - 3.0:
-		if not zed:_man.hurt()
+		if not zed:
+			if not _man.trauma.attivo: _man.hurt()
 		elif _man.reaction.recent>0.24:flinch(_body.global_basis.z,clampf((_hp-float(s[6]))/45.0,0.35,1.2))
 	_hp = float(s[6])
 	var grip := _man.pose(dt, mode, v, crouch, clampf(s[2], -1.2, 1.2), wrapf(s[1] - _yaw, -PI, PI) if mode == "climb" else 0.0, LIKE.get(Bal.kin(gun), gun))
@@ -181,6 +203,13 @@ func _process(dt: float) -> void:
 			var up := float(sh >= 10)
 			pl.transform = Transform3D(Basis(Vector3.UP, lerpf(1.1, 0.0, up)), _man.palm("_L") + Vector3(-0.05, 0.0, -0.05).lerp(Vector3(0, 0, -0.19), up))
 	if _sack: _sack.visible = s.size() > 11 and s[11] and not down
+	var slung: bool = s[5] is String and s[5] == Sling.K and mode == "walk" and not down
+	if slung and _pouch == null:
+		_pouch = Sling.model()
+		_body.add_child(_pouch)
+	if _pouch:
+		_pouch.visible = slung
+		_pouch.position = _man.palm("_L") + Vector3(0, -0.17, -0.02)
 	_eyes.transform = Transform3D(_man.head_rot, _man.head)
 	_bulb.position = _man.chest + Vector3(0.09, -0.04, -0.17 - _man.bulge)
 	_light.position = _man.chest + Vector3(0.09, -0.04, -0.24 - _man.bulge)
@@ -188,6 +217,7 @@ func _process(dt: float) -> void:
 	_bulb.visible = s[4]
 	_man.lamp(s[4])
 	_light.rotation.x = clampf(s[2], -1.2, 1.2)
+	if not ext.is_empty() and not mate and absf(s[2]) < 0.02: _light.rotation.x = -Bal.TORCH_PATH_TILT      # chi va tranquillo fa luce sul sentiero
 	if _flat > 0.0 and mode == "crawl":      # il corpo e' steso: la luce sta davanti alla testa e guarda avanti lo stesso
 		_light.position = _light.position.lerp(_man.head + Vector3(0.09, 0.22, 0.12), _flat)
 		_bulb.position = _light.position

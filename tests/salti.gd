@@ -7,8 +7,22 @@ func _ready():
 	main._do_host(); Net.cloud = 3; Net.start_expedition(int(dev.a.get("seed", "1000")), float(dev.a.get("taglia", "0.2"))); g = main.game
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p._safe = 1e6; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.director.set_physics_process(false); g.enemies.raiders.set_physics_process(false)
+	# --settore=risalita|verticale prova il collegamento preciso, anche fuori
+	# dalla via più breve. --carico=1 riempie lo zaino fino al limite reale.
+	if dev.a.get("carico","0")=="1":
+		p.bag.grow(Bag.MAX_PACK)
+		for turno in 4: # il materiale appeso alla cintura non pesa
+			p.bag.add("piton",maxi(0,floori((p.carry_limit()-p.weight())/0.2+0.001)))
+		print("CARICO %.2f / %.2f kg" % [p.weight(),p.carry_limit()])
+		if p.load_f()<0.99: get_tree().quit(2); return
 	var S = []; var pts = G.path
+	if dev.a.has("settore"):
+		var archi = G.links.filter(func(l): return l.get("settore","")==dev.a.settore)
+		if archi.is_empty(): printerr("Settore assente"); get_tree().quit(2); return
+		pts=archi[0].pts
+		print("SETTORE ",dev.a.settore," ",archi[0].a," -> ",archi[0].b)
 	for i in range(1, pts.size() - 1): if absf(pts[i].y - pts[i-1].y) > 5.0 and Vector2(pts[i].x-pts[i-1].x, pts[i].z-pts[i-1].z).length() < 6.0: S.append(i)
+	if dev.a.has("settore") and S.is_empty(): get_tree().quit(2); return
 	var from = int(dev.a.get("da", "0")); var nude = 0; var roped = 0; var on = 0; var downs = 0; var ups = 0; var upok = 0
 	for i in S.slice(from, from + int(dev.a.get("quante", "3"))):
 		var lip = pts[i-1]; var bot = pts[i]; var h = lip.y - bot.y; var back = pts[i-2] - lip if i > 1 else Vector3.RIGHT; back.y = 0; back = back.normalized()

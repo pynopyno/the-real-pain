@@ -27,7 +27,7 @@ signal parley_result(id: int, serial: int, result: Dictionary)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 49
+const VERSION := 50
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -364,8 +364,12 @@ func place(kind: String, data: Dictionary) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _place_req(kind: String, data: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not multiplayer.is_server() or not (kind in ["piton", "rope", "ladder", "slime", "drop", "foam", "lamp", "fire", "bag", "hook", "body", "pot"]):
+	if not multiplayer.is_server() or not (kind in ["piton", "rope", "ladder", "slime", "drop", "foam", "lamp", "fire", "bag", "hook", "body", "pot", "tag"]):
 		return
+	if kind == "tag":
+		if not _tag_ok(id, data): return
+		data = {"pos": data.pos, "n": data.n, "race": players[id].body, "job": data.job}
+		players[id].tag = _elapsed
 	if kind == "rope":
 		if not objs.has(data.piton) or rope_on(data.piton) != 0:
 			_grant.rpc_id(id, "rope", 1)
@@ -385,6 +389,15 @@ func _place_req(kind: String, data: Dictionary) -> void:
 		return
 	_add.rpc(_next, kind, data)
 	_next += 1
+
+## Un segno sulla parete: uno ogni TAG_REST secondi a testa, a portata di mano.
+func _tag_ok(id: int, d: Dictionary) -> bool:
+	if not players.has(id) or not states.has(id) or players[id].status != "cave": return false
+	if not d.get("pos") is Vector3 or not d.get("n") is Vector3 or not d.get("job") is String: return false
+	if not d.pos.is_finite() or not d.n.is_normalized() or absf(d.n.y) > 0.8: return false
+	var ago: float = _elapsed - float(players[id].get("tag", -INF))      # negativo: era il livello prima
+	if ago >= 0.0 and ago < Bal.TAG_REST - 1.5: return false
+	return (states[id][0] + Vector3.UP).distance_to(d.pos) < Bal.TAG_REACH + 2.5
 
 ## La schiuma cede a morsi, colpi e tempo.
 func hit_foam(id: int, dmg: float) -> void:
@@ -438,7 +451,7 @@ func _take_req(id: int) -> void:
 	if users_of(id, who) > 0 or (k == "piton" and rope_on(id) != 0):
 		_note.rpc_id(who, "È in uso: non si può recuperare.")
 		return
-	if k in ["foam", "lamp", "fire", "body"]: return
+	if k in ["foam", "lamp", "fire", "body", "tag"]: return
 	var data: Dictionary = objs[id].data
 	if k == "rope" and objs.has(data.piton) and states.has(who) and (states[who][0] + Vector3.UP).distance_to(objs[data.piton].data.pos) > Bal.ROPE_UNTIE + 1.5:
 		_note.rpc_id(who, "La corda si toglie solo da dove è legata.")

@@ -37,7 +37,6 @@ class Arm:
         for k in range(n):
             c = a.at(s + k*.0095); tube([add(c, add(mul(a.u, r*math.cos(q)), mul(a.v, r*math.sin(q)))) for q in [math.tau*i/10 for i in range(11)]], .0052, None, tuple(x*(1 - .12*(k % 2)) for x in ONE), 5, surf=surf, caps=(False, False), var=.15)
 
-NAIL = None      # [colore, lunghezza] degli artigli di chi li ha
 def finger(pts, r, col, nail=True, tip=None, cut=9):
     """cut: da quale tratto in poi si vede la pelle (guanto senza dita)."""
     n = len(pts); rs = [r*1.0, r*1.08, r*.98, r*.70][:n]; cols = [col if i < cut else tip for i in range(n-1)]
@@ -53,8 +52,7 @@ def finger(pts, r, col, nail=True, tip=None, cut=9):
     for d,sc in ((.32,.82),(.56,.48),(.64,.13)):
         path.append(add(pts[-1],mul(axis,d*r)));rad.append(rs[-1]*sc);tones.append(cols[-1])
     tube(path,rad,None,tones,8,.00019,var=.07)
-    if NAIL: d = norm(sub(pts[-1], pts[-2])); tube([add(pts[-1], mul(d, -r*.5)), add(pts[-1], mul(d, NAIL[1]*.5)), add(add(pts[-1], mul(d, NAIL[1])), (0, -NAIL[1]*.18, 0))], [r*.62, r*.46, .0008], None, NAIL[0], 5)
-    elif nail: d = norm(sub(pts[-1], pts[-2])); o = norm(sub(mul(add(pts[-1], pts[-2]), .5), mul(add(pts[0], pts[-2]), .5))); u = norm(cross(d, o)) if abs(dot(d, o)) < .98 else X; w = norm(cross(u, d)); box(add(mix(pts[-2], pts[-1], .80), mul(w, -r*.62)), r*1.1, r*.5, r*1.4, None, (.20, .14, .09), ax=(u, w, cross(u, w)), var=.1)
+    if nail and cut == 9: d = norm(sub(pts[-1], pts[-2])); o = norm(sub(mul(add(pts[-1], pts[-2]), .5), mul(add(pts[0], pts[-2]), .5))); u = norm(cross(d, o)) if abs(dot(d, o)) < .98 else X; w = norm(cross(u, d)); box(add(mix(pts[-2], pts[-1], .80), mul(w, -r*.62)), r*1.1, r*.5, r*1.4, None, (.20, .14, .09), ax=(u, w, cross(u, w)), var=.1)
 
 def fist(c, r, d):
     """Mano chiusa attorno a un manico di raggio r; d = verso dell'avambraccio."""
@@ -69,6 +67,8 @@ def fist(c, r, d):
 
 def flat(c):
     """Mano aperta che si aggrappa: palmo verso -Y, dita avanti e un poco uncinate."""
+    if 'largo' in c:
+        return flat_explorer(c)
     f, w = c.get('dita', .0105), c.get('largo', 1.); g = c.get('guanto') or c['pelle']; cut = 1 if c.get('guanto') else 9
     for x, l in ((-.031, .92), (-.010, 1.06), (.011, 1.0), (.031, .80)):
         x *= w; finger([(x, .016, -.040), (x*1.18, .030, -.040 - .040*l), (x*1.26, .017, -.040 - .072*l), (x*1.24, -.010, -.040 - .088*l)], f, g, tip=c['pelle'], cut=cut)
@@ -77,6 +77,38 @@ def flat(c):
     finger([(-.028*w, .010, .022), (-.052*w, .010, -.004), (-.062*w, .002, -.030), (-.058*w, -.010, -.048)], f*1.15, g, tip=c['pelle'], cut=2 if c.get('guanto') else 9)
     loft([ring((0, y, z), X, Y, a*w, b*w, 18, .2, .001) for z, y, a, b in ((-.046, .012, .042, .012), (-.010, .012, .043, .0165), (.034, .013, .036, .019), (.066, .014, c['polso']*1.35, c['polso']*1.1))], [None]*4, g, var=.18)
     c['manica'](Arm((0, .014, .060), (0, 0, 1), .74))
+
+def flat_explorer(c):
+    f,w,r = c['dita'],c['largo'],c['polso']
+    g=c['pelle']
+    glove=bool(c.get('guanto'))
+    # Il palmo si chiude a sezione circolare sul polso, con un raccordo sotto il cinturino.
+    rows=[(-.049,.011,.029*w,.007*w),(-.040,.012,.040*w,.011*w),
+          (-.021,.013,.043*w,.015*w),(.000,.013,.042*w,.017*w),
+          (.018,.013,.040*w,.018*w),(.033,.014,.035*w,.019*w),
+          (.049,.014,r*1.39,r*1.06),(.065,.014,r*1.18,r*1.02),(.084,.014,r*.99,r*.98)]
+    loft([ring((0,y,z),X,Y,a,b,22,.20,.0006) for z,y,a,b in rows],[None]*len(rows),g,var=.07)
+    for i,(x,l) in enumerate(((-.030,.95),(-.010,1.04),(.010,.97),(.029,.78))):
+        x*=w
+        h=f*(1.,1.02,.93,.8)[i]
+        finger([(x,.014,-.032),(x*1.19,.023,-.037-.036*l),
+                (x*1.31,.014,-.037-.062*l),(x*1.37,-.012,-.037-.080*l)],
+                h,g,nail=not glove)
+        oval((x,.018,-.033),(h*1.05,h*.74,.015),mul(g,1.04),var=.045)
+        if not glove:
+            tube([(x,.020,-.032),(x*.82,.026,-.009),(x*.58,.030,.018),(x*.44,.030,.043)],
+                 [.0018,.0016,.0012,.0002],None,mul(g,.95),6)
+    oval((-.028*w,.009,.010),(.016*w,.017*w,.032*w),g,var=.05)
+    finger([(-.028*w,.011,.020),(-.051*w,.008,-.002),(-.064*w,-.003,-.026),(-.066*w,-.022,-.043)],
+           f*1.18,g,nail=not glove)
+    if glove:
+        # Rinforzo in cuoio con cuciture corte sul dorso.
+        oval((0,.027,-.001),(.033,.0055,.032),mul(g,1.25),None,20,7)
+        def q(t): return (.028*math.sin(t),.0301,-.001+.027*math.cos(t))
+        for i in range(24):
+            t=i*math.tau/24
+            tube([q(t),q(t+.14)],.00058,None,(.23,.155,.065),4)
+    c['manica'](Arm((0,.014,.060),(0,0,1),.74))
 
 def bare(skin, r0, r1):
     def f(a): a.seg([-.012, .03, .10, .20, a.L], [r0, r0*1.02, r0+(r1-r0)*.55, r1, r1*1.02], skin, j=.0012)
@@ -92,28 +124,45 @@ def cuff(s, r, col, tear=0., surf='Corpo', flare=1.0, j=.003):
     return f
 def strap(s, w, r, col, surf='Corpo'): return lambda a: a.seg([s, s+.003, s+w-.003, s+w], [r*.96, r, r, r*.96], col, surf=surf)
 
-GOB, TRO, FURC, FUR2, BONE = (.190, .200, .105), (.270, .130, .090), (.060, .056, .058), (.032, .030, .033), (.10, .085, .050)
-def fur(s0, s1, r, n=26):      # ciuffi verso la mano
+GOB, TRO = (.190, .200, .105), (.171, .153, .143)
+CUOIO = (.049, .028, .018)
+def cinturino(s, r, w=.022):
+    # Cinturino di cuoio con ribattini e filo lungo i due bordi.
     def f(a):
-        for i in range(n):
-            q, s = R.uniform(0, math.tau), R.uniform(s0, s1); o = add(mul(a.u, math.cos(q)), mul(a.v, math.sin(q)))
-            tube([add(a.at(s), mul(o, r*.94)), add(a.at(s - R.uniform(.030, .055)), mul(o, r*1.16))], [.011, .001], None, R.choice((FURC, FUR2, (.085, .080, .080))), 4)
+        strap(s, w, r, CUOIO)(a)
+        def p(t, y):
+            return add(a.at(y),add(mul(a.u,r*math.cos(t)),mul(a.v,r*math.sin(t))))
+        for i in range(18):
+            q=math.tau*i/18
+            for y in (s+.004, s+w-.004):
+                tube([p(q,y),p(q+.21,y)],.00062,None,(.245,.164,.079),4)
+            if i % 6 == 0:
+                oval(p(q,s+w*.5),(.0024,.0024,.0024),(.274,.184,.078),None,8,4)
     return f
 WHO = [
     # nell'ordine di Body.NAMES. Umano: dita lunghe e nodose, avambraccio bendato, mantella nera
     dict(pelle=SKIN, polso=.0165, dita=.0090, manica=dress(bare(SKIN, .0165, .027), lambda a: a.bands(.030, 5, .0225), lambda a: a.cord(.172, .029, 3), cuff(.215, .038, (.034, .037, .045), .06, flare=1.15))),
-    # goblin: verde e secco, unghie aguzze, manica corta a brandelli
-    dict(pelle=GOB, polso=.0150, dita=.0084, largo=.94, unghie=(BONE, .020), manica=dress(bare(GOB, .0150, .024), strap(.030, .014, .0195, LEATH), strap(.050, .014, .0205, LEATH), lambda a: a.cord(.120, .0245, 2), cuff(.235, .044, (.070, .078, .034), .070, flare=1.30, j=.006))),
-    # troll: mano larga e rossastra, mantella gialla
-    dict(pelle=TRO, polso=.0290, dita=.0138, largo=1.32, unghie=((.09, .065, .045), .014), manica=dress(bare(TRO, .0290, .041), strap(.040, .026, .0365, RUST), lambda a: a.cord(.110, .0415, 3), cuff(.200, .062, (.27, .165, .030), .085, flare=1.28, j=.008))),
-    # uomo talpa: pelliccia, artigli lunghi, bende, tunica
-    dict(pelle=(.115, .072, .056), polso=.0320, dita=.0142, largo=1.30, unghie=((.045, .038, .032), .046), manica=dress(bare(FURC, .0330, .044), fur(-.010, .085, .037), lambda a: a.bands(.085, 5, .0445, BAND, .027), strap(.224, .014, .0500, ONE, 'Tinta'), cuff(.236, .058, (.105, .036, .030), .050, flare=1.18, j=.006))),
+    # Dita scoperte e polsi fasciati del Goblin.
+    dict(pelle=GOB, polso=.016, dita=.0088, largo=.96,
+        manica=dress(bare(GOB,.016,.026), cinturino(.020,.021),
+            lambda a:a.bands(.046,4,.024), strap(.148,.013,.028,LEATH),
+            cuff(.161,.036,(.046,.050,.029),.016,flare=1.09,j=.003))),
+    # Bracciale robusto, pelle cenere e mantella ocra del Troll.
+    dict(pelle=TRO, polso=.0245, dita=.0121, largo=1.18,
+        manica=dress(bare(TRO,.0245,.040), cinturino(.027,.031,.040),
+            strap(.071,.011,.032,LEATH), strap(.192,.018,.042,LEATH),
+            cuff(.213,.055,(.218,.133,.029),.047,flare=1.11,j=.004))),
+    # Guanti chiusi e maniche cerate dell'Uomo Talpa. Niente unghie sopra la pelle.
+    dict(pelle=CUOIO, guanto=CUOIO, polso=.0195, dita=.0105, largo=1.04,
+        manica=dress(bare(CUOIO,.0195,.031), cinturino(.006,.024,.024),
+            lambda a:a.bands(.033,5,.029,BAND,.027), strap(.167,.021,.034,LEATH),
+            lambda a:a.cord(.191,.034,2), cuff(.211,.043,(.129,.042,.026),.019,flare=1.10))),
 ]
 def store(name):
     OUT[name] = {k: list(v) for k, v in T.items() if v}
     for v in T.values(): v.clear()
 for i, c in enumerate(WHO):
-    R.seed(106 + i); k = 'm%d_' % i; NAIL = c.get('unghie')
+    R.seed(106 + i); k = 'm%d_' % i
     fist(c, .019, FWD); store(k + 'presa'); fist(c, .046, FWD); store(k + 'larga'); fist(c, .028, UNDER); store(k + 'sotto'); flat(c); store(k + 'aperta')
 
 out = bytearray(); views, acc, nodes, meshes = [], [], [], []

@@ -56,7 +56,20 @@ var hand := 0
 var torch_on := false          # torcia elettrica al petto
 var torch_max := 100.0         # secondi con una batteria: il 5% del percorso, vedi _ready
 var torch_fuel := -1.0
-var slime := 100.0
+var sling := "sling1"      ## la borsa porta melma che G ha in mano
+var heave := 0.0            ## potenza del lancio mentre si mira, 0..1
+## Percento di melma nella borsa piu' piena; scriverlo riempie o vuota la prima che ne contiene.
+var slime: float:
+	get:
+		var v := 0.0
+		for s in Sling.SLOTS:
+			if gear.on.has(s) and Sling.kind(gear.on[s].d) == "slime": v = maxf(v, Sling.units(gear.on[s].d) * 10.0)
+		return v
+	set(v):
+		for s in Sling.SLOTS:
+			if gear.on.has(s) and Sling.kind(gear.on[s].d) in ["slime", ""]:
+				gear.on[s].d = Sling.code("slime", v / 10.0)
+				return
 
 var yaw := 0.0
 var pitch := 0.0
@@ -289,7 +302,8 @@ func item() -> String:
 	return Bal.HAND_ITEMS[hand]
 
 func count(k: String) -> int:
-	if k in ["slime", "fist"]: return 1      # la borsa di melma e le mani ci sono sempre
+	if k == "fist": return 1      # le mani ci sono sempre
+	if k == Sling.K: return slings().size()      # solo quelle addosso: nello zaino non si impugnano
 	if Bal.SONGS.has(k): return mini(1, bag.count("lute"))      # chi ha il liuto sa i canti
 	return bag.count(k)
 
@@ -410,6 +424,7 @@ func craft(i: int) -> void:
 		if k.begins_with("l_") and not Bal.vialed(r.out): add_item("vial", r.need[k])
 	Sfx.play("ladder" if r.need.has("metal") else "rope", -6.0, 1.2)
 	if r.out == "pack": bag.grow(bag.kind + 1)
+	elif r.out == Sling.K and gear.place(Sling.K) != "" and not gear.on.has(gear.place(Sling.K)): equip(gear.place(Sling.K), Sling.K, 0.0)      # c'e' posto: subito addosso
 	else: add_item(r.out, r.get("n", 1) + int(Bal.POTIONS.has(r.out) and randf() < hero.v("twin")))
 	learn(Hero.craft_of(r.out), xp * (2.5 if r.out == "serum" or Bal.hot(r.out) else 1.0))
 
@@ -440,6 +455,7 @@ func unequip(slot: String) -> Dictionary:
 func scrap(b: Bag, s: Dictionary) -> void:
 	if not Bal.SCRAP.has(s.k): return
 	_one(b, s)
+	if s.k == Sling.K and not Sling.kind(s.d) in ["", "slime"]: add_item(Sling.kind(s.d), Sling.pieces(s.d))      # cio' che c'era dentro
 	for k in Bal.SCRAP[s.k]: add_item(k, Bal.SCRAP[s.k][k])
 	learn("crafting", 1.5)
 	Sfx.play("rope", -6.0, 1.5)
@@ -475,6 +491,10 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 				else:
 					_one(b, s)
 					equip(to, s.k, s.d)
+			elif Sling.UNITS.has(s.k):      # nella prima borsa addosso che li accetta
+				var l := slings().filter(func(x): return Sling.space(gear.on[x].d, s.k) > 0)
+				if l.is_empty(): game.hud.say("Nessuna borsa libera: svuotane una", Sling.K, true)
+				else: fill_sling(gear.on[l[0]], b, s, s.n)
 			elif s.k in ["pot", "pan"]:
 				if can_cook():
 					ui.close()
@@ -490,6 +510,14 @@ func use_from(b: Bag, s: Dictionary, ui: BagUi) -> void:
 					_select(Bal.HAND_ITEMS.find(s.k))
 					ui.close()
 				else: game.hud.say("Fai posto", "pack", true)
+
+## Da una pila dello zaino a una borsa porta melma (to = posto addosso o pila nello zaino: conta solo il suo d).
+func fill_sling(to: Dictionary, b: Bag, s: Dictionary, n: int) -> int:
+	var r := stuff(float(to.d), s.k, mini(n, s.n))
+	to.d = r[0]
+	for i in r[1]: _one(b, s)
+	if r[1] > 0: Sfx.play("break_stone", -16.0, 1.5)
+	return r[1]
 
 ## In spalla: cio' che avevo in tasca resta dov'era.
 func wear(pk: Bag) -> void:
@@ -697,6 +725,8 @@ func struck(v: float, from: Vector3, push: float, drop: bool, why: String, guard
 		v = left
 	if held_up: push = 0.0
 	var away := (chest() - from).normalized()
+	if is_instance_valid(_vm) and not held_up and _safe<=0. and alive:
+		_vm.ricevi_urto(cam.global_basis.inverse()*away,v/27.)
 	var firm := hero.v("firm") > 0.0      # il troll non si stacca
 	if firm: push *= 0.4
 	if mode == M.CLIMB and drop and not firm:
@@ -810,7 +840,39 @@ func _draw(iv: Vector2, dt: float) -> void:
 
 ## La destra e' occupata: in parete ci si regge con la sola sinistra.
 func one_hand() -> bool:
-	return drawn or not hammer.is_empty() or _blow_t > 0.0
+	return mark_t > 0.0 or drawn or not hammer.is_empty() or _blow_t > 0.0
+
+## Segno sulla parete (Y): la mano ci striscia sopra e lascia il simbolo della propria gente.
+var mark_t := 0.0          ## quanto manca alla fine del gesto
+var mark := {}             ## {pos, n}
+var _mark_next := 0.0
+func _marking(dt: float) -> void:
+	if mark_t > 0.0:
+		mark_t -= dt
+		if cam.global_position.distance_to(mark.pos) > Bal.TAG_REACH + 0.5: mark_t = 0.0
+	if not tapped("tag") or mark_t > 0.0: return
+	var left := _mark_next - Net.elapsed()
+	if left > 0.0 and left <= Bal.TAG_REST:
+		game.hud.say("Ancora %d s" % ceili(left), "fist", true)
+		return
+	var hit := ray(cam.global_position, cam.global_position - cam.global_basis.z * Bal.TAG_REACH)
+	if hit.is_empty() or absf(hit.normal.y) > 0.65:
+		game.hud.say("Serve una parete vicina", "fist", true)
+		return
+	# la roccia e' a facce: il verso giusto e' quello medio di tutto lo spazio che il segno copre
+	var n: Vector3 = hit.normal
+	var b := Segni.frame(n)
+	var mid: Vector3 = n
+	for o: Vector3 in [b.x, -b.x, b.z, -b.z]:
+		var q: Vector3 = hit.position + o * Bal.TAG_SIZE * 0.36
+		var h := ray(q + n * 0.5, q - n * 0.5)
+		if not h.is_empty() and h.normal.dot(n) > 0.2: mid += h.normal
+	mid = mid.normalized()
+	if absf(mid.y) > 0.75: mid = n
+	mark = {"pos": hit.position, "n": mid}
+	mark_t = Bal.TAG_TIME
+	_mark_next = Net.elapsed() + Bal.TAG_REST
+	Net.place("tag", {"pos": hit.position, "n": mid, "job": str(hero.d.get("job", "guerriero"))})
 
 func _guard(dt: float) -> void:
 	_broken = maxf(0.0, _broken - dt)
@@ -848,18 +910,21 @@ func _parried(v: float, from: Vector3, guard: int) -> float:
 		guard_fx = 1.0
 		riposte = Bal.PARRY_STUN
 		shake = maxf(shake, 0.3)
-		Net.send_effect("parry", [at, to.normalized(), true, "clank"])
+		_vm.jolt()
+		Net.send_effect("parry", [at, to.normalized(), true, "clank", Net.me()])
 		learn("melee", 6.0)
 		if guard == 1:
 			var f: Dictionary = game.enemies.aimed(cam.global_position, (from - cam.global_position).normalized(), 4.0)
-			if not f.is_empty(): Net.parry(f.kind, f.id, chest())
+			if not f.is_empty():
+				if f.kind=="raider": Net.send_effect("esito_mischia",[f.id,"parata"])
+				Net.parry(f.kind, f.id, chest())
 		return 0.0
 	var share: float = (Bal.GUARD_TWO if two() else Bal.GUARD_FIST if item() == "fist" else Bal.GUARD_WEAPON) if by == "weapon" else float(Bal.info(by).block)
 	var held := minf(v, v * share + hero.v("block"))
 	var cost: float = held * Bal.GUARD_COST[by] * (1.0 - hero.v("guard"))
 	_vm.jolt()
 	shake = maxf(shake, 0.35)
-	Net.send_effect("parry", [at, to.normalized(), false, snd])
+	Net.send_effect("parry", [at, to.normalized(), false, snd, Net.me()])
 	if cost > stamina:      # guardia sfondata: ferma solo quanto il fiato permette
 		held *= stamina / cost
 		_broken = Bal.GUARD_BROKEN
@@ -1023,7 +1088,8 @@ func _process(dt: float) -> void:
 	_torch.light_energy = Bal.TORCH_ENERGY * flicker(Time.get_ticks_msec() * 0.001, 0.0, torch_fuel / torch_max) if torch_on else 0.0
 	_torch.visible = torch_on
 	_bounce.light_energy=_torch.light_energy*.235
-	slime = minf(100.0, slime + Bal.SLIME_REGEN * (1.0 + hero.v("slime_regen")) * dt)
+	for q in slings():      # si riforma solo dove c'e' ancora melma
+		if Sling.kind(gear.on[q].d) == "slime": gear.on[q].d = Sling.code("slime", Sling.units(gear.on[q].d) + Bal.SLIME_REGEN * (1.0 + hero.v("slime_regen")) * dt)
 	_tgt -= dt
 	if _tgt <= 0.0 or not bot.is_empty():
 		_tgt = 0.08
@@ -2165,17 +2231,23 @@ func _actions(dt: float) -> void:
 			_interact()
 		_press = {}
 	_guard(dt)
+	_marking(dt)
 	_blow_t -= dt
 	if not _swing.is_empty():
 		_swing.t -= dt
 		if _swing.t <= 0.0: _impact()
 	var use := tapped("use") and not wheel_open()
+	if use: mark_t = 0.0      # chi attacca smette
 	if prone and two():      # sdraiati non c'e' posto per un'arma a due mani
 		if use or tapped("melee"): game.hud.say("Sdraiati: solo armi a una mano", item(), true)
 		use = false
 	hit_t = maxf(0.0, hit_t - dt)
 	spell_t = maxf(0.0, spell_t - dt * 2.2)
 	if not (prone and two()): _gun(dt, use)
+	if item() == Sling.K:
+		_sling(use, dt)
+		use = false
+	else: heave = 0.0
 	if rune() != "":
 		_charge(dt)
 		use = false
@@ -2183,11 +2255,11 @@ func _actions(dt: float) -> void:
 		_select(_back)
 		_back = -1
 	if tapped("melee") and not (prone and two()):
-		if gun() != "" or Bal.cast(item()): _back = hand
+		if gun() != "" or Bal.cast(item()) or item() == Sling.K: _back = hand
 		_blow()
 	elif gun() != "":
 		pass
-	elif use and not item() in ["slime", "stone"] and not Bal.cast(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
+	elif use and item() != Sling.K and not Bal.cast(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
 		_blow()
 	elif use and Bal.MELEE.has(item()) and count(item()) > 0: _blow()
 	elif not hammer.is_empty():
@@ -2213,6 +2285,8 @@ func _actions(dt: float) -> void:
 		game.hud.say("Si toglie da dove è legata", "rope", true)
 	elif key("recover") and target.get("take", false):
 		want = "recover"; need = 1.4
+	elif key("recover") and item() == Sling.K and target.get("type", "") != "rope" and Sling.kind(pouch()) != "" and not _emptied:
+		want = "empty"; need = Bal.SLING_EMPTY
 	elif key("use") and hammer.is_empty() and (item() in ["bandage", "serum"] or Bal.FOOD.has(item())) and count(item()) > 0 and (is_on_floor() or hang()) and (item() != "flask" or sips() > 0):
 		want = item(); need = 1.2 if want == "flask" else (2.5 / (1.0 + hero.v("heal_speed") * float(want in ["bandage", "serum"])))
 	elif key("use") and hammer.is_empty() and (Bal.POTIONS.has(item()) or item() in ["odd_brew", "odd_relic"]) and count(item()) > 0 and (is_on_floor() or hang()):
@@ -2246,7 +2320,7 @@ func _quick(i: int) -> void:
 
 ## Mette un oggetto in uno slot rapido. Se era gia' in un altro, si scambiano.
 func set_quick(i: int, k: String) -> bool:
-	if i >= gear.quick() or not k in Bal.HAND_ITEMS: return false
+	if i >= gear.quick() or not k in Bal.HAND_ITEMS or k == Sling.K: return false
 	var was := quicks.find(k)
 	if was >= 0: quicks[was] = quicks[i]
 	quicks[i] = k
@@ -2264,7 +2338,6 @@ func fill_quick() -> void:
 
 var _rune := "r_fire"      ## l'ultima runa scelta, quella del tocco di B
 var wheel := {}            ## ventaglio di Q o G: {key, t, v: dove punta il mouse, pick}
-var _gear := "slime"       ## ultimo accessorio usato con G
 
 func wheel_open() -> bool:
 	return not wheel.is_empty() and wheel.t >= Bal.WHEEL_HOLD
@@ -2273,8 +2346,143 @@ func wheel_open() -> bool:
 static func wheel_angle(i: int, n: int) -> float:
 	return -PI / 2 + (i - (n - 1) * 0.5) * (deg_to_rad(38) if n > 2 else deg_to_rad(64))
 
-## Tocco: Q picchetti, G ultimo accessorio (di nuovo G: il prossimo). Tenuto premuto: ventaglio, si sceglie col mouse e si rilascia.
+## Posti con una borsa porta melma, nell'ordine in cui G li scorre.
+func slings() -> Array:
+	return Sling.SLOTS.filter(func(s): return gear.on.has(s))
+
+## Contenuto (numero di Sling) della borsa scelta.
+func pouch() -> float:
+	return float(gear.on[sling].d) if gear.on.has(sling) else 0.0
+
+## G: impugna la borsa, di nuovo G passa alla prossima. Vuole due mani: niente in parete o con la borsa grande in mano.
+func _next_sling() -> void:
+	var l := slings()
+	if l.is_empty():
+		game.hud.say("Nessuna borsa porta melma: [Tab]", Sling.K, true)
+		return
+	if _one_free():
+		game.hud.say("Servono due mani", Sling.K, true)
+		return
+	if item() == Sling.K and l.has(sling): sling = l[(l.find(sling) + 1) % l.size()]
+	elif not l.has(sling): sling = l[0]
+	heave = 0.0
+	if item() == Sling.K:
+		_vm.swap()
+		Sfx.play("rope", -16.0, 1.4)
+	else: _select(Bal.HAND_ITEMS.find(Sling.K))
+
+var _emptied := false      ## X ancora premuto dopo averla svuotata
+## X tenuto: via il contenuto. Sassi e simili tornano fra le proprie cose, la melma si perde.
+func empty_sling() -> void:
+	var k := Sling.kind(pouch())
+	if k == "": return
+	var n := Sling.pieces(pouch())
+	gear.on[sling].d = 0.0
+	_emptied = true
+	heave = 0.0
+	if k != "slime" and n > 0: add_item(k, n)
+	Sfx.play("splat" if k == "slime" else "break_stone", -8.0, 0.8)
+	game.hud.say("Borsa vuota", Sling.K)
+
+## Mette fino a n pezzi di k in una borsa che contiene d. Restituisce [nuovo contenuto, quanti ne sono entrati].
+static func stuff(d: float, k: String, n: int) -> Array:
+	n = mini(n, Sling.space(d, k))
+	return [Sling.code(k, Sling.units(d) + n * Sling.UNITS[k]), n] if n > 0 else [d, 0]
+
+## La melma che serve, presa dalle borse addosso. Falso, senza toccare nulla, se non basta.
+func spend_slime(u: float) -> bool:
+	var l := slings().filter(func(s): return Sling.kind(gear.on[s].d) == "slime")
+	if l.reduce(func(a, s): return a + Sling.units(gear.on[s].d), 0.0) < u: return false
+	for s in l:
+		var m := minf(u, Sling.units(gear.on[s].d))
+		gear.on[s].d = Sling.code("slime", Sling.units(gear.on[s].d) - m)
+		u -= m
+	return true
+
+## Le borse che una pozza puo' riempire: quelle gia' con la melma, se no una vuota (prima quella scelta).
+func thirsty() -> Array:
+	var l := slings().filter(func(s): return Sling.kind(gear.on[s].d) == "slime" and Sling.units(gear.on[s].d) < Sling.ROOM - 0.1)
+	if not l.is_empty(): return l
+	l = slings().filter(func(s): return Sling.kind(gear.on[s].d) == "")
+	return [] if l.is_empty() else [sling] if l.has(sling) else [l[0]]
+
+## Mira col destro, potenza col sinistro tenuto; col solo clic un lancio medio.
+func _can_toss() -> bool:
+	return item() == Sling.K and count(Sling.K) > 0 and not _one_free() and not prone and mode == M.WALK and hold.what == "" and not wheel_open()
+
+func _sling(use: bool, dt: float) -> void:
+	if not slings().has(sling) and not slings().is_empty(): sling = slings()[0]
+	if count(Sling.K) <= 0:      # tolta mentre la si teneva
+		_back = Bal.HAND_ITEMS.find(melee())
+		return
+	if not _can_toss():
+		heave = 0.0
+		if use: game.hud.say("Servono due mani", Sling.K, true)
+		return
+	if not aiming:
+		heave = 0.0
+		if use: _hurl(1.0)
+		return
+	if use and not _loaded():
+		_hurl(1.0)      # dice perche' no
+		return
+	if key("use") and (use or heave > 0.0) and _blow_t <= 0.0: heave = minf(1.0, maxf(heave, 0.001) + dt / Bal.SLING_TIME)
+	elif heave > 0.0 and not key("use"):
+		var k := lerpf(Bal.SLING_PUSH.x, Bal.SLING_PUSH.y, heave)
+		heave = 0.0
+		_hurl(k)
+
+func _slime_cost() -> float:
+	return Bal.SLIME_COST * (1.0 - hero.v("slime"))
+
+func _loaded() -> bool:
+	return Sling.units(pouch()) >= _slime_cost() if Sling.kind(pouch()) == "slime" else Sling.pieces(pouch()) > 0
+
+## Velocita' di partenza di cio' che si lancia, con spinta k (1 = clic semplice).
+func toss_v(k: float) -> Vector3:
+	var s := Bal.SLIME_SPEED if Sling.kind(pouch()) == "slime" else Bal.STONE_SPEED
+	return (-cam.global_basis.z * s + Vector3.UP * 2.0) * k + velocity * 0.6
+
+func _hurl(k: float) -> void:
+	if _blow_t > 0.0: return
+	var what := Sling.kind(pouch())
+	if not _loaded():
+		game.hud.say("Borsa vuota: [Tab]" if what != "slime" else "Quasi vuota", Sling.K, true)
+		Sfx.play("empty", -14.0, 0.9)
+		return
+	_blow_t = Bal.SLING_COOL
+	sitting = false
+	gear.on[sling].d = Sling.code(what, Sling.units(pouch()) - (_slime_cost() if what == "slime" else Sling.UNITS[what]))
+	if what == "slime": learn("alchimia", 0.6)
+	var v := toss_v(k)
+	Net.send_effect(what, [cam.global_position - cam.global_basis.z * 0.4, v, Net.me()] + ([lerpf(0.6, 1.3, clampf(inverse_lerp(Bal.SLING_PUSH.x, Bal.SLING_PUSH.y, k), 0.0, 1.0))] if what == "stone" and k != 1.0 else []))
+	_vm.strike()
+	if Sling.kind(pouch()) == "": game.hud.say("Borsa vuota", Sling.K, true)
+
+## La strada che farebbe il lancio, per chi mira: punti fino al primo urto.
+func toss_path() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if not aiming or not _can_toss() or not _loaded(): return out
+	var q := cam.global_position - cam.global_basis.z * 0.4
+	var v := toss_v(lerpf(Bal.SLING_PUSH.x, Bal.SLING_PUSH.y, heave))
+	for i in 46:
+		var n := q + v * 0.05
+		v.y -= Bal.GRAVITY * 0.05
+		var d := q.distance_to(n)
+		var t := gen.march(q, (n - q) / d, d)
+		if t >= 0.0:
+			out.append(q + (n - q) / d * t)
+			break
+		out.append(n)
+		q = n
+	return out
+
+## Tocco: Q picchetti, B ultima runa (di nuovo: la prossima). Tenuto premuto: ventaglio, si sceglie col mouse e si rilascia.
 func _wheel(dt: float) -> void:
+	if not key("recover"): _emptied = false
+	if wheel.is_empty() and tapped("slime"):
+		_next_sling()
+		return
 	if wheel.is_empty():
 		for k in Bal.WHEELS:
 			if tapped(k): wheel = {"key": k, "t": 0.0, "v": Vector2.ZERO, "pick": ""}
@@ -2290,8 +2498,8 @@ func _wheel(dt: float) -> void:
 	if not wheel_open():
 		to = "piton"
 		if wheel.key != "piton":
-			to = (_gear if count(_gear) > 0 else "slime") if wheel.key == "slime" else _rune
-			if wheel.key == "rune" and count(to) <= 0:
+			to = _rune
+			if count(to) <= 0:
 				var own := opts.filter(func(k): return count(k) > 0)
 				if own.is_empty():
 					wheel = {}
@@ -2309,7 +2517,6 @@ func _wheel(dt: float) -> void:
 	if count(to) <= 0 and to != "piton":
 		game.hud.say(Bal.info(to).name, to, true)
 		return
-	if to in Bal.WHEELS.slime: _gear = to
 	if to in Bal.WHEELS.rune: _rune = to
 	_select(Bal.HAND_ITEMS.find(to))
 
@@ -2381,6 +2588,7 @@ func _hold_done(w: String) -> void:
 		"altar": Net.open_cache(Bal.ALTAR + target.id)
 		"vault": Net.open_cache(Bal.VAULT + target.id)
 		"trap": Net.open_cache(Bal.TRAP + target.id)
+		"empty": empty_sling()
 		"seize":
 			_press = {}
 			_seize(target.id)
@@ -2437,11 +2645,8 @@ func _interact() -> void:
 			else: Net.take(target.id)
 		"drop": Net.take(target.id)
 		"brazier":
-			if slime >= 30.0:
-				slime -= 30.0
-				Net.light_brazier(target.id)
-			else:
-				game.hud.say("Almeno 30%", "slime", true)
+			if spend_slime(Bal.SLIME_LIGHT): Net.light_brazier(target.id)
+			else: game.hud.say("Servono 3 unità di melma", "slime", true)
 		"rest":
 			sitting = true
 			_rest_id = target.id
@@ -2454,8 +2659,11 @@ func _interact() -> void:
 		"shop": game.main.camp_ui.cave(target.id)
 		"water": drink_here()
 		"pool":
-			if game.draw_pool(target.id):
-				slime = 100.0
+			var dry := thirsty()
+			if slings().is_empty(): game.hud.say("Serve una borsa porta melma", Sling.K, true)
+			elif dry.is_empty(): game.hud.say("Già piena" if slings().any(func(s): return Sling.kind(gear.on[s].d) == "slime") else "Prima svuotane una", Sling.K, true)
+			elif game.draw_pool(target.id):
+				for s in dry: gear.on[s].d = Sling.FULL
 				learn("alchimia", 5.0)
 				_vm.strike()
 				Sfx.at("splat", chest(), -4.0, 0.7)
@@ -2507,8 +2715,6 @@ func _use() -> void:
 			Net.place("pot", {"pos": gen.drop(q, 60.0) + Vector3.UP * 0.02, "k": k, "d": d})
 			if count(k) <= 0: _back = Bal.HAND_ITEMS.find(melee())
 			Sfx.play("ladder", -14.0, 0.8)
-		"slime": _throw_slime()
-		"stone": _throw_stone()
 		"s_march", "s_war", "s_rest": game.magic.sing(self, item())
 		"acid": game.magic.hurl(self)
 		"flask":
@@ -2833,7 +3039,7 @@ func kick() -> float:
 	return (1.0 - hero.v("recoil")) * hero.skill("kick")
 
 func _steady(dt: float) -> void:
-	aiming = _can_aim()
+	aiming = _can_aim() or held and _can_toss()
 	focus = minf(1.0, focus + dt / aim_time()) if aiming else maxf(0.0, focus - dt * 5.0)
 	if aiming: sitting = false
 	var to := 0.0
@@ -2911,7 +3117,11 @@ func _blow() -> void:
 	_vm.strike()
 	game.enemies.shots.cut()
 	_swing = {"t": M_.get("land", Bal.BLOW_LAND), "mk": mk, "dmg": M_.dmg}
-	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if Bal.kin(mk) == "club" else 0.65 if Bal.kin(mk) in ["axe", "maul"] else 1.0), _vm._combo, Bal.kin(mk)])
+	Net.send_effect("swing", [Net.me(), cam.global_position, randf_range(0.9, 1.1) * (0.8 if Bal.kin(mk) == "club" else 0.65 if Bal.kin(mk) in ["axe", "maul"] else 1.0), _vm._combo, Bal.kin(mk),_swing.t])
+
+func _esito_mischia(tipo: String) -> void:
+	_vm.esito_impatto(tipo)
+	if tipo!="vuoto": Net.send_effect("esito_mischia",[Net.me(),tipo])
 
 var _swing := {}      ## colpo partito che deve ancora arrivare: {t, mk, dmg}
 
@@ -2926,6 +3136,7 @@ func _impact() -> void:
 	var reach: float = M_.get("reach", Bal.HAMMER_REACH)
 	var f: Dictionary = game.enemies.aimed(o, d, reach)
 	if f.is_empty() and target.get("dig", 0) != 0:
+		_esito_mischia("roccia")
 		_vm.land(0.05)
 		if vein() and mk != "pickaxe":      # la vena resiste a tutto il resto
 			var at: Vector3 = game.world.dig(target.dig).pos + Vector3.UP * 0.2
@@ -2940,14 +3151,17 @@ func _impact() -> void:
 	if f.is_empty():
 		var fo := gen.foam_near(o + d * 1.6, 0.4)
 		if fo != 0:
+			_esito_mischia("carne")
 			Net.hit_foam(fo, 130.0)
 			Net.send_effect("snd", ["splat", o, 0.8])
 			return
 		var t := gen.march(o, d, 1.7)
 		if t >= 0.0:      # la roccia respinge la lama
+			_esito_mischia("roccia")
 			_vm.land(0.03)
 			shake = maxf(shake, 0.22)
 			Net.send_effect("clank", [o + d * t, gen.normal(o + d * t)])
+		else: _esito_mischia("vuoto")
 		return
 	dmg *= power("melee_dmg")
 	if riposte > 0.0:
@@ -2958,12 +3172,18 @@ func _impact() -> void:
 	hp = minf(max_hp(), hp + hero.v("hit_hp"))
 	mana = minf(top_mana(), mana + hero.v("hit_mana"))
 	# il colpo si sente: la lama si ferma un istante nella carne, la vista segue il fendente
+	_esito_mischia("carne")
 	_vm.land(Bal.BLOW_STOP)
 	shake = maxf(shake, 0.42)
 	_rc_to += Vector2(-0.018, _vm.side * 0.03)
 	hit_t = 0.18
 	hit_head = false
-	Net.send_effect("blow", [f.kind, f.id, f.pos, d, clampf(dmg / 45.0, 0.5, 1.3)])
+	var punto: Vector3=f.pos
+	if f.kind in ["raider","zombie"]:
+		var v: Avatar=(game.enemies.raiders.vis if f.kind=="raider" else game.enemies.zombies.vis).get(f.id)
+		if is_instance_valid(v):
+			punto=Body.Gesto.superficie(v.global_position,v._man.size,o,d,v.get_meta("duck",false))
+	Net.send_effect("blow", [f.kind, f.id, punto, d, clampf(dmg / 45.0, 0.5, 1.3)])
 	Net.strike(f.kind, f.id, dmg, o)
 	if M_.has("stun"): Net.parry(f.kind, f.id, chest())
 	for x in (_beside_him(f, o, d, reach, M_.arc - 1) if M_.has("arc") else []):
@@ -3006,15 +3226,6 @@ func _dig(id: int, mk := "") -> void:
 	Net.open_cache(id)
 	for x in game.world.grass_near(D.pos, 0.9): Net.open_cache(x)      # il fendente falcia anche l'erba accanto
 
-func _throw_stone() -> void:
-	if count("stone") <= 0 or _blow_t > 0.0: return
-	bag.remove("stone")
-	_blow_t = Bal.STONE_COOL
-	var d := -cam.global_basis.z
-	Net.send_effect("stone", [cam.global_position + d * 0.4, d * Bal.STONE_SPEED + Vector3.UP * 1.6 + velocity * 0.6, Net.me()])
-	_vm.strike()
-	if count("stone") <= 0: _back = Bal.HAND_ITEMS.find(melee())      # finite: torna la lama
-
 func _hammer(dt: float, use: bool) -> void:
 	hammer.t += dt
 	if cam.global_position.distance_to(hammer.pos) > 2.9 or mode == M.MANTLE:
@@ -3047,17 +3258,6 @@ func _hammer(dt: float, use: bool) -> void:
 		game.auto_clip = mode == M.CLIMB or (not tie.is_empty() and tie.kind == "cord" and not is_on_floor())
 		Net.place("piton", {"pos": hammer.pos, "n": hammer.n, "q": q})
 		hammer = {}
-
-func _throw_slime() -> void:
-	var cost := Bal.SLIME_COST * (1.0 - hero.v("slime"))
-	if slime < cost:
-		game.hud.say("Quasi vuota", "slime")
-		return
-	slime -= cost
-	learn("alchimia", 0.6)
-	var d := -cam.global_basis.z
-	Net.send_effect("slime", [cam.global_position + d * 0.4, d * 15.0 + Vector3.UP * 2.0 + velocity * 0.6, Net.me()])
-	_vm.strike()
 
 func state() -> Array:
 	return [global_position, lie_yaw if prone else yaw, pitch, mode + (10 if hang() else 0) + (40 if prone else 20 if crouched or sitting else 0), torch_on, item(), hp * 100.0 / max_hp(), tie.get("id", 0), tie.get("piv", PackedVector3Array()), moving, wall_n, sack != null, ["", "buckler", "shield"].find(shield()) + 10 * int(guarding) + 100 * int(mode == M.CLIMB and not one_hand())]

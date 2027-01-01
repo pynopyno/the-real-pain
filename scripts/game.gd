@@ -435,6 +435,11 @@ func _on_add(id: int) -> void:
 			n.rotation.y = id * 1.7
 			n.add_child(ItemModel.make("sack" if str(d.get("name", "")).begins_with("Borsa") else "oldpack"))
 			_unlaid[id] = true
+		"tag":
+			n = Segni.node(d, not _loading)
+			if not _loading:
+				Sfx.at("slide", d.pos, -14.0, 1.5, 14.0)
+				if _avatars.has(d.by): _avatars[d.by].swing(1)
 	if n:
 		add_child(n)
 		_nodes[id] = n
@@ -810,12 +815,24 @@ func _on_effect(kind: String, d: Array) -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var l := _omni(self, d[0], Color(0.38, 0.95, 0.58), 1.5, 11.0)
 			_balls.append({"m": m, "l": l, "v": d[1], "t": Bal.SLIME_LIFE, "stuck": false})
+			_toss_seen(d[2])
 			Sfx.at("throw", d[0], -4.0)
 		"stone":
 			var m := _pebble(self)
 			m.position = d[0]
-			_rocks.append({"m": m, "v": d[1], "by": d[2], "t": 6.0, "hops": 0})
+			_rocks.append({"m": m, "v": d[1], "by": d[2], "t": 6.0, "hops": 0, "k": d[3] if d.size() > 3 else 1.0})
+			_toss_seen(d[2])
 			Sfx.at("throw", d[0], -4.0, 1.15)
+		"boom":
+			var m := Node3D.new()
+			m.add_child(ItemModel.make("boom"))
+			add_child(m)
+			m.position = d[0]
+			_omni(m, Vector3.UP * 0.1, Color(1.0, 0.55, 0.25), 0.5, 4.0)      # la miccia
+			_rocks.append({"m": m, "v": d[1], "by": d[2], "t": 6.0, "hops": 0, "k": 1.0, "boom": true})
+			_toss_seen(d[2])
+			Sfx.at("throw", d[0], -4.0, 0.95)
+		"blast": _blast(d[0], int(d[1]))
 		"arrow":
 			var m := Node3D.new()
 			ViewModel.arrow(m)
@@ -833,9 +850,18 @@ func _on_effect(kind: String, d: Array) -> void:
 		"swing":
 			Sfx.at("fendente",d[1],-6.,clampf(d[2],.80,1.09))
 			enemies.ab_gesture(d)
-			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0)
-			elif enemies.mates.vis.has(d[0]): enemies.mates.vis[d[0]].swing(d[3] if d.size() > 3 else 0)
-			elif enemies.raiders.vis.has(d[0]): enemies.raiders.vis[d[0]].swing()
+			var arma := str(d[4]) if d.size()>4 else ""
+			var tempo := float(d[5]) if d.size()>5 else 0.
+			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0,arma,tempo)
+			elif enemies.mates.vis.has(d[0]): enemies.mates.vis[d[0]].swing(d[3] if d.size() > 3 else 0, "machete")      # i bot hanno solo quello
+			elif enemies.raiders.vis.has(d[0]): enemies.raiders.vis[d[0]].swing(d[3] if d.size()>3 else 0,arma,tempo)
+		"esito_mischia":
+			if d.size()!=2 or not d[1] in ["carne","roccia","vuoto","parata"]: return
+			var attore: Avatar = _avatars.get(d[0],enemies.raiders.vis.get(d[0]))
+			if is_instance_valid(attore): attore.esito_impatto(d[1])
+		"parry":
+			if d.size()>4 and _avatars.has(d[4]):
+				_avatars[d[4]].flinch(-d[1],.85,d[0],true)
 		"chip":
 			var D: Dictionary = world.dig(d[0])
 			if not D.is_empty():
@@ -898,6 +924,34 @@ func _update_arrows(dt: float) -> void:
 			Net.place("drop", {"pos": gen.drop(n - dir * 0.15, 80.0) + Vector3.UP * 0.03, "items": {"arrow": 1}, "dur": {}})
 		else: Sfx.at("snap", n, -12.0, 1.7)
 
+func _toss_seen(by: int) -> void:
+	if _avatars.has(by): _avatars[by].swing(0)
+
+## Il sasso esplosivo scoppia. Le ferite le decide chi l'ha lanciato; noi e i compagni non ne prendiamo (committente).
+func _blast(at: Vector3, by: int) -> void:
+	for i in range(_rocks.size() - 1, -1, -1):
+		var b: Dictionary = _rocks[i]
+		if b.by == by and b.has("boom") and b.m.position.distance_to(at) < 6.0:
+			b.m.queue_free()
+			_rocks.remove_at(i)
+			break
+	magic._flash(at, Color(1.0, 0.62, 0.32), 7.0)
+	magic._ring(at, Color(0.90, 0.48, 0.22), Bal.BOOM_R)
+	enemies._dust(at, Vector3.UP, 22)
+	enemies._dust(at, Vector3.UP, 10, Color(0.95, 0.50, 0.20))
+	Sfx.at("rocks", at, 2.0, 1.25, 90.0)
+	Sfx.at("break_stone", at, 4.0, 0.5, 90.0)
+	if player and player.alive: player.shake = maxf(player.shake, 0.6 * clampf(1.0 - player.global_position.distance_to(at) / 14.0, 0.0, 1.0))
+	if Net.is_host(): enemies.noise(at, true)
+	if by != Net.me() or player == null: return
+	for o in magic.near(at, Bal.BOOM_R):
+		if not magic._clear(at, o.pos): continue
+		var k: float = lerpf(1.0, 0.33, clampf(at.distance_to(o.pos) / Bal.BOOM_R, 0.0, 1.0))
+		Net.send_effect("blow", [o.kind, o.id, o.pos, (o.pos - at).normalized(), 1.0])
+		Net.strike(o.kind, o.id, Bal.BOOM_DAMAGE * k * player.power("throw"), at)
+		player.hit_t = 0.18
+		player.hit_head = false
+
 static func _pebble(p: Node3D) -> MeshInstance3D:
 	var s := SphereMesh.new(); s.radius = 0.075; s.height = 0.12; s.radial_segments = 6; s.rings = 3
 	return ViewModel.part(p, s, ViewModel.mat(Color(0.42, 0.40, 0.36), 0.95), Vector3.ZERO)
@@ -916,14 +970,24 @@ func _update_rocks(dt: float) -> void:
 		var mine: bool = b.by == Net.me()
 		if mine:
 			var f: Dictionary = enemies.trace(a, dir, len)
-			if not f.is_empty():
+			if b.has("boom"):
+				var wall := gen.march(a, dir, len)
+				if not f.is_empty() or wall >= 0.0 or b.t <= 0.0:
+					b.m.position = f.pos if not f.is_empty() else a + dir * maxf(wall - 0.15, 0.0)
+					Net.send_effect("blast", [b.m.position, Net.me()])
+					return      # l'elenco e' cambiato: gli altri sassi al prossimo fotogramma
+			elif not f.is_empty():
 				Net.send_effect("blow", [f.kind, f.id, f.pos, dir, 0.8])
-				Net.strike(f.kind, f.id, Bal.STONE_DAMAGE * (1.5 if f.head else 1.0) * (player.power("throw") if player else 1.0), a)
+				Net.strike(f.kind, f.id, Bal.STONE_DAMAGE * float(b.k) * (1.5 if f.head else 1.0) * (player.power("throw") if player else 1.0), a)
 				if player: player.hit_t = 0.18; player.hit_head = f.head
 				n = f.pos
 				end = true
 		var t := gen.march(a, dir, len) if not end else -1.0
-		if t >= 0.0:
+		if b.has("boom") and t >= 0.0:      # lanciato da altri: aspetta qui lo scoppio, che lo decide chi l'ha tirato
+			b.v = Vector3.ZERO
+			n = a
+			b.t = minf(b.t, 1.5)
+		elif t >= 0.0:
 			n = a + dir * maxf(t - 0.06, 0.0)
 			var nn := gen.normal(n)
 			b.hops += 1
@@ -937,7 +1001,7 @@ func _update_rocks(dt: float) -> void:
 		if not end and b.t > 0.0: continue
 		b.m.queue_free()
 		_rocks.remove_at(i)
-		if mine: Net.place("drop", {"pos": gen.drop(n + Vector3.UP * 0.1, 80.0) + Vector3.UP * 0.03, "items": {"stone": 1}, "dur": {}})
+		if mine and not b.has("boom"): Net.place("drop", {"pos": gen.drop(n + Vector3.UP * 0.1, 80.0) + Vector3.UP * 0.03, "items": {"stone": 1}, "dur": {}})
 
 func _update_balls(dt: float) -> void:
 	_update_rocks(dt)
@@ -1088,7 +1152,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 			continue
 		var s: float = test.call(gen.braziers[i] + Vector3.UP * 1.2, 0.9, 3.0, 0.1)
 		if s < bs:
-			bs = s; best = {"type": "brazier", "id": i, "name": "Braciere runico", "text": "[E] Versa melma (30%)"}
+			bs = s; best = {"type": "brazier", "id": i, "name": "Braciere runico", "text": "[E] Versa 3 unità di melma"}
 	for i in gen.altars.size():
 		if Net.opened.has(Bal.ALTAR + i) or absf(gen.altars[i].y - o.y) > 5.0: continue
 		var s: float = test.call(gen.altars[i] + Vector3.UP * 1.1, 1.0, 3.2, 0.1)

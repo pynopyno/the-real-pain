@@ -18,7 +18,9 @@ func _ready():
 		var o = Net.players.keys().filter(func(i): return i != 1)[0]
 		await until(func(): return Net.states[o].size() > 12 and Net.states[o][12] == 11); ok("H vede lo scudo alzato", Net.states[o][12] == 11, Net.states[o]); await w(0.3)
 		var av = g.find_children("*", "", true, false).filter(func(x): return x is Avatar and x.pid == o); ok("H scudo sul corpo", not av.is_empty() and av[0]._plates.has("buckler") and av[0]._plates.buckler.visible)
-		var op = Net.states[o][0]; var z = E.zombies._rise(E.raiders.ground(op + Vector3(1.3, 0.5, 0)), 0.0); await w(0.3); z = E.zombies.men.values()[0]; z.stun = 0.0; z.hp = 300.0; Net.send_effect("test_zed", [z.id, z.pos])
+		var op = Net.states[o][0]; var at = Vector3.INF
+		for k in 12: if at == Vector3.INF: at = E.raiders.ground(op + Vector3(cos(k * TAU / 12) * 1.3, 0.5, sin(k * TAU / 12) * 1.3))      # dal lato dove c'e' pavimento
+		var z = E.zombies._rise(at, 0.0); await w(0.3); z = E.zombies.men.values()[0]; z.stun = 0.0; z.hp = 300.0; Net.send_effect("test_zed", [z.id, z.pos])
 		await until(func(): return seen.any(func(x): return x[0] == "test_su")); z.stun = 0.0; z.wind = 0.0; z.cool = 5.0; Net.hit_player(o, "zombie", 11.0, z.pos + Vector3.UP * 1.2)
 		ok("H zombie scoperto dalla parata dell'ospite", await until(func(): return z.stun > 1.0, 6.0), z.stun); ok("H sente la parata", seen.any(func(x): return x[0] == "parry" and x[1][2]))
 	else:

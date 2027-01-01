@@ -27,5 +27,5 @@ func _ready():
 	B.set_physics_process(false); await aim(B.vis.n.position + Vector3.UP * 1.5); await dev.shot("bo_%db" % kind)
 	if kind == 0:
 		p.bag.add("rope", 1); p.bot = {"x": 1, "tap_piton": true, "piton": true}; await w(0.6); p.look(Vector2.from_angle(Player.wheel_angle(1, 5)) * 80); await w(0.2); await dev.shot("bo_ventaglio"); p.bot = {"x": 1}; await w(0.2)
-		p.bot = {"x": 1, "tap_slime": true, "slime": true}; await w(0.6); p.look(Vector2.from_angle(Player.wheel_angle(0, 2)) * 80); await w(0.2); await dev.shot("bo_ventaglio_g"); p.bot = {"x": 1}; await w(0.8); await dev.shot("bo_melma"); g.hud.ui.toggle(); await w(0.3); await dev.shot("bo_ricette")
+		p.bot = {"x": 1, "tap_slime": true}; await w(0.2); p.bot = {"x": 1}; await w(0.8); await dev.shot("bo_melma"); g.hud.ui.toggle(); await w(0.3); await dev.shot("bo_ricette")
 	get_tree().quit()

@@ -235,7 +235,7 @@ func save() -> void:
 
 func _inputs() -> void:
 	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "prone": KEY_CTRL, "interact": KEY_E,
-		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "rune": KEY_B, "melee": KEY_V, "reload": KEY_R,
+		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "rune": KEY_B, "tag": KEY_Y, "melee": KEY_V, "reload": KEY_R,
 		"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "slot6": KEY_6, "slot7": KEY_7, "slot8": KEY_8, "slot9": KEY_9, "slot10": KEY_0}
 	for a in k:
 		InputMap.add_action(a)
@@ -384,6 +384,17 @@ func _open_atlas() -> void:
 		if is_instance_valid(ui) and game==null:ui.show())
 	add_child(demo)
 
+## Prototipo di Codex: discesa continua con un rifugio ogni chilometro. Da soli, senza nemici ne' profilo.
+func _practice_abyss() -> void:
+	if _joining or game or not ui.visible: return
+	var demo := preload("res://scripts/abisso/prova.tscn").instantiate()
+	demo.set_meta("menu", true)
+	demo.set_meta("tema", ui.theme)
+	ui.hide()
+	demo.tree_exited.connect(func():
+		if is_instance_valid(ui) and game == null: ui.show())
+	add_child(demo)
+
 func _practice_rope() -> void:
 	if _joining or game or not ui.visible: return
 	var demo := preload("res://scripts/pendolo.tscn").instantiate()
@@ -433,10 +444,11 @@ func _to_menu() -> void:
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
 	var er := _row(a, 6)
-	_btn(er, "Novità", func(): _news(News.since("")), 91)
-	_btn(er, "Prova corda", _practice_rope, 134).disabled = _joining
-	_btn(er, "Bestiario", _open_atlas, 122).disabled = _joining or not Enemies.Fauna.ready()
-	_btn(er, "Esci", func(): save(); get_tree().quit(), 82)
+	_btn(er, "Novità", func(): _news(News.since("")), 84)
+	_btn(er, "Corda", _practice_rope, 76).disabled = _joining
+	_btn(er, "Abisso", _practice_abyss, 82).disabled = _joining
+	_btn(er, "Bestiario", _open_atlas, 112).disabled = _joining or not Enemies.Fauna.ready()
+	_btn(er, "Esci", func(): save(); get_tree().quit(), 70)
 	if _err != "":
 		var l := _lab(a, _err, 22, Hud.RED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -785,7 +797,7 @@ func _on_level() -> void:
 	if Net.level == 1: carry = {}
 	elif game and game.player and game.player.alive:
 		var p := game.player
-		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_d": p.meal_d, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "slime": p.slime, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_d": p.meal_d, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "sling": p.sling, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
@@ -807,6 +819,7 @@ func load_player(p: Player) -> void:
 	hero.drug({})
 	if carry.is_empty():
 		p.gear = hero.gear()
+		Sling.supply(p.gear)
 		p.geared()
 		var pk := packed()
 		p.bag = pk[0]
@@ -826,7 +839,7 @@ func load_player(p: Player) -> void:
 		p.brews = carry.get("brews", {}); p._mix()
 		p.hunger = carry.hunger; p.thirst = minf(100.0, carry.thirst + 30.0); p.temp = carry.temp * 0.5; p.fill_flask()      # al bivacco c'e' da bere
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
-		p.slime = carry.slime; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
+		p.sling = carry.sling; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
 
 func bank(v: int, d: int) -> void:
 	profile.credits += v
