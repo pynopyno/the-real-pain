@@ -6,6 +6,14 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.59", "notes": [
+		["+", "Massi nelle sale grandi: i bassi coprono fino al petto, gli alti tutta la persona. Accovacciati dietro non ti vedono."],
+		["-", "Sei nemici su dieci ora sono esploratori, in squadre da 2 a 7. Dal sesto livello anche bande fino a 20."],
+		["-", "Ogni squadra ha un capo e sei mestieri: si coprono, aggirano, si curano, si ritirano con le corde."],
+		["+", "Teschio sopra la testa = ostile, bandiera bianca = in pace. Con E parli, compri una scorta o risparmi chi si arrende."],
+		["+", "Le squadre a volte si combattono fra loro. Uccise, non ne arrivano altre."],
+		["-", "Lasciano molto meno: di solito una scorta del mestiere, di rado l'arma."],
+	]},
 	{"v": "0.58", "notes": [
 		["+", "Gli esploratori nemici parlano: bisbigliano, ridono, si zittiscono. Se ti vedono, uno dà l'allarme."],
 		["-", "Le insenature hanno imbocchi irregolari, e molte partono larghe e poi si stringono."],

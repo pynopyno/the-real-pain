@@ -13,6 +13,7 @@ var rope_paths := {}
 var spect := 0
 var bottega: Bottega
 var menu_open := false
+var parley := preload("res://scripts/patrouille_dialog.gd").new()
 
 var _nodes := {}
 var _avatars := {}
@@ -55,6 +56,8 @@ func _ready() -> void:
 	enemies = Enemies.new()
 	enemies.game = self
 	add_child(enemies)
+	parley.game = self
+	add_child(parley)
 	magic = Magic.new()
 	magic.game = self
 	add_child(magic)
@@ -124,7 +127,7 @@ func loading() -> bool:
 	return _loading
 
 func input_ok() -> bool:
-	return not menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	return not menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Time.get_ticks_msec() >= parley.release_at
 
 func _make_env() -> void:
 	_env = Environment.new()
@@ -832,6 +835,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			enemies.ab_gesture(d)
 			if _avatars.has(d[0]): _avatars[d[0]].swing(d[3] if d.size() > 3 else 0)
 			elif enemies.mates.vis.has(d[0]): enemies.mates.vis[d[0]].swing(d[3] if d.size() > 3 else 0)
+			elif enemies.raiders.vis.has(d[0]): enemies.raiders.vis[d[0]].swing()
 		"chip":
 			var D: Dictionary = world.dig(d[0])
 			if not D.is_empty():
@@ -1110,6 +1114,9 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 	if se < bs:
 		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
 		best = {"type": "exit", "id": 0, "name": "Botola: livello %d" % (Net.level + 1), "text": "[E] Annulla" if r else "[E] Pronto a scendere"}
+	var contact := parley.target(o, d)
+	if not contact.is_empty() and (best.is_empty() or contact.score < bs and best.type != "exit"):
+		return contact
 	if best.is_empty() and (not p.prone or p.pitch < -0.5) and water_seen(o, d):      # strisciando nell'acqua la scritta resterebbe sempre li'
 		best = {"type": "water", "id": 0, "name": "Acqua", "text": "[E] Bevi e riempi la borraccia" if p.have("flask") > 0 else "[E] Bevi dalle mani: potrebbe farti male"}
 	return best

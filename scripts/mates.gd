@@ -240,7 +240,7 @@ func _fight(b: Dictionary, dt: float) -> void:
 		b.eye = randf_range(0.25, 0.4)
 		b.foe = _pick(eye)
 	if b.foe.is_empty(): return
-	if b.foe.hp <= 0.0:
+	if b.foe.hp <= 0.0 or (b.foe.has("g") and b.foe.g.get("social","hostile")!="hostile"):
 		b.foe = {}
 		return
 	b.calm = 0.0

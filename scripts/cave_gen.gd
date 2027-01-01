@@ -340,6 +340,7 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 		preload("res://scripts/borghi.gd").new().genera(self, dens, limite)
 	Insenature.dig(self)
 	flow = Hydrology.new(self)
+	_boulders()
 	_reserved.clear()
 	_walk_space.clear()
 
@@ -929,7 +930,125 @@ func statue_near(p: Vector3, m: float) -> bool:
 	if home_near(p, m): return true
 	for i: int in _si.get(cell(p), _none):
 		if Statues.dist(statues[i], p) < m: return true
+	return boulder_near(p, m)
+
+## Massi dietro cui ripararsi, solo nelle hall e nelle sale grandi (richiesta del committente), mai al bivacco.
+## Ultimo passo, con un RNG suo: il resto della caverna non si sposta. Mai sulle vie, e attorno ci si gira sempre.
+var boulders: Array[Dictionary] = []
+var _bi := {}                     ## cella -> massi che la toccano
+
+func boulder_near(p: Vector3, m: float) -> bool:
+	for i: int in _bi.get(cell(p), _none):
+		if Massi.dist(boulders[i], p) < m: return true
 	return false
+
+func _boulders() -> void:
+	var keep := PackedVector3Array([start_pos, exit_pos])
+	for list: Array in [caches, rests, traps, vaults, liquids]:
+		for c in list: keep.append(c.pos)
+	for list: PackedVector3Array in [braziers, heaps, piles, altars, pools]: keep.append_array(list)
+	for n in niches: keep.append(n.lip)
+	for c in coves: for e: Vector3 in c.mouths: keep.append(e)
+	for k in marks:
+		for m in marks[k]: keep.append(m[0])
+	var grid := {}
+	var segs := []
+	for l in _walk_space:
+		var pts: PackedVector3Array = l.pts
+		for i in range(1, pts.size()):
+			var bb := AABB(pts[i - 1], Vector3.ZERO).expand(pts[i]).grow(5.5)
+			bb.position.y -= 9.0
+			bb.size.y += 9.0
+			_insert(grid, segs.size(), bb)
+			segs.append([pts[i - 1], pts[i]])
+	var wide: Array[Dictionary] = halls + rooms
+	var dens := [lair(), deep_lair()]
+	var big := range(1, wide.size()).filter(func(i): return wide[i].r >= Bal.BOULDER_HALL)
+	if big.is_empty(): return
+	# ogni sala per conto suo, su piu' processori: si legge solo la roccia, e l'ordine finale e' quello delle sale
+	var got: Array[Array] = []
+	got.resize(big.size())
+	var look := func(i: int) -> void: got[i] = _boulders_in(wide[big[i]], big[i], big[i] in dens, keep, segs, grid)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(look, big.size(), -1, true))
+	for list: Array in got:
+		for m: Dictionary in list:
+			if boulders.any(func(o): return o.pos.distance_to(m.pos) < o.r + m.r + 1.5) or boulder_near(m.pos + Vector3.UP, m.r + 1.6): continue      # due sale che si toccano
+			var e: float = m.far + 3.0
+			boulders.append(m)
+			_insert(_bi, boulders.size() - 1, AABB(m.pos - Vector3.ONE * e, Vector3.ONE * e * 2.0))
+
+func _boulders_in(H: Dictionary, hi: int, boss: bool, keep: PackedVector3Array, segs: Array, grid: Dictionary) -> Array:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([seed_v, level, "massi", hi])
+	var near := PackedVector3Array()
+	for k in keep:
+		if k.distance_to(H.pos) < H.r * 2.0 + 10.0: near.append(k)
+	var many := clampi(roundi(H.r * H.r * Bal.BOULDERS * (0.5 if boss else 1.0)), 2, 26)
+	var mine := []
+	for t in many * 24:
+		if mine.size() >= many: break
+		var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * sqrt(g.randf()) * 1.05
+		var tall := g.randf() < Bal.BOULDER_TALL
+		var sd := g.randi()
+		if mine.any(func(o): return Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < o.r + 2.4 and absf(o.pos.y - p.y) < 6.0): continue
+		var y := 0.0
+		var gone := 0.0
+		while y < 40.0:      # fino al pavimento, a passi lunghi quanto lo spazio libero
+			gone = bare(p + Vector3.DOWN * y)
+			if gone > -0.05 or y == 0.0 and gone > -1.0: break
+			y += clampf(-gone * 0.7, 0.08, 4.0)
+		if y == 0.0 or gone < -0.05: continue
+		var f := p + Vector3.DOWN * y
+		if not _boulder_fits({"pos": f, "r": 1.0, "h": 1.3}, segs, grid, near, true): continue      # prima i controlli che costano poco
+		var own := RandomNumberGenerator.new()
+		own.seed = sd
+		var m := Massi.size(own, f, tall)
+		var gap: float = m.r + (4.0 if boss else 1.5)      # fra due massi si passa
+		if mine.any(func(o): return o.pos.distance_to(f) < o.r + gap): continue
+		if not _boulder_fits(m, segs, grid, near): continue
+		Massi.carve(m, own)
+		mine.append(m)
+	return mine
+
+## Il masso, se in quel punto ci sta: pavimento quasi piano, un giro libero attorno, lontano da vie, acqua e oggetti.
+func _boulder_fits(m: Dictionary, segs: Array, grid: Dictionary, near: PackedVector3Array, quick := false) -> bool:
+	var f: Vector3 = m.pos
+	var r: float = m.r
+	var foot := fposmod(f.y, CELL)
+	if foot < 0.3 or foot > CELL - 0.3: return false      # lo disegna il blocco della base: deve contenere anche il pavimento
+	for i: int in grid.get(cell(f), _none):
+		for y: float in [1.5, m.h]:
+			var q := Geometry3D.get_closest_point_to_segment(f + Vector3.UP * y, segs[i][0], segs[i][1])
+			if q.y - f.y > -5.0 and q.y - f.y < 7.0 and Vector2(q.x - f.x, q.z - f.z).length() < r + Bal.BOULDER_WAY: return false
+	for k in near:
+		if Vector2(k.x - f.x, k.z - f.z).length() < r + 1.6 and absf(k.y - f.y) < 7.0: return false
+	if near_opening(f) or statue_near(f + Vector3.UP, r + 1.6) or water_at(f + Vector3.UP * 0.1).x > 0.0: return false
+	for l in lakes:
+		if Vector2(l.pos.x - f.x, l.pos.z - f.z).length() < l.r + r + 1.0 and absf(l.pos.y - f.y) < 12.0: return false
+	if quick: return bare(f + Vector3.UP * 1.2) < -0.8
+	if bare(f + Vector3.UP * (m.h + 0.5)) > -0.5 or bare(f + Vector3.UP * 1.2) > -0.8: return false
+	var lo := f.y
+	var hi := f.y
+	for i in 24:
+		var out := i >= 8      # prima la base, poi il giro di chi ci si ripara
+		var o := _dir(i * TAU / (16.0 if out else 8.0)) * (r + 1.1 if out else r * 0.9)
+		var p := f + o + Vector3.UP * 1.3
+		if bare(p) > (-0.6 if out else -0.3): return false
+		var y := 0.0
+		while y < 2.6:
+			var d := bare(p + Vector3.DOWN * y)
+			if d > -0.04: break
+			y += clampf(-d * 0.7, 0.06, 0.6)
+		var at := p.y - y
+		if absf(at - f.y) > (1.2 if out else 0.7): return false
+		if not out:
+			lo = minf(lo, at)
+			hi = maxf(hi, at)
+	if hi - lo > 0.9: return false
+	m.pos.y = lerpf(lo, hi, 0.6)
+	for i in 16:      # alla quota definitiva il giro e' ancora libero
+		if bare(m.pos + _dir(i * TAU / 16.0) * (r + 0.9) + Vector3.UP * 1.2) > -0.4: return false
+	return true
 
 ## Mucchi di rifiuti da frugare, all'asciutto e in piano. Solo aspetto: non chiudono niente.
 var piles := PackedVector3Array()
@@ -2431,6 +2550,8 @@ func sdf(p: Vector3) -> float:
 		for i in _hi[k]: d = maxf(d, -Homes.dist(homes[i], p))
 	if _si.has(k):
 		for i in _si[k]: d = maxf(d, -Statues.dist(statues[i], p))
+	if _bi.has(k):
+		for i in _bi[k]: d = maxf(d, -Massi.dist(boulders[i], p))
 	if foams.is_empty() or OS.get_thread_caller_id() != _main_id: return d
 	for id in _fi.get(k, {}): d = maxf(d, foams[id][1] - foams[id][0].distance_to(p))
 	return d

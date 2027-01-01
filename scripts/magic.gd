@@ -256,7 +256,7 @@ func near(c: Vector3, r: float) -> Array:
 		if E._vis[id].n.position.distance_to(c) < r: out.append({"kind": "spider", "id": id, "pos": E._vis[id].n.position})
 	for who: Array in [["raider", E.raiders.vis], ["zombie", E.zombies.vis]]:
 		for id in who[1]:
-			var q: Vector3 = who[1][id].position + Vector3.UP * 1.1
+			var q: Vector3 = who[1][id].position + Vector3.UP * (.68 if who[1][id].get_meta("duck",false) else 1.1)
 			if q.distance_to(c) < r: out.append({"kind": who[0], "id": id, "pos": q})
 	var seen := {}
 	for b in E.bosses.balls():

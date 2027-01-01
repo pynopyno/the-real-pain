@@ -80,17 +80,17 @@ func hex(a: Vector3, b: Vector3, kind: int, dmg := 0.0) -> void:
 	l.light_energy = 2.2
 	l.omni_range = 9.0
 	n.add_child(l)
-	_hexes.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.05, a.distance_to(b) / Bal.HEX_SPEED), "kind": kind, "n": n, "l": l, "done": false})
+	_hexes.append({"a": a, "b": b, "t": 0.0, "len": maxf(0.05, a.distance_to(b) / Bal.HEX_SPEED), "kind": kind, "dmg":dmg, "n": n, "l": l, "done": false})
 
 ## Frana di uno sciamano: colpisce chi gli sta davanti, da vicino.
-func landslide(o: Vector3, d: Vector3) -> void:
+func landslide(o: Vector3, d: Vector3, damage:float=Bal.HEX_SLIDE.y) -> void:
 	Sfx.at("rocks", o, 0.0, 1.2)
 	for i in 4: enemies._dust(o + d * (1.4 + i * 1.3) + Vector3.DOWN * 0.8, d, 9)
 	var p := game.player
 	if p == null or not p.alive: return
 	var v := p.chest() - o
-	if v.length() < Bal.HEX_SLIDE.x and (v.length() < 1.5 or v.normalized().dot(d) > 0.6) and enemies.raiders.sees(o, p.chest()):
-		p.struck(Bal.HEX_SLIDE.y, o, 5.0, false, "travolto da una frana", 3)
+	if damage>0.0 and v.length() < Bal.HEX_SLIDE.x and (v.length() < 1.5 or v.normalized().dot(d) > 0.6) and enemies.raiders.sees(o, p.chest()):
+		p.struck(damage, o, 5.0, false, "travolto da una frana", 3)
 
 ## Cura fra razziatori: un filo di luce da chi la lancia a chi la riceve.
 func mend(a: Vector3, b: Vector3) -> void:
@@ -290,8 +290,8 @@ func _fly_hexes(dt: float, p: Player) -> void:
 				s.t = 0.0 if wall >= 0.0 and not got else 2.0
 				Sfx.at("proiettile" if got else "break_wood",s.n.position,-6.,1.0 if got else 1.3,25.)
 			continue
-		var hit: bool = p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.HEX_HIT
-		if hit and p.struck(Bal.HEX_DMG[s.kind], s.a, 1.5, false, "colpito da un incantesimo", 3) and s.kind == 1:
+		var hit: bool = s.dmg>=0 and p != null and Geometry3D.get_closest_point_to_segment(p.chest(), old, s.n.position).distance_to(p.chest()) < Bal.HEX_HIT
+		if hit and p.struck(s.dmg if s.dmg>0 else Bal.HEX_DMG[s.kind], s.a, 1.5, false, "colpito da un incantesimo", 3) and s.kind == 1:
 			p.curse = maxf(p.curse, Bal.HEX_CURSE * (1.0 - p.hero.v("mres")))
 			game.hud.say("Maledizione", "r_slide", true)
 		if hit or k >= 1.0:

@@ -2419,6 +2419,7 @@ func _interact() -> void:
 	if target.is_empty():
 		return
 	match target.type:
+		"parley": game.parley.open(target.id)
 		"rope":
 			if tie.get("id", 0) != target.id:
 				grab_rope(target.id, target.s)

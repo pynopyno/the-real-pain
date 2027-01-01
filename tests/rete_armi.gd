@@ -12,7 +12,7 @@ func _ready():
 		var o = Net.states.keys().filter(func(i): return i != 1)[0]; ok("H vede l'arco in mano", await until(func(): return Net.states[o][5] == "bow" or Net.states[o][5] == "axe"), Net.states[o][5]); ok("H nessuna freccia sospesa", await until(func(): return g._arrows.is_empty()))
 		await until(func(): return Net.states[o][5] == "axe", 40); h0 = z.hp; z.stun = 1e6
 		ok("H l'ascia dell'ospite", await until(func(): return z.hp < h0 - 40, 40), [z.hp, h0]); ok("H disegna l'ascia", await until(func(): return g._avatars[o]._guns.has("axe") and g._avatars[o]._guns.axe.visible)); g.enemies.zombies.men.clear()
-		var R = g.enemies.raiders; R.set_physics_process(true); var gr = {"men": [], "mood": Raiders.HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": {"pos": g.gen.start_pos, "sp": [], "max": 0, "hall": 0, "f": 0.0, "mad": 0.0}}
+		var R = g.enemies.raiders; R.set_physics_process(true); var gr = {"men": [], "social": "hostile", "rival": -1, "gid": 0, "original": 1, "mood": Raiders.HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": {"pos": g.gen.start_pos, "sp": [], "max": 0, "hall": 0, "f": 0.0, "mad": 0.0}}
 		R._man_at(gr, R.ground(g.gen.drop(g.gen.start_pos + Vector3(4, 1.5, 0)) + Vector3.UP * 0.3), 0.0, "staff"); gr.men[0].hp = 1e6; R.groups.append(gr)
 		await w(16); print("H FALLITI ", fails); await w(6); get_tree().quit(); return
 	await get_tree().create_timer(1.0).timeout; main.hero = Hero.new({}); main._do_join("127.0.0.1")

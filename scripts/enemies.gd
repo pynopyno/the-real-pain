@@ -66,7 +66,10 @@ func _ready() -> void:
 	zombies.enemies = self
 	zombies.game = game
 	add_child(zombies)
-	if Net.is_host(): raiders.settle()
+	if Net.is_host():
+		npc_target()
+		raiders.settle()
+		_populate()
 	bosses = Bosses.new()
 	bosses.enemies = self
 	bosses.game = game
@@ -124,8 +127,6 @@ func _place() -> void:
 		for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
 		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p) or gen.sheltered(p): continue
 		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
-		for i in nest.max: _spawn(nest)
-		_scatter(nest)
 		nests.append(nest)
 		_web(nest, rng)
 	# nelle gallerie ce ne sono piu' che nelle sale: piccole tane sul soffitto
@@ -148,8 +149,6 @@ func _place() -> void:
 				for k in 10: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + HOVER, -0.6, 0.6)
 				if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p) or gen.sheltered(p): continue
 				var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(n * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 0.0}
-				for k in nest.max: _spawn(nest)
-				_scatter(nest)
 				nests.append(nest)
 			left -= len
 	for i in gen._pa.size():
@@ -194,8 +193,8 @@ func _inhabit() -> void:
 			_holes(holes, r)
 		elif web < Bal.COVE_SPIDERS:
 			var nest := {"pos": q[j] + Vector3.UP * HOVER * 0.6, "n": Vector3.UP, "sp": [], "max": many, "grow": 0.0, "mad": 0.0, "f": gen.danger(q[j].y), "hall": -1, "alert": 0.0, "tiny": true}
-			for k in many: _spawn(nest)
-			for k in many: nest.sp[k].pos = q[clampi(j + k * 2, 1, q.size() - 2)] + Vector3.UP * nest.sp[k].hov
+			nest.seats = []
+			for k in many: nest.seats.append(q[clampi(j + k * 2, 1, q.size() - 2)])
 			nests.append(nest)
 
 ## Si scende senza armi da fuoco: stanno nelle casse e addosso ai morti, le prime due pistole le piu' in alto.
@@ -239,15 +238,110 @@ static func thin() -> float: return minf(1.0, Net.swarm / Bal.MOB_FULL)
 static func some(x: float) -> int:
 	return int(x) + int(randf() < x - floorf(x))
 
+const Population := preload("res://scripts/population.gd")
+var population = Population.new()
+var _roster_rng := RandomNumberGenerator.new()
+var _initial_capacity := -1
+var _npc_goal := -1
+
+## Congela il budget prima di piazzare le pattuglie, indipendente dal loro numero finale.
+func npc_target() -> int:
+	if _npc_goal < 0:
+		_initial_capacity = zombies.men.size() + raiders.men.size()
+		for n in nests: _initial_capacity += n.max
+		_npc_goal = roundi(_initial_capacity * Bal.RAIDER_SHARE)
+	return _npc_goal
+
+## Le sole tane vengono piazzate prima di conoscere il numero di posti a terra.
+## Si popolano una volta sola, dopo settle. Nessun rimpiazzo al risveglio degli NPC.
+func _populate() -> void:
+	_roster_rng.seed = hash([gen.seed_v, gen.level, "popolazione"])
+	var space := []
+	var coves := []
+	for n in nests:
+		for i in n.max:
+			if n.has("tiny"): coves.append(n)
+			else: space.append(n)
+	var core := []
+	var optional := []
+	var priority := []
+	var claimed := {}
+	var inhabited := {}
+	# Conservare il guardiano o almeno un abitante per borgo: l'ultimo apre la ricompensa.
+	for z in zombies.men.values():
+		if z.has("chief"):
+			core.append(z)
+			claimed[z.borgo] = true
+	var all_z := zombies.men.values()
+	Population.shuffle(all_z,_roster_rng)
+	for z in all_z:
+		if z.has("chief"): continue
+		if z.has("borgo") and not claimed.has(z.borgo):
+			core.append(z)
+			claimed[z.borgo] = true
+		elif z.has("house") and not inhabited.has(z.get("borgo",-1)):
+			inhabited[z.get("borgo",-1)] = true
+			priority.append(z)
+		else: optional.append(z)
+	priority.append_array(optional)
+	var target := npc_target()
+	var people := raiders.men.size()
+	# Non compensare con altri mostri eventuali posti umani impraticabili.
+	var total := _initial_capacity - maxi(0,target-people)
+	if people > 0 and people < target:
+		total = mini(total, roundi(people / Bal.RAIDER_SHARE))
+	# Su mappe dense di borghi, i posti iniziali sono quasi tutti dentro
+	# case. Una nuova presenza per tana ordinaria alla volta, massimo sei
+	# in tutto, senza aumentare il budget del livello. Solo se necessaria.
+	var spare := []
+	for depth in range(1,6):
+		var row := []
+		for n in nests:
+			if not n.has("tiny") and n.max > 0 and n.max <= depth: row.append(n)
+		Population.shuffle(row,_roster_rng)
+		spare.append_array(row)
+	var p := Population.plan(total,people,space.size()+spare.size(),coves.size(),core.size(),zombies.men.size(),fauna.water.size(),Fauna.ready(),_roster_rng)
+	for i in range(p.zombies-core.size(), priority.size()):
+		var z: Dictionary = priority[i]
+		if z.has("borgo"): zombies.folk[z.borgo] -= 1
+		zombies.men.erase(z.id)
+	Population.shuffle(space,_roster_rng)
+	space.append_array(spare)
+	Population.shuffle(coves,_roster_rng)
+	for i in p.tiny: _spawn(coves[i],false,Fauna.BASE)
+	for i in p.deck.size(): _spawn(space[i],false,p.deck[i])
+	# Non far esaminare alle pattuglie anche le sedi rimaste vuote.
+	for i in range(nests.size()-1,-1,-1):
+		if nests[i].sp.is_empty(): nests.remove_at(i)
+	for n in nests:
+		n.max = n.sp.size()
+		if n.has("tiny"):
+			for i in n.sp.size():
+				n.sp[i].pos = n.seats[i] + Vector3.UP * n.sp[i].hov
+				n.sp[i].origin = n.sp[i].pos
+			n.erase("seats")
+		else: _scatter(n)
+
+
 ## Un ragno nuovo nella tana. Dopo la partenza conta solo per l'host, quindi qui il caso puo' essere libero.
-func _spawn(nest: Dictionary, summoned:=false) -> void:
+func _spawn(nest: Dictionary, summoned:=false, species:=-1) -> void:
 	var mix := Bal.SPIDER_MIX_TOP.lerp(Bal.SPIDER_MIX_DEEP, nest.f)
 	var roll := randf()
 	var size := 0 if roll < mix.x or nest.has("tiny") else (1 if roll < mix.y else 2)
 	var Z: Dictionary = Bal.SPIDER_SIZES[size]
 	var s := {"skill": "", "shot": randf_range(1.0, 4.0), "aim": 0.0, "eyes": 0.0, "see": false, "lost": 0.0, "chase": 0.0, "met": false, "grit": randf_range(Bal.SPIDER_CHASE.x, Bal.SPIDER_CHASE.y), "quit": 0.0, "dazz": 0.0, "blind": 0.0, "age": 0.0, "size": size, "hov": HOVER * Z.scale, "id": _next_id, "pos": nest.pos, "up": nest.n, "st": HOME, "nest": nest, "cool": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "hp": Z.hp,
 		"t": randf() * 3.0, "best": 1e9, "stuck": 0.0, "off": Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 2.5}
-	fauna.assign(s,gen,0 if summoned or nest.has("tiny") else fauna.draw(nest.has("wild")))
+	if species < 0:
+		if summoned or nest.has("tiny"): species = Fauna.BASE
+		elif Fauna.ready(): species = population.hunter(_roster_rng)
+		else: return
+	fauna.assign(s,gen,species)
+	if species != Fauna.ROACH and s.species == Fauna.ROACH:
+		# Niente suolo per un terrestre: la lucertola può appoggiarsi alla parete.
+		# Non trasformare questo posto misto in un moscone in eccesso.
+		s.pos = nest.pos
+		s.up = nest.n
+		fauna.assign(s,gen,Fauna.LIZARD)
 	_next_id += 1
 	nest.sp.append(s)
 	sims[s.id] = s
@@ -294,7 +388,7 @@ func _targets() -> Array:
 		if gen.sheltered(s[0]): continue      # nei rifugi in fondo ai vicoli ciechi non entra e non mira nessuno
 		var m := int(s[3]) % 10
 		var hang := int(s[3]) >= 10 and int(s[3]) < 20
-		out.append([id, s[0] + Vector3.UP * (0.35 if int(s[3]) >= 40 else 1.0), bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2]), s[5]])
+		out.append([id, s[0] + Vector3.UP * (0.35 if int(s[3]) >= 40 else 0.65 if int(s[3]) >= 20 else 1.0), bool(s[4]), m == Player.M.CLIMB or hang, aim_dir(s[1], s[2]), s[5]])
 	return out
 
 ## Il giocatore piu' vicino a un punto: chi ha sparato da li'. 0 se non c'e' nessuno.
@@ -909,7 +1003,7 @@ func aimed(o: Vector3, d: Vector3, reach: float) -> Dictionary:
 			bd = l; best = {"kind": "spider", "id": id, "pos": _vis[id].n.position}
 	for who: Array in [["raider", raiders.vis], ["zombie", zombies.vis]]:
 		for id in who[1]:
-			var v: Vector3 = who[1][id].position + Vector3.UP * 1.2 - o
+			var v: Vector3 = who[1][id].position + Vector3.UP * (.70 if who[1][id].get_meta("duck",false) else 1.2) - o
 			if v.length() < bd and v.normalized().dot(d) > 0.72:
 				bd = v.length(); best = {"kind": who[0], "id": id, "pos": o + v}
 	for b in bosses.balls():
@@ -980,10 +1074,11 @@ func trace(o: Vector3, d: Vector3, far: float) -> Dictionary:
 			var f: Vector3 = who[1][id].position
 			if _ball_hit(o, d, f + Vector3.UP, 1.1) < 0.0: continue
 			var b := -1.0
+			var height:float=.62 if who[1][id].get_meta("duck",false) else 1.0
 			for k: float in [0.35, 0.75, 1.12, 1.32]:
-				var t := _ball_hit(o, d, f + Vector3.UP * k, 0.27)
+				var t := _ball_hit(o, d, f + Vector3.UP * k * height, 0.27)
 				if t >= 0.0 and (b < 0.0 or t < b): b = t
-			hit.call(who[0], id, b, _ball_hit(o, d, f + Vector3.UP * 1.61, 0.18))
+			hit.call(who[0], id, b, _ball_hit(o, d, f + Vector3.UP * (1.61 * height), 0.18))
 			bd = best.get("dist", far)
 	for b in bosses.balls():
 		var t := _ball_hit(o, d, b[1], b[2])
@@ -1047,6 +1142,7 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 		zombies.men[id].stun = maxf(zombies.men[id].stun, Bal.PARRY_STUN)
 		zombies.men[id].wind = 0.0
 	elif kind == "raider" and raiders.men.has(id):
+		raiders.men[id].swing=0.0
 		raiders.men[id].aim = -Bal.PARRY_STUN
 		raiders.men[id].gun = Bal.PARRY_STUN
 		raiders.men[id].wind = 0.0
@@ -1103,7 +1199,7 @@ func _update_dead(dt: float) -> void:
 
 const FULL := 38 * 8
 ## Tutto cio' che si vede attorno a un punto: esploratori, poi ragni. Resta sotto un pacchetto (1392 byte).
-func _packet(c: Vector3) -> PackedFloat32Array:
+func _packet(c: Vector3, pages:=false) -> PackedFloat32Array:
 	var out := bosses.packet(c)
 	var first := out.size()      # il boss c'e' sempre
 	out.append_array(mates.packet(c))
@@ -1114,7 +1210,7 @@ func _packet(c: Vector3) -> PackedFloat32Array:
 		for s in nest.sp:
 			if s.pos.distance_squared_to(c) < 55.0 * 55.0:
 				out.append_array([s.id, s.pos.x, s.pos.y, s.pos.z, s.up.x, s.up.y, s.up.z, s.st + (10 if s.cool > 0.0 else 0) + s.size * 100 + 1000*s.get("species",0) + 10000*int(s.get("armor",0.)>0.) + 20000*int(s.get("victim",0)!=0)])
-	if out.size() <= FULL: return out
+	if out.size() <= FULL or pages: return out
 	# non ci stanno tutti: restano fuori i piu' lontani, mai uno che sta addosso a qualcuno
 	var all := []
 	for i in range(first, out.size(), 8): all.append([Vector3(out[i + 1], out[i + 2], out[i + 3]).distance_squared_to(c), i])
@@ -1130,8 +1226,8 @@ func _broadcast() -> void:
 		if not Net.players.has(id): continue
 		var c: Vector3 = Net.states[id][0]
 		if id == Net.me() and Net.my_status() != "cave": c = game.focus_pos()
-		var out := _packet(c)
-		if not out.is_empty(): Net.send_foes(id, out)
+		var out := _packet(c,true)
+		for offset in range(0,out.size(),FULL): Net.send_foes(id,out.slice(offset,offset+FULL))
 	# anche chi guarda da morto deve vederli: riceve quelli attorno al compagno che segue
 	for id in Net.players:
 		if Net.players[id].status == "cave" or Net.states.has(id): continue
@@ -1139,8 +1235,8 @@ func _broadcast() -> void:
 		for o in Net.states: at.append(Net.states[o][0])
 		if at.is_empty() and Net.body_of(id) != 0: at.append(Net.objs[Net.body_of(id)].data.pos)      # tutti a terra: si guarda attorno al corpo
 		for c in at:
-			var out := _packet(c)
-			if not out.is_empty(): Net.send_foes(id, out)
+			var out := _packet(c,true)
+			for offset in range(0,out.size(),FULL): Net.send_foes(id,out.slice(offset,offset+FULL))
 
 func _on_foes(a: PackedFloat32Array) -> void:
 	for i in a.size() / 8:
@@ -1249,6 +1345,9 @@ func _process(dt: float) -> void:
 func _on_hit(kind: String, dmg: float, from: Vector3) -> void:
 	var p := game.player
 	if p == null or not p.alive or p.frozen: return
+	if kind == "raider_melee":
+		p.struck(dmg, from, 1.5, false, "abbattuto da un esploratore", 1)
+		return
 	if kind.begins_with("fauna_"):
 		var species:=int(kind.trim_prefix("fauna_"))
 		if species in [3,4,5,6,7]:p.struck(dmg,from,1.9,false,"ucciso da "+Fauna.NAMES[species],1)
@@ -1377,10 +1476,11 @@ func _on_effect(kind: String, d: Array) -> void:
 				Sfx.at("ultimo_fiato" if int(d[0])%3 else "caduta",raiders.vis[d[0]].position+Vector3.UP,-4.)
 			raiders.gone(d[0])
 		"hex_wind": raiders.glow(d[0], d[1])
+		"npc_piton": Raiders.Pitons.draw(raiders, d[0], d[1], d[2])
 		"npc_say": if raiders.vis.has(d[0]): Sfx.line("r%d" % d[0], d[1], d[2], raiders.vis[d[0]].position + Vector3.UP * 1.5, d[4], d[5], d[3])
 		"npc_hush": Sfx.hush("r%d" % d[0])
 		"hex": shots.hex(d[0], d[1], d[2], d[3] if d.size() > 3 else 0.0)
-		"landslide": shots.landslide(d[0], d[1])
+		"landslide": shots.landslide(d[0], d[1], d[2] if d.size()>2 else Bal.HEX_SLIDE.y)
 		"patch", "reload", "draw", "shell": raiders.sign_of(kind, d[0])
 		"mend": shots.mend(d[0], d[1])
 		"zed_swing":

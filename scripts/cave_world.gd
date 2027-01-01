@@ -624,6 +624,25 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		if x[3]:
 			var proxy: Array = PD[x[0].replace("rock", "solid")]
 			faces.append_array(x[1] * proxy[0])
+	# massi di copertura: si vede e si urta la stessa forma
+	var blocks := []
+	for j: int in g._bi.get(k, g._none):
+		var B: Dictionary = g.boulders[j]
+		if CaveGen.cell(B.pos) != k: continue
+		var at := Transform3D(Basis(), B.pos - org)
+		faces.append_array(at * Massi.faces(B))
+		blocks.append([at * Massi.skin(B), g.tint(B.pos)])
+		# pietre cadute tutt'attorno: solo da vedere
+		var rb := RandomNumberGenerator.new()
+		rb.seed = hash([g.seed_v, k, j, "schegge"])
+		for q in rb.randi_range(4, 8):
+			var sm := rb.randf_range(0.1, 0.34)
+			var w: Vector3 = at.origin + Vector3.FORWARD.rotated(Vector3.UP, rb.randf() * TAU) * (B.r * rb.randf_range(0.8, 1.15) + sm * 0.3) + Vector3.UP * 0.1
+			for z in 4: w.y += clampf(g.bare(org + w), -0.6, 0.6)
+			if absf(g.bare(org + w)) > 0.2: continue
+			var tone := rb.randf_range(0.85, 1.1)
+			var tn := g.tint(B.pos)
+			loose.append(["rock%d" % (rb.randi() % ROCKS), Transform3D(Basis(Vector3.UP, rb.randf() * TAU) * Basis.from_scale(Vector3(1.1, 0.8, 0.9) * sm), w), Color(tn.r * tone, tn.g * tone, tn.b * tone, tn.a), false])
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	var zones := PackedVector2Array()
@@ -646,6 +665,11 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	for x in loose: _merge(x[0], x[1], x[2], verts, norms, cols)
 	for j in pr.spike.size():
 		_merge("spike", pr.spike[j], pr.col[j], verts, norms, cols)
+	for x in blocks:
+		for j in range(0, x[0].size(), 3):
+			var nb: Vector3 = (x[0][j + 2] - x[0][j]).cross(x[0][j + 1] - x[0][j]).normalized()
+			for q in 3:
+				verts.append(x[0][j + q]); norms.append(nb); cols.append(x[1])
 	for j in range(offset, verts.size()):
 		indices.append(j)
 		norms[j] = norms[j].normalized()
@@ -768,7 +792,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 			for up in 2:
 				for m in g.marks.get(k + Vector3i(0, up, 0), []): ok = ok and m[0].distance_to(org + q) > r + 1.4
 			for D in pr.digs: ok = ok and (D.v.is_empty() and D.pos == Vector3.ZERO or D.pos.distance_to(q) > r * 1.2 + D.r)
-			ok = ok and not g.home_near(org + q, r + 0.6) and _su_pendio(g,org+q)==INF
+			ok = ok and not g.home_near(org + q, r + 0.6) and not g.boulder_near(org + q, r + 0.5) and _su_pendio(g,org+q)==INF
 			for list: Array in [g.caches, g.rests]:
 				for o in list: ok = ok and o.pos.distance_squared_to(org + q) > 9.0
 			if not ok or (org + q).distance_to(g.start_pos) < 4.0 or (org + q).distance_to(g.exit_pos) < 4.0: continue

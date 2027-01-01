@@ -76,7 +76,7 @@ func _ready():
 	hp0 = p.hp; E.shots.hex(a, p.chest() - f * 3, 1); await w(0.6); p.mana = 5.0; p._mana_wait = 0.0; await w(1.0); ok("la maledizione ferma il mana", p.curse > 3 and p.mana <= 5.0, [p.curse, p.mana]); p.curse = 0.0
 	hp0 = p.hp; E.shots.hex(a, p.chest() - f * 3, 0); p.global_position += s * 1.6; await w(1.0); ok("si schiva", p.hp == hp0, p.hp); p.global_position = o + Vector3.UP * 0.1; await w(0.4)
 	# lo sciamano vero
-	p.hp = 1e5; E.set_physics_process(true); E.raiders.set_physics_process(true); var R = E.raiders; var gr = {"men": [], "mood": Raiders.HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": {"pos": o, "sp": [], "max": 0, "hall": 0, "f": 0.0, "mad": 0.0}}
+	p.hp = 1e5; E.set_physics_process(true); E.raiders.set_physics_process(true); var R = E.raiders; var gr = {"men": [], "social": "hostile", "rival": -1, "gid": 0, "original": 1, "mood": Raiders.HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": {"pos": o, "sp": [], "max": 0, "hall": 0, "f": 0.0, "mad": 0.0}}
 	R._man_at(gr, R.ground(G.drop(o + f * 8 + Vector3.UP) + Vector3.UP * 0.3), 0.0, "staff"); R._man_at(gr, R.ground(G.drop(o + f * 7 + s + Vector3.UP) + Vector3.UP * 0.3), 0.0, "pistol"); R.groups.append(gr); var m = gr.men[0]; gr.men[1].hp = 40.0
 	var lit = 0; var seen = 0; var healed = false; gr.men[1].gun = 1e6; p.torch_on = true
 	for i in 90:
@@ -84,5 +84,5 @@ func _ready():
 		if foto and m.wind > 0.0 and m.wind < 0.3 and lit < 60: await pic("ar_sciamano"); foto = false
 	ok("lo sciamano lancia", lit > 3 and seen > 0, [lit, seen]); ok("e cura i suoi", healed, gr.men.map(func(x): return x.hp)); ok("si vede col bastone", R.vis.has(m.id) and R.vis[m.id].ext[5] == "staff")
 	m.wind = 0.5; R.hurt(m.id, 5.0, 1, p.chest()); ok("un colpo spezza l'incantesimo", m.wind == 0.0)
-	R.hurt(m.id, 999.0, 1, p.chest()); await w(0.4); ok("lascia qualcosa", Net.objs.values().any(func(x): return x.kind == "drop" and x.data.items.has("exotic")))
+	R.hurt(m.id, 999.0, 1, p.chest()); await w(0.4); ok("lascia qualcosa", range(200).filter(func(_i): return not R.Rules.loot(m, R.drops).is_empty()).size() > 140)
 	print("FALLITI ", fails); get_tree().quit()

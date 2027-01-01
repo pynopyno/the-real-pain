@@ -5,7 +5,7 @@ func _ready():
 	while g.loading(): await get_tree().process_frame
 	p = g.player; p.bot = {"x": 1}; p._safe = 1e6; g.hud._intro = 0.0; var E = g.enemies; var Z = E.zombies; var R = E.raiders; var G = g.gen
 	for s in [E, Z, R, E.director, E.bosses]: s.set_physics_process(false)
-	var all = Z.men.values().duplicate(); all.shuffle(); var few = 6 if dev.a.get("parte", "") == "lotta" else 40; E.nests.clear(); E.sims.clear(); E.zones.clear(); E.critters.all.clear(); await w(0.5)
+	var all = Z.men.values() + R.men.values(); all.shuffle(); var few = 6 if dev.a.get("parte", "") == "lotta" else 40; E.nests.clear(); E.sims.clear(); E.zones.clear(); E.critters.all.clear(); await w(0.5)
 	# strade: chi ha una via a piedi ci arriva
 	var N = R.nav; var tried = 0; var arr = 0; var hop = 0; var lost = []; var t0 = Time.get_ticks_msec(); var worst = 0
 	for z in all:
@@ -42,8 +42,8 @@ func _ready():
 	ok("nessuno resta su una sporgenza", seen > 50 and bad == 0, "visti %d, scesi %d, tolti %d" % [seen, moved, gone])
 	if dev.a.get("parte", "") == "strade": print("FALLITI ", fails); get_tree().quit(); return
 	# armi
-	var cnt = {}; for i in 2000: var k = R.arm(randf()); cnt[k] = cnt.get(k, 0) + 1
-	ok("armi diverse", cnt.size() == 4 and cnt.values().min() > 120, cnt)
+	var cnt = {}; for i in 2000: var k = R.Rules.weapon(R.Rules.JOBS[i % 6], R.roll); cnt[k] = cnt.get(k, 0) + 1
+	ok("armi diverse", cnt.size() == 9 and cnt.values().min() > 30, cnt)
 	Z.men.clear(); R.groups.clear(); R.men.clear(); var H = G.halls[0]
 	for i in G.halls.size(): if i != E.lair and not G.statue_near(G.drop(G.halls[i].pos) + Vector3.UP * 1.5, 5.0) and (G.halls[i].r > H.r or H == G.halls[E.lair] or H == G.halls[0]): H = G.halls[i]      # non ai piedi di un colosso
 	await put(G.drop(H.pos) + Vector3.UP * 0.2); await w(1.0); p.torch_on = true; var f = Vector3.INF
@@ -55,10 +55,10 @@ func _ready():
 	var nest = {"pos": f, "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": 0.5, "hall": -1, "alert": 0.0}; E.nests.append(nest)
 	E.set_physics_process(true); R.set_physics_process(true)
 	var foe = func(wpn, hp):
-		R.groups.clear(); R.men.clear(); var gr = {"men": [], "mood": R.FIGHT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": nest}; R._man_at(gr, f, 0.0, wpn); R.groups.append(gr); var m = gr.men[0]; m.hp = hp; m.last = p.chest(); m.who = 1; return m
+		R.groups.clear(); R.men.clear(); var gr = {"men": [], "social": "hostile", "rival": -1, "gid": 0, "original": 1, "mood": R.FIGHT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": nest}; R._man_at(gr, f, 0.0, wpn); R.groups.append(gr); var m = gr.men[0]; m.hp = hp; m.last = p.chest(); m.who = 1; return m
 	for k in ["bow", "crossbow", "pistol", "shotgun", "staff"]:
 		fx.clear(); p.hp = 100; p._safe = 0.0; var m = foe.call(k, 100.0); var t = 0.0; var low = 100.0
-		while t < 12 and (low >= 100 or t < 5): await w(0.2); t += 0.2; low = minf(low, p.hp); p.hp = maxf(p.hp, 60)
+		while t < 12 and (low >= 100 or t < 5): await w(0.2); t += 0.2; low = minf(low, p.hp); p.hp = 100.0
 		p._safe = 1e6; var did = fx.get("hex2", 0) if k in ["bow", "crossbow"] else fx.get("shot", 0) if k != "staff" else fx.get("hex0", 0) + fx.get("hex1", 0) + fx.get("landslide", 0)
 		ok("attacca con " + k, did > 0 and R.vis.size() > 0, [fx, low, R.men.has(m.id), m.get("prey"), m.aim, m.gun, m.load, m.pos.distance_to(p.chest()), p.mode, p.alive, m.foe, E.bosses.get("on"), R.groups.map(func(x): return [x.mood, x.awake, x.men.size()])]); if dev.a.has("foto") and R.vis.has(m.id): await aim(R.vis[m.id].position + Vector3.UP); await w(0.3); await dev.shot("sv_" + k)
 	# si cura

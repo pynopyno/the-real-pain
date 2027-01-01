@@ -22,10 +22,12 @@ signal foes(a: PackedFloat32Array)
 signal foe_struck(kind: String, id: int, dmg: float, from: Vector3)
 signal foe_parried(kind: String, id: int, from: Vector3)
 signal foe_hit(kind: String, dmg: float, from: Vector3)
+signal parley_request(peer: int, id: int, action: String, serial: int, ticket: int)
+signal parley_result(id: int, serial: int, result: Dictionary)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 47
+const VERSION := 49
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -538,8 +540,29 @@ func send_effect(kind: String, data: Array) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _effect(kind: String, data: Array) -> void:
-	if kind in ["friend_hold","friend_free","roach_turn","shell_break","lizard_cast","npc_say","npc_hush"] and multiplayer.get_remote_sender_id()!=1:return
+	if kind in ["friend_hold","friend_free","roach_turn","shell_break","lizard_cast","npc_say","npc_hush","npc_piton"] and multiplayer.get_remote_sender_id()!=1:return
 	effect.emit(kind, data)
+
+## Nessun prezzo, oggetto o id del giocatore arriva dal client.
+func parley(id: int, action: String, serial: int, ticket: int) -> void:
+	_parley_req.rpc_id(1, seed_v, level, id, action, serial, ticket)
+
+@rpc("any_peer", "call_local", "reliable")
+func _parley_req(seed_id: int, floor_id: int, id: int, action: String, serial: int, ticket: int) -> void:
+	if not is_host() or not running or generating or seed_id != seed_v or floor_id != level: return
+	var peer := multiplayer.get_remote_sender_id()
+	if players.get(peer, {}).get("status", "") != "cave": return
+	if serial <= 0 or action not in ["ask", "spare", "buy", "leave"]: return
+	parley_request.emit(peer, id, action, serial, ticket)
+
+func answer_parley(peer: int, id: int, serial: int, result: Dictionary) -> void:
+	if is_host() and (peer == me() or peer in multiplayer.get_peers()):
+		_parley_ack.rpc_id(peer, seed_v, level, id, serial, result)
+
+@rpc("authority", "call_local", "reliable")
+func _parley_ack(seed_id: int, floor_id: int, id: int, serial: int, result: Dictionary) -> void:
+	if running and seed_id == seed_v and floor_id == level:
+		parley_result.emit(id, serial, result)
 
 # ----------------------------------------------------------------- nemici
 

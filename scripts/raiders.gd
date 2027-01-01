@@ -1,9 +1,6 @@
 class_name Raiders
 extends Node3D
-## Esploratori nemici. Li si trova gia' in mezzo a una sparatoria coi mutanti: si sentono da lontano.
-## Finiti i mostri, se vedono qualcuno decidono: accanirsi, attaccare o scappare.
-## Come i ragni: simulati dall'host solo con gen.sdf(), corpi disegnati con Avatar.
-
+## Pattuglie persistenti per il piano. L’host decide combattimento, morale e bottino.
 const BASE := 10000            ## i numeri da qui in su, nei pacchetti, sono esploratori
 const NONE := Vector3.INF
 enum { CALM, HUNT, FIGHT, RUN }
@@ -17,111 +14,153 @@ var vis := {}                         ## id -> Avatar
 var _seen := {}
 var _acc := 0.0
 var _next_id := BASE
+var _race_ids := []
+var _wildlife := {}
+const CELL := 24.0
+
+static func _cell(p:Vector3) -> Vector3i:
+	return Vector3i((p/CELL).floor())
+
+## Una sola lista spaziale per tick, non tutte le tane per ciascun esploratore.
+func _index_fauna() -> void:
+	_wildlife.clear()
+	for s in enemies.sims.values():
+		var key:=_cell(s.pos)
+		if not _wildlife.has(key): _wildlife[key]=[]
+		_wildlife[key].append(s)
+
+func _near_fauna(p:Vector3) -> Array:
+	var result := []
+	var key:=_cell(p)
+	for i in range(-1,2):
+		for j in range(-1,2):
+			for k in range(-1,2):
+				var cell:=key+Vector3i(i,j,k)
+				if _wildlife.has(cell): result.append_array(_wildlife[cell])
+	return result
+
+static func _crowded(map:Dictionary,p:Vector3,dist:float) -> bool:
+	var key:=Vector3i((p/Bal.RAIDER_APART).floor())
+	for i in range(-1,2):
+		for j in range(-1,2):
+			for k in range(-1,2):
+				var here:=key+Vector3i(i,j,k)
+				if map.has(here):
+					for at:Vector3 in map[here]:
+						if at.distance_squared_to(p)<dist*dist: return true
+	return false
+
 var nav: Nav
+
+const Spawn = preload("res://scripts/patrol_spawn.gd")
+const Icons = preload("res://scripts/patrol_icon.gd")
+const BoulderCover = preload("res://scripts/boulder_cover.gd")
+const Brain = preload("res://scripts/patrol_brain.gd")
+const Rules = preload("res://scripts/squad_rules.gd")
+const Pitons = preload("res://scripts/pitons_ai.gd")
+const ARMS = Rules.ARMS
+var roll := RandomNumberGenerator.new()
+var drops := RandomNumberGenerator.new()
+var party_level := 1
+var settled := false
+var meetings := {}
+var scan := 0.0
 
 func _ready() -> void:
 	gen = game.gen
 	nav = Nav.new(self)
 	if Net.is_host(): nav.start()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([gen.seed_v, gen.level, "esploratori"])
-	for nest in enemies.nests:
-		if nest.hall < 0: continue
-		if gen.halls[nest.hall].band < 2 or rng.randf() > lerpf(Bal.RAIDER_GROUPS.x, Bal.RAIDER_GROUPS.y, nest.f) * Net.swarm: continue
-		var H: Dictionary = gen.halls[nest.hall]
-		var gr := {"men": [], "mood": CALM, "quiet": 0.0, "awake": false, "lost": 0.0, "nest": nest}
-		var want := 1 + int(rng.randf() < 0.55) + int(rng.randf() < 0.25 * nest.f)
-		for k in 14:
-			if gr.men.size() >= want: break
-			var a := rng.randf() * TAU
-			var c: Vector3 = H.pos + Vector3(cos(a), 0, sin(a)) * H.r * rng.randf_range(0.1, 0.65)
-			var wpn := arm(rng.randf())
-			if not gr.men.is_empty() and rng.randf() < Bal.SHAMAN * 1.6: wpn = "staff"      # sta dietro a qualcuno
-			if gen.sdf(c) > -1.0: continue
-			var p := ground(gen.drop(c, H.r * 2.5) + Vector3.UP * 0.3)
-			if p == NONE or gen.water_at(p).x > 0.6: continue
-			_man_at(gr, p, a, wpn)
-		if not gr.men.is_empty(): groups.append(gr)
+	roll.seed = hash([gen.seed_v,gen.level,"pattuglie"])
+	drops.seed = hash([gen.seed_v,gen.level,"scorte"])
 
 func _exit_tree() -> void:
 	nav.stop()
+	for g in groups:
+		g.men.clear()
+		g.erase("talk")
+	men.clear()
 
-## Il grosso della sfida sono loro: gruppi in pattuglia per tutta la rete, al posto dei mostri piu' vicini.
-## Il totale non cambia, quindi vale la difficolta' scelta. Solo host, dopo che ragni e zombie sono al loro posto.
+## Una sola chiamata per spedizione/piano. Nessun rimpiazzo al risveglio delle tane.
 func settle() -> void:
-	var pool := []
-	for n in enemies.nests:
-		if n.has("tiny"): continue
-		for s in n.sp: if not s.get("species", 0) in [6, 7, 8]: pool.append([s.pos, s, null])
-	for z in enemies.zombies.men.values():
-		if not z.has("lair") or z.has("house"): pool.append([z.pos, null, z])
-	var left := Enemies.some((enemies.sims.size() + enemies.zombies.men.size() + men.size()) * Bal.RAIDER_SHARE) - men.size()
-	var spots := PackedVector3Array()
-	for H in gen.halls.slice(1) + gen.rooms: for k in 3: spots.append(H.pos + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)) * H.r)
-	for l in gen.links: for q: Vector3 in l.pts: spots.append(q)
-	var order := range(spots.size())
-	order.shuffle()
-	for far: float in [Bal.RAIDER_APART, Bal.RAIDER_APART * 0.5]:      # se i posti larghi non bastano si stringono
-		for i: int in order:
-			if left <= 0: return
-			var q := spots[i]
-			if q.distance_to(gen.start_pos) < Bal.ZED_SAFE + 20.0 or gen.sheltered(q) or gen.sdf(q) > -0.8: continue
-			if enemies.lair >= 0 and q.distance_to(gen.halls[enemies.lair].pos) < gen.halls[enemies.lair].r + 8.0: continue
-			if groups.any(func(g): return g.men[0].pos.distance_to(q) < far): continue
-			var c := gen.drop(q, 40.0)
-			if gen.water_at(c).x > 0.6 or gen.in_cove(c) >= 0 or gen.near_opening(c): continue
-			var gr := {"men": [], "mood": CALM, "quiet": 0.0, "awake": false, "lost": 0.0, "nest": {"pos": c + Vector3.UP, "n": Vector3.UP, "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": gen.danger(c.y), "hall": -1, "alert": 0.0, "patrol": true}}
-			var yaw := randf() * TAU
-			for k in mini(left, randi_range(2, 4)):
-				var p := ground(gen.drop(c + Vector3(randf_range(-1, 1), 0.6, randf_range(-1, 1)) * minf(k, 2.0), 20.0) + Vector3.UP * 0.3)
-				if p != NONE: _man_at(gr, p, yaw, "staff" if k > 0 and randf() < Bal.SHAMAN * 1.6 else arm(randf()))
-			if gr.men.is_empty(): continue
-			groups.append(gr)
-			left -= gr.men.size()
-			for m in gr.men: _instead(pool, m.pos)
+	if settled or not Net.is_host(): return
+	settled = true
+	party_level = Rules.player_level(Net.players)
+	for race in Body.NAMES.size(): _race_ids.append(BASE+race)
+	Spawn.place(self)
 
-func _instead(pool: Array, p: Vector3) -> void:
-	var b := -1
-	for i in pool.size(): if b < 0 or pool[i][0].distance_squared_to(p) < pool[b][0].distance_squared_to(p): b = i
-	if b < 0: return
-	var x: Array = pool.pop_at(b)
-	if x[1] != null:
-		x[1].nest.sp.erase(x[1])
-		x[1].nest.max -= 1
-		enemies.sims.erase(x[1].id)
-	else:
-		if x[2].has("borgo"): enemies.zombies.folk[x[2].borgo] -= 1
-		enemies.zombies.men.erase(x[2].id)
-
-const ARMS: Array[String] = ["pistol", "shotgun", "staff", "bow", "crossbow"]      ## nell'ordine in cui viaggiano nei pacchetti
-static func arm(r: float) -> String:
-	var all := 0.0
-	for k in Bal.RAIDER_ARMS: all += Bal.RAIDER_ARMS[k]
-	r *= all
-	for k: String in Bal.RAIDER_ARMS:
-		r -= Bal.RAIDER_ARMS[k]
-		if r < 0.0: return k
-	return "pistol"
-
-func _man_at(gr: Dictionary, p: Vector3, yaw: float, wpn: String) -> void:
-	var m := {"id": _next_id, "pos": p, "yaw": yaw, "pitch": 0.0, "hp": Bal.SHAMAN_HP if wpn == "staff" else Bal.RAIDER_HP, "wind": 0.0, "heal": 0.0, "wpn": wpn, "g": gr, "gun": randf_range(0.3, 1.5), "sp": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "aim": 0.0, "t": 0.0,
-		"mag": Bal.RAIDER_MAG.get(wpn, 0), "load": 0.0, "bands": 1 + int(randf() < 0.4), "patch": 0.0, "ward": 0.0, "shell": 0.0, "draw": 0.0, "think": 0.0}
+func _man_at(gr:Dictionary,p:Vector3,yaw:float,wpn:String,job:="veterano") -> void:
+	# Gli ID restano fra Raiders.BASE e Mates.BASE. Anche il client deduce il corpo dallo stesso ID.
+	var race:=roll.randi_range(0,Body.NAMES.size()-1)
+	while _race_ids[race]>=Mates.BASE: race=(race+1)%Body.NAMES.size()
+	var uid:int=_race_ids[race]
+	_race_ids[race]+=Body.NAMES.size()
+	var m := {"id": uid, "pos": p, "yaw": yaw, "pitch": 0.0, "wind": 0.0, "heal": 0.0, "wpn": wpn, "g": gr, "gun": roll.randf_range(0.3,1.5), "sp": 0.0, "side": 1.0 if roll.randf()<.5 else -1.0, "aim": 0.0, "t": 0.0,
+		"mag": Bal.RAIDER_MAG.get(wpn, 0), "load": 0.0, "patch": 0.0, "ward": 0.0, "shell": 0.0, "draw": 0.0, "think": 0.0,
+		"order":"free","duck":false,"job":job,"race":race,"leader":gr.men.is_empty(),"slot":gr.men.size(),"prey":[],"foe":{}}
+	var h := clampf(-p.y/maxf(gen.depth,1.0),0,1)
+	var progress := clampf(.65*h+.18*(gen.level-1)+.08*(1.0-exp(-float(gen.level-1))),0,1)
+	Rules.stats(m,progress,party_level)
 	_next_id += 1
 	gr.men.append(m)
 	men[m.id] = m
 
-## Pattuglia mandata dal regista contro un giocatore. Falso se li' non si sta in piedi.
-func ambush(p: Vector3, n: int, nest: Dictionary) -> bool:
-	var gr := {"men": [], "mood": HUNT, "quiet": 9.0, "awake": true, "lost": 0.0, "nest": nest, "wild": true}
-	for i in n:
-		var g := ground(gen.drop(p + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1)) * i, 20.0) + Vector3.UP * 0.3)
-		if g != NONE: _man_at(gr, g, 0.0, "staff" if i > 0 and randf() < Bal.SHAMAN else arm(randf()))
-	if gr.men.is_empty(): return false
-	for m in gr.men: m.last = nest.pos
-	groups.append(gr)
-	return true
+func ambush(_p:Vector3,_n:int,_nest:Dictionary) -> bool:
+	return false
 
-## Pavimento calpestabile sotto un punto all'altezza dei piedi, o NONE (muro, soffitto basso, strapiombo).
+## Un solo tiro per coppia in vista, indipendente dalla frequenza dei frame.
+func _rivalries() -> void:
+	var active := groups.filter(func(g): return g.awake and g.social=="hostile" and g.men.size()>=2)
+	for i in active.size():
+		var a:Dictionary = active[i]
+		if a.rival>=0: continue
+		for j in range(i+1,active.size()):
+			var b:Dictionary=active[j]
+			if b.rival>=0: continue
+			var key:=Vector2i(a.gid,b.gid)
+			if meetings.has(key) or a.men[0].pos.distance_squared_to(b.men[0].pos)>26*26: continue
+			if not sees(a.men[0].pos+Vector3.UP,b.men[0].pos+Vector3.UP): continue
+			meetings[key]=true
+			if roll.randf()<Rules.FEUD_CHANCE:
+				a.rival=b.gid
+				b.rival=a.gid
+				break
+
+func _rivals(g:Dictionary) -> Array:
+	if g.rival<0: return []
+	if g.rival>=groups.size() or groups[g.rival].gid!=g.rival:
+		g.rival=-1
+		return []
+	var other:Dictionary = groups[g.rival]
+	if not other.awake or other.men.is_empty() or other.social!="hostile" or g.social!="hostile":
+		other.rival=-1
+		g.rival=-1
+		return []
+	var out := []
+	for x in other.men: out.append([-x.id,x.pos+Vector3.UP*(.65 if x.duck else 1.),true,false,Vector3.ZERO])
+	return out
+
+func _promote(g:Dictionary, lost:bool) -> void:
+	if g.men.is_empty(): return
+	for i in g.men.size():
+		var x:Dictionary=g.men[i]
+		x.leader=i==0
+		x.slot=i
+		x.flank=-1 if i%2 else 1
+	if not lost or g.men.size()!=1 or g.original<2 or g.social!="hostile" or g.get("betrayed",false): return
+	g.social=Rules.last_stand(roll.randf())
+	if g.social=="hostile": return
+	Brain.reset(g)
+	g.mood=RUN if g.social=="flee" else CALM
+	g.spot=0.0
+	var survivor:Dictionary=g.men[0]
+	survivor.prey=[]
+	survivor.wind=0.0
+	survivor.draw=0.0
+	survivor.swing=0.0
+	survivor.erase("hide")
+	survivor.dodge_time=0.0
+	if g.has("talk"): g.talk.stop()
+
 func ground(p: Vector3) -> Vector3:
 	var q := p + Vector3.UP * 1.1
 	if gen.sdf(q) > -0.32: return NONE
@@ -139,7 +178,7 @@ func as_targets() -> Array:
 	var out := []
 	for g in groups:
 		if g.awake:
-			for m in g.men: out.append([-m.id, m.pos + Vector3.UP * 1.0, true, false, Enemies.aim_dir(m.yaw, m.pitch)])
+			for m in g.men: out.append([-m.id, m.pos + Vector3.UP * (.65 if m.duck else 1.0), true, false, Enemies.aim_dir(m.yaw, m.pitch)])
 	return out
 
 func sees(a: Vector3, b: Vector3) -> bool:
@@ -150,18 +189,39 @@ func sees(a: Vector3, b: Vector3) -> bool:
 func _physics_process(dt: float) -> void:
 	if not Net.is_host() or not Net.running: return
 	_acc += dt
-	if _acc < 0.1: return
-	var tg := enemies._targets() + enemies.mates.as_targets()
-	var ears := enemies._targets().map(func(t): return t[1])
-	for g in groups.duplicate():
-		_group(g, _acc, tg)
+	if _acc >= 0.1:
+		scan-=_acc
+		_acc = 0.0
+		if scan<=0.0:
+			scan=1.0
+			_rivalries()
+		_index_fauna()
+	# Ogni gruppo pensa dieci volte al secondo, ma non tutti nello stesso fotogramma: se no il gioco va a scatti.
+	var now := []
+	for i in groups.size():
+		var g := groups[i]
+		if not g.has("due"): g.due = (i % 6) * 0.0167
+		g.due += dt
+		if g.due >= 0.0999: now.append(g)
+	if now.is_empty(): return
+	var tg := enemies._targets()
+	var ears := tg.map(func(t): return t[1])
+	tg = tg + enemies.mates.as_targets()
+	for g: Dictionary in now:
+		var step: float = g.due
+		g.due = 0.0
+		if g.men.is_empty():
+			if g.has("talk"):
+				g.talk.stop()
+				g.erase("talk")
+			continue
+		_group(g, step, tg)
+		if not g.awake:
+			if g.has("talk"): g.talk.stop()
+			continue
 		if not g.has("talk"): g.talk = Chiacchiere.new(_say, _hush)
-		g.talk.tick(_acc, g, ears)
-		if g.has("wild") and (g.men.is_empty() or not g.awake or g.lost > 25.0):      # pattuglia persa: sparisce
-			g.talk.stop()
-			for m in g.men: men.erase(m.id)
-			groups.erase(g)
-	_acc = 0.0
+		if g.get("chat_until",0.0)>Net.elapsed() or g.social=="yield": g.talk.stop()
+		else: g.talk.tick(step, g, ears)
 
 func _say(id: int, key: String, take: int, pitch: float, db: float, far: float) -> void: Net.send_effect("npc_say", [id, key, take, pitch, db, far])
 func _hush(id: int) -> void: Net.send_effect("npc_hush", [id])
@@ -173,53 +233,67 @@ func heard(p: Vector3) -> void:
 
 func _group(g: Dictionary, dt: float, tg: Array) -> void:
 	if g.men.is_empty(): return
-	var c: Vector3 = g.men[0].pos
 	var near := 1e9
-	for t in tg: near = minf(near, c.distance_to(t[1]))
+	for t in tg:
+		for member in g.men: near=minf(near,member.pos.distance_squared_to(t[1]))
+	near=sqrt(near)
 	if not g.awake:
 		if near > Bal.RAIDER_WAKE: return
-		# comincia la sparatoria: la tana si scaglia su di loro
 		g.awake = true
-		g.nest.mad = 45.0
-		while not g.nest.has("patrol") and g.nest.sp.size() < mini(6, g.nest.max + g.men.size()): enemies._spawn(g.nest)
 	elif near > Bal.RAIDER_WAKE * 1.5:
 		g.awake = false
 		g.mood = CALM
+		Brain.reset(g)
 		return
 	# mostri vicini?
 	var beast := false
 	for m in g.men:
 		m.foe = {}
-		var bd := 24.0
-		for n in enemies.nests:
-			for s in n.sp:
-				var d: float = s.pos.distance_to(m.pos)
-				if d < bd: bd = d; m.foe = s
+		var bd := 24.0*24.0
+		for s in _near_fauna(m.pos):
+			if not enemies.sims.has(s.id): continue
+			var d:float=s.pos.distance_squared_to(m.pos)
+			if d<bd and sees(m.pos+Vector3.UP*1.3,s.pos):
+				bd=d
+				m.foe=s
 		if not m.foe.is_empty(): beast = true
 	g.quiet = 0.0 if beast else g.quiet + dt
 	# finiti i mostri, chi vede un esploratore decide cosa farne
 	var seen := false
+	var rival_contacts:=_rivals(g)
+	var candidates := tg + rival_contacts if g.social in ["hostile","flee"] else []
+	var talking:bool = g.get("chat_until",0.0)>Net.elapsed()
+	if talking and beast: g.chat_until=0.0
 	for m in g.men:
 		m.prey = []
 		var bd := 50.0
-		for t in tg:
+		for t in candidates:
 			var d: float = m.pos.distance_to(t[1])
 			# al buio ti vedono solo da vicino, o se finisci nel loro fascio; la tua torcia accesa ti tradisce
 			var lit: bool = t[2] or g.get("spot", 0.0) > 0.0 or Enemies.in_beam(t[1], [0, m.pos + Vector3.UP * 1.3, true, false, Enemies.aim_dir(m.yaw, m.pitch)], 40.0)
-			if d < (bd if lit else minf(bd, 20.0)) and sees(m.pos + Vector3.UP * 1.5, t[1]): bd = d; m.prey = t
+			if d < (bd if lit else minf(bd, 20.0)) and sees(m.pos + Vector3.UP * 1.5, t[1]):
+				bd = d; m.prey = t; m.half = false
+			elif d < (bd if lit else minf(bd, 20.0)) and Net.states.has(t[0]):
+				# dietro un masso basso spunta solo la testa: mira a quella
+				var up := int(Net.states[t[0]][3])
+				var head: Vector3 = Net.states[t[0]][0] + Vector3.UP * (1.58 if up < 20 else 0.88)
+				if up >= 40 or not sees(m.pos + Vector3.UP * 1.5, head): continue
+				bd = d; m.prey = t.duplicate(); m.prey[1] = head; m.half = true
 		if not m.prey.is_empty(): seen = true
 	g.spot = g.get("spot", 0.0) - dt
 	g.lost = 0.0 if seen else g.lost + dt
-	if g.lost > 15.0 and not g.has("wild"): g.mood = CALM
-	if g.has("wild") and not seen:
-		for m in g.men: m.last = enemies.director.way_on(m, g.nest, m.pos + Vector3.UP * 1.3)      # la pattuglia segue le tue tracce
-	if g.mood == CALM and seen and g.quiet > 2.0:
-		var r := randf()
-		g.mood = HUNT if r < Bal.RAIDER_MOODS.x else (FIGHT if r < Bal.RAIDER_MOODS.x + Bal.RAIDER_MOODS.y else RUN)
-	if seen and g.mood != CALM:      # si avvisano fra loro
-		var spot: Array = g.men.filter(func(m): return not m.prey.is_empty())[0].prey
-		for m in g.men: if m.prey.is_empty(): m.last = spot[1]; m.who = spot[0]
+	if g.social=="flee": g.mood=RUN
+	elif g.social!="hostile" or g.lost>15.0: g.mood=CALM
+	if g.mood==CALM and seen and (g.quiet>.5 or near<8.0 or g.rival>=0):
+		g.mood=HUNT if roll.randf()<.40 else FIGHT
+	Brain.plan(self,g,dt)
 	for m in g.men.duplicate():
+		if not men.has(m.id): continue
+		Brain.mark(m)
+		if g.social in ["trade","yield","friend"] and not beast and (talking or g.social=="yield" or near<4.0):
+			m.sp=0.0
+			falling(m,dt)
+			continue
 		if vet(m):
 			var was: Vector3 = m.pos
 			_man(m, g, dt, tg)
@@ -229,6 +303,7 @@ func _group(g: Dictionary, dt: float, tg: Array) -> void:
 func _drop_man(m: Dictionary) -> void:
 	men.erase(m.id)
 	m.g.men.erase(m)
+	_promote(m.g,false)
 
 ## Chi e' nato su una sporgenza scende subito dove si cammina. Falso: di li' non esce nessuno, va tolto.
 func vet(m: Dictionary) -> bool:
@@ -243,6 +318,13 @@ func vet(m: Dictionary) -> bool:
 	if r.is_empty(): return true
 	m.vetted = true
 	if r.ok or m.pos.distance_to(m.vet_at) > 3.0: return true
+	if Pitons.npc(m):
+		# La verifica può indicare una casella lontana. Non saltare attraverso un muro.
+		if r.to!=NONE and Pitons.safe(self,r.to):
+			if not m.has("n_ask"): _ask_way(m,r.to)
+		elif not m.has("fall"):
+			Pitons.escape(self,m,Vector3.FORWARD.rotated(Vector3.UP,m.yaw))
+		return true
 	if r.to == NONE: return enemies.director._watched(m.pos + Vector3.UP, enemies._targets())      # sotto gli occhi di qualcuno non si sparisce
 	if m.has("lair"): return true      # dalle case si salta giu' quando serve
 	m.fall = r.to
@@ -259,7 +341,10 @@ func go(m: Dictionary, goal: Vector3, sp: float, dt: float, push := Vector3.ZERO
 		if not r.is_empty():
 			m.erase("n_ask")
 			m.n_cd = 1.5 if r.ok else 4.0
-			if r.way.is_empty(): m.erase("n_way")
+			if Pitons.npc(m) and goal.distance_to(m.n_goal)>4.5:
+				m.erase("n_way")
+				m.n_cd=0.0
+			elif r.way.is_empty(): m.erase("n_way")
 			else:
 				m.n_way = r.way
 				m.n_i = 0
@@ -278,6 +363,15 @@ func go(m: Dictionary, goal: Vector3, sp: float, dt: float, push := Vector3.ZERO
 		m.n_goal2 = goal
 		m.n_t = 0.0
 	else: m.n_t += dt
+	if m.n_t > 1.0 and d > 1.2 and Pitons.npc(m):
+		if Pitons.escape(self,m,flat): return
+		if m.n_t > 2.8:
+			m.erase("ro")
+			m.erase("route")
+			m.erase("hide")
+			m.side = -m.side
+			m.n_t = 0.0
+			m.n_cd = 0.0
 	if m.n_t > 0.6 and d > 1.2 and m.n_cd <= 0.0 and not m.has("n_ask"): _ask_way(m, goal)
 
 func _ask_way(m: Dictionary, goal: Vector3) -> void:
@@ -291,6 +385,12 @@ func _follow(m: Dictionary, sp: float, dt: float) -> bool:
 		if m.n_i >= m.n_way.size(): return false
 		var n: Array = m.n_way[m.n_i]
 		var to: Vector3 = n[0]
+		if Pitons.npc(m):
+			if not Pitons.safe(self,to): return false
+			if n[1]:
+				if Pitons.mount(self,m,Pitons.prepare(self,m.pos,to)): return true
+				if absf(to.y-m.pos.y)>1.7: return false
+			elif m.pos.distance_squared_to(to)>1.8*1.8: return false
 		if n[1]:
 			m.fall = to
 			m.n_i += 1
@@ -301,7 +401,11 @@ func _follow(m: Dictionary, sp: float, dt: float) -> bool:
 		if fo != 0:
 			Net.hit_foam(fo, 40.0 * dt)
 			return true
-		var k := minf(1.0, left / maxf(v.length(), 0.01))
+		var k := 1.0 if v.length_squared()<0.0001 else minf(1.0, left/v.length())
+		if Pitons.npc(m):
+			var step: Vector3 = m.pos.lerp(to,k)
+			if Pitons.crater(gen,step) or gen.sheltered(step) or gen.sdf(step+Vector3.UP*1.05)>-0.25: return false
+			if ground(step)==NONE: return false
 		m.pos = m.pos.lerp(to, k)      # fra due caselle il passaggio e' gia' provato
 		var g := ground(m.pos)
 		if g != NONE and absf(g.y - m.pos.y) < 0.6: m.pos = g
@@ -312,6 +416,7 @@ func _follow(m: Dictionary, sp: float, dt: float) -> bool:
 
 ## Un salto giu' in corso, o un gradone da salire: prima fuori dal bordo, poi in basso.
 func falling(m: Dictionary, dt: float) -> bool:
+	if m.has("rope_path"): return Pitons.advance(self,m,dt)
 	if not m.has("fall"): return false
 	var to: Vector3 = m.fall
 	if not m.has("fall_v") and to.y > m.pos.y + 0.3:      # si issa: prima su, poi avanti
@@ -335,12 +440,22 @@ func _cover(m: Dictionary, q: Vector3) -> Vector3:
 	var best := NONE
 	var bd := 1e9
 	for i in 14:
-		var a := i * 2.4
+		var a: float = i * 2.4 + (m.id % 17) * 0.36
 		var r := 1.8 + i * 0.6
 		var g := ground(m.pos + Vector3(cos(a) * r, 0.5, sin(a) * r))
-		if g == NONE or gen.water_at(g).x > 0.6: continue
+		if not Pitons.safe(self,g) or Pitons.reserved(m,g): continue
 		var d: float = g.distance_to(m.pos) + maxf(0.0, m.pos.distance_to(q) - g.distance_to(q)) * 1.5      # non verso il nemico
 		if d >= bd or sees(g + Vector3.UP * 1.3, q) or not sees(m.pos + Vector3.UP * 1.1, g + Vector3.UP * 1.1): continue
+		bd = d
+		best = g
+	# dietro un masso, dalla parte opposta a chi spara
+	for i: int in gen._bi.get(CaveGen.cell(m.pos), PackedInt32Array()):
+		var B: Dictionary = gen.boulders[i]
+		var away := Vector3(B.pos.x - q.x, 0, B.pos.z - q.z).normalized()
+		var g := ground(B.pos + away * (B.r + 0.6) + Vector3.UP * 0.5)
+		if not Pitons.safe(self,g) or Pitons.reserved(m,g): continue
+		var d: float = g.distance_to(m.pos) * 0.8
+		if d >= bd or d > 9.0 or sees(g + Vector3.UP * 1.3, q): continue
 		bd = d
 		best = g
 	return best
@@ -348,6 +463,9 @@ func _cover(m: Dictionary, q: Vector3) -> Vector3:
 ## Ferito: si ripara, si ferma e si fascia. Vero se in questo istante pensa a questo.
 func _mend_self(m: Dictionary, q: Vector3, eye: Vector3, dt: float) -> bool:
 	if m.patch > 0.0:
+		if q!=NONE and sees(eye,q):
+			m.patch=0.0
+			return false
 		m.patch -= dt
 		if m.patch <= 0.0:
 			m.bands -= 1
@@ -357,16 +475,111 @@ func _mend_self(m: Dictionary, q: Vector3, eye: Vector3, dt: float) -> bool:
 	if m.bands <= 0 or m.hp > _full(m) * Bal.RAIDER_HURT:
 		m.bare = 0.0
 		return false
-	m.bare = m.get("bare", 0.0) + dt if not m.has("hide") else 0.0      # niente ripari: dopo un po' si fascia dov'e'
-	var hidden := q == NONE or not sees(eye, q)
-	if hidden or eye.distance_to(q) > 22.0 or (m.bare > 3.0 and eye.distance_to(q) > 6.0) or (m.has("hide") and m.pos.distance_to(m.hide) < 0.8):
+	if q==NONE or not sees(eye,q):
 		m.patch = Bal.RAIDER_PATCH
 		Net.send_effect("patch", [m.id])
 		return true
 	return false
 
 static func _full(m: Dictionary) -> float:
-	return Bal.SHAMAN_HP if m.wpn == "staff" else Bal.RAIDER_HP
+	return m.get("max_hp",Bal.RAIDER_HP)
+
+## Riparo o aggiramento solo se la destinazione è raggiungibile a piedi.
+func _flank(m:Dictionary,q:Vector3,side:Vector3) -> Vector3:
+	if m.slot==0 or m.slot%3==0: return NONE
+	var now:=Net.elapsed()
+	if now >= m.get("check_flank",0.0):
+		m.check_flank=now+1.4
+		m.flank_pos=NONE
+		var forward:Vector3=(q-m.pos).normalized()
+		for width:float in [4.5,2.4]:
+			var p:=ground(m.pos + side*width + forward*3.0)
+			if p==NONE or not Pitons.safe(self,p) or Pitons.reserved(m,p):continue
+			if not sees(m.pos+Vector3.UP,p+Vector3.UP):continue
+			m.flank_pos=p
+			break
+	return m.get("flank_pos",NONE)
+
+func rock_for(m:Dictionary,q:Vector3) -> Dictionary:
+	return BoulderCover.choose(self,m,q)
+
+func _help(m:Dictionary,g:Dictionary,dt:float) -> void:
+	m.aid-=dt
+	if m.aid>0.0 or m.job not in ["medico","bardo","cuoco"]: return
+	m.aid=1.0
+	for ally in g.men:
+		if ally.id==m.id or ally.pos.distance_squared_to(m.pos)>36.0: continue
+		if not sees(m.pos+Vector3.UP,ally.pos+Vector3.UP): continue
+		if m.job=="bardo" and g.mood in [FIGHT,HUNT] and ally.ward<=0.0:
+			ally.ward=9.0
+			ally.shell=6.0
+			m.aid=15.0
+			Net.send_effect("shell",[ally.id])
+			return
+		if m.job=="medico" and m.bands>0 and ally.hp<_full(ally)*.52:
+			m.bands-=1
+			ally.hp=minf(_full(ally),ally.hp+24)
+			m.aid=9.0
+			Net.send_effect("mend",[m.pos+Vector3.UP,ally.pos+Vector3.UP])
+			return
+		if m.job=="cuoco" and g.mood==CALM and g.quiet>5 and ally.hp<_full(ally)*.8 and not m.has("fed"):
+			m.fed=true
+			ally.hp=minf(_full(ally),ally.hp+12)
+			return
+
+func _hit_actor(id:int,amount:float,source:Vector3,kind:="bullet") -> void:
+	if id<=-Mates.BASE: enemies.mates.hurt(-id,amount)
+	elif id<=-BASE: hurt(-id,amount,2,source)
+	elif id>0: Net.hit_player(id,kind,amount,source)
+
+## Un colpo ha anticipo e recupero. Se il bersaglio si sposta, il colpo manca.
+func _blade(m:Dictionary,target:Vector3,id:int,beast:bool,dt:float) -> void:
+	var eye:Vector3=m.pos+Vector3.UP*1.2
+	var reach:float=Bal.MELEE[m.wpn].get("reach",2.0)
+	var delta:=target-eye
+	var dist:=delta.length()
+	m.yaw=lerp_angle(m.yaw,atan2(-delta.x,-delta.z),.55)
+	m.sp=0.0
+	if m.swing>0.0:
+		m.swing-=dt
+		if m.swing>0.0:return
+		if m.lock_on!=id or m.beast!=beast or dist>reach+.16 or not sees(eye,target) or m.thrust.dot(delta.normalized())<.52:return
+		var dmg:=Rules.damage(m,dist)
+		if beast:enemies._on_struck("spider",id,dmg,eye)
+		else:_hit_actor(id,dmg,eye,"raider_melee")
+		return
+	if dist<=reach and sees(eye,target) and m.gun<=0 and m.aim>=0:
+		m.swing=.32 if m.wpn=="blade" else .42
+		m.lock_on=id
+		m.beast=beast
+		m.thrust=delta.normalized()
+		m.gun=m.swing+Bal.MELEE[m.wpn].cool
+		Net.send_effect("swing",[m.id,eye,.86,0,m.wpn])
+	elif dist>reach*.80:
+		var side:Vector3=delta.cross(Vector3.UP).normalized()*m.flank
+		var goal:=target-Vector3.UP*.95
+		if dist>7 and m.order=="flank":
+			var flank:=_flank(m,target,side)
+			if flank!=NONE: goal=flank
+		go(m,goal,Bal.RAIDER_RUN*m.speed,dt)
+	else:
+		_walk(m,delta.cross(Vector3.UP).normalized()*m.flank,Bal.RAIDER_WALK,dt)
+
+## Fuoco di copertura in corsa, solo se ancora ostile e con la pistola libera.
+## Un colpo prima dell'aggancio, mai con le mani impegnate sulla corda.
+func _cover_shot(m:Dictionary,q:Vector3) -> void:
+	if m.g.social!="hostile" or m.wpn!="pistol" or m.prey.is_empty() or m.prey[0]<=0: return
+	if m.gun>0.0 or m.mag<=0 or m.load>0. or m.patch>0. or m.aim<.6 or m.get("dodge_time",0.)>0.:return
+	if m.get("last_cover_shot",-INF)+3.0>Net.elapsed():return
+	var eye:Vector3=m.pos+Vector3.UP*1.5
+	var d:=eye.distance_to(q)
+	if d>22. or d<1. or not sees(eye,q) or not Brain.clear_lane(m,q):return
+	m.last_cover_shot=Net.elapsed()
+	m.yaw=atan2(eye.x-q.x,eye.z-q.z)
+	_spend(m,1.55)
+	var hit:=roll.randf()<.17*float(m.accuracy)
+	_bang(m,eye,q,hit)
+	if hit:_hit_actor(m.prey[0],Rules.damage(m,d),eye)
 
 func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	m.gun -= dt
@@ -374,28 +587,56 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	m.think -= dt
 	m.shell -= dt
 	if m.shell <= 0.0: m.ward = 0.0
+	if m.aim<0.0: m.aim=minf(0.0,m.aim+dt)
 	if falling(m, dt): return
-	if m.wpn == "staff": _shaman(m, g, dt)
-	if m.load > 0.0:
-		m.load -= dt
-		if m.load <= 0.0: m.mag = Bal.RAIDER_MAG[m.wpn]
+	var urgent:bool=g.mood==RUN or (g.mood!=CALM and g.get("plan","")!="cornered" and m.hp<35.0 and m.bands<=0 and not g.men.any(func(x):return x.wpn=="staff" and x.id!=m.id))
+	if urgent or g.get("plan","")=="withdraw":
+		var threat:Vector3=m.prey[1] if not m.prey.is_empty() else g.get("contact",m.get("last",NONE))
+		if Brain.rappel(self,m,threat,dt):return
+	if Pitons.evade(self,m,dt): return
+	if m.patch<=0.0 and not m.duck: _help(m,g,dt)
+	var blade:bool=m.wpn in Bal.MELEE and m.wpn!="staff"
+	if not m.foe.is_empty() and not enemies.sims.has(m.foe.id): m.foe={}
+	if not m.prey.is_empty() and m.prey[0]<=-BASE and m.prey[0]>-Mates.BASE:
+		var rival:Dictionary=men.get(-m.prey[0],{})
+		if rival.is_empty() or rival.g.social!="hostile":
+			m.prey=[]
+			m.wind=0.0
+			m.swing=0.0
+			m.draw=0.0
+	if m.load>0.0:
+		m.load-=dt
+		if m.load<=0.0: m.mag=Bal.RAIDER_MAG[m.wpn]
+	var retreat:=urgent
+	if retreat:
+		Brain.clear_cover(m)
+		m.wind=0.0
+		m.draw=0.0
+		m.swing=0.0
+	else:
+		if Brain.withdraw(self,m,dt): return
+		if Brain.shelter(self,m,dt): return
+		if m.wpn=="staff" and m.patch<=0.0: _shaman(m,g,dt)
 	var W: Dictionary = Bal.FOE_GUNS.get(m.wpn, Bal.FOE_GUNS.pistol)
 	var eye: Vector3 = m.pos + Vector3.UP * 1.5
 	var dir := Vector3.ZERO
 	var sp := 0.0
 	var look := NONE
-	var aimed: bool = m.gun <= 0.0 and m.load <= 0.0 and m.patch <= 0.0 and m.wpn != "staff"
+	var aimed: bool = not retreat and not blade and m.gun <= 0.0 and m.load <= 0.0 and m.patch <= 0.0 and m.wpn != "staff"
 	var arrow: bool = m.wpn in Bal.RAIDER_ARROW
 	var goal := NONE      # meta da raggiungere con giudizio; altrimenti si va solo verso dir
-	if not m.foe.is_empty() and (g.mood == CALM or m.pos.distance_to(m.foe.pos) < 9.0):
+	if not retreat and not m.foe.is_empty() and (g.mood == CALM or m.pos.distance_to(m.foe.pos) < 9.0):
 		# mutanti: spara arretrando
 		var q: Vector3 = m.foe.pos
+		if blade:
+			_blade(m,q,m.foe.id,true,dt)
+			return
 		look = q
 		var d := eye.distance_to(q)
 		if d < 7.0: dir = m.pos - q; sp = Bal.RAIDER_WALK * 1.3
-		if aimed and sees(eye, q):
+		if aimed and sees(eye, q) and Brain.clear_lane(m,q):
 			_spend(m, randf_range(0.7, 1.3) if m.wpn == "pistol" else randf_range(1.2, 1.9))
-			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
+			var hit:bool = randf() < m.accuracy*(Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
 			var bite: float = Bal.RAIDER_ARROW[m.wpn] * 1.6 if arrow else _power(W, d)
 			if arrow: Net.send_effect("hex", [eye + (q - eye).normalized() * 0.6, q, 2, 0.0])
 			else: _bang(m, eye, q, hit)
@@ -405,23 +646,52 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 	elif g.mood != CALM:
 		var T: Array = m.prey
 		if not T.is_empty(): m.last = T[1]; m.who = T[0]
-		elif m.get("who", 0) > 0 and not g.has("wild"): m.last = enemies.director.trail_to(m.who, eye, m.get("last", m.pos))
+		elif m.get("who",0)>0 and g.mood!=RUN and g.lost<3.0 and m.order=="search":
+			m.last=enemies.director.trail_to(m.who,eye,m.get("last",m.pos))
 		var q: Vector3 = m.get("last", m.pos)
 		var d := eye.distance_to(q)
 		look = q
-		var mood: int = RUN if m.hp < 35.0 and m.bands <= 0 and not g.men.any(func(x): return x.wpn == "staff" and x != m) else g.mood
+		var mood:int=RUN if retreat else g.mood
 		var mending := mood != RUN and _mend_self(m, T[1] if not T.is_empty() else NONE, eye, dt)
+		if mood==RUN:
+			m.wind=0.0
+			m.draw=0.0
+			m.swing=0.0
+		if T.is_empty(): m.swing=0.0
+		if mood!=RUN and m.order=="guard" and blade and not T.is_empty() and d>4.0 and g.get("plan","") in ["guard","cornered"]:
+			if mending: return
+			var flank_dir:Vector3=(q-m.pos).cross(Vector3.UP).normalized()*m.flank
+			var leader:Vector3=g.men[0].pos
+			if leader.distance_to(m.pos)>4.5: go(m,leader,Bal.RAIDER_WALK,dt)
+			else: _walk(m,flank_dir,Bal.RAIDER_WALK*.55,dt)
+			return
+		if blade and not T.is_empty() and mood!=RUN and not mending and not (m.hp<_full(m)*Bal.RAIDER_HURT and m.bands>0 and d>3):
+			_blade(m,q,T[0],false,dt)
+			return
+		m.pressure=m.pressure+dt if not T.is_empty() else 0.0
 		var side: Vector3 = (q - m.pos).cross(Vector3.UP).normalized() * m.side
 		if m.t <= 0.0: m.t = randf_range(1.0, 2.6); m.side = -m.side
 		var best: float = {"shotgun": 6.0, "staff": 14.0, "bow": 15.0, "crossbow": 16.0}.get(m.wpn, 11.0)
 		# ferito o scarico, si toglie di mezzo
-		var shy: bool = mood != RUN and not T.is_empty() and (m.load > 0.0 or m.hp < _full(m) * Bal.RAIDER_HURT and m.bands > 0)
-		if shy and m.think <= 0.0:
+		var shy: bool = mood != RUN and not T.is_empty() and ((m.pressure>.7 and m.gun>.55) or m.load > 0.0 or m.hp < _full(m) * Bal.RAIDER_HURT and m.bands > 0)
+		if shy and m.think<=0.0 and not m.has("cover"):
 			m.think = 1.2
 			var c := _cover(m, q)
 			if c != NONE: m.hide = c
-		elif not shy and mood != RUN and m.load <= 0.0 and m.patch <= 0.0: m.erase("hide")
-		if mending: sp = 0.0
+		elif not shy and mood!=RUN and m.load<=0 and m.patch<=0 and not m.has("cover"): m.erase("hide")
+		if mending or m.get("peeking",false): sp=0.0
+		elif m.order=="watch" and not T.is_empty() and not shy and mood!=RUN and d>4.0:
+			dir=side
+			sp=.5
+		elif m.order=="guard" and T.is_empty() and not m.has("hide") and mood!=RUN:
+			var lead:Vector3=g.men[0].pos
+			if m.pos.distance_to(lead)>6.0:
+				goal=lead
+				sp=Bal.RAIDER_WALK
+			else:
+				dir=side
+				sp=.75
+
 		elif m.has("hide") and mood != RUN:
 			goal = m.hide
 			if m.pos.distance_to(goal) > 0.5: sp = Bal.RAIDER_RUN
@@ -436,44 +706,53 @@ func _man(m: Dictionary, g: Dictionary, dt: float, tg: Array) -> void:
 				else: dir = side; sp = Bal.RAIDER_WALK * 0.7
 			RUN:
 				if d < 55.0:
+					_cover_shot(m,q)
 					# scappa dentro una galleria e la percorre; se non ha via d'uscita si volta e combatte
 					var e := _way_out(m, q)
-					if e != NONE: dir = e - m.pos; sp = Bal.RAIDER_RUN
-					elif d < 25.0 and m.hp >= 35.0: g.mood = FIGHT
+					if e != NONE: goal = e; sp = Bal.RAIDER_RUN
+					elif g.social!="flee" and d < 25.0 and m.hp >= 35.0: g.mood = FIGHT
 					else: dir = m.pos - q; sp = Bal.RAIDER_RUN
 				look = NONE
-		m.aim = m.aim + dt if not T.is_empty() else minf(m.aim, 0.0)
+		if m.order=="flank" and not mending and mood!=RUN and not m.has("hide") and d>best+3.0 and not T.is_empty():
+			var fl:=_flank(m,q,(q-m.pos).cross(Vector3.UP).normalized()*m.flank)
+			if fl!=NONE:
+				goal=fl
+				sp=Bal.RAIDER_RUN
+		m.aim = m.aim + dt if not T.is_empty() and m.aim>=0.0 else minf(m.aim, 0.0)
 		if m.wind > 0.0: sp = 0.0      # lancia da fermo
 		if m.draw > 0.0:
 			# arco o balestra gia' puntati: parte dove sei adesso, chi si sposta la scampa
 			m.draw -= dt
 			sp = 0.0
-			if m.draw <= 0.0 and not T.is_empty() and sees(eye, q):
+			if m.draw <= 0.0 and not T.is_empty() and sees(eye, q) and Brain.clear_lane(m,q):
 				_spend(m, randf_range(0.6, 1.2))
 				var a := eye + (q - eye).normalized() * 0.6
 				var off := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)) * d * 0.035
-				Net.send_effect("hex", [a, q + off + (q - a).normalized() * 6.0, 2, Bal.RAIDER_ARROW[m.wpn]])
-				if T[0] <= -Mates.BASE and randf() < 0.5: enemies.mates.hurt(-T[0], Bal.RAIDER_ARROW[m.wpn])
+				var amount:=Rules.damage(m,d)
+				Net.send_effect("hex", [a, q + off + (q - a).normalized() * 6.0, 2, amount if T[0]>0 else 0.0])
+				if T[0]<0 and randf()<.5*m.accuracy: _hit_actor(T[0],amount,eye)
 		elif arrow and mood != RUN and m.aim > 0.6 and aimed and not T.is_empty() and d < 32.0:
 			m.draw = Bal.RAIDER_DRAW
 			Net.send_effect("draw", [m.id])
-		elif not arrow and mood != RUN and m.aim > 0.9 and aimed and d < (W.far if m.wpn == "shotgun" else 55.0):
+		elif not arrow and not T.is_empty() and mood!=RUN and m.aim>.9 and aimed and Brain.clear_lane(m,q) and sees(eye,q) and d < (W.far if m.wpn == "shotgun" else 55.0):
 			_spend(m, randf_range(1.3, 2.2) if m.wpn == "pistol" else randf_range(2.2, 3.2))
-			var hit := randf() < (Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
+			var hit:bool = randf() < m.accuracy*(Bal.RAIDER_HIT.x if d < Bal.RAIDER_NEAR else Bal.RAIDER_HIT.y)
+			if m.get("half", false) and randf() > Bal.HALF_COVER: hit = false
 			_bang(m, eye, q, hit)
-			if hit and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0))
-			elif hit: Net.hit_player(T[0], "bullet", _power(W, d) * Bal.RAIDER_DAMAGE * (Bal.RAIDER_PUMP if m.wpn == "shotgun" else 1.0), eye)
+			if hit: _hit_actor(T[0],Rules.damage(m,d),eye)
 	elif _mend_self(m, NONE, eye, dt): sp = 0.0      # a cose fatte si rimette in sesto
 	else:
 		# nessuno in vista: pattugliano, il primo sceglie la strada e gli altri gli stanno dietro
 		sp = Bal.RAIDER_WALK * 0.8
-		var i: int = g.men.find(m)
-		if i == 0: goal = Enemies.Ronda.next(enemies, m, dt, m.pos + Vector3.UP * 1.2, Enemies.Ronda.FLOOR)
+		var i:int=m.slot
+		if i == 0:
+			goal=Brain.route(self,m,g,dt)
+			if goal==NONE: goal=Enemies.Ronda.next(enemies,m,dt,m.pos+Vector3.UP*1.2,Enemies.Ronda.FLOOR)
 		else:
-			var a: Dictionary = g.men[0]
-			goal = a.pos - Enemies.aim_dir(a.yaw, 0.0) * 1.8 * i + Vector3.RIGHT.rotated(Vector3.UP, a.yaw) * m.side * 1.2
-			if m.pos.distance_to(goal) < 0.7: goal = NONE
+			goal = Brain.follow(self,m,g)
+			if goal==NONE or m.pos.distance_to(goal)<.36: goal=NONE
 			elif m.pos.distance_to(goal) > 6.0: sp = Bal.RAIDER_RUN * 0.8
+	sp *= m.speed
 	dir.y = 0.0
 	m.sp = 0.0
 	if goal != NONE and sp > 0.0:
@@ -507,18 +786,20 @@ func _shaman(m: Dictionary, g: Dictionary, dt: float) -> void:
 		var q := NONE
 		if not T.is_empty(): q = T[1]
 		elif not foe.is_empty(): q = foe.pos
-		if q == NONE or eye.distance_to(q) > Bal.HEX_REACH + 2.0 or not sees(eye, q): return
+		if q==NONE or eye.distance_to(q)>Bal.HEX_REACH+2.0 or not sees(eye,q) or not Brain.clear_lane(m,q): return
+		var amount:=Rules.damage(m,eye.distance_to(q),m.spell)
+		var player_target:bool=not T.is_empty() and T[0]>0
 		if m.spell == 2:      # frana: tutto cio' che ha davanti
-			Net.send_effect("landslide", [eye, (q - eye).normalized()])
-			if not T.is_empty() and T[0] <= -Mates.BASE: enemies.mates.hurt(-T[0], Bal.HEX_SLIDE.y)
+			Net.send_effect("landslide", [eye, (q - eye).normalized(),amount if player_target else 0.0])
+			if not T.is_empty() and T[0]<0: _hit_actor(T[0],amount,eye)
 			if T.is_empty(): enemies._on_struck("spider", foe.id, Bal.HEX_SLIDE.y * 2.0, eye)
 			return
 		var a := eye + (q - eye).normalized() * 0.7
-		Net.send_effect("hex", [a, q + (q - a).normalized() * 3.0 if foe.is_empty() or not T.is_empty() else q, m.spell])
+		Net.send_effect("hex", [a, q + (q - a).normalized() * 3.0 if foe.is_empty() or not T.is_empty() else q, m.spell, amount if player_target else -1.0])
 		if T.is_empty():
 			Net.send_effect("felt",["spider",foe.id,q,(q-eye).normalized(),0.85])
 			enemies._on_struck("spider", foe.id, Bal.HEX_DMG[0] * 1.6, eye)
-		elif T[0] <= -Mates.BASE and randf() < 0.6: enemies.mates.hurt(-T[0], Bal.HEX_DMG[m.spell])
+		elif T[0]<0 and randf()<.6: _hit_actor(T[0],amount,eye)
 		return
 	if m.gun > 0.0 or m.aim < 0.0: return
 	if m.heal <= 0.0:
@@ -590,7 +871,7 @@ func _way_out(m: Dictionary, q: Vector3) -> Vector3:
 					var out := PackedVector3Array([pts[i]])
 					var j := i + s
 					while j >= 0 and j < pts.size() and out.size() < 9:
-						if absf(pts[j].y - pts[j - s].y) > 3.5: break      # salto: di li' non si passa
+						if absf(pts[j].y - pts[j - s].y) > Pitons.MAX_RISE: break
 						out.append(pts[j]); j += s
 					if out.size() < 3: continue
 					var gain: float = out[out.size() - 1].distance_to(q) - m.pos.distance_to(q) - pts[i].distance_to(m.pos) * 0.5
@@ -599,7 +880,9 @@ func _way_out(m: Dictionary, q: Vector3) -> Vector3:
 					bs = gain; w = out
 		m.ri2 = 0
 		m.route = w
-		if w.is_empty(): return NONE
+		if w.is_empty():
+			if Pitons.escape(self,m,m.pos-q): return m.pos
+			return NONE
 	var k: int = m.ri2
 	if Vector2(w[k].x - m.pos.x, w[k].z - m.pos.z).length() < 1.8: k += 1; m.ri2 = k
 	# fermo da un po': quella via non va
@@ -615,14 +898,33 @@ static func _power(W: Dictionary, d: float) -> float:
 	return W.dmg * W.pellets * Player.falloff(W, d)
 
 func _walk(m: Dictionary, dir: Vector3, sp: float, dt: float) -> void:
+	if m.has("rope_path"): return
+	var human := Pitons.npc(m)
+	if human:
+		var separation := Vector3.ZERO
+		for other in m.g.men:
+			if other.id == m.id: continue
+			var sep: Vector3 = m.pos - other.pos
+			if sep.length_squared() >= 1.15: continue
+			sep.y=0.0
+			if sep.length_squared()<0.0001: sep = Vector3.RIGHT if other.id < m.id else Vector3.LEFT
+			separation += sep.normalized()*0.48
+		if (dir+separation).length_squared()>0.05: dir=(dir+separation).normalized()
+		dt = minf(dt,0.65/maxf(sp,0.01))
 	for a: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
 		var d := dir.rotated(Vector3.UP, a * m.side)
-		if ground(m.pos + d * 0.9) == NONE: continue       # guarda avanti: niente salti nel vuoto
+		var ahead:=ground(m.pos + d * 0.9)
+		if ahead == NONE: continue       # guarda avanti: niente salti nel vuoto
+		if human and (Pitons.crater(gen,ahead) or m.pos.y-ahead.y>0.79): continue
 		var g := ground(m.pos + d * sp * dt)
 		if g == NONE or g.y - m.pos.y > 0.6 or gen.water_at(g).x > 1.0: continue
+		if human and (not Pitons.safe(self,g) or m.pos.y-g.y>0.72): continue
 		m.pos = g
 		m.sp = sp
 		return
+	if human:
+		m.sp = 0.0
+		if sp>0.75 and Pitons.escape(self,m,dir): return
 	# murato dalla schiuma: la sfonda a calci
 	var fo := gen.foam_near(m.pos + Vector3.UP + dir * 0.8, 1.3)
 	if fo != 0: Net.hit_foam(fo, 40.0 * dt)
@@ -638,28 +940,46 @@ func _bang(m: Dictionary, eye: Vector3, q: Vector3, hit: bool) -> void:
 		ends.append(q if hit and i == 0 else eye + e * (t if t >= 0.0 else 60.0))
 	Net.send_effect("shot", [eye + d * 0.8 + Vector3.DOWN * 0.15, ends, m.wpn, 0, PackedVector3Array([q]) if hit else PackedVector3Array()])
 
-## Solo host. by: 0 = mostro, 1 = giocatore
+## Solo host. by: 0 = mostro, 1 = giocatore o compagno, 2 = rivale.
 func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 	if not men.has(id): return
 	var m: Dictionary = men[id]
+	if dmg<=0.0: return
+	var g:Dictionary=m.g
+	Brain.clear_cover(m)
+	g.shock=minf(.25,g.get("shock",0.0)+minf(.10,dmg/maxf(1.0,m.max_hp)*.22))
+	g.clock=0.0
+	if by==1:
+		if from.is_finite():
+			for member in g.men: member.last=from
+			g.contact=from
+			g.focus=enemies.nearest_to(from)
+		if g.social in ["trade","yield","friend"]:
+			g.betrayed=true
+			g.hold=0.0
+		if g.social!="flee":g.social="hostile"
+		g.chat_until=0.0
+		g.mood=RUN if g.social=="flee" else FIGHT
+		g.lost=0.0
+	m.patch=0.0
+	m.draw=0.0
+	m.wind=0.0
+	m.swing=0.0
 	if m.ward > 0.0:
 		var took := minf(m.ward, dmg)
 		m.ward -= took
 		dmg -= took
-		if dmg <= 0.0: return
+		if dmg <= 0.0:
+			Pitons.hit(m,from)
+			return
 	m.hp -= dmg
-	m.patch = 0.0
-	m.draw = 0.0
-	var g: Dictionary = m.g
 	if by == 1 and from != Vector3.INF:      # anche dal buio: per un po' sanno dov'e' chi li ha colpiti, e rispondono
 		g.spot = 6.0
 		g.lost = 0.0
 		var who := enemies.nearest_to(from)
 		for x in g.men: if x.get("prey", []).is_empty(): x.last = from; x.who = who
-	if by == 1 and g.mood in [CALM, RUN] and m.hp > 35.0:
-		g.mood = FIGHT if randf() < 0.6 else HUNT      # chi gli spara addosso se li ritrova contro
-		g.lost = 0.0
 	if m.hp > 0.0:
+		Pitons.hit(m,from)
 		m.gun = maxf(m.gun, Bal.RAIDER_STAGGER)      # perde la mira
 		m.aim = 0.0
 		m.wind = 0.0      # l'incantesimo si spezza
@@ -669,24 +989,18 @@ func hurt(id: int, dmg: float, by: int, from := Vector3.INF) -> void:
 		return
 	men.erase(id)
 	g.men.erase(m)
+	if m.leader:
+		g.shock=minf(.4,g.get("shock",0.0)+.16)
+		g.hold=0.0
+	_promote(g,by==1)
 	Net.send_effect("raider_die", [id])
-	Net.send_effect("corpse", [m.pos, Color(0.10, 0.32, 0.26) if m.wpn == "staff" else COAT, look_of(m.id), m.yaw])
-	var it := {"bullets": randi_range(5, 12)} if m.wpn == "pistol" else {"arrow": randi_range(3, 6)} if m.wpn in Bal.RAIDER_ARROW else {"shells": randi_range(2, 6)}
-	if m.wpn == "staff":
-		it = {"exotic": 1}
-		if randf() < 0.3: it[["r_fire", "r_slide", "r_heal"][randi() % 3]] = 1
-		if randf() < 0.35: it["p_mana"] = 1
-		if randf() < 0.12: it["veil"] = 1
-	if randf() < (0.12 if m.wpn == "staff" else 0.2): it[Bal.better(m.wpn, randf(), gen.level, clampf(m.pos.y / gen.halls[-1].pos.y, 0.0, 1.0)) if Bal.FOE_GUNS.has(m.wpn) else m.wpn] = 1
-	if randf() < 0.07: it[Bal.PARTS[randi() % Bal.PARTS.size()]] = 1
-	if randf() < 0.05 and not m.wpn in Bal.RAIDER_ARROW: it.merge({["bow", "crossbow"][randi() % 2]: 1, "arrow": randi_range(5, 10)})
-	if randf() < 0.2: it["battery"] = 1
-	if m.bands > 0: it["bandage"] = m.bands      # quelle che non ha usato
-	if randf() < 0.3: it["ration"] = 1
-	if randf() < 0.25: it["piton"] = randi_range(1, 3)
-	it["clothes"] = 1
-	if randf() < 0.08: it["oldpack"] = 1
-	Net.drop_items(m.pos + Vector3(0.5, 0.05, 0.3), it)
+	Net.send_effect("corpse", [m.pos, Rules.COATS[Rules.JOBS.find(m.job)], look_of(m.id), m.yaw])
+	var it:=Rules.loot(m,drops)
+	for k:String in it.keys():      # le armi da fuoco seguono i tre gradini, migliori piu' si scende
+		if Bal.FOE_GUNS.has(k):
+			it.erase(k)
+			it[Bal.better(k,drops.randf(),gen.level,clampf(m.pos.y/gen.halls[-1].pos.y,0.0,1.0))]=1
+	if not it.is_empty(): Net.drop_items(m.pos+Vector3.UP*.1,it)
 
 # ------------------------------------------------------------- rete e corpi
 
@@ -701,23 +1015,34 @@ func packet(c: Vector3) -> PackedFloat32Array:
 			var d: float = m.pos.distance_squared_to(c)
 			if d < 90.0 * 90.0: near.append([d, m])
 	near.sort_custom(func(a, b): return a[0] < b[0])
-	for x in near.slice(0, 14):      # i piu' vicini: ora sono tanti
+	for x in near:      # Enemies divide in pacchetti da 38
 		var m: Dictionary = x[1]
-		out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, ARMS.find(m.wpn)])
+		var flags:=Rules.pack(m) | (int(m.duck)<<21) | (int(m.has("rope_path"))<<22)
+		if m.g.men.size()<=1: flags=flags & ~128
+		out.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.yaw, m.pitch, m.sp, flags])
 	return out
 
 func see(a: PackedFloat32Array) -> void:
 	var id := int(a[0])
-	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], 0, true, ARMS[clampi(int(a[7]), 0, ARMS.size() - 1)], 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
+	var state:=Rules.unpack(int(a[7]))
+	var duck:bool=bool(int(a[7]) & (1<<21))
+	var s := [Vector3(a[1], a[2], a[3]), a[4], a[5], Player.M.LADDER if int(a[7]) & (1<<22) else (20 if duck else 0), true, state.wpn, 100.0, 0, PackedVector3Array(), a[6], Vector3.BACK]
 	if not vis.has(id):
 		var v := Avatar.new()
 		v.ext = s
 		v.position = s[0]
 		add_child(v)
-		v.setup(id, Color(0.10, 0.32, 0.26) if int(a[7]) == 2 else COAT, "", look_of(id))
+		v.setup(id, Rules.COATS[Rules.JOBS.find(state.job)], "", look_of(id))
 		vis[id] = v
-	vis[id].ext = s
-	vis[id].apply(s)
+	var avatar:Avatar=vis[id]
+	avatar.set_meta("duck",duck)
+	avatar.set_meta("social",state.social)
+	avatar.set_meta("job",state.job)
+	avatar.set_meta("leader",state.leader)
+	avatar.set_meta("level",state.level)
+	avatar.ext=s
+	Icons.update(avatar,state.social,state.leader)
+	avatar.apply(s)
 	_seen[id] = 0.0
 
 ## Uno dei quattro popoli, uguale per tutti i giocatori.

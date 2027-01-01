@@ -63,7 +63,6 @@ func _physics_process(dt: float) -> void:
 			continue
 		if c.queue <= 0 or _around(t[1]) >= ceili((10 if c.kind == "pack" else 4 + int(f * 3.0)) * Net.swarm): continue
 		# pochi tentativi per passo: la ricerca del punto non deve pesare su un solo fotogramma
-		if c.tries == 0 and c.kind != "raiders" and randf() < Bal.RAIDER_WAVE: c.men = true      # al posto dei mostri, altrettanti esploratori
 		for i in 2:
 			var way := _spot(t, tg, c)
 			c.tries += 1
@@ -71,7 +70,6 @@ func _physics_process(dt: float) -> void:
 				_send(t, way, c)
 				met_behind += int(c.get("back", false) and c.tries <= 30)
 				c.tries = 0
-				c.erase("men")
 				break
 	for n in enemies.nests.duplicate():
 		if n.has("wild"): _follow(n, tg, dt)
@@ -127,6 +125,8 @@ static func _next_phase(c: Dictionary, f: float, pace: float, mob := 1.0) -> voi
 			var q: Vector2 = Bal.MEET_ODDS[o]
 			r -= lerpf(q.x, q.y, f)
 			if r < 0.0: k = o; break
+	# Pattuglie finite, già presenti nel livello. La vecchia ondata dà respiro.
+	if k == "raiders": k = "calm"
 	c.kind = k
 	c.rest = hard and k == "calm"
 	c.hold = Bal.MEET_HOLD
@@ -153,7 +153,9 @@ func _resting(p: Vector3) -> bool:
 
 func _patrols(p: Vector3) -> int:
 	var n := 0
-	for g in enemies.raiders.groups: if g.has("wild"): for m in g.men: n += int(m.pos.distance_squared_to(p) < 900.0)
+	for g in enemies.raiders.groups:
+		if not g.awake or g.get("social","hostile") != "hostile": continue
+		for m in g.men: n += int(m.pos.distance_squared_to(p) < 900.0)
 	return n
 
 ## Quanti di quelli mandati dal regista sono ancora addosso.
@@ -174,7 +176,7 @@ func _around(p: Vector3) -> int:
 ## Un punto della roccia dove nessuno vede nascere il nemico, con la strada fino al giocatore
 ## (il primo punto e' quello di nascita). Vuoto se il tentativo non riesce.
 func _spot(t: Array, tg: Array, c: Dictionary) -> PackedVector3Array:
-	if c.tries == 0: c.back = c.kind != "raiders" and not c.has("men") and randf() < Bal.MEET_BEHIND
+	if c.tries == 0: c.back = randf() < Bal.MEET_BEHIND
 	if c.get("back", false) and c.tries < 30: return _behind(t, tg)
 	var q: Vector3 = t[1]
 	var way := PackedVector3Array([q])
@@ -353,20 +355,14 @@ func raider_sees(a: Vector3, b: Vector3) -> bool:
 	return enemies.raiders.sees(a, b)
 
 func _send(t: Array, way: PackedVector3Array, c: Dictionary) -> void:
+	if c.kind == "raiders" or (c.kind != "zombies" and not Enemies.Fauna.ready()):
+		c.queue = 0
+		return
 	met += 1
 	var p := way[0]
 	var f := gen.danger(p.y)
 	var n := {"pos": p, "n": gen.normal(p), "sp": [], "max": 0, "grow": 0.0, "mad": 0.0, "f": f, "hall": -1, "alert": 20.0, "wild": t[0], "age": 0.0, "way": way}
 	enemies.nests.push_front(n)
-	if c.kind == "raiders":
-		c.queue = 0
-		if enemies.raiders.ambush(p, 1 + int(randf() < 0.35 + f * 0.3) + int(randf() < f * 0.3), n): return
-		c.queue = 2      # li' non si sta in piedi: al loro posto due ragni
-		c.kind = "trickle"
-	if c.kind == "zombies" and randf() < Bal.RAIDER_WAVE and enemies.raiders.ambush(p, clampi(Enemies.some((3.5 + f * 2.0) * Net.swarm), 1, 4), n):
-		c.queue = 0
-		c.erase("den")
-		return
 	if c.kind == "zombies":
 		c.queue = 0
 		var got := enemies.zombies.horde(p, clampi(Enemies.some((randf_range(3.0, 5.0) + f * 2.5) * Net.swarm), 1, maxi(1, stock(t[1]))), n, c.den.seats)
@@ -378,10 +374,6 @@ func _send(t: Array, way: PackedVector3Array, c: Dictionary) -> void:
 	# un branco sbuca da piu' punti, quattro per volta al massimo
 	var k := mini(c.queue, randi_range(2, 4) if c.kind == "pack" else 2)
 	k = clampi(stock(t[1]), 0, k)
-	if c.has("men") and enemies.raiders.ambush(p, k, n):
-		use_stock(t[1], k)
-		c.queue -= k
-		return
 	for i in k: enemies._spawn(n)
 	n["zone"] = t[1]
 	use_stock(t[1], k)

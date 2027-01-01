@@ -11,7 +11,10 @@ func _ready():
 		print("  OK   " if Net.players.values().any(func(x): return x.body == Body.NAMES.size() - 1) else "  FALLITO   ", "H conosce il corpo scelto dall'ospite")
 		print("H firma ", g.enemies.nests.map(func(n): return n.pos).hash(), " ", g.enemies.zones.map(func(z): return z.holes).hash())
 		g.enemies.zombies.men.clear()
-		for m in g.enemies.raiders.men.values(): if m.wpn == "staff": m.wpn = "pistol"; m.mag = 7      # lo sciamano non ha munizioni da lasciare
+		for m in g.enemies.raiders.men.values(): if m.wpn == "staff": m.wpn = "pistol"; m.mag = 7
+		var R = g.enemies.raiders; for s in 500:      # un bottino su sei e' vuoto: qui no
+			R.drops.seed = s; var full = range(4).all(func(_i): return not R.Rules.loot(R.men.values()[0], R.drops).is_empty()); R.drops.seed = s
+			if full: break
 		# i mostri ora girano: quando tocca agli zombie si tolgono, o Monster stringe l'ospite mentre deve colpire
 		Net.effect.connect(func(k, _d): if k == "test_zombie": for q in g.enemies.sims.values(): g.enemies.fauna.release(q); g.enemies.sims.erase(q.id); q.nest.sp.erase(q))
 		Net.effect.connect(func(k, d): if k == "test_zombie": for i in 3: var q = g.gen.drop(d[0] + Vector3(i * 0.4, 0.8, 0), 20.0); print("H zombie a ", q, " bersagli ", g.enemies._targets().map(func(x): return x[1])); g.enemies.zombies._rise(q, 0.0).hp = 35.0)
@@ -82,10 +85,11 @@ func _ready():
 	ok("C vede gli esploratori sparare", E.raiders.vis.size() > 0 and shots[0] > 0, "%d corpi, %d spari" % [E.raiders.vis.size(), shots[0]])
 	var id = E.raiders.vis.keys()[0]; var o0 = Net.objs.size(); Net.strike("raider", id, 200, p.chest()); await w(0.5); ok("C ne uccide uno", not E.raiders.vis.has(id) and Net.objs.size() > o0)
 	p.bag = Bag.new(3)      # le tasche di partenza sono gia' piene
-	var ammo = func(): return Net.objs.keys().filter(func(k): return Net.objs[k].kind == "drop" and (Net.objs[k].data.items.has("bullets") or Net.objs[k].data.items.has("shells") or Net.objs[k].data.items.has("arrow")))
+	var ammo = func(): return Net.objs.keys().filter(func(k): return Net.objs[k].kind == "drop" and not Net.objs[k].data.items.is_empty() and k > 0)
 	for i in 180: if ammo.call().is_empty(): await get_tree().physics_frame
 	var bag = ammo.call(); if bag.is_empty(): ok("C il nemico lascia munizioni", false, [id, o0, Net.objs.values().slice(-3)]); bag = [0]; Net.objs[0] = {"kind": "x", "data": {"items": {}}}
-	var am = p.count("bullets") + p.count("shells") + p.count("arrow"); var what = Net.objs[bag[0]].data.items; Net.take(bag[0]); await w(1.5); print("  sacco ", what, " vivo ", p.alive, " tolto ", not Net.objs.has(bag[0]), " ho ", p.bag.st); ok("C prende le munizioni", p.count("bullets") + p.count("shells") + p.count("arrow") > am, "%d -> %d" % [am, p.count("bullets") + p.count("shells") + p.count("arrow")])
+	var all_of = func(): return p.bag.st.reduce(func(a, x): return a + x.n, 0)
+	var am = all_of.call(); var what = Net.objs[bag[0]].data.items; Net.take(bag[0]); await w(1.5); print("  sacco ", what, " vivo ", p.alive, " tolto ", not Net.objs.has(bag[0]), " ho ", p.bag.st); ok("C prende le munizioni", all_of.call() > am, "%d -> %d" % [am, all_of.call()])
 	print("  stato prima: ", Net.players[multiplayer.get_unique_id()].status, " vita ", p.hp); get_tree().physics_frame.connect(func(): if is_instance_valid(p): p.hp = maxf(p.hp, 90.0))
 	E.raiders.set_process(true); await w(3); ok("C vede i compagni bot", bots[0] >= 1, bots[0])
 	ok("C arrivano ragnatele e sputi", got.get("web", 0) > 0 and got.get("spit", 0) > 0 and got.get("tenuto", 0) > 0, got)

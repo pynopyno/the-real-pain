@@ -256,8 +256,8 @@ const ARROW_BACK := Vector2(0.60, 0.75)    ## quante si riprendono: finite in un
 
 # --- Esploratori nemici ---
 const RAIDER_GROUPS := Vector2(0.18, 0.40)  ## probabilita' per hall con una tana vicina: in alto, sul fondo
-const RAIDER_SHARE := 0.30         ## quanti dei nemici di un livello sono esploratori: prendono il posto di altrettanti mostri (0.56)
-const RAIDER_WAVE := 0.24          ## arrivi a ondate in cui al posto dei mostri vengono loro, oltre alle pattuglie: in tutto circa 30%
+const RAIDER_SHARE := 0.60         ## Quota individuale al popolamento del piano.
+const RAIDER_WAVE := 0.0           ## Nessuna ondata di esploratori.
 const RAIDER_APART := 28.0         ## metri fra un gruppo e l'altro all'inizio
 const RAIDER_HP := 100.0
 const RAIDER_WAKE := 85.0          ## metri: qui comincia la loro sparatoria coi mutanti
@@ -329,6 +329,11 @@ const FIND_PART := 0.10            ## quota di casse con un pezzo per le armi
 
 # --- Rocce sporgenti e crateri ---
 const ROCKS := 2.0                 ## tentativi per metro di raggio della hall
+const BOULDER_HALL := 8.5          ## raggio minimo di una sala per avere massi di copertura
+const BOULDERS := 0.04             ## quanti per metro quadro di raggio (raggio al quadrato)
+const BOULDER_TALL := 0.45         ## quota di quelli che coprono tutta la persona; gli altri arrivano al petto
+const BOULDER_WAY := 1.8           ## metri sempre liberi fra un masso e una via
+const HALF_COVER := 0.45           ## se dal riparo spunta solo la testa, gli esploratori colpiscono cosi' tanto meno
 
 # --- Colpo di martello ---
 const HAMMER_DAMAGE := 20.0
