@@ -28,7 +28,8 @@ var _send := 0.0
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
 var _scam: Camera3D
-var _exit: Node3D
+var _gates := {}      ## vero = in cima, falso = in fondo -> Stanza
+var _within := false
 var _fire: OmniLight3D
 var _drip := 3.0
 var dread: Dread
@@ -36,6 +37,7 @@ var outline: Outline
 var enemies: Enemies
 var magic: Magic
 var _loading := true
+var arriving := false      ## si arriva dal passaggio: niente buio, niente attesa
 
 func _ready() -> void:
 	if gen == null: gen = CaveGen.new(Net.seed_v, Net.level, Net.size, Net.borghi, Net.limite_borghi, Net.cave_form)
@@ -85,6 +87,7 @@ func _ready() -> void:
 			player.sack = pk
 			hud.say("[Tab] apri   [H] posa", "sack"))
 	Net.revived.connect(_on_revived)
+	Net.sealed.connect(_on_sealed)
 	Net.message.connect(func(t): hud.say(t))
 	for id in Net.objs:
 		_on_add(id)
@@ -105,9 +108,17 @@ func _ready() -> void:
 		player.global_position = gen.drop(gen.start_pos + Vector3(cos(a) * 2.2, 2.0, sin(a) * 2.2)) + Vector3.UP * 0.25
 		var f := gen.path[1] - gen.path[0]
 		player.yaw = atan2(-f.x, -f.z)
+		var G := gen.gate(true)
+		if not G.is_empty():      # si arriva dal passaggio, nello stesso punto e con lo stesso sguardo di un istante prima
+			var was: Dictionary = main.carry.get("room", {})
+			player.global_position = G.xf * (was.pos if not was.is_empty() else Vector3(cos(a) * 1.8, 0.1, sin(a) * 1.8))
+			player.yaw = G.yaw + was.get("yaw", 0.0)
+			player.pitch = was.get("pitch", 0.0)
+			arriving = not was.is_empty()
 		main.load_player(player)
 		sight()
 		world.start(gen, player.global_position)
+		if not G.is_empty(): player.frozen = false      # il pavimento della stanza c'e' gia'
 		await world.ready_around
 		await get_tree().physics_frame
 		if is_instance_valid(player):
@@ -115,6 +126,7 @@ func _ready() -> void:
 	else:
 		world.start(gen, gen.start_pos)
 	_loading = false
+	if _gates.has(true): _gates[true].swing(1, true)
 	hud.intro()
 	outline = Outline.new()
 	outline.game = self
@@ -243,20 +255,15 @@ func _build_places() -> void:
 		for j in 3:
 			ViewModel.part(n, ViewModel.box(Vector3(0.03, 0.34, 0.02)), ViewModel.mat(Color(0.35, 0.02, 0.01), 1.0, Color(0.5, 0.02, 0.0)), Vector3(sin(j * 2.1) * 0.27, 0.95, cos(j * 2.1) * 0.27), Vector3(0, j * 2.1, 0.4 * (j - 1)))
 		_braz.append(n)
-	# botola
-	_exit = Node3D.new()
-	_exit.position = gen.exit_pos
-	add_child(_exit)
-	var iron := ViewModel.mat(Color(0.18, 0.16, 0.15), 0.45, Color.BLACK, 0.8)
-	ViewModel.part(_exit, ViewModel.torus(1.1, 1.5), iron, Vector3(0, 0.12, 0))
-	ViewModel.part(_exit, ViewModel.cyl(1.15, 1.15, 0.14), ViewModel.mat(Color(0.03, 0.03, 0.03), 0.6, Color.BLACK, 0.7), Vector3(0, 0.12, 0))
-	ViewModel.part(_exit, ViewModel.torus(0.32, 0.42), iron, Vector3(0, 0.32, 0))
-	for j in 2:
-		ViewModel.part(_exit, ViewModel.box(Vector3(0.75, 0.06, 0.07)), iron, Vector3(0, 0.32, 0), Vector3(0, j * PI / 2, 0))
-	_omni(_exit, Vector3(0, 1.4, 0), Color(0.85, 0.22, 0.16), 1.6, 11.0)
+	# i passaggi: da quello in cima si arriva, da quello in fondo si scende
+	for G in gen.gates:
+		var st := Stanza.new()
+		add_child(st)
+		st.build(G)
+		_gates[G.up] = st
+		if not G.up: st.swing(0, true, true)
 	for n in _cache_nodes: _far.append([n, 45.0])
 	for n in _braz: _far.append([n, 85.0])
-	_far.append([_exit, 90.0])
 	_far.append([fire, 70.0])
 	_far.append([tent, 70.0])
 	_water_view = WaterView.new(self)
@@ -1174,25 +1181,51 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		var s: float = test.call(fires[id] + Vector3.UP * 0.3, 0.9, 2.8, 0.2)
 		if s < bs:
 			bs = s; best = {"type": "rest", "id": -id, "name": "Falò", "text": "[E] Siediti e cucina"}
-	var se: float = test.call(gen.exit_pos + Vector3.UP * 0.3, 1.7, 3.2, 0.2)
-	if se < bs:
-		var r: bool = Net.players.get(Net.me(), {}).get("ready", false)
-		best = {"type": "exit", "id": 0, "name": "Botola: livello %d" % (Net.level + 1), "text": "[E] Annulla" if r else "[E] Pronto a scendere"}
 	var contact := parley.target(o, d)
-	if not contact.is_empty() and (best.is_empty() or contact.score < bs and best.type != "exit"):
+	if not contact.is_empty() and (best.is_empty() or contact.score < bs):
 		return contact
 	if best.is_empty() and (not p.prone or p.pitch < -0.5) and water_seen(o, d):      # strisciando nell'acqua la scritta resterebbe sempre li'
 		best = {"type": "water", "id": 0, "name": "Acqua", "text": "[E] Bevi e riempi la borraccia" if p.have("flask") > 0 else "[E] Bevi dalle mani: potrebbe farti male"}
 	return best
 
-func toggle_exit() -> void:
-	var r: bool = Net.players[Net.me()].ready
-	if not r and main.hero.exists():      # il livello dopo si popola in base a quanto si e' cresciuti fin qui
+func in_passage(p: Vector3) -> bool:
+	return gen.gates.any(func(G): return Passaggio.inside(G, p, -0.2))
+
+## Chi entra nel passaggio in fondo e' pronto a scendere, chi ne esce no. Nessun tasto.
+func _passage() -> void:
+	var G := gen.gate(false)
+	if G.is_empty() or _loading: return
+	var on := player != null and player.alive and Passaggio.inside(G, player.global_position, 0.7)
+	if on == _within: return
+	_within = on
+	if on and main.hero.exists():      # la caverna sotto si popola in base a quanto si e' cresciuti fin qui
 		var k: Dictionary = Net.players[Net.me()].get("pack", {}).duplicate()
 		k.lv = main.hero.total()
 		Net.show_pack(k)
-	Net.set_ready(not r)
-	Sfx.at("hatch", gen.exit_pos, -2.0)
+	if player != null and player.alive: Net.set_ready(on)
+
+func _on_sealed(on: bool) -> void:
+	if _gates.has(false): _gates[false].swing(0, not on)
+
+## Cio' che giace nel passaggio scende col gruppo: [id -> oggetto] con le posizioni della caverna sotto. Solo host.
+func carry_over(below: CaveGen) -> Dictionary:
+	var out := {}
+	var A := gen.gate(false)
+	var B := below.gate(true)
+	if A.is_empty() or B.is_empty(): return out
+	var t: Transform3D = B.xf * (A.xf as Transform3D).affine_inverse()
+	for id: int in Net.objs:
+		var o: Dictionary = Net.objs[id]
+		if not o.kind in ["drop", "bag", "body", "lamp", "fire", "pot"] or not o.data.get("pos") is Vector3: continue
+		if not Passaggio.inside(A, o.data.pos + Vector3.UP * 0.3, -0.3): continue
+		var d: Dictionary = o.data.duplicate(true)
+		for k: String in ["pos", "from"]:
+			if d.get(k) is Vector3: d[k] = t * (d[k] as Vector3)
+		if d.get("n") is Vector3: d.n = t.basis * (d.n as Vector3)
+		if d.has("yaw"): d.yaw += B.yaw - A.yaw
+		if d.has("t0"): d.t0 -= Net.elapsed()
+		out[id] = {"kind": o.kind, "data": d}
+	return out
 
 func teleport_home() -> void:
 	player.alive = false
@@ -1242,7 +1275,17 @@ func _spectate() -> void:
 		hud.final = ""
 
 func _on_revived(pos: Vector3, bags: Dictionary, by: String) -> void:
-	if player == null or player.alive: return
+	if player == null:      # il corpo e' sceso col gruppo: chi lo abitava qui non ha ancora un giocatore
+		player = Player.new()
+		player.game = self
+		player.gen = gen
+		add_child(player)
+		player.global_position = pos
+		player.yaw = gen.gate(true).get("yaw", 0.0)
+		main.load_player(player)
+		player.alive = false
+		player.frozen = false
+	elif player.alive: return
 	player.rise(pos, bags)
 	main.hero_up()
 	hud.final = ""
@@ -1250,7 +1293,7 @@ func _on_revived(pos: Vector3, bags: Dictionary, by: String) -> void:
 	hud.say("%s ti ha rianimato" % by if bags.has(0) or not _lost else "%s ti ha rianimato. Lo zaino ce l'ha un altro" % by, "heart")
 
 func depth_now() -> int:
-	return int(maxf(0.0, -focus_pos().y))
+	return int(maxf(0.0, Net.deep - focus_pos().y))
 
 func focus_pos() -> Vector3:
 	if player and player.alive:
@@ -1274,6 +1317,7 @@ func toxic_y() -> float:
 func _process(dt: float) -> void:
 	var fp := focus_pos()
 	world.focus = fp
+	_passage()
 	if _water_view != null: _water_view.tick(dt, player)
 	if not _soft.is_empty(): _harden()
 	for id in _avatars.keys():

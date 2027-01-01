@@ -1273,6 +1273,7 @@ func _on_foes(a: PackedFloat32Array) -> void:
 			if species==0:m.set_instance_shader_parameter("eyes", Bal.SPIDER_EYES[sz])
 			_vis[id] = {"id":id,"species":species,"n": m, "p": p, "up": up, "fw": Vector3.FORWARD, "gait": SpiderGait.new(randf() * 6.0), "st": 0, "tell": 0.0, "hit": 0.0, "size": sz, "scale": Bal.SPIDER_SIZES[sz].scale}
 			if species!=0:View.bind(_vis[id],species)
+			preload("res://scripts/ceppi.gd").applica(m,species,id,hash([gen.seed_v,gen.level]))
 		var v: Dictionary = _vis[id]
 		v.shell=flags/10000%2==1
 		v.hug=flags>=20000
@@ -1521,6 +1522,7 @@ func _on_effect(kind: String, d: Array) -> void:
 			var m := MeshInstance3D.new()
 			m.mesh = _worm
 			m.material_override = _mat
+			preload("res://scripts/ceppi.gd").applica(m,9,int(d[3]) if d.size()>3 else hash(d[0]),hash([gen.seed_v,gen.level]))
 			m.custom_aabb = AABB(Vector3(-2, -3, -2), Vector3(4, 7, 4))
 			var n: Vector3 = d[1]
 			m.basis = Basis(Quaternion(Vector3.UP, n)) if n.y > -0.999 else Basis(Vector3.RIGHT, PI)

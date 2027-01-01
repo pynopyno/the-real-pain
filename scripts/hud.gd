@@ -139,7 +139,8 @@ func _process(dt: float) -> void:
 	for r in _got: r.t -= dt
 	_got = _got.filter(func(r): return r.t > 0.0)
 	flash = maxf(0.0, flash - dt * 0.5)
-	_black = move_toward(_black, 1.0 if game.loading() else 0.0, dt * (4.0 if game.loading() else 0.6))
+	if game.arriving: _black = 0.0      # chi scende dal passaggio non deve accorgersi di nulla
+	else: _black = move_toward(_black, 1.0 if game.loading() else 0.0, dt * (4.0 if game.loading() else 0.6))
 	_intro -= dt
 	for i in range(_msgs.size() - 1, -1, -1):
 		_msgs[i][1] -= dt
@@ -173,7 +174,7 @@ func _draw_hud() -> void:
 	var C := HORIZONTAL_ALIGNMENT_CENTER
 	if game.main.perf_on:
 		_t(Vector2(36, 24), game.main.perf_text(), 18, YEL)
-	if game.loading():
+	if game.loading() and not game.arriving:
 		_t(S * 0.5, "Scendi nel buio…", 40, DIM, f_t, C)
 		return
 	if final != "":
@@ -182,8 +183,8 @@ func _draw_hud() -> void:
 		return
 	if _intro > 0.0:
 		var a := clampf(minf(_intro, 6.5 - _intro) * 0.8, 0, 1)
-		_t(Vector2(S.x * 0.5, S.y * 0.30), ("Sandbox, livello %d" if Net.sandbox else "Livello %d") % Net.level, 84, Color(BONE, a), f_t, C)
-		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "%s   ·   uscita a %d m" % [CaveGen.BIOME_NAME[game.gen.biome_at(0)], int(game.gen.depth)], 25, Color(BONE, a * 0.8), f_b, C)
+		_t(Vector2(S.x * 0.5, S.y * 0.30), CaveGen.BIOME_NAME[game.gen.biome_at(0)], 84, Color(BONE, a), f_t, C)
+		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "il passaggio è a %d m" % int(Net.deep - game.gen.exit_pos.y), 25, Color(BONE, a * 0.8), f_b, C)
 	var y := S.y - 200.0
 	for i in range(-1 if ui.visible or sheet.visible else _msgs.size() - 1, -1, -1):
 		var m: Array = _msgs[i]
@@ -899,7 +900,7 @@ func _center(S: Vector2, p: Player) -> void:
 	if info != "":
 		_t(Vector2(S.x * 0.5, y), info, 21, RED if p.mode == Player.M.CLIMB and p.rock >= 2 else BONE, f_b, C)
 
-## Profondimetro: tu, i compagni, la nube che scende e la botola.
+## Profondimetro: tu, i compagni, la nube che scende e il passaggio.
 func _gauge(S: Vector2) -> void:
 	var x := S.x - 58.0
 	var y0 := 70.0
@@ -907,8 +908,8 @@ func _gauge(S: Vector2) -> void:
 	var dep := game.gen.depth
 	var at := func(wy: float) -> float: return y0 + clampf(-wy / dep, 0, 1) * h
 	_c.draw_line(Vector2(x, y0), Vector2(x, y0 + h), Color(BONE, 0.35), 2)
-	for i in int(dep / 100.0) + 1:
-		var yy: float = at.call(-i * 100.0)
+	for i in range(ceili(Net.deep / 100.0), int((Net.deep + dep) / 100.0) + 1):
+		var yy: float = at.call(Net.deep - i * 100.0)
 		var maj := i % 5 == 0
 		_c.draw_line(Vector2(x - (9 if maj else 4), yy), Vector2(x, yy), Color(BONE, 0.45 if maj else 0.25), 2)
 		if maj: _t(Vector2(x + 8, yy + 6), str(i * 100), 16, Color(BONE, 0.4))
@@ -955,4 +956,4 @@ func _team(_S: Vector2) -> void:
 		_c.draw_colored_polygon(PackedVector2Array([Vector2(46, y - 14), Vector2(56, y - 1), Vector2(50, y - 1), Vector2(50, y + 8), Vector2(42, y + 8), Vector2(42, y - 1), Vector2(36, y - 1)]), YEL)
 		_t(Vector2(66, y + 6), "Perk disponibile!  [K]", 22, YEL, f_h)
 		y += 34
-	if rdy > 0: _t(Vector2(36, y + 6), "Alla botola: %d / %d" % [rdy, alive], 22, YEL, f_h)
+	if rdy > 0: _t(Vector2(36, y + 6), "Nel passaggio: %d / %d" % [rdy, alive] if rdy < alive or Net.gathered() else "La via di sotto si sta aprendo", 22, YEL, f_h)

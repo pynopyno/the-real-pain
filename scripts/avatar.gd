@@ -28,7 +28,7 @@ var _hp := 100.0
 func setup(id: int, color: Color, n: String, look := 0) -> void:
 	pid = id
 	add_child(_body)
-	_man = Body.make(look, color)
+	_man = Body.make(look, color, "colosso" if zed and id == 40000 else "guardiano" if zed and id >= 35000 else "")
 	if zed:
 		_man.reaction=Body.ZedReaction.new()
 		_man.reaction.weight=clampf(1.0/_man.size,0.78,1.16)
@@ -41,14 +41,9 @@ func setup(id: int, color: Color, n: String, look := 0) -> void:
 	_light.light_energy *= 0.7
 	_bulb = ViewModel.part(_body, ViewModel.cyl(0.035, 0.045, 0.06), ViewModel.mat(Color(0.7, 0.7, 0.65), 0.3, Color(3.0, 3.0, 2.8)), Vector3(0.09, 1.3, -0.19), Vector3(-PI / 2, 0, 0))
 	if zed:
-		var em := ShaderMaterial.new()
-		em.shader = load("res://shaders/creature.gdshader")
-		Patina.bank(em)
-		for sx: float in [-1.0, 1.0]:
-			var sp := SphereMesh.new(); sp.radius = 0.027; sp.height = sp.radius * 2.0; sp.radial_segments = 8; sp.rings = 4
-			var e := ViewModel.part(_eyes, sp, em, Vector3(0.036 * sx, 0.10, -0.155))
-			e.set_instance_shader_parameter("eyes", Color(0.90, 0.12, 0.08))
-			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_man.make_eyes(_eyes)
+		_light.visible = false
+		_bulb.visible = false
 	_light.position = Vector3(0.09, 1.3, -0.26)
 	_body.add_child(_light)
 	var cone := CylinderMesh.new()
@@ -210,6 +205,10 @@ func _process(dt: float) -> void:
 	if _pouch:
 		_pouch.visible = slung
 		_pouch.position = _man.palm("_L") + Vector3(0, -0.17, -0.02)
+	if zed:
+		_eyes.transform = _man.eye_pose()
+		if down: _eyes.visible = false
+		return
 	_eyes.transform = Transform3D(_man.head_rot, _man.head)
 	_bulb.position = _man.chest + Vector3(0.09, -0.04, -0.17 - _man.bulge)
 	_light.position = _man.chest + Vector3(0.09, -0.04, -0.24 - _man.bulge)

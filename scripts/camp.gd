@@ -414,7 +414,7 @@ static func ask(j: Dictionary) -> String:
 	match j.kind:
 		"bring": return "Consegna %d %s" % [n, Bal.info(j.what).name]
 		"kill": return "Uccidi %d %s" % [n, PREY[j.what][int(n > 1)]]
-		"level": return "Raggiungi il livello %d" % n
+		"level": return "Raggiungi la %dª caverna" % n
 		"lit": return "Accendi %d %s" % [n, "braciere" if n == 1 else "bracieri"]
 		"cache": return "Apri %d casse" % n
 		"village": return "Ripulisci %d %s" % [n, "villaggio" if n == 1 else "villaggi"]

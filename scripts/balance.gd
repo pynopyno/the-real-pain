@@ -1,6 +1,7 @@
 class_name Bal
 ## TUTTI i numeri di bilanciamento stanno qui: cambiali e rilancia.
 
+const SEAL_TIME := 1.1                    ## dalla porta chiusa alle spalle a quando la caverna attorno cambia
 # --- Livello e nube tossica ---
 ## Lunghezza dei livelli, 1 = circa 1500 m di profondita'. In spedizione si parte dalla prima e si avanza
 ## di una a ogni livello; in sandbox si sceglie, e resta quella.
@@ -946,4 +947,6 @@ static func grace_seconds(size: float, cloud := 2) -> float:
 	return g + maxf(0.0, CLOUD_WAIT - g) * CLOUDS[cloud]
 static func level_seconds(size: float, cloud := 2) -> float:
 	return grace_seconds(size, cloud) + (LEVEL_MINUTES.x + LEVEL_MINUTES.y * size) * 120.0 - _hard_grace(size)
+## La discesa e' una sola: dal primo seme escono tutti quelli sotto.
+static func below(s: int) -> int: return hash([s, "sotto"]) % 1000000 + 1
 static func size_of_level(level: int) -> float: return SIZES[clampi(level - 1, 0, SIZES.size() - 1)]

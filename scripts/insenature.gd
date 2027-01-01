@@ -159,7 +159,7 @@ static func _solid(g: CaveGen, c: Dictionary) -> bool:
 		var z := size_at(c, i)
 		var m := q[i] + Vector3.UP * z.y * 0.5
 		var free := maxf(z.x, z.y * 0.5) + 0.65
-		if g.rock(m) < free or g.home_near(q[i], 3.0): return false
+		if g.rock(m) < free or g.gate_near(q[i], 2.5) or g.home_near(q[i], 3.0): return false
 		var k := CaveGen.cell(m)
 		if g._ki.has(k) and near(g, k, m, true)[0] < free: return false
 	return true

@@ -984,7 +984,7 @@ func _physics_process(dt: float) -> void:
 		if hug_time<=.00001:let_go(hugged_by)
 		if not frozen:_vitals(dt)
 		return
-	if frozen or not game.world.area_loaded(global_position):
+	if frozen or not (game.world.area_loaded(global_position) or game.in_passage(global_position)):
 		velocity = Vector3.ZERO if frozen else velocity
 		return
 	_safe -= dt
@@ -2668,7 +2668,6 @@ func _interact() -> void:
 				_vm.strike()
 				Sfx.at("splat", chest(), -4.0, 0.7)
 				game.hud.say("Piena", "slime")
-		"exit": game.toggle_exit()
 
 func _use() -> void:
 	match item():

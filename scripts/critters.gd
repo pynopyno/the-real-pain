@@ -290,6 +290,8 @@ static func mule_spot(g: CaveGen) -> Vector3:
 		if p == NONE or absf(p.y - g.start_pos.y) > 1.2 or p.distance_to(fire) < 2.4 or p.distance_to(tent) < 3.0 or g.water_at(p).x > 0.0: continue
 		var way := 1e9
 		for k in mini(g.path.size() - 1, 6): way = minf(way, Geometry3D.get_closest_point_to_segment(p, g.path[k], g.path[k + 1]).distance_to(p))
+		var up := g.gate(true)
+		if not up.is_empty(): way = minf(way, Geometry3D.get_closest_point_to_segment(p, g.start_pos, up.door).distance_to(p))
 		if way < 2.2 or g.sdf(p + Vector3.UP * 1.4) > -1.35: continue
 		var tilt := 0.0
 		for a in 6:

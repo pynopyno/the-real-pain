@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.61", "notes": [
+		["+", "Discesa senza fine: in fondo c'è una stanza di pietra, entrate tutti e si apre la via di sotto."],
+		["+", "Popoli, infetti e boss rifatti, e una seconda forma per ogni mostro."],
+		["-", "Via botola, livelli e sandbox: conta la profondità. Menu ripulito."],
+	]},
 	{"v": "0.60", "notes": [
 		["+", "Caverne nuove: navate a picco, gallerie lunghe, sale a terrazze, cisterne e gole."],
 		["+", "Abisso, dal menu: prova da soli di una discesa senza fine."],
@@ -17,9 +22,8 @@ const LIST := [
 	{"v": "0.59", "notes": [
 		["+", "Massi di copertura nelle sale grandi: accovacciati dietro non ti vedono."],
 		["-", "Sei nemici su dieci ora sono esploratori, in squadre da 2 a 7. Dal sesto livello anche bande fino a 20."],
-		["-", "Ogni squadra ha un capo e sei mestieri: si coprono, aggirano, si curano, si ritirano con le corde."],
 		["+", "Teschio sopra la testa = ostile, bandiera bianca = in pace. Con E parli, compri una scorta o risparmi chi si arrende."],
-		["-", "Uccise, non ne arrivano altre, e lasciano molto meno: di rado l'arma."],
+		["-", "Ogni squadra ha un capo e sei mestieri. Uccise, non ne arrivano altre, e lasciano molto meno."],
 	]},
 	{"v": "0.58", "notes": [
 		["+", "Gli esploratori nemici parlano: bisbigliano, ridono, si zittiscono. Se ti vedono, uno dà l'allarme."],

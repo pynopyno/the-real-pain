@@ -9,7 +9,7 @@ extends Node3D
 const NAMES := ["umano", "goblin", "troll", "talpa"]
 const FOE := Color(0.17, 0.19, 0.13)      ## tinta degli esploratori nemici: i compagni non l'hanno mai, e scurisce tutto l'abito
 const ZED := Color(0.10, 0.24, 0.15)      ## segna gli zombie: gli stessi corpi, scuri e verdognoli (zombie.gdshader)
-const STOOP := [0.80, 0.62, 0.46, 0.30]      ## schiena curva, in radianti
+const STOOP := [0.04, 0.10, 0.08, 0.04]      ## schiena curva, in radianti
 const BULGE := [0.0, 0.0, 0.05, 0.13]        ## quanto sporge il petto: sposta torcia e armi
 const HEIGHT := 0.96
 
@@ -78,14 +78,42 @@ static var _cloth: StandardMaterial3D
 static var _glow: StandardMaterial3D
 static var _vial: StandardMaterial3D
 
-static func make(i: int, color: Color) -> Body:
+var _occhi := Transform3D.IDENTITY
+var _distanza := .031
+var _talpa := false
+
+## Posizione nel GLB a riposo, trasformata con la stessa matrice che anima il viso.
+func eye_pose() -> Transform3D:
+	return _to.affine_inverse() * sk.get_bone_global_pose(_b["Head"]) * _occhi
+
+func make_eyes(holder: Node3D) -> void:
+	var em := StandardMaterial3D.new()
+	em.albedo_color = Color(.22, .025, .014)
+	em.emission_enabled = true
+	em.emission = Color(1., .20, .09)
+	em.emission_energy_multiplier = 2.2
+	var sp := SphereMesh.new()
+	sp.radius = .0155      # al buio sono l'unico avviso: piu' piccoli non si notano
+	sp.height = .021 if _talpa else .026
+	sp.radial_segments = 16
+	sp.rings = 8
+	for sx: float in [-1.0, 1.0]:
+		var eye := ViewModel.part(holder, sp, em, Vector3(_distanza * sx, 0., 0.))
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.transform = eye_pose()
+
+static func make(i: int, color: Color, variant := "") -> Body:
 	var n := Body.new()
-	n._build(fix(i), color)
+	n._build(fix(i), color, variant)
 	return n
 
-func _build(kin: int, color: Color) -> void:
+func _build(kin: int, color: Color, variant := "") -> void:
 	var which: String = NAMES[kin]
-	if not _scenes.has(which): _scenes[which] = load("res://assets/corpi/%s.glb" % which)
+	if color.is_equal_approx(ZED):
+		which = variant if variant in ["guardiano", "colosso"] else "z_" + which
+	if not _scenes.has(which):      # senza i corpi nuovi si torna a quelli di prima
+		var path := "res://assets/mozo/%s.glb" % which
+		_scenes[which] = load(path if ResourceLoader.exists(path) else "res://assets/corpi/%s.glb" % NAMES[kin])
 	if _cloth == null:
 		_cloth = StandardMaterial3D.new()
 		_cloth.vertex_color_use_as_albedo = true
@@ -96,9 +124,7 @@ func _build(kin: int, color: Color) -> void:
 		_glow.emission_energy_multiplier = 2.5
 		_vial = _cloth.duplicate()
 		_vial.roughness = 0.15
-		_vial.emission_enabled = true
-		_vial.emission = Color(0.14, 0.52, 0.27)
-		_vial.emission_energy_multiplier = 0.12
+		# lenti dell'orco: nessuna luce propria, al buio sembravano occhi accesi
 	var root: Node3D = _scenes[which].instantiate()
 	root.rotation.y = PI
 	size = Hero.race_at(kin).size
@@ -112,16 +138,17 @@ func _build(kin: int, color: Color) -> void:
 	var infected := color.is_equal_approx(ZED)
 	var tint := Patina.garment(color,infected,kin,true)
 	var base := Patina.garment(Color(0.40,0.47,0.36) if color.is_equal_approx(FOE) else Color.WHITE,infected,kin,false)
+	base.set_shader_parameter("furry", kin == 3)
 	bulge = BULGE[kin] * size
 	stoop = STOOP[kin]
-	cane = which == "troll"
-	if infected: stoop = maxf(stoop,0.35)
+	cane = false
+	if infected: stoop = minf(stoop + .08, .18)
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		m.mesh=Patina.bind_pose(m.mesh)
 		if m.name == "Attrezzo": _tool = m
 		for i in m.mesh.get_surface_count():
 			var mt := m.mesh.surface_get_material(i)
-			if mt and mt.resource_name == "Luce": _lamps.append([m, i, base])
+			if not infected and mt and mt.resource_name == "Luce": _lamps.append([m, i, base])
 			if infected: m.set_surface_override_material(i,base)
 			else: m.set_surface_override_material(i, {"Tinta": tint, "Luce": _glow, "Fiala": _vial}.get(mt.resource_name if mt else "", base))
 	var x := sk.transform
@@ -131,6 +158,18 @@ func _build(kin: int, color: Color) -> void:
 		p = p.get_parent()
 	_to = x.affine_inverse()
 	for i in sk.get_bone_count(): _b[sk.get_bone_name(i).replace(".", "_")] = i
+	if infected:
+		_distanza = .035 if kin == 2 or which == "colosso" else .031
+		_talpa = kin == 3
+		# La posa iniziale del GLB può essere diversa dalla posa usata per lo skinning.
+		var bind := sk.get_bone_global_rest(_b["Head"]).affine_inverse()
+		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if mesh.skin == null: continue
+			for j in mesh.skin.get_bind_count():
+				if mesh.skin.get_bind_name(j) == &"Head" or mesh.skin.get_bind_bone(j) == int(_b["Head"]):
+					bind = mesh.skin.get_bind_pose(j)
+					break
+		_occhi = bind * Transform3D(Basis.IDENTITY, Vector3(0., 1.70, .151))
 	an.play("Idle")
 	an.advance(0.0)
 	for s: String in ["_L", "_R"]:
@@ -273,7 +312,7 @@ func pose(dt: float, mode: String, vel: Vector3, crouch: bool, pitch: float, yaw
 	if libero and reaction==null and not cane:
 		bent*=lerpf(.58,.88,smoothstep(1.,5.,sp))
 	var lean := bent + 0.55 * c
-	var low := maxf(c, 0.10 if stoop > 0.0 and mode == "walk" else 0.0)
+	var low := maxf(c, 0.24 * bent if mode == "walk" else 0.0)
 	if _tool: _tool.visible = gun == "" and mode == "walk"
 	var anchors:Array
 	var ferma_piedi := responding or trauma.attivo or gesto.attivo

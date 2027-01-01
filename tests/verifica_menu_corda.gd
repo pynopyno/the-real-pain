@@ -6,6 +6,7 @@ func _ready():
 	main._to_menu()
 	for i in 12:await get_tree().process_frame
 	await dev.shot("menu_prova")
+	main._menu("extra")
 	for button in main.ui.find_children("*","Button",true,false):
 		if button.text=="Corda": button.pressed.emit()
 	for i in 8:await get_tree().process_frame

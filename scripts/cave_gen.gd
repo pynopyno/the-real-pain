@@ -61,6 +61,9 @@ var _ki := {}                          ## cella -> [[insenatura, primo tratto, u
 var _ci := {}
 var corsie: Array[Dictionary] = []
 var borghi: Array[Dictionary] = []
+## Stanze che uniscono questa caverna a quella sopra e a quella sotto (passaggio.gd).
+var gates: Array[Dictionary] = []
+var _gi := {}
 var scavi: Array[Dictionary] = [] # indici negativi in _ip, solo a generazione base terminata
 
 # Parametri di spedizione. Con la forma classica i nuovi sorteggi non consumano l'RNG originale.
@@ -184,6 +187,7 @@ func _protect(pts: PackedVector3Array) -> void:
 			_reserved[key].append([pts[i-1],pts[i]])
 
 func near_opening(p: Vector3) -> bool:
+	if gate_near(p, 2.5): return true
 	for seg in _reserved.get(cell(p),[]):
 		if Geometry3D.get_closest_point_to_segment(p,seg[0],seg[1]).distance_squared_to(p)<81.: return true
 	return false
@@ -337,6 +341,12 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 		if best.distance_to(rests[-1].pos) > 60.0:
 			rests.append({"pos": best, "kind": _rng.randi_range(0, 1), "yaw": _rng.randf() * TAU})
 	exit_pos = drop(exit_pos, 30.0)
+	if level > 1: Passaggio.dig(self, true)
+	var down := Passaggio.dig(self, false)
+	if not down.is_empty():
+		exit_pos = down.o
+		path.append(down.door)
+		path.append(down.o)
 	var old := _sc.size()
 	_rubble()
 	_open_ways(old)
@@ -2570,6 +2580,17 @@ static func cell(p: Vector3) -> Vector3i:
 func has_cell(k: Vector3i) -> bool:
 	return _ip.has(k)
 
+## Il passaggio in cima (up) o in fondo; vuoto se non c'e'.
+func gate(up: bool) -> Dictionary:
+	for G in gates:
+		if G.up == up: return G
+	return {}
+
+func gate_near(p: Vector3, m: float) -> bool:
+	for i in _gi.get(cell(p), _none):
+		if Passaggio.near(gates[i], p, m): return true
+	return false
+
 func prims_of(k: Vector3i) -> PackedInt32Array:
 	return _ip.get(k, _none)
 
@@ -2619,11 +2640,13 @@ func sdf(p: Vector3) -> float:
 		for i in _si[k]: d = maxf(d, -Statues.dist(statues[i], p))
 	if _bi.has(k):
 		for i in _bi[k]: d = maxf(d, -Massi.dist(boulders[i], p))
+	if _gi.has(k):
+		for i in _gi[k]: d = maxf(d, Passaggio.dist(gates[i], p))
 	if foams.is_empty() or OS.get_thread_caller_id() != _main_id: return d
 	for id in _fi.get(k, {}): d = maxf(d, foams[id][1] - foams[id][0].distance_to(p))
 	return d
 
-## Solo roccia, senza statue ne' schiuma: la forma vera della caverna.
+## Solo roccia, senza statue, stanze ne' schiuma: la forma vera della caverna.
 func bare(p: Vector3) -> float:
 	var k := cell(p)
 	var d := sdf_with(p, _ip.get(k, _none), _is.get(k, _none))

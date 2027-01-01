@@ -392,6 +392,7 @@ func _make(kind: int, p: Vector3, u: Vector3) -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = Enemies._spider if kind == MOTHER else Enemies._worm
 		m.material_override = enemies._mat
+		preload("res://scripts/ceppi.gd").applica(m,10 if kind==MOTHER else 11,BASE+kind,hash([gen.seed_v,gen.level]))
 		m.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(6, 9, 6))
 		m.position = p
 		add_child(m)

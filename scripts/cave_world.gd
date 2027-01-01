@@ -768,7 +768,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 	rng.seed = hash([g.seed_v, g.level, k, "frana"])
 	var foot := PackedInt32Array()
 	for i in v.size():
-		if n[i].y > 0.6 and n[i].y < 0.93: foot.append(i)
+		if n[i].y > 0.6 and n[i].y < 0.93 and not g.gate_near(org + v[i], 1.2): foot.append(i)
 	if foot.size() < 5: return out
 	var road := g.trail_of(k) + g.trail_of(k + Vector3i.UP)
 	for t in mini(12, 3 + foot.size() / 9):
@@ -814,6 +814,7 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 		var i := rng.randi_range(0, v.size() - 1)
 		var p := v[i]; var nn := n[i]
 		var r := rng.randf()
+		if g.gate_near(org + p, 0.8): continue
 		if g.statue_near(org + p, 0.7): r = 0.9      # attorno alle statue niente
 		var yaw := Basis(Vector3.UP, rng.randf() * TAU)
 		if nn.y < -0.72 and r < 0.5:
@@ -849,10 +850,10 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 	var floors := PackedInt32Array()
 	for i in v.size():
 		if n[i].y > 0.76: floors.append(i)
-	if not g._si.is_empty() or not g.homes.is_empty():      # niente oggetti infilati nelle basi delle statue
+	if not g._si.is_empty() or not g.homes.is_empty() or not g.gates.is_empty():      # niente oggetti infilati nelle basi delle statue
 		var clear := PackedInt32Array()
 		for i in floors:
-			if not g.statue_near(org + v[i], 0.9): clear.append(i)
+			if not g.statue_near(org + v[i], 0.9) and not g.gate_near(org + v[i], 1.2): clear.append(i)
 		floors = clear
 	if floors.size() >= 6:
 		_trash(g, k, org, gr, floors, v, rng, out)

@@ -40,3 +40,6 @@ assets/sfx/abissi/worm_*.wav*
 assets/sfx/abissi/matriarca_*.wav*
 assets/sfx/abissi/colosso_*.wav*
 assets/sfx/abissi/verme_antico_*.wav*
+# corpi da Mozo (BlenderKit, royalty free) e forme derivate dal bestiario (0.61): nel gioco si, come file no
+assets/mozo/
+assets/varianti/

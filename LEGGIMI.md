@@ -144,7 +144,7 @@ Stanno in mezzo ai razziatori, col bastone. Prima si accende un bagliore, poi pa
 Ogni mappa mescola tratti diversi: **navate** a picco da calarsi a tappe, **gallerie lunghe**, gruppi di sale alla stessa quota, **conche** da cui si esce solo risalendo una parete. Fra le sale grandi puoi trovare terrazze con un villaggio, una cisterna allagata o una gola col ponte spezzato.
 
 ## Abisso (prova)
-Dal menu, tasto **Abisso**: una discesa senza fine, da soli e senza mostri. Ogni chilometro c'e' un rifugio: se ci entri, la volta dopo puoi ripartire da li'. Esploratore e crediti veri non vengono toccati.
+Dal menu, **Bestiario e prove**, **Abisso**: una discesa senza fine, da soli e senza mostri. Ogni chilometro c'e' un rifugio: se ci entri, la volta dopo puoi ripartire da li'. Esploratore e crediti veri non vengono toccati.
 
 ## Corda e pendolo
 La corda cede un po' e ti riporta su, soprattutto se arrivi in fondo scendendo veloce. **A** e **D** ti spingono di lato rispetto a dove guardi, anche da fermo: il primo colpo e' piccolo, poi premi a tempo e il dondolio cresce. Premere contro il movimento frena. **W** guardando dritto spinge in avanti: se vai a destra, ti giri a destra e premi W, continui ad accelerare di la'. **W** sale solo se guardi verso l'alto; **S** scende sempre. Con **Z** ti sganci e conservi la velocita': fallo mentre risali e afferra la parete col destro. Per allenarti c'e' **Corda** nel menu.
@@ -241,7 +241,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 ## Crediti, schemi e boss
 - **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' scorte alla partenza, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
 - **Schemi:** piccozza, rampino, protezioni, scudo, siero, arco, balestra, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
-- **Boss:** dal secondo livello in poi ce n'e' uno per livello, in sandbox sempre. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche al primo livello, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
+- **Boss:** dal secondo livello in poi ce n'e' uno per livello. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche al primo livello, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
   - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.
   - **Il Verme Antico:** quando la roccia trema, spostati. Si puo' colpire solo mentre e' fuori.
@@ -254,7 +254,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 - L'asino accanto al fuoco è vostro, lasciatelo in pace.
 
 ## Rianimare
-- Il corpo di chi muore resta li' per tutto il livello, segnato da una croce rossa con la distanza. Raggiungilo, guardalo e **tieni premuto E** per 5 secondi.
+- Il corpo di chi muore resta li' finche' il gruppo non scende nella caverna sotto, segnato da una croce rossa con la distanza. Raggiungilo, guardalo e **tieni premuto E** per 5 secondi. Chi muore dentro la stanza del passaggio scende col gruppo e si puo' rianimare di sotto.
 - Si rialza con 40 di vita e lo zaino indosso. Se qualcuno l'ha preso si rialza con le sole tasche: deve farselo ridare o costruirne un altro.
 - Anche i compagni bot vengono a rialzarti, ognuno una volta a livello, se riescono ad arrivare entro un minuto e la nube non ha gia' coperto il corpo.
 - Se tutti sono morti e nessun bot puo' aiutare, la spedizione finisce.
@@ -276,14 +276,13 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 ## Voragini
 Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrati sull'orlo. Non si salta: afferra la parete e passa di lato. Un picchetto a meta' ti fa riprendere fiato.
 
-## Spedizione e sandbox
-- **Spedizione:** il primo livello e' corto (circa 300 m di profondita'), e ogni botola porta a un livello piu' lungo e piu' pericoloso, fino a circa 3000 m dal settimo in poi.
-- **Sandbox:** l'host sceglie la lunghezza con − e +, da 1/5 al doppio di un livello intero (circa 1500 m). Resta uguale a ogni livello.
-- La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **facile** parte dopo **40 minuti** di gioco, qualunque sia la lunghezza; **difficile** dopo 10 minuti nel livello piu' corto, 20 in quello intero, 32 nel doppio; **medio** sta a meta' fra le due (25, 30, 36). Partita, impiega sempre lo stesso tempo a coprire tutto: 18 minuti nel piu' corto, un'ora in quello intero. **Spenta** serve per le prove: la nube non arriva mai. Vale anche in sandbox.
+## Spedizione
+- **Discesa senza fine:** la prima caverna e' corta (circa 300 m), quelle sotto sono sempre piu' lunghe e pericolose, fino a circa 3000 m dalla settima in poi. In fondo a ognuna c'e' una **stanza di pietra con due porte**, illuminata: quando tutti i vivi sono dentro la porta alle spalle si chiude e si apre quella di sotto. Non c'e' niente da premere. Zaino, ferite e cio' che e' a terra nella stanza restano com'erano; indietro non si torna. La profondita' continua a salire, in metri.
+- La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **facile** parte dopo **40 minuti** di gioco, qualunque sia la lunghezza; **difficile** dopo 10 minuti nel livello piu' corto, 20 in quello intero, 32 nel doppio; **medio** sta a meta' fra le due (25, 30, 36). Partita, impiega sempre lo stesso tempo a coprire tutto: 18 minuti nel piu' corto, un'ora in quello intero. **Spenta** serve per le prove: la nube non arriva mai.
 
 ## Compagni bot e difficolta'
 Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i posti restano otto in tutto.
-- **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire la botola.
+- **Compagni bot** (da 0 a 7): ti seguono a distanza variabile, anche in parete e nei buchi, e sparano ai mostri. Se cadono si rialzano da soli dopo circa 20 secondi. Non contano per aprire il passaggio.
 - **Difficolta':** cambia quanti mostri ci sono. Facile 35%, medio 52%, difficile 70%, brutale 100%, incubo 130%. Vita e danni restano uguali.
 - **Gruppo:** ogni giocatore in piu' porta il 40% di mostri in piu', e i livelli degli esploratori ne aggiungono ancora (in media 2,5% a livello oltre l'undicesimo, fino al doppio). Da soli all'inizio resta tutto com'era. In tutto non si supera il quadruplo. I bot non contano. Al campo l'host vede la percentuale finale.
 
@@ -297,7 +296,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Funghi pallidi:** l'orlo di uno strapiombo. Scende dritto in un'altra stanza, 18-33 metri piu' in basso: con picchetto e corda e' la via veloce, senza e' mortale.
 - **Funghi ambrati, in alto:** una nicchia che si raggiunge solo scalando. Spesso nasconde munizioni, batterie e oggetti di valore, ma non porta piu' in basso.
 - Le scorciatoie si nascondono: guarda in alto sulle pareti e dietro i cumuli di rifiuti.
-- La botola e' una sola, in fondo: piu' scendi, piu' le strade si ricongiungono.
+- Il passaggio e' uno solo, in fondo: piu' scendi, piu' le strade si ricongiungono.
 - I fiumi ti trascinano a valle: tornare indietro si puo' solo di corsa, e per poco.
 
 ## Cosa c'e' laggiu'

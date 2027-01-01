@@ -1,5 +1,5 @@
 extends Node
-## Menu, lobby, profilo e passaggio tra livelli.
+## Menu, lobby, profilo e passaggio da una caverna all'altra.
 
 var game: Game
 var carry := {}
@@ -47,10 +47,10 @@ func _ready() -> void:
 		if i < Bal.HEAP: _deed("cache")
 		elif i >= Bal.CLEAR and i < Bal.CLEAR + 100000: _deed("village")
 		elif i >= Bal.VAULT and i < Bal.TRAP: _deed("vault"))
-	Net.failed.connect(func(r): _err = r; _joining = false; _to_menu())
+	Net.failed.connect(func(r): _err = r; var back := "unisci" if _joining else ""; _joining = false; _menu(back))
 	Net.joined.connect(func(): _joining = false; if not Net.running: _lobby())
 	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())
-	Net.servers_changed.connect(func(): if ui and ui.name == "Menu": _fill_servers())
+	Net.servers_changed.connect(func(): if ui and ui.name == "Menu" and _servers: _fill_servers())
 	_to_menu()
 	var fresh := News.due(profile, newcomer)
 	save()
@@ -404,29 +404,88 @@ func _practice_rope() -> void:
 		if is_instance_valid(ui) and game==null: ui.show())
 	add_child(demo)
 
+var _sec := ""      ## sezione aperta del menu: "" = voci principali, poi eroe, unisci, extra, opzioni
+
 func _to_menu() -> void:
+	_menu("")
+
+## Una schermata sola: a sinistra cambiano le voci, a destra resta il tuo esploratore.
+func _menu(sec: String) -> void:
+	_sec = sec
+	_servers = null
 	_drop_game()
 	_bury()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Net.listen_servers(true)
+	_embody()
 	var v := _page("Menu")
 	_idols()
 	_lab(v, "The Real Pain", 130, Hud.BONE, true)
-	_lab(v, "Più scendi, meno di te torna su.", 26, Color(Hud.BONE, 0.6))
-	var sp := Control.new(); sp.custom_minimum_size.y = 24; v.add_child(sp)
-	var h := _row(v, 90)
-	var a := _col(h, 460)
+	var h := _row(v, 130)
+	var a := _col(h, 480)
+	a.add_theme_constant_override("separation", 6)
+	match sec:
+		"eroe": _menu_hero(a)
+		"unisci": _menu_join(a)
+		"extra": _menu_extra(a)
+		"opzioni":
+			_head(a, "Opzioni")
+			_options(a)
+		_: _menu_home(a)
+	if sec != "":
+		_gap(a, 14)
+		_voice(a, "Indietro", _to_menu)
+	if _err != "":
+		var l := _lab(a, _err, 22, Hud.RED)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	var f := _col(h, 300)
+	_figure(f, Net.my_body, Vector2(300, 540))
+	var who := _lab(f, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()] if hero.exists() else "Nessun esploratore al campo", 22, Hud.YEL if hero.exists() else Color(Hud.BONE, 0.5))
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var got := _lab(f, "%d crediti    Record %d m" % [profile.credits, profile.best], 20, Color(Hud.BONE, 0.5))
+	got.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+## Voce del menu: solo testo, il fondo compare passandoci sopra.
+func _voice(p: Node, t: String, f: Callable, sz := 32) -> Button:
+	var b := _btn(p, t, f)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", sz)
+	for st in ["normal", "disabled"]:
+		var flat := _sb(Color.TRANSPARENT)
+		flat.content_margin_left = 0.0      # in riga col titolo; passandoci sopra il testo rientra
+		b.add_theme_stylebox_override(st, flat)
+	return b
+
+func _head(p: Node, t: String) -> void:
+	_lab(p, t, 44, Hud.BONE, true)
+	_gap(p, 6)
+
+func _gap(p: Node, y: int) -> void:
+	var c := Control.new()
+	c.custom_minimum_size.y = y
+	p.add_child(c)
+
+func _menu_home(a: Node) -> void:
+	_voice(a, "Ospita una partita", func(): _with_hero(_do_host))
+	_voice(a, "Connessione in corso…" if _joining else "Unisciti a una partita", _menu.bind("unisci"))
+	if hero.exists(): _voice(a, "Esploratore" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _menu.bind("eroe"))
+	else: _voice(a, "Crea un esploratore", func(): _create(_to_menu))
+	_voice(a, "Bestiario e prove", _menu.bind("extra"))
+	_voice(a, "Opzioni", _menu.bind("opzioni"))
+	_voice(a, "Esci", func(): save(); get_tree().quit())
+	_gap(a, 20)
+	_voice(a, "Novità della %s" % ProjectSettings.get_setting("application/config/version", ""), func(): _news(News.since("")), 20)
+
+func _menu_hero(a: Node) -> void:
+	_head(a, "Esploratore")
 	if hero.exists():
-		_lab(a, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()], 24, Hud.YEL)
-		var hr := _row(a, 14)
-		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 223)
-		var gone := _btn(hr, "Congeda", func(): pass, 223)
+		_voice(a, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet)
+		var gone := _voice(a, "Congeda", func(): pass)
 		gone.pressed.connect(func():
 			if gone.text == "Congeda": gone.text = "Perderlo davvero?"
 			else: _set_hero({}); _to_menu())
-	else:
-		_lab(a, "Nessun esploratore al campo", 24, Color(Hud.BONE, 0.6))
-		_btn(a, "Crea un esploratore", func(): _create(_to_menu))
+	_gap(a, 8)
+	_lab(a, "Colore dei vestiti", 20, Color(Hud.BONE, 0.6))
 	var cr := _row(a, 8)
 	for i in COLORS.size():
 		var b := Button.new()
@@ -434,33 +493,28 @@ func _to_menu() -> void:
 		var sel: bool = int(profile.color) == i
 		for st in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, _sb(COLORS[i], Hud.BONE if sel else Color.TRANSPARENT))
-		b.pressed.connect(func(): profile.color = i; _to_menu())
+		b.pressed.connect(func(): profile.color = i; save(); _menu("eroe"))
 		cr.add_child(b)
-	_btn(a, "Ospita una partita", func(): _with_hero(_do_host))
+
+func _menu_join(a: Node) -> void:
+	_head(a, "Unisciti")
+	_lab(a, "Partite trovate in rete", 20, Color(Hud.BONE, 0.6))
+	_servers = _col(a, 460)
+	_fill_servers()
+	_gap(a, 12)
+	_lab(a, "Oppure con l'IP Radmin dell'host", 20, Color(Hud.BONE, 0.6))
 	var ip := LineEdit.new()
-	ip.placeholder_text = "IP Radmin dell'host, es. 26.12.34.56"
+	ip.placeholder_text = "es. 26.12.34.56"
 	ip.text = profile.ip
 	ip.text_submitted.connect(func(t): _with_hero(func(): _do_join(t)))
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
-	var er := _row(a, 6)
-	_btn(er, "Novità", func(): _news(News.since("")), 84)
-	_btn(er, "Corda", _practice_rope, 76).disabled = _joining
-	_btn(er, "Abisso", _practice_abyss, 82).disabled = _joining
-	_btn(er, "Bestiario", _open_atlas, 112).disabled = _joining or not Enemies.Fauna.ready()
-	_btn(er, "Esci", func(): save(); get_tree().quit(), 70)
-	if _err != "":
-		var l := _lab(a, _err, 22, Hud.RED)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_embody()
-	_figure(h, Net.my_body)
-	var b2 := _col(h, 420)
-	_lab(b2, "Partite trovate in rete", 20, Color(Hud.BONE, 0.6))
-	_servers = _col(b2, 420)
-	_fill_servers()
-	var o := Control.new(); o.custom_minimum_size.y = 20; b2.add_child(o)
-	_options(b2)
-	_lab(b2, "Crediti %d    Record %d m" % [profile.credits, profile.best], 22, Color(Hud.BONE, 0.6))
+
+func _menu_extra(a: Node) -> void:
+	_head(a, "Bestiario e prove")
+	for x: Array in [["Bestiario", _open_atlas, "I mostri da vicino."], ["Corda", _practice_rope, "Dondolo, picchetti e salita, senza rischi."], ["Abisso", _practice_abyss, "La discesa senza fine, da soli e senza mostri."]]:
+		_voice(a, x[0], x[1]).disabled = _joining or x[0] == "Bestiario" and not Enemies.Fauna.ready()
+		_lab(a, x[2], 20, Color(Hud.BONE, 0.5))
 
 ## Le statue della grotta, in penombra dietro il menu.
 func _idols() -> void:
@@ -501,9 +555,9 @@ func _idols() -> void:
 	tw.tween_property(cam, "position", Vector3(-0.25, -0.05, 0), 7.0).set_trans(Tween.TRANS_SINE)
 
 ## Il tuo esploratore, come lo vedranno gli altri.
-func _figure(p: Node, look: int) -> void:
+func _figure(p: Node, look: int, room := Vector2(230, 430)) -> void:
 	var c := SubViewportContainer.new()
-	c.custom_minimum_size = Vector2(230, 430)
+	c.custom_minimum_size = room
 	c.stretch = true
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(c)
@@ -526,7 +580,7 @@ func _figure(p: Node, look: int) -> void:
 		l.light_energy = d[1]
 		l.light_color = d[2]
 		sv.add_child(l)
-	b.preview("shotgun" if look % 2 == 1 else "pistol")
+	b.breathe = true
 
 func _options(p: Node) -> void:
 	for d in [["Volume", "vol", 0.0, 1.0], ["Sensibilità mouse", "sens", 0.2, 3.0]]:
@@ -557,7 +611,7 @@ func _refresh_opts() -> void:
 		_toggle_pause()
 		_toggle_pause()
 	else:
-		_to_menu()
+		_menu("opzioni")
 
 func _fill_servers() -> void:
 	for c in _servers.get_children(): c.queue_free()
@@ -588,7 +642,7 @@ func _do_join(ip: String) -> void:
 	_ident()
 	_err = Net.join(ip)
 	_joining = _err == ""
-	_to_menu()
+	_menu("unisci")
 
 ## Sempre la stessa: borraccia, la dotazione di base, quella della professione e cio' che da' l'Officina.
 func _kit_list() -> Array:
@@ -628,12 +682,7 @@ func _lobby() -> void:
 	var h := _row(v, 90)
 	var a := _col(h, 480)
 	var pr := _row(a)
-	_lab(pr, "Party", 30, Hud.BONE, true).custom_minimum_size.x = 116
-	if Net.is_host():
-		var cap := int(profile.get("v_limit", Bal.BORGHI_MAX))
-		var desc := "No" if cap == 0 else ("max %d" % cap if cap > 0 else "Auto")
-		_btn(pr, "Villaggi: " + desc, _borghi_ui, 190).add_theme_font_size_override("font_size",19)
-		_btn(pr, "Caverna ×%d" % _depth_scale(), _cave_ui, 154).add_theme_font_size_override("font_size",19)
+	_lab(pr, "Party", 30, Hud.BONE, true)
 	var team := GridContainer.new()      # due colonne: in otto non si esce dallo schermo
 	team.columns = 2
 	team.add_theme_constant_override("h_separation", 24)
@@ -653,30 +702,8 @@ func _lobby() -> void:
 			var l := _lab(a, "Accendilo ed entra nella stessa rete degli amici. In LAN puoi usare: " + ", ".join(ad[1]), 20, Color(Hud.BONE, 0.6))
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_btn(a, "Inizia la spedizione", func(): _go(0.0))
-		_lab(a, "Il primo livello è corto, ogni livello dopo è più lungo.", 20, Color(Hud.BONE, 0.6))
-		var n := clampi(int(profile.sandbox), 0, Bal.SIZES.size() - 1)
-		var base_size: float = Bal.SIZES[n]
-		var sz: float = minf(base_size * _depth_scale(), Bal.CAVE_MAX)
-		var sr := _row(a)
-		_btn(sr, "−", func(): _sandbox(n - 1), 48).disabled = n == 0
-		_btn(sr, "Sandbox: " + Bal.SIZE_NAMES[n], func(): _go(base_size), 370)
-		_btn(sr, "+", func(): _sandbox(n + 1), 48).disabled = n == Bal.SIZES.size() - 1
-		var cl := clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
-		if cl == Bal.CLOUD_OFF: _lab(a, "Circa %d m. Senza nube." % int(1500 * sz), 20, Color(Hud.BONE, 0.6))
-		else: _lab(a, "Circa %d m. La nube parte dopo %d minuti, copre tutto in %d." % [int(1500 * sz), roundi(Bal.grace_seconds(sz, cl) / 60.0), roundi(Bal.level_seconds(sz, cl) / 60.0)], 20, Color(Hud.BONE, 0.6))
-		var room := mini(Mates.MAX, Net.MAX_PLAYERS - Net.players.size())
-		var bt := clampi(int(profile.bots), 0, room)
-		var br := _row(a)
-		_btn(br, "−", func(): _rule("bots", bt - 1), 48).disabled = bt == 0
-		var bl := _lab(br, "Compagni bot: %d" % bt); bl.custom_minimum_size.x = 370; bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_btn(br, "+", func(): _rule("bots", bt + 1), 48).disabled = bt >= room
-		var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
-		_btn(a, "Difficoltà: %s   (mostri %d%%)" % [Bal.MOB_NAMES[mb], roundi(Net.count_foes(Bal.MOBS[mb]) * 100.0)], func(): _rule("mob", (mb + 1) % Bal.MOBS.size())).tooltip_text = "Più siete e più siete cresciuti, più mostri ci sono"
-		var two := _row(a, 10)
-		_btn(two, "Nube: %s" % Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), 150)
-		var lt := clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
-		_btn(two, "Materiali: %d%%" % roundi(Bal.LOOTS[lt] * 100.0), func(): _rule("loot", (lt + 1) % Bal.LOOTS.size()), 165).tooltip_text = "Quanti oggetti, rompendoli, danno qualcosa"
-		_btn(two, "Boss: certo" if int(profile.boss) > 0 else "Boss: a sorte", func(): _rule("boss", 1 - int(profile.boss)), 145).tooltip_text = "Certo: un boss in ogni livello, anche nel primo, nell'ultimo quarto della discesa"
+		var bn := clampi(int(profile.bots), 0, mini(Mates.MAX, Net.MAX_PLAYERS - Net.players.size()))
+		_btn(a, "Regole: %s, %s" % [Bal.MOB_NAMES[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)], "senza bot" if bn == 0 else "%d bot" % bn], _rules_page)
 	else:
 		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
 	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
@@ -767,12 +794,40 @@ func _go(sz: float) -> void:
 func _rule(k: String, n: int) -> void:
 	profile[k] = n
 	save()
-	_lobby()
+	_rules_page()
 
-func _sandbox(n: int) -> void:
-	profile.sandbox = clampi(n, 0, Bal.SIZES.size() - 1)
-	save()
-	_lobby()
+## Le scelte dell'host, fuori dalla schermata del campo. Una riga per regola.
+func _rules_page() -> void:
+	var v := _page("Regole")
+	_lab(v, "Regole della spedizione", 50, Hud.BONE, true)
+	_lab(v, "Le sceglie l'host, valgono dalla prossima partenza.", 22, Color(Hud.BONE, 0.6))
+	_gap(v, 12)
+	var a := _col(v, 900)
+	a.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var line := func(name: String, text: String, f: Callable, note: String) -> void:
+		var r := _row(a, 18)
+		_lab(r, name, 24).custom_minimum_size.x = 190
+		_btn(r, text, f, 230)
+		_lab(r, note, 20, Color(Hud.BONE, 0.5))
+	var mb := clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)
+	line.call("Difficoltà", Bal.MOB_NAMES[mb], func(): _rule("mob", (mb + 1) % Bal.MOBS.size()), "Mostri al %d%%. Più siete e più siete esperti, più ce ne sono." % roundi(Net.count_foes(Bal.MOBS[mb]) * 100.0))
+	var room := mini(Mates.MAX, Net.MAX_PLAYERS - Net.players.size())
+	var bt := clampi(int(profile.bots), 0, room)
+	var br := _row(a, 18)
+	_lab(br, "Compagni bot", 24).custom_minimum_size.x = 190
+	_btn(br, "−", func(): _rule("bots", bt - 1), 56).disabled = bt == 0
+	var bl := _lab(br, str(bt)); bl.custom_minimum_size.x = 82; bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_btn(br, "+", func(): _rule("bots", bt + 1), 56).disabled = bt >= room
+	var cl := clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
+	line.call("Nube", Bal.CLOUD_NAMES[cl], func(): _rule("cloud", (cl + 1) % Bal.CLOUDS.size()), "Quanto tempo lascia prima di scendere.")
+	var lt := clampi(int(profile.loot), 0, Bal.LOOTS.size() - 1)
+	line.call("Materiali", "%d%%" % roundi(Bal.LOOTS[lt] * 100.0), func(): _rule("loot", (lt + 1) % Bal.LOOTS.size()), "Quanti oggetti, rompendoli, danno qualcosa.")
+	line.call("Boss", "certo" if int(profile.boss) > 0 else "a sorte", func(): _rule("boss", 1 - int(profile.boss)), "Certo: ce n'è sempre uno, in fondo.")
+	var cap := int(profile.get("v_limit", Bal.BORGHI_MAX))
+	line.call("Villaggi", "nessuno" if cap == 0 else ("massimo %d" % cap if cap > 0 else "automatici"), _borghi_ui, "Quanti e dove.")
+	line.call("Caverna", "profondità ×%d" % _depth_scale(), _cave_ui, "Forma, imbocchi e vicoli ciechi.")
+	_gap(v, 12)
+	_btn(v, "Torna al campo", _lobby, 230).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 # --------------------------------------------------------------------- partita
 
@@ -790,20 +845,24 @@ func _drop_game() -> void:
 
 func _on_level() -> void:
 	_joining = false
-	_bury()      # chi non e' stato rianimato prima della botola
+	if Net.level == 1 or Net.body_of(Net.me()) == 0: _bury()      # chi non e' stato rianimato e non giace nel passaggio
 	if Net.level == 1 and not hero.exists() and (_dev == null or _dev.a.is_empty()):      # l'host e' partito prima che ne creassi uno
 		_set_hero(Hero.create(Net.my_name, Hero.JOBS.keys()[randi() % Hero.JOBS.size()]))
 	if hero.exists() and (Net.level == 1 or (game and game.player and game.player.alive)): camp.event("level", "", Net.level)
 	if Net.level == 1: carry = {}
-	elif game and game.player and game.player.alive:
+	elif game and game.player and (game.player.alive or Net.body_of(Net.me()) != 0):      # anche chi giace nel passaggio: lo si puo' rialzare di sotto
 		var p := game.player
 		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_d": p.meal_d, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "sling": p.sling, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
+		for k: String in STAY: carry[k] = p.get(k)
+		var G := game.gen.gate(false)
+		if not G.is_empty() and Passaggio.inside(G, p.global_position, -0.3): carry.room = {"pos": (G.xf as Transform3D).affine_inverse() * p.global_position, "yaw": p.yaw - G.yaw, "pitch": p.pitch}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
 	Net.listen_servers(false)
-	var prepared: CaveGen
-	if Net.size >= .45 and (_dev == null or not _dev.a.has("script") or _dev.a.has("async")):
+	var prepared: CaveGen = _ahead.get("map") if _ahead.get("key", []) == _key(Net.level) else null
+	_ahead = {}
+	if prepared == null and Net.size >= .45 and (_dev == null or not _dev.a.has("script") or _dev.a.has("async")):
 		prepared = await _prepare_map()
 		if not prepared: return
 		if ui:
@@ -814,6 +873,7 @@ func _on_level() -> void:
 	game.sens = profile.sens
 	add_child(game)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_look_ahead()
 
 func load_player(p: Player) -> void:
 	hero.drug({})
@@ -839,6 +899,7 @@ func load_player(p: Player) -> void:
 		p.brews = carry.get("brews", {}); p._mix()
 		p.hunger = carry.hunger; p.thirst = minf(100.0, carry.thirst + 30.0); p.temp = carry.temp * 0.5; p.fill_flask()      # al bivacco c'e' da bere
 		p.fatigue = maxf(0.0, carry.fatigue - 25.0)   # riposo al bivacco gratuito
+		for k: String in STAY: p.set(k, carry[k])
 		p.sling = carry.sling; p.hand = carry.hand; p.torch_on = carry.torch; p.mags = carry.mags
 
 func bank(v: int, d: int) -> void:
@@ -886,6 +947,11 @@ func _input(e: InputEvent) -> void:
 		elif game.hud.sheet.visible: game.hud.sheet.close()
 		elif camp_ui.stall: camp_ui.leave()
 		else: _toggle_pause()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and ui and ui.visible:      # indietro di una schermata
+		if ui.has_node("Novita"): ui.get_node("Novita").queue_free()
+		elif ui.get_children().any(func(c): return c is SheetUi and c.visible): pass      # si chiude da sola
+		elif ui.name == "Regole": _lobby()
+		elif ui.name == "Menu" and _sec != "": _to_menu()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		perf_on = not perf_on
 	elif e is InputEventMouseButton and e.pressed and game and not _pause and not game.menu_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -931,6 +997,8 @@ func perf_text() -> String:
 func _exit_tree() -> void:
 	if _job and _job.is_alive(): OS.kill(OS.get_process_id())
 	elif _job and _job.is_started(): _job.wait_to_finish()
+	if _dig and _dig.is_alive(): OS.kill(OS.get_process_id())
+	elif _dig and _dig.is_started(): _dig.wait_to_finish()
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: save()
@@ -945,7 +1013,7 @@ func _cave_form() -> Vector3i:
 func _cave_ui() -> void:
 	var v := _page("Caverna")
 	_lab(v, "Forma della caverna", 48, Hud.BONE, true)
-	_lab(v, "Valori dell'host per la prossima spedizione o sandbox", 22, Hud.YEL)
+	_lab(v, "Valori dell'host per la prossima spedizione", 22, Hud.YEL)
 	var form := _cave_form()
 	var row := _row(v,60)
 	var controls := _col(row,700)
@@ -976,11 +1044,8 @@ func _cave_ui() -> void:
 	_lab(info,"Dislivello stimato",28,Hud.BONE,true)
 	var desc := _lab(info,"",23,Hud.YEL)
 	var update := func(_x=0.):
-		var n := clampi(int(profile.sandbox),0,Bal.SIZES.size()-1)
 		var one := minf(Bal.size_of_level(1) * fields[0].value, Bal.CAVE_MAX)
-		var box := minf(Bal.SIZES[n] * fields[0].value, Bal.CAVE_MAX)
-		desc.text = "Primo livello    %d – %d m\nSandbox    %d – %d m" % [
-			roundi(Bal.DEPTH_MIN*one),roundi(Bal.DEPTH_MAX*one),roundi(Bal.DEPTH_MIN*box),roundi(Bal.DEPTH_MAX*box)]
+		desc.text = "Primo tratto    %d – %d m" % [roundi(Bal.DEPTH_MIN*one),roundi(Bal.DEPTH_MAX*one)]
 	fields[0].value_changed.connect(update)
 	update.call()
 	var hint := _lab(info,"Più profondità aggiunge fasce e sale. Le mappe più estese richiedono più tempo e memoria durante la generazione.",21,Hud.BONE)
@@ -996,14 +1061,54 @@ func _cave_ui() -> void:
 			doors.button_pressed = p[3]
 			ends.button_pressed = p[4],196)
 	var footer := _row(v)
-	_btn(footer,"Salva e torna al campo",func():
+	_btn(footer,"Salva",func():
 		profile.cave_scale = int(fields[0].value)
 		profile.cave_var = int(fields[1].value)
 		profile.cave_mouth = doors.button_pressed
 		profile.cave_blind = ends.button_pressed
 		save()
-		_lobby(),420)
-	_btn(footer,"Annulla",_lobby,190)
+		_rules_page(),196)
+	_btn(footer,"Annulla",_rules_page,190)
+
+## Cio' che nel passaggio deve restare com'era, oltre allo zaino.
+const STAY := ["stamina", "venom", "bleed", "wet", "crouched"]
+
+# ------------------------------------------------ la caverna sotto, scavata mentre si gioca
+var _ahead := {}      ## {key, map}
+var _dig: Thread
+
+func _key(l: int) -> Array:
+	return [Net.seed_v if l == Net.level else Bal.below(Net.seed_v), l, Net.size_at(l), Net.borghi, Net.limite_borghi, Net.cave_form]
+
+func _look_ahead() -> void:
+	var id := _generation
+	var l := Net.level + 1
+	Net.deep_next = Net.deep - game.gen.exit_pos.y - 3.6
+	Net.carry_over = Callable()
+	if _dev and _dev.a.has("script") and not _dev.a.has("async"):      # le prove fanno a meno del filo
+		Net.tell_map(l)
+		return
+	await get_tree().create_timer(4.0).timeout
+	while _dig: await get_tree().process_frame      # ne sta ancora finendo una di prima
+	if id != _generation or not Net.running: return
+	var k := _key(l)
+	var box := {}
+	_dig = Thread.new()
+	_dig.start(func():
+		var g := CaveGen.new(k[0], k[1], k[2], k[3], k[4], k[5])
+		Bottega.scout(g)
+		box.map = g, Thread.PRIORITY_LOW)
+	while _dig.is_alive(): await get_tree().process_frame
+	_dig.wait_to_finish()
+	_dig = null
+	if id != _generation or not Net.running or not box.has("map"): return
+	var map: CaveGen = box.map
+	map._main_id = OS.get_thread_caller_id()
+	_ahead = {"key": k, "map": map}
+	var up := map.gate(true)
+	if not up.is_empty(): Net.deep_next = Net.deep - game.gen.exit_pos.y + up.o.y
+	Net.carry_over = func() -> Dictionary: return game.carry_over(map) if game else {}
+	Net.tell_map(l)
 
 # Solo dati nel worker. La scena e l'indice della schiuma restano sul thread principale.
 var _generation := 0
@@ -1019,14 +1124,17 @@ func _prepare_map() -> CaveGen:
 	var form := Net.cave_form
 	var screen := _page("Discesa")
 	_lab(screen,"Preparazione della discesa",46,Hud.BONE,true)
-	_lab(screen,"Livello %d   /   Seme %d   /   Circa %d m" % [lv,key,roundi(1500*sz)],25,Hud.YEL)
+	_lab(screen,"Seme %d   /   Circa %d m fino al passaggio" % [key,roundi(1500*sz)],25,Hud.YEL)
 	var clock := _lab(screen,"Scavo delle gallerie",22)
 	var start := Time.get_ticks_msec()
 	Net.generating = true
 	# un filo tutto suo: dentro, la generazione usa gia' WorkerThreadPool e da li' si aspetterebbe da sola
 	_job = Thread.new()
 	var job := _job
-	job.start(func(): dest.map = CaveGen.new(key,lv,sz,villages,cap,form))
+	job.start(func():
+		var g := CaveGen.new(key,lv,sz,villages,cap,form)
+		Bottega.scout(g)
+		dest.map = g)
 	while job.is_alive():
 		await get_tree().process_frame
 		if id == _generation and is_instance_valid(clock):
@@ -1053,9 +1161,9 @@ func _borghi_ui() -> void:
 	var update := func():
 		var n := int(fields.v_limit.value)
 		var off: bool = n == 0 or (fields.v_hall.value == 0 and fields.v_gal.value == 0)
-		stato.text = "Disattivati" if off else ("Senza limite" if n < 0 else "Fino a %d per livello" % n)
+		stato.text = "Disattivati" if off else ("Senza limite" if n < 0 else "Fino a %d per caverna" % n)
 		nota.text = "Restano le case originali del gioco." if off else "Con il 100% si prova ogni sito idoneo. Laghi, dislivelli, ostacoli e incroci possono ridurre il totale.\n\nLa capienza indica i posti letto. Nelle gallerie puoi incontrare anche gruppi di una o due case."
-	for entry in [["v_limit", "Limite per livello", -1, 100, Bal.BORGHI_MAX], ["v_hall", "Hall", 0, 100, Bal.BORGHI.x], ["v_gal", "Tunnel", 0, 100, Bal.BORGHI.y], ["v_min", "Posti minimi", 20, 100, 20], ["v_max", "Posti massimi", 20, 100, 100]]:
+	for entry in [["v_limit", "Limite per caverna", -1, 100, Bal.BORGHI_MAX], ["v_hall", "Hall", 0, 100, Bal.BORGHI.x], ["v_gal", "Tunnel", 0, 100, Bal.BORGHI.y], ["v_min", "Posti minimi", 20, 100, 20], ["v_max", "Posti massimi", 20, 100, 100]]:
 		var k: String = entry[0]
 		var line := _row(a, 16)
 		_lab(line, entry[1], 24).custom_minimum_size = Vector2(192, 48)
@@ -1085,9 +1193,9 @@ func _borghi_ui() -> void:
 			fields.v_hall.value = p[2]
 			fields.v_gal.value = p[3], 196)
 	var foot := _row(v)
-	_btn(foot, "Salva e torna al campo", func():
+	_btn(foot, "Salva", func():
 		for k in fields: profile[k] = int(fields[k].value)
 		if int(profile.v_hall) + int(profile.v_gal) == 0: profile.v_limit = 0
 		save()
-		_lobby(), 440)
-	_btn(foot, "Annulla", _lobby, 200)
+		_rules_page(), 196)
+	_btn(foot, "Annulla", _rules_page, 200)

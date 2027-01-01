@@ -11,9 +11,14 @@ var spots := []                ## [{pos, yaw}]
 var sold := {}                 ## merce del giorno gia' presa: {bottega: [indici]}
 
 func build() -> void:
-	for s in find(game.gen, Bosses.lair_of(game.gen)):
+	if not game.gen.has_meta("stalli"): scout(game.gen)
+	for s in game.gen.get_meta("stalli"):
 		spots.append(s)
 		_stand(s)
+
+## Cercare i posti costa mezzo secondo: chi scava la caverna in un filo lo fa li'.
+static func scout(g: CaveGen) -> void:
+	g.set_meta("stalli", find(g, Bosses.lair_of(g)))
 
 ## Le hall piu' grandi, sparse dall'alto in basso: una ogni tre circa, piu' uno al bivacco di partenza; mai quella della botola o la tana del boss (0.51).
 static func find(g: CaveGen, lair := -1) -> Array:
@@ -61,6 +66,8 @@ static func at_camp(g: CaveGen) -> Vector3:
 	if mule != Critters.NONE: off.append(mule)
 	var pits := g.hides.filter(func(h): return h.solid < 0 and h.hall == 0)
 	var ways := g._through(g.halls[0], 0)
+	var up := g.gate(true)
+	if not up.is_empty(): ways.append(PackedVector3Array([g.start_pos + Vector3.UP * 1.5, up.door + Vector3.UP * 1.5]))
 	var best := Critters.NONE
 	var score := 1e9
 	for k in 144:
