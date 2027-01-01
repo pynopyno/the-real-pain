@@ -6,6 +6,11 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.62", "notes": [
+		["+", "Tre combattenti salvati: scegli chi scende dal menu o dal campo."],
+		["+", "Lizard Monster: un ottavo della vita."],
+		["-", "Deposito, Officina, crediti, schemi e contratti sono di ciascuno: chi muore li perde."],
+	]},
 	{"v": "0.61", "notes": [
 		["+", "Discesa senza fine: in fondo c'è una stanza di pietra, entrate tutti e si apre la via di sotto."],
 		["+", "Popoli, infetti e boss rifatti, e una seconda forma per ogni mostro."],

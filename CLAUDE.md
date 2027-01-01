@@ -117,7 +117,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 
 ## Campo base (0.29, dal concept)
 - `camp.gd` (`Camp`, in `main.camp`): regole e tabelle. `camp_ui.gd` (`CampUi`, in `main.camp_ui`): schermate Deposito, Mercante, Contratti, fatte coi mattoni di `main.gd` (`_page`, `_row`, `_btn`). L'Officina resta in `main._workshop`.
-- Tutto nel profilo di ciascuno (`stash`, `jobs`, `taken`, `sold`, `day`, `salt`, `story`, `tale`) e sopravvive alla morte. Nessun passaggio in rete. **I numeri riletti dal profilo sono con la virgola: usare `int()`.**
+- Tutto nel profilo (`stash`, `jobs`, `taken`, `sold`, `day`, `salt`, `story`, `tale`), personale di ogni combattente e perso con lui (0.62). Nessun passaggio in rete. **I numeri riletti dal profilo sono con la virgola: usare `int()`.**
 - I tesori tornano nel deposito (`Camp.unload`), non diventano crediti: si vendono o si consegnano. Il resto resta nello zaino.
 - Cio' che il campo regala (dotazione, armi di professione) non si rivende: `worth()` = 0. Costruire per rivendere non deve rendere: lo controlla la prova.
 - Bacheca e arrivi escono da `salt` + `day`; `day` cresce a ogni spedizione conclusa (`next_day`).
@@ -149,7 +149,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - Vive in `profile.hero`, **in rete non viaggia**: chi colpisce manda gia' il danno finale (`Player.power`). La vita nello stato e' in percentuale.
 - `Player.learn(maestria, esperienza)`; ogni 5 livelli una scelta di 3 carte (`pend`), al 50 epica garantita, si puo' bandire. Boost +50% per punto iniziale, massimo +200%.
 - `scripts/sheet_ui.gd`: scheda (tasto K, o pulsante nel menu e al campo), disegnata a mano come `BagUi`.
-- **Morte (decisione del committente):** muore l'esploratore (livelli, perk, bottino); crediti, schemi e Officina restano. Rianimato in tempo, resta. `d.down` si salva alla morte, `Main._bury()` lo seppellisce al campo, nel menu, a inizio livello e all'avvio.
+- **Morte (decisione del committente, cambiata nella 0.62):** il combattente si perde con tutto: livelli, perk, bottino, deposito, Officina. Crediti, schemi, trofei, contratti e storia seguono la stessa regola (scelta nostra, per coerenza). Rianimato in tempo, resta. `d.down` si salva alla morte, `Main._bury()` lo seppellisce al campo, nel menu, a inizio livello e all'avvio.
 - **Partenza (decisione del committente):** mani nude per tutti (0.39) piu' l'arma o gli attrezzi della professione (`JOBS.kit`); il veterano ha la pistola.
 - **Tappe ancora da fare, d'accordo col committente:** bisogni e cucina (fame, sete, freddo, caldo, moodle), campo base e quest (magazzino, mercante, storia), magia (mana, sciamano, rune), altre razze (goblino, troll, uomo talpa). Prova: `esploratore` (`--foto=1` con finestra).
 - **Fendenti:** pose in `ViewModel.CUTS` (prima persona) e `Body.CUTS` (da fuori), tre in sequenza, scia in `_sweep`. La terza posa cade a `BLOW_LAND`. Foto: `foto_swing`.
@@ -173,6 +173,11 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - `scripts/ceppi.gd` + `assets/varianti/*.res` + `shaders/ceppi_*.gdshader`: seconda forma per ogni specie, Matriarca e Verme Antico, solo aspetto, `FREQUENZA` 33%. Decide seme, caverna e numero del mostro: uguale per tutti senza rete. Derivano dal bestiario, stesse regole.
 - **Per esportare servono entrambe le cartelle.** Rifare i corpi: `strumenti/` dentro `Mozo-Claude.zip` di Codex. Non usare gli archivi `Mozo-Azioni`: animazioni estratte da un `.rpack`, provenienza da accertare.
 - Prove: `mozo.tscn` (F6), `verifica_mozo.tscn`, `foto_bestiario`, `foto_corpi`.
+
+## Tre combattenti (0.62, richiesta del committente)
+- `Main.MINE` = le voci del profilo che sono di uno solo; `profile.slots` (3) e `profile.slot` = chi e' scelto. Il resto del codice legge sempre `profile.stash`, `profile.credits` ecc.: sono quelli di chi e' scelto, e `save()` li ricopia nel suo posto. Una voce personale nuova va aggiunta a `MINE` e a `profile`.
+- `choose(i)`, `_empty_slot()` (morte, congedo, creazione), `_fighters(poi)` = schermata, dal menu e dal campo. Un profilo vecchio diventa il primo combattente. Nome da proporre, colore, record, caduti e opzioni restano comuni.
+- Prova `combattenti` (`--foto=1` con finestra: co_*).
 
 ## Novita' (0.23)
 - **A ogni uscita aggiungere una voce in cima a `News.LIST` (`news.gd`)**, stesso numero di `config/version`: "+" verde per cio' che si aggiunge o migliora, "-" rosso per cio' che si toglie o si indurisce, bilanciamenti compresi. Compare le prime 3 aperture di ogni versione (`profile.news`), con le versioni saltate, e dal tasto "Novita'". La prova `novita` fallisce se manca la voce.
@@ -357,6 +362,7 @@ Dungeon crawler survival horror in prima persona, cooperativo fino a 8, in caver
 - **Sdraiati (0.52):** `Player.prone`, `_lie` = lo si vuole. Il corpo e' lungo: `lie_yaw` gira solo se `_legs_fit`, lo sguardo sta entro `Bal.NECK`. Nello stato di rete l'orientamento e' quello del corpo.
 - **Ronda (0.51, richiesta del committente: mostri sparsi e sempre in movimento):** `ronda.gd`, numeri `Bal.ROAM_*`. Chi non ha preda sceglie una meta alla volta (`Ronda.next`), ragni, bestiario, zombie ed esploratori calmi; `Enemies._scatter` li sparge alla partenza. La tana (`nest.pos`) non e' piu' dove stanno: per la distanza massima di caccia vale `s.base`. Gli abitanti delle case girano fra le stanze (`Zombies._indoors`), il guardiano resta al suo posto.
 - **Chi e' colpito reagisce sempre:** `Enemies._provoke` (`angry`, `by`: sa da dove, fino a `ANGRY_SENSE`), avvisa entro `ANGRY_MATES` se sopravvive; gli esploratori vedono chi li ha colpiti per 6 s (`g.spot`). `_spiders` non congela piu' nessuno: `_enlist` ordina per distanza, chi e' oltre il tetto o gira tranquillo pensa solo piu' di rado. Prova `ronda` (`--parte=giro|colpi|esplo`).
+- **Lizard Monster (0.62, committente):** vita a un ottavo (44); tolto il tetto di un quinto di vita per colpo, che ne chiedeva sempre cinque.
 - **BGE e Recluse scappano sempre (richiesta del committente):** `Enemies._shy`, distanze in `Bal.SHY`. Mai un passo verso chi temono (`_edge`), niente morsi, balzi solo per allontanarsi, fuori dalle ondate (`Fauna.draw(true)`). Prova `ragni_schivi`.
 - **Modelli del bestiario:** `assets/bestiario/` e' in `.gitignore`, mai nel repository; per Recluse, Backroom Entity, Creature e Monster il committente dichiara di avere le autorizzazioni (31/12/2026): nel gioco si', come file no. Senza la cartella (`Fauna.ready()`) nascono solo i ragni di sempre. `Cook.ING`: le voci nuove SOLO in fondo, l'ordine e' nei salvataggi.
 - **Pesi e pile (0.52, richiesta del committente):** in `Bal.THINGS` materiali a un decimo, armi e attrezzi a meta', pile per dieci (picchetti e munizioni per quattro). `Bag.same(k, a, b)`: ingredienti, piatti e pozioni si ammucchiano solo con lo stesso identico `d`, mai medie. Chi ha usura non si ammucchia.

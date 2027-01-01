@@ -5,6 +5,9 @@ var game: Game
 var carry := {}
 var profile := {"name": "", "credits": 0, "best": 0, "ip": "", "color": 0, "sens": 1.0, "vol": 0.8, "full": false, "quality": 1, "sandbox": 0, "bots": 0, "mob": 1, "cloud": 1, "loot": 1, "boss": 0, "up": {}, "know": [], "trophies": [0, 0, 0], "hero": {}, "graves": [],
 	"stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
+## Cio' che e' di un combattente e di nessun altro: cambia scegliendone un altro, si perde con lui (committente, 0.62).
+const MINE := {"hero": {}, "credits": 0, "up": {}, "know": [], "trophies": [0, 0, 0], "stash": [], "day": 0, "salt": 0, "sold": [], "taken": [], "jobs": [], "story": 0, "tale": 0}
+const SLOTS := 3
 var hero := Hero.new()         ## chi va in spedizione. Muore davvero: vedi _bury
 var camp: Camp                 ## deposito, mercante, contratti
 var camp_ui: CampUi
@@ -25,10 +28,12 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://profilo.json"))
 		if d is Dictionary:
 			for k in d: profile[k] = d[k]
-			for s: Array in profile.stash:      # i piatti di una volta
-				var now := Cook.modern(s[0], float(s[2]))
-				s[0] = now[0]; s[2] = now[1]
 	profile.erase("kit")      # fino alla 0.36 la dotazione si sceglieva
+	_open_slots()
+	for f: Dictionary in profile.slots:
+		for s: Array in f.get("stash", []):      # i piatti di una volta
+			var now := Cook.modern(s[0], float(s[2]))
+			s[0] = now[0]; s[2] = now[1]
 	hero = Hero.new(profile.hero)
 	camp = Camp.new(self)
 	camp_ui = CampUi.new(self)
@@ -113,12 +118,46 @@ func packed() -> Array:
 		if n > 0: left.append({"k": s.k, "n": n})
 	return [b, left]
 
-## Morto e non rianimato: abilita', perk e lui stesso sono persi. Crediti, schemi e migliorie restano al campo.
+## Morto e non rianimato: e' perso con tutto cio' che e' suo, deposito e Officina compresi. Il suo posto si libera.
 func _bury() -> void:
 	if not hero.exists() or not hero.d.down: return
 	profile.graves.push_front({"name": hero.d.name, "race": hero.d.get("race", "umano"), "job": hero.d.job, "lv": hero.total(), "deep": int(hero.d.best)})
 	profile.graves = profile.graves.slice(0, 5)
-	_set_hero({})
+	_empty_slot()
+
+## I tre posti. In `profile` ci sono sempre le cose di chi e' scelto; `slots` le tiene per tutti, aggiornate a ogni salvataggio.
+func _open_slots() -> void:
+	var old = profile.get("slots")
+	var all := []
+	for i in SLOTS: all.append(old[i] if old is Array and i < old.size() and old[i] is Dictionary else {})
+	profile.slots = all
+	profile.slot = clampi(int(profile.get("slot", 0)), 0, SLOTS - 1)
+	_keep_slot()      # un profilo di prima della 0.62 diventa il primo combattente
+
+func _keep_slot() -> void:
+	var f := {}
+	for k in MINE: f[k] = profile[k]
+	profile.slots[int(profile.slot)] = f
+
+func _wear_slot(f: Dictionary) -> void:
+	for k in MINE:
+		var v = f.get(k, MINE[k])
+		profile[k] = v if f.has(k) or not (v is Array or v is Dictionary) else v.duplicate(true)
+	if int(profile.salt) == 0: profile.salt = randi() % 1000000 + 1
+	Bag.pockets = up("pockets")
+	_set_hero(profile.hero)
+
+func _empty_slot() -> void:
+	_wear_slot({})
+
+func choose(i: int) -> void:
+	if i == int(profile.slot): return
+	_keep_slot()
+	profile.slot = i
+	_wear_slot(profile.slots[i])
+
+func _others() -> bool:
+	return range(SLOTS).any(func(i): return i != int(profile.slot) and not profile.slots[i].get("hero", {}).is_empty())
 
 func _set_hero(d: Dictionary) -> void:
 	profile.hero = d
@@ -130,9 +169,10 @@ func _set_hero(d: Dictionary) -> void:
 func _embody() -> void:
 	Net.my_body = Hero.RACES.keys().find(hero.d.get("race", "umano"))
 
-## Senza un esploratore prima lo si crea, poi si continua.
+## Senza un combattente prima lo si sceglie o lo si crea, poi si continua.
 func _with_hero(f: Callable) -> void:
 	if hero.exists(): f.call()
+	elif _others(): _fighters(f)
 	else: _create(f)
 
 var _new := {"race": "umano", "job": "guerriero", "msg": ""}
@@ -140,8 +180,8 @@ var _new := {"race": "umano", "job": "guerriero", "msg": ""}
 func _create(then: Callable) -> void:
 	var v := _page("Crea")
 	v.add_theme_constant_override("separation", 6)
-	_lab(v, "Nuovo esploratore", 54, Hud.BONE, true)
-	_lab(v, "Se muore e nessuno lo rianima, è perso con tutto ciò che ha imparato. Crediti, schemi e migliorie restano al campo.", 20, Color(Hud.BONE, 0.6))
+	_lab(v, "Nuovo combattente", 54, Hud.BONE, true)
+	_lab(v, "Deposito, Officina e crediti sono solo suoi. Se muore e nessuno lo rianima, perde tutto.", 20, Color(Hud.BONE, 0.6))
 	var h := _row(v, 50)
 	var a := _col(h, 470)
 	a.add_theme_constant_override("separation", 8)
@@ -166,8 +206,8 @@ func _create(then: Callable) -> void:
 	var tx := _lab(a, J.text, 22, Hud.YEL)
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_lab(a, "Perk iniziale: %s. %s." % [Hero.PERKS[J.perk][2], Hero.PERKS[J.perk][3]], 20, Color(Hud.BONE, 0.8)).autowrap_mode = TextServer.AUTOWRAP_WORD
-	_btn(a, "Parti con lui", func(): _set_hero(Hero.create(profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome", _new.job, _new.race)); then.call(), 470)
-	_btn(a, "Indietro", func(): _lobby() if Net.active() else _to_menu(), 470)
+	_btn(a, "Parti con lui", func(): _empty_slot(); _set_hero(Hero.create(profile.name.strip_edges() if profile.name.strip_edges() != "" else "Senzanome", _new.job, _new.race)); then.call(), 470)
+	_btn(a, "Indietro", func(): _fighters(then) if _others() else _out(), 470)
 	var b := _col(h, 470)
 	b.add_theme_constant_override("separation", 4)
 	_lab(b, "Attributi", 30, Hud.BONE, true)
@@ -186,6 +226,58 @@ func _create(then: Callable) -> void:
 	if not profile.graves.is_empty():
 		_lab(c, "Caduti", 26, Hud.BONE, true)
 		for g in profile.graves.slice(0, 4): _lab(c, "%s, %s %s, %d m" % [g.name, str(Hero.RACES[g.get("race", "umano")].name).to_lower(), str(Hero.JOBS[g.job].name).to_lower(), int(g.deep)], 18, Hud.DIM)
+
+func _out() -> void:
+	if Net.active(): _new_ready()      # al campo gli altri vedono subito chi viene
+	else: _to_menu()
+
+## I tre combattenti, uno per colonna. then = cosa fare dopo averne scelto uno.
+func _fighters(then := Callable()) -> void:
+	_sec = ""
+	var go := func(): then.call() if then.is_valid() else _out()
+	var v := _page("Combattenti")
+	var top := _row(v)
+	_lab(top, "Combattenti", 54, Hud.BONE, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn(top, "Indietro", _out, 160)
+	_lab(v, "Ognuno ha il suo deposito, la sua Officina e i suoi crediti. Chi muore li perde.", 20, Color(Hud.BONE, 0.6))
+	var h := _row(v, 60)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in SLOTS:
+		var f: Dictionary = profile.slots[i] if i != int(profile.slot) else profile
+		var who := Hero.new(f.get("hero", {}))
+		var on: bool = i == int(profile.slot) and who.exists()
+		var c := _col(h, 400)
+		c.name = "Posto%d" % i
+		c.add_theme_constant_override("separation", 6)
+		if not who.exists():
+			_gap(c, 380)
+			_lab(c, "Posto libero", 30, Color(Hud.BONE, 0.4), true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_gap(c, 52)
+			_btn(c, "Crea", func(): choose(i); _create(go), 400)
+			continue
+		_figure(c, Hero.RACES.keys().find(who.d.get("race", "umano")), Vector2(400, 380))
+		for x: Array in [[who.d.name, 30, Hud.YEL if on else Hud.BONE], ["%s di livello %d" % [(who.race().name + " " + str(Hero.JOBS[who.d.job].name)).to_lower(), who.total()], 22, Hud.BONE], ["%d crediti    Record %d m" % [int(f.get("credits", 0)), int(who.d.best)], 20, Color(Hud.BONE, 0.5)]]:
+			_lab(c, x[0], x[1], x[2]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pick := _btn(c, "Scelto" if on and not then.is_valid() else "Scegli", func(): choose(i); go.call(), 400)
+		if on: pick.add_theme_stylebox_override("normal", _sb(Hud.BLOOD, Hud.BONE))
+		if on: _btn(c, "Scheda" + ("" if who.d.pend.is_empty() else "  (perk!)"), _sheet, 400)
+		var gone := _btn(c, "Congeda", func(): pass, 400)
+		gone.pressed.connect(func():
+			if gone.text == "Congeda": gone.text = "Perde tutto. Sicuro?"; return
+			if i == int(profile.slot): _empty_slot()
+			else: profile.slots[i] = {}; save()
+			_fighters(then))
+	var r := _row(v, 8)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	if Net.active(): return      # il colore gli altri lo hanno gia' visto
+	_lab(r, "Colore dei vestiti", 20, Color(Hud.BONE, 0.6))
+	for i in COLORS.size():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 40)
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, _sb(COLORS[i], Hud.BONE if int(profile.color) == i else Color.TRANSPARENT))
+		b.pressed.connect(func(): profile.color = i; save(); _fighters(then))
+		r.add_child(b)
 
 func _sheet() -> void:
 	var s := SheetUi.new()
@@ -230,6 +322,7 @@ func learn(roll: int) -> String:
 	return "Schema: %s" % Bal.info(k).name
 
 func save() -> void:
+	if profile.has("slots"): _keep_slot()
 	var f := FileAccess.open("user://profilo.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(profile))
 
@@ -425,7 +518,6 @@ func _menu(sec: String) -> void:
 	var a := _col(h, 480)
 	a.add_theme_constant_override("separation", 6)
 	match sec:
-		"eroe": _menu_hero(a)
 		"unisci": _menu_join(a)
 		"extra": _menu_extra(a)
 		"opzioni":
@@ -440,7 +532,7 @@ func _menu(sec: String) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	var f := _col(h, 300)
 	_figure(f, Net.my_body, Vector2(300, 540))
-	var who := _lab(f, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()] if hero.exists() else "Nessun esploratore al campo", 22, Hud.YEL if hero.exists() else Color(Hud.BONE, 0.5))
+	var who := _lab(f, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()] if hero.exists() else "Nessun combattente al campo", 22, Hud.YEL if hero.exists() else Color(Hud.BONE, 0.5))
 	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var got := _lab(f, "%d crediti    Record %d m" % [profile.credits, profile.best], 20, Color(Hud.BONE, 0.5))
 	got.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -468,33 +560,13 @@ func _gap(p: Node, y: int) -> void:
 func _menu_home(a: Node) -> void:
 	_voice(a, "Ospita una partita", func(): _with_hero(_do_host))
 	_voice(a, "Connessione in corso…" if _joining else "Unisciti a una partita", _menu.bind("unisci"))
-	if hero.exists(): _voice(a, "Esploratore" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _menu.bind("eroe"))
-	else: _voice(a, "Crea un esploratore", func(): _create(_to_menu))
+	if hero.exists() or _others(): _voice(a, "Combattenti" + ("" if not hero.exists() or hero.d.pend.is_empty() else "  (perk!)"), _fighters)
+	else: _voice(a, "Crea un combattente", func(): _create(_to_menu))
 	_voice(a, "Bestiario e prove", _menu.bind("extra"))
 	_voice(a, "Opzioni", _menu.bind("opzioni"))
 	_voice(a, "Esci", func(): save(); get_tree().quit())
 	_gap(a, 20)
 	_voice(a, "Novità della %s" % ProjectSettings.get_setting("application/config/version", ""), func(): _news(News.since("")), 20)
-
-func _menu_hero(a: Node) -> void:
-	_head(a, "Esploratore")
-	if hero.exists():
-		_voice(a, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet)
-		var gone := _voice(a, "Congeda", func(): pass)
-		gone.pressed.connect(func():
-			if gone.text == "Congeda": gone.text = "Perderlo davvero?"
-			else: _set_hero({}); _to_menu())
-	_gap(a, 8)
-	_lab(a, "Colore dei vestiti", 20, Color(Hud.BONE, 0.6))
-	var cr := _row(a, 8)
-	for i in COLORS.size():
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(52, 40)
-		var sel: bool = int(profile.color) == i
-		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, _sb(COLORS[i], Hud.BONE if sel else Color.TRANSPARENT))
-		b.pressed.connect(func(): profile.color = i; save(); _menu("eroe"))
-		cr.add_child(b)
 
 func _menu_join(a: Node) -> void:
 	_head(a, "Unisciti")
@@ -506,6 +578,7 @@ func _menu_join(a: Node) -> void:
 	var ip := LineEdit.new()
 	ip.placeholder_text = "es. 26.12.34.56"
 	ip.text = profile.ip
+	ip.text_changed.connect(func(t): profile.ip = t)
 	ip.text_submitted.connect(func(t): _with_hero(func(): _do_join(t)))
 	a.add_child(ip)
 	_btn(a, "Connessione in corso…" if _joining else "Unisciti", func(): var t := ip.text; _with_hero(func(): _do_join(t))).disabled = _joining
@@ -656,7 +729,7 @@ func _kit_list() -> Array:
 
 ## Il mio zaino di partenza, come lo vedono gli altri al campo.
 func _show_pack() -> void:
-	Net.show_pack({"job": (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name).to_lower()) if hero.exists() else "Nessun esploratore", "lv": hero.total() if hero.exists() else 0,
+	Net.show_pack({"job": (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name).to_lower()) if hero.exists() else "Nessun combattente", "lv": hero.total() if hero.exists() else 0,
 		"belts": hero.gear().belts(), "bag": packed()[0].data()})
 
 func kit_fits() -> bool:
@@ -708,15 +781,16 @@ func _lobby() -> void:
 		_lab(a, "L'host decide quando partire.", 22, Color(Hud.BONE, 0.6))
 	_btn(a, "Lascia il campo", func(): _summary = []; _err = ""; Net.leave(); _to_menu())
 	var b := _col(h, 640)
-	_lab(b, "Esploratore", 30, Hud.BONE, true)
+	_lab(b, "Combattente", 30, Hud.BONE, true)
 	b.add_theme_constant_override("separation", 1)
 	if hero.exists():
 		var hr := _row(b, 14)
-		_lab(hr, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 400
-		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 220)
+		_lab(hr, "%s, %s di livello %d" % [hero.d.name, (hero.race().name + " " + str(Hero.JOBS[hero.d.job].name)).to_lower(), hero.total()], 24, Hud.YEL).custom_minimum_size.x = 330
+		_btn(hr, "Scheda" + ("" if hero.d.pend.is_empty() else "  (perk!)"), _sheet, 150)
+		_btn(hr, "Cambia", _fighters, 120)
 		_lab(b, "Porta con sé: %s. Lo zaino si fa con 3 stoffa e 1 legno." % Bal.list(Hero.JOBS[hero.d.job].kit) if not hero.d.has("bag") else "Ha ancora tutto ciò che ha riportato. La dotazione completa ciò che manca.", 20, Color(Hud.BONE, 0.6))
 	else:
-		_btn(b, "Crea un esploratore per la prossima spedizione", func(): _create(_new_ready))
+		_btn(b, "Scegli un combattente" if _others() else "Crea un combattente", func(): _with_hero(_new_ready))
 		_lab(b, "Parti a mani nude con le sole tasche. Lo zaino si fa con 3 stoffa e 1 legno.", 20, Color(Hud.BONE, 0.6))
 	var left: Array = packed()[1]
 	if not left.is_empty(): _lab(b, "Non entra tutto: %s resta a terra al bivacco." % Bal.list(left.reduce(func(d, s): d[s.k] = d.get(s.k, 0) + s.n; return d, {})), 20, Hud.RED)
@@ -779,6 +853,9 @@ func _workshop() -> void:
 	for k in Bal.SCHEMAS: _lab(two, Bal.info(k).name if knows(k) else "Da trovare", 22, Hud.BONE if knows(k) else Hud.DIM)
 
 func _go(sz: float) -> void:
+	if not hero.exists():
+		_with_hero(_new_ready)
+		return
 	_summary = []
 	Net.bots = int(profile.bots)
 	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
@@ -951,6 +1028,7 @@ func _input(e: InputEvent) -> void:
 		if ui.has_node("Novita"): ui.get_node("Novita").queue_free()
 		elif ui.get_children().any(func(c): return c is SheetUi and c.visible): pass      # si chiude da sola
 		elif ui.name == "Regole": _lobby()
+		elif ui.name in ["Combattenti", "Crea"]: _out()
 		elif ui.name == "Menu" and _sec != "": _to_menu()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		perf_on = not perf_on

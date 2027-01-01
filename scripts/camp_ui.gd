@@ -156,7 +156,7 @@ func stash() -> void:
 		m._btn(a, "Deposita materiali e cibo", func(): _do(c.store_scraps, "stash"), 400)
 		var e: Label = m._lab(a, "La dotazione scelta al campo si aggiunge alla partenza.", 18, DIMMED)
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD
-	else: m._btn(a, "Crea un esploratore", func(): m._create(func(): m._new_ready(); stash()), 400)
+	else: m._btn(a, "Scegli un combattente", func(): m._with_hero(func(): m._new_ready(); stash()), 400)
 	var b2: VBoxContainer = m._col(h, 486)
 	m._lab(b2, "Deposito   %d / %d" % [m.profile.stash.size(), Camp.SLOTS], 30, Hud.BONE, true)
 	var q := _grid(_list(b2, "dep", 480, 510), 6)
@@ -237,7 +237,7 @@ func wear() -> void:
 	_head(v, "Vestiti", "wear")
 	if not m.hero.exists():
 		_wrap(m._lab(v, "Prima serve un esploratore da vestire.", 22, DIMMED), 700)
-		m._btn(v, "Crea un esploratore", func(): m._create(func(): m._new_ready(); wear()), 400)
+		m._btn(v, "Scegli un combattente", func(): m._with_hero(func(): m._new_ready(); wear()), 400)
 		_foot(v)
 		return
 	var h: HBoxContainer = m._row(v, 30)

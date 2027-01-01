@@ -90,5 +90,5 @@ func _ready():
 		c.deliver(-1)
 	ok("la storia finisce", c.tale().is_empty() and int(P.story) == Camp.STORY.size()); main.camp_ui.open("jobs"); await w(0.2); ok("e la pagina regge", main.ui.name == "Contratti")
 	# morte: il deposito resta
-	n0 = total(); main.hero.d.down = true; main._bury(); ok("morto l'esploratore, il deposito resta", not main.hero.exists() and total() == n0 and n0 > 0); main.camp_ui.open("stash"); await w(0.2); ok("deposito senza esploratore", main.ui.name == "Deposito" and c.pack(0) != "")
+	n0 = total(); main.hero.d.down = true; main._bury(); ok("morto, il deposito si perde con lui", not main.hero.exists() and total() == 0 and n0 > 0); main.camp_ui.open("stash"); await w(0.2); ok("deposito senza esploratore", main.ui.name == "Deposito" and c.pack(0) != "")
 	main.profile = mine; main.hero = Hero.new(mine.hero); main.save(); print("FALLITI ", fails); get_tree().quit()

@@ -79,7 +79,8 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | Medicina | bende deboli e lente | bende forti, soccorso svelto |
 | Cucina, Alchimia | pasti e pozioni deboli | piu' di un terzo in piu' |
 - Ogni 5 livelli di una maestria scegli **una carta su tre**: un perk o un punto di attributo. Quelle che non ti servono le bandisci. Quando ce n'e' una pronta compare la freccia gialla in alto: apri la scheda con **K** quando sei al sicuro, il gioco non si ferma.
-- **Se muori e nessuno ti rianima, l'esploratore e' perso** con livelli e perk. Crediti, schemi e migliorie dell'Officina restano.
+- **Se muori e nessuno ti rianima, il combattente e' perso** con tutto cio' che e' suo: livelli, perk, deposito, Officina, crediti, schemi e contratti.
+- **Tre combattenti:** dal menu o dal campo scegli chi scende fra tre salvati. Ognuno ha il suo deposito e la sua Officina: non si passano niente fra loro.
 
 ## Razze
 Si scelgono creando l'esploratore, insieme alla professione.

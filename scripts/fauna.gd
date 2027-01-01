@@ -7,7 +7,7 @@ const WEIGHTS := [12,7,6,10,20,15,8,7,15]
 const SKILLS := ["","spit","web","","","spell","","",""]
 const SPAN := [1.,2.05,2.25,1.65,1.42,1.9,2.72,2.5,2.85]
 const HEIGHT := [0.,.32,.30,.60,.50,.44,.76,.93,1.425]
-const HEALTH := [0.,0.,0.,50.,100.,350.,130.,165.,180.]
+const HEALTH := [0.,0.,0.,50.,100.,44.,130.,165.,180.]      ## Lizard: un ottavo di prima (committente, 0.62)
 const SPEED := [0.,0.,0.,5.2,5.7,4.,3.7,2.9,1.35]
 const BITE := [0.,0.,0.,5.,3.5,16.,12.,16.,0.]
 const REACH := [0.,0.,0.,1.5,1.55,1.9,1.98,2.1,1.78]
@@ -117,7 +117,7 @@ func damage(s:Dictionary,dmg:float) -> bool:
 	if s.get("armor",0.)>0.:
 		s.armor=maxf(0.,s.armor-dmg)
 		return s.armor<=0.
-	s.hp-=minf(dmg,HEALTH[LIZARD]/5.) if s.get("species",0)==LIZARD else dmg
+	s.hp-=dmg
 	return false
 
 func listen(dt:float,tg:Array) -> void:

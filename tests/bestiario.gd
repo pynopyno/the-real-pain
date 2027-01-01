@@ -81,10 +81,10 @@ func _ready():
 	e._on_struck("spider",shell.id,9999.,q)
 	ok("pozza e carne",Net.objs.has(drop) and Net.objs[drop].data.items==F.LOOT)
 	var mage=sample[5]
-	for i in 4:e._on_struck("spider",mage.id,9999.,q)
-	ok("quattro colpi non bastano",e.sims.has(mage.id))
-	e._on_struck("spider",mage.id,9999.,q)
-	ok("quinto colpo",not e.sims.has(mage.id))
+	e._on_struck("spider",mage.id,F.HEALTH[5]*.6,q)
+	ok("il primo colpo non basta",e.sims.has(mage.id))
+	e._on_struck("spider",mage.id,F.HEALTH[5]*.6,q)
+	ok("il secondo si'",not e.sims.has(mage.id))
 	var fly=sample[4]
 	fly.pos=q+Vector3(0,1.55,-4)
 	for i in 19:f.steer(fly,tg,.1,e)
