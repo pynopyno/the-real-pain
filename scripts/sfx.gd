@@ -81,6 +81,8 @@ const AB_ELSE := {"pistol_chiuso": "pistol", "pistol_hall": "pistol", "shotgun_c
 const AB_WHO := AB_FAMILY + ["zombie","worm","matriarca","colosso","verme_antico"]
 const AB_ACTS := ["idle","attack","death"]
 const AB_EXTRA := ["bge_spit","recluse_web","ragno_leap","lizard_cast","roach_turn"]
+## Le voci degli esploratori nemici (0.58, da Codex): chi le usa e' Chiacchiere.
+const AB_NPC := {"goblin": ["parla","risponde","ride","allerta","minaccia"], "mago": ["parla","risponde","ride","allerta","minaccia","rito","lancio"], "esploratore": ["parla","risponde","ride","allerta","minaccia","silenzio"]}
 const IDLE_FAR := 16.0
 var _own := {}             ## chi parla -> la sua voce: uno alla volta, e l'ultimo fiato zittisce il resto
 var _idles := []
@@ -91,6 +93,7 @@ var _ab_rng := RandomNumberGenerator.new()
 func _ab_init() -> void:
 	var keys := AB_SETS + AB_FAMILY + AB_EXTRA
 	for who in AB_WHO: for act in AB_ACTS: keys.append(who + "_" + act)
+	for who: String in AB_NPC: for act: String in AB_NPC[who]: keys.append("npc_" + who + "_" + act)
 	for key in keys:
 		var variants: Array[AudioStreamWAV] = []
 		for i in range(1,4):
@@ -128,6 +131,21 @@ func voice(who, key: String, pos: Vector3, db := -3.0, dist := 28.0, pitch := 1.
 	for o in _own.keys(): if not is_instance_valid(_own[o]): _own.erase(o)
 	_own[who] = at(key, pos, db, pitch * _ab_rng.randf_range(0.97, 1.03), dist)
 	return true
+
+func take_len(key: String, i: int) -> float: return _ab_sets[key][i].get_length()
+
+## Una variante precisa, scelta dall'host: la stessa per tutti. Segue chi parla con follow().
+func line(who, key: String, i: int, pos: Vector3, db: float, dist: float, pitch: float) -> void:
+	if not _ab_sets.has(key): return
+	if not voice(who, key, pos, db, dist): return
+	var p: AudioStreamPlayer3D = _own[who]
+	p.stream = _ab_sets[key][clampi(i, 0, 2)]
+	p.pitch_scale = pitch
+	p.play()
+
+func follow(who, pos: Vector3) -> void:
+	var p = _own.get(who)
+	if p != null and is_instance_valid(p): p.global_position = pos
 
 ## Attesa: piano, solo da vicino, mai piu' di due insieme. Vero se il suono esiste, anche quando questa volta tace.
 func idle(who, key: String, pos: Vector3, db := -8.5, dist := IDLE_FAR, pitch := 1.0) -> bool:

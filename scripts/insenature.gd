@@ -3,7 +3,8 @@ extends RefCounted
 ## Troppo stretti per i cubi da un metro della roccia: hanno mesh e urti propri, fatti ad anelli lungo la linea del fondo,
 ## e all'imbocco si tolgono i triangoli della parete e si mette un collare che copre il bordo. CaveGen.sdf() li conosce, la mesh della caverna no.
 ## Una: {pts: linea sul fondo un punto al metro, w: mezza larghezza, h: altezza, wet, mouths: imbocchi nella roccia, ends: [aperta all'inizio, in fondo],
-## into: per ogni estremita' aperta, l'insenatura in cui sbuca o -1, box, rooms, seed, crack: fessura solo da vedere, high: sospesa in parete}
+## into: per ogni estremita' aperta, l'insenatura in cui sbuca o -1, box, rooms, seed, crack: fessura solo da vedere, high: sospesa in parete,
+## gape: per ogni estremita' [mezza larghezza, altezza, metri in cui si stringe, angolo della punta, sporgenze]}
 
 const OUT := 0.5              ## di quanto la linea parte fuori dalla parete
 const SIDES := 11
@@ -17,7 +18,49 @@ static func size_at(c: Dictionary, s: float) -> Vector2:
 	for r: Array in c.rooms:      # stanzette: ci si alza in piedi e ci si volta
 		var k := 1.0 - smoothstep(0.35, 1.0, absf(s - r[0]) / r[1])
 		room = maxf(room, k * r[2]); high = maxf(high, k * r[3])
-	return Vector2(c.w * (1.0 + 0.16 * sin(s * 0.55 + f) + 0.10 * sin(s * 1.3 + f * 2.0)) + room, c.h * (1.0 + 0.07 * sin(s * 0.8 + f * 3.0)) + high)
+	var z := Vector2(c.w * (1.0 + 0.16 * sin(s * 0.55 + f) + 0.10 * sin(s * 1.3 + f * 2.0)) + room, c.h * (1.0 + 0.07 * sin(s * 0.8 + f * 3.0)) + high)
+	if c.crack: return z
+	var m := _flare(c, s)
+	if m.x > 0.0: z = z.lerp(Vector2(c.gape[int(m.y)][0], c.gape[int(m.y)][1]), m.x)
+	return z
+
+## L'imbuto dell'imbocco (0.58): (quanto si e' dentro, da 1 sulla parete a 0 in gola, quale estremita').
+static func _flare(c: Dictionary, s: float) -> Vector2:
+	var n: float = c.pts.size() - 1
+	var e := 0 if s < n * 0.5 or c.into.size() < 2 else 1
+	if c.into[e] >= 0: return Vector2.ZERO
+	return Vector2(1.0 - smoothstep(0.6, c.gape[e][2], s if e == 0 else n - s), e)
+
+## Sagoma dell'imbocco: quanto il bordo sta piu' in fuori o piu' in dentro dell'ellisse, secondo l'angolo (0 a destra, PI a sinistra di chi percorre la linea).
+## Una punta storta da una parte e qualche sporgenza: mai un rettangolo, mai due uguali.
+static func _warp(c: Dictionary, s: float, a: float) -> float:
+	var m := _flare(c, s)
+	if m.x <= 0.0: return 1.0
+	var G: Array = c.gape[int(m.y)]
+	a = clampf(a, 0.0, PI)
+	var u := a / PI * 6.0
+	var j := mini(int(u), 5)
+	var k := (a - float(G[3])) / 0.6
+	return lerpf(1.0, 0.88 + 0.45 * exp(-k * k) + lerpf(G[4][j], G[4][j + 1], u - j), m.x)
+
+static func _gape(c: Dictionary, wide: bool, r: RandomNumberGenerator) -> Array:
+	var tall: bool = c.h > 1.0
+	var bits := PackedFloat32Array()
+	for i in 7: bits.append(r.randf_range(-0.10, 0.12))
+	return [r.randf_range(1.2, 1.7) if wide else r.randf_range(0.84, 1.05), r.randf_range(1.28, 1.4) if tall else r.randf_range(0.84, 1.1), r.randf_range(3.0, 4.2), r.randf_range(0.7, PI - 0.7), bits]
+
+## q (rispetto al piede della parete) sta nel vuoto dell'imbocco?
+static func _inside(c: Dictionary, e: int, s: float, z: Vector2, x: float, y: float) -> bool:
+	if y <= 0.02: return false
+	if c.into[e] >= 0: return absf(x) < z.x + 0.02 and y < z.y + 0.02
+	if e == 1: x = -x
+	if y < z.y * 0.5: return absf(x) < z.x * _warp(c, s, 0.0 if x > 0.0 else PI) + 0.02
+	var v := Vector2(x / z.x, y / (z.y * 0.5) - 1.0)
+	return v.length() < _warp(c, s, v.angle()) + 0.03
+
+## Mezza larghezza dal lato di x.
+static func _half(c: Dictionary, e: int, s: float, z: Vector2, x: float) -> float:
+	return z.x * _warp(c, s, 0.0 if (x > 0.0) == (e == 0) else PI)
 
 ## [distanza, tratto, fondo] di p da un'insenatura, guardando solo i tratti da a a b.
 static func dist(c: Dictionary, p: Vector3, a: int, b: int) -> Array:
@@ -99,7 +142,15 @@ static func _mouth(g: CaveGen, from: Vector3, d: Vector3) -> Dictionary:
 	if g.near_opening(at) or g.water_at(at).x > 0.0 or g.home_near(at, 4.0) or g.statue_near(at, 2.5): return {}
 	for L: PackedVector3Array in [g.piles, g.altars, g.pools, g.braziers]: for o in L: if o.distance_squared_to(at) < 6.0: return {}
 	for o in g.caches: if o.pos.distance_squared_to(at) < 6.0: return {}
-	return {"p": at, "d": d, "into": -1}
+	# parete e pavimento buoni anche piu' in la' da tutt'e due le parti: l'imbocco puo' partire largo
+	var wide := true
+	for o: Vector3 in [side * 1.9, -side * 1.9]:
+		var m := g.march(p + o - d * 1.4, d, 4.0)
+		var y := _ground(g, at + o * 0.85 - d * 0.9 + Vector3.UP * 0.9)
+		wide = wide and m > 0.7 and m < 2.1 and y != INF and absf(y - g0.y) < 0.35
+	var up := g.march(p + Vector3.UP * 1.3 - d * 1.4, d, 4.0)
+	wide = wide and up > 0.5 and up < 2.1
+	return {"p": at, "d": d, "into": -1, "wide": wide}
 
 ## Roccia piena attorno a tutta la linea, tranne vicino alle estremita' aperte.
 static func _solid(g: CaveGen, c: Dictionary) -> bool:
@@ -211,15 +262,19 @@ static func _link(g: CaveGen, a: Dictionary, b: Dictionary, r: RandomNumberGener
 	if q.size() > 62 or q.size() < 7: return false
 	for i in range(2, q.size() - 2):      # un corpo steso e' lungo quasi due metri: niente gomiti
 		if CaveGen._flat(q[i] - q[i - 2]).normalized().dot(CaveGen._flat(q[i + 2] - q[i]).normalized()) < 0.76: return false
-	var c := _new(q, wet, [a.into, b.into], r)
+	var c := _new(q, wet, [a.into, b.into], r, [a.get("wide", false), b.get("wide", false)])
 	if not _solid(g, c): return false
 	_file(g, c)
 	return true
 
-static func _new(q: PackedVector3Array, wet: bool, into: Array, r: RandomNumberGenerator) -> Dictionary:
+static func _new(q: PackedVector3Array, wet: bool, into: Array, r: RandomNumberGenerator, wide := [false, false]) -> Dictionary:
 	var tall := r.randf() < 0.25      # una su quattro si passa accucciati
 	var c := {"pts": q, "w": r.randf_range(0.70, 0.84), "h": 1.28 if tall else r.randf_range(0.76, 0.84), "wet": wet, "into": into, "ends": [true, into.size() > 1], "seed": r.randi() & 0xffff, "crack": false, "high": false,
 		"rooms": _rooms(q.size(), r), "mouths": []}
+	c.gape = []
+	var own := RandomNumberGenerator.new()      # un dado suo: le linee restano quelle
+	own.seed = c.seed
+	for e in into.size(): c.gape.append(_gape(c, wide[e] and own.randf() < 0.75, own))
 	for e in into.size(): if into[e] < 0: c.mouths.append(_end(c, e)[0])
 	return c
 
@@ -300,7 +355,7 @@ static func dig(g: CaveGen) -> void:
 	for i: int in free.keys():
 		if done >= walk * 0.15: break
 		var q := _blind(M[i], r.randi_range(8, 14), 0.02, r)
-		var c := _new(q, false, [-1], r)
+		var c := _new(q, false, [-1], r, [M[i].wide])
 		c.rooms = [_room(q.size() - 2.5, r)] if r.randf() < 0.6 else []
 		if not _solid(g, c): continue
 		_file(g, c)
@@ -371,10 +426,10 @@ static func sill(list: Array, org: Vector3, v: PackedVector3Array) -> void:
 			var side := Vector3(-E[1].z, 0, E[1].x)
 			for i in v.size():
 				var q: Vector3 = org + v[i] - E[0]
-				if q.y < 0.04 or q.y > 0.75 or q.length_squared() > 9.0: continue
+				if q.y < 0.04 or q.y > 0.75 or q.length_squared() > 12.0: continue
 				var s := q.dot(E[1])
 				if s < -2.4 or s > 0.3: continue
-				var top := 0.04 + maxf(0.0, absf(q.dot(side)) - z.x) * 1.2 + maxf(0.0, -1.5 - s) * 0.7
+				var top := 0.04 + maxf(0.0, absf(q.dot(side)) - _half(C, e, E[2], z, q.dot(side))) * 1.2 + maxf(0.0, -1.5 - s) * 0.7
 				if q.y > top: v[i].y -= q.y - top
 
 ## Ritaglia dalla parete gli imbocchi; il pavimento davanti resta. I triangoli a cavallo del bordo si spezzano, cosi' il foro combacia.
@@ -446,7 +501,7 @@ static func _lip(g: CaveGen, C: Dictionary, e: int, org: Vector3, v: PackedVecto
 			for u in 4: on += nn * clampf(g.rock(on), -0.3, 0.3)      # sulla roccia vera, che li' puo' piegare
 			if _covers(C, e, a, b, on): continue      # il foro prosegue nel blocco accanto
 		var by := Vector3.DOWN * 0.8
-		if C.high or m.y > E[0].y + z.y * 0.8 or absf((m - mid).dot(Vector3(-E[1].z, 0, E[1].x))) > z.x * 0.9 and absf((b - a).cross(c - a).normalized().y) < 0.72:
+		if C.high or m.y > E[0].y + z.y * (0.8 if C.into[e] >= 0 else 0.5) or absf((m - mid).dot(Vector3(-E[1].z, 0, E[1].x))) > _half(C, e, E[2], z, (m - mid).dot(Vector3(-E[1].z, 0, E[1].x))) * 0.9 and absf((b - a).cross(c - a).normalized().y) < 0.72:
 			var away := m - mid
 			away -= E[1] * away.dot(E[1])
 			by = E[1] * 1.1 + away.normalized() * 0.2
@@ -468,7 +523,7 @@ static func _cut(C: Dictionary, e: int, org: Vector3, v: PackedVector3Array, n: 
 		out.append(t)
 		return
 	if deep == 0:
-		gone.append(t)
+		if C.into[e] >= 0 or not _clip(C, e, org, v, n, col, t, out, gone): gone.append(t)
 		return
 	var m := []
 	for i in 3:
@@ -478,6 +533,40 @@ static func _cut(C: Dictionary, e: int, org: Vector3, v: PackedVector3Array, n: 
 		v.append((v[x] + v[y]) * 0.5)
 		if not n.is_empty(): n.append((n[x] + n[y]).normalized()); col.append(col[x].lerp(col[y], 0.5))
 	for x: Array in [[t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], [m[0], m[1], m[2]]]: _cut(C, e, org, v, n, col, x, deep - 1, out, gone)
+
+## L'ultimo taglio segue la sagoma: il triangolo a cavallo del bordo si divide li', senza dentini. Falso se e' tutto da togliere.
+static func _clip(C: Dictionary, e: int, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, col: PackedColorArray, t: Array, out: Array, gone: Array) -> bool:
+	var E := _end(C, e)
+	var z := size_at(C, E[2])
+	var side := Vector3(-E[1].z, 0, E[1].x)
+	var into := func(p: Vector3) -> bool: return _inside(C, e, E[2], z, (org + p - E[0]).dot(side), org.y + p.y - E[0].y)
+	var on := [into.call(v[t[0]]), into.call(v[t[1]]), into.call(v[t[2]])]
+	var k: int = int(on[0]) + int(on[1]) + int(on[2])
+	if k == 3 or k == 0: return false
+	var one := k == 1      # il vertice solo dalla sua parte viene per primo
+	var i := 0
+	while on[i] != one: i += 1
+	var a: int = t[i]
+	var b: int = t[(i + 1) % 3]
+	var c: int = t[(i + 2) % 3]
+	var m := []
+	for x: int in [b, c]:
+		var p: int = a if one else x      # dentro
+		var q: int = x if one else a      # fuori
+		var lo := 0.0
+		var hi := 1.0
+		for u in 9:
+			var h := (lo + hi) * 0.5
+			if into.call(v[p].lerp(v[q], h)): lo = h
+			else: hi = h
+		m.append(v.size())
+		v.append(v[p].lerp(v[q], hi))
+		if not n.is_empty(): n.append((n[p] + n[q]).normalized()); col.append(col[p].lerp(col[q], hi))
+	var tip := [a, m[0], m[1]]
+	var rest := [[m[0], b, c], [m[0], c, m[1]]]
+	if one: gone.append(tip); out.append_array(rest)
+	else: out.append(tip); gone.append_array(rest)
+	return true
 
 ## Il triangolo chiude l'imbocco e di C?
 static func _covers(C: Dictionary, e: int, a: Vector3, b: Vector3, c: Vector3) -> bool:
@@ -491,7 +580,7 @@ static func _covers(C: Dictionary, e: int, a: Vector3, b: Vector3, c: Vector3) -
 			var q: Vector3 = a + (b - a) * (u / 4.0) + (c - a) * (w / 4.0) - E[0]
 			var s := q.dot(E[1])
 			if s < -0.9 or s > 2.4: continue
-			if absf(q.dot(side)) < z.x + 0.02 and q.y > 0.02 and q.y < z.y + 0.02: return true
+			if _inside(C, e, E[2], z, q.dot(side), q.y): return true
 	return false
 
 # ------------------------------------------------------------------ disegno
@@ -503,10 +592,11 @@ static func _ring(c: Dictionary, s: float, o: Vector3, side: Vector3, grow: floa
 	var up := Vector3.UP
 	for i in SIDES:
 		var a := -0.2 + (PI + 0.4) * (i - 1) / (SIDES - 3)
-		var x := cos(a) * (z.x + grow)
-		var y := maxf(z.y * 0.5 + sin(a) * (z.y * 0.5 + grow), 0.0)
+		var m := _warp(c, s, a)
+		var x := cos(a) * (z.x * m + grow)
+		var y := maxf(z.y * 0.5 + sin(a) * (z.y * 0.5 * (m if a > 0.0 and a < PI else 1.0) + grow), 0.0)
 		if i == 0 or i == SIDES - 1:      # il fondo, piatto: e' il lato che chiude il giro
-			x = (z.x * 0.82 + grow) * (1.0 if i == 0 else -1.0)
+			x = (z.x * 0.82 * _warp(c, s, 0.0 if i == 0 else PI) + grow) * (1.0 if i == 0 else -1.0)
 			y = 0.0
 		var h := hash([c.seed, roundi(s * 10.0), i])
 		var k := (h % 1000) / 1000.0 * rough
@@ -583,11 +673,11 @@ static func _collar(g: CaveGen, c: Dictionary, e: int) -> Array[PackedVector3Arr
 				# la soglia: dal pavimento davanti, piu' alto o piu' basso che sia, una rampa fino a quello dell'insenatura.
 				# I due punti in mezzo restano dentro l'apertura e bassi, che non facciano da gradino; quelli ai lati seguono il piede della parete.
 				var mid: bool = u == 0 or u == R.size() - 1
-				if mid: p = o + side * signf((p - o).dot(side)) * size_at(c, E[2]).x * 0.95 + Vector3.UP * (p.y - o.y)
+				if mid: p = o + side * signf((p - o).dot(side)) * size_at(c, E[2]).x * 0.95 * _warp(c, E[2], 0.0 if u == 0 else PI) + Vector3.UP * (p.y - o.y)
 				var f: Vector3 = p - d * float(step[2])
 				if host.is_empty() and step[2] > 0.0:
 					var y := _ground(g, f + Vector3.UP * 0.9)
-					if y != INF: f.y = minf(y, o.y + ((0.5 if step[2] > 1.0 else 0.12) if mid else 0.9))
+					if y != INF: f.y = minf(y, o.y + ((0.2 if step[2] > 1.0 else 0.12) if mid else 0.9))
 				R[u] = f + Vector3.DOWN * float(step[3])
 				continue
 			var t := -1.0
@@ -595,7 +685,7 @@ static func _collar(g: CaveGen, c: Dictionary, e: int) -> Array[PackedVector3Arr
 			for b: float in [0.5, 1.1, 1.7]:      # si parte dal vuoto davanti, il piu' vicino che c'e': da lontano si prenderebbe una sporgenza
 				from = p - d * b
 				if not host.is_empty(): t = _march(host, from, d)
-				elif g.rock(from) < -0.05: t = g.march_rock(from, d, b + 1.6)
+				elif g.rock(from) < -0.05: t = g.march_rock(from, d, b + 4.0)      # la parete puo' curvare via: mai un bordo a mezz'aria
 				if t >= 0.0: break
 			R[u] = (from + d * t if t >= 0.0 else p) + d * float(step[1])
 		out.append(R)
@@ -630,7 +720,7 @@ static func _signs(g: CaveGen, c: Dictionary, merge: Callable) -> Array:
 		var side := Vector3(-E[1].z, 0, E[1].x) * (1.0 if r.randf() < 0.5 else -1.0)
 		var glow: Color = CaveGen.GLOW[g.epoch(E[0].y)]
 		for i in 9:
-			var p: Vector3 = E[0] - E[1] * r.randf_range(0.35, 0.95) + side * (size_at(c, E[2]).x * (1.0 if i < 6 else -1.0) + r.randf_range(0.0, 0.7) * (1.0 if i < 6 else -1.0))
+			var p: Vector3 = E[0] - E[1] * r.randf_range(0.35, 0.95) + side * (size_at(c, E[2]).x * 1.1 * (1.0 if i < 6 else -1.0) + r.randf_range(0.0, 0.7) * (1.0 if i < 6 else -1.0))
 			p = g.drop(p + Vector3.UP * 0.4, 2.0)
 			for j in 6: p.y -= clampf(-g.sdf(p), 0.0, 0.1)
 			var b := Basis(Vector3.UP, r.randf() * TAU)

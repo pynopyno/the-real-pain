@@ -844,6 +844,7 @@ func noise(p: Vector3, loud := false) -> void:
 	fauna.heard=2.5
 	fauna.noise_at=p
 	if loud:
+		raiders.heard(p)
 		for n in nests:
 			if n.pos.distance_to(p) < 55.0: n.alert = 12.0
 			for s in n.sp:      # chi e' vicino viene a vedere
@@ -1376,6 +1377,8 @@ func _on_effect(kind: String, d: Array) -> void:
 				Sfx.at("ultimo_fiato" if int(d[0])%3 else "caduta",raiders.vis[d[0]].position+Vector3.UP,-4.)
 			raiders.gone(d[0])
 		"hex_wind": raiders.glow(d[0], d[1])
+		"npc_say": if raiders.vis.has(d[0]): Sfx.line("r%d" % d[0], d[1], d[2], raiders.vis[d[0]].position + Vector3.UP * 1.5, d[4], d[5], d[3])
+		"npc_hush": Sfx.hush("r%d" % d[0])
 		"hex": shots.hex(d[0], d[1], d[2], d[3] if d.size() > 3 else 0.0)
 		"landslide": shots.landslide(d[0], d[1])
 		"patch", "reload", "draw", "shell": raiders.sign_of(kind, d[0])

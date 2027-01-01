@@ -25,7 +25,7 @@ signal foe_hit(kind: String, dmg: float, from: Vector3)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 46
+const VERSION := 47
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -538,7 +538,7 @@ func send_effect(kind: String, data: Array) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _effect(kind: String, data: Array) -> void:
-	if kind in ["friend_hold","friend_free","roach_turn","shell_break","lizard_cast"] and multiplayer.get_remote_sender_id()!=1:return
+	if kind in ["friend_hold","friend_free","roach_turn","shell_break","lizard_cast","npc_say","npc_hush"] and multiplayer.get_remote_sender_id()!=1:return
 	effect.emit(kind, data)
 
 # ----------------------------------------------------------------- nemici

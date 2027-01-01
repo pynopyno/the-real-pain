@@ -18,7 +18,7 @@ func _ready():
 	while Net.players.size() < 2 or Net.states.size() < 2: await get_tree().process_frame
 	p.bot = {"x": 1}
 	var o: int = Net.players.keys().filter(func(i): return i != Net.me())[0]
-	var c: Dictionary = g.gen.coves.filter(func(x): return not x.crack and x.into.max() < 0)[0]
+	var c: Dictionary = g.gen.coves.filter(func(x): return not x.crack and x.into.max() < 0 and x.h < 1.0)[0]
 	var q: PackedVector3Array = c.pts
 	if H:
 		ok("H lo vede sdraiato", await until(func(): return int(Net.states[o][3]) == 40 and Net.states[o][0].distance_to(q[5]) < 1.5))

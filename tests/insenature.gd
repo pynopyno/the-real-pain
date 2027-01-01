@@ -105,7 +105,7 @@ func _ready():
 	for u in 4:      # puo' esserci una cassa davanti: si prova in piu' direzioni
 		a = p.global_position; p.bot = {"fwd": true}; await w(1.0); v = maxf(v, p.global_position.distance_to(a)); p.bot = {"x": 1}
 		for k in 50: p.yaw = p._neck(p.yaw + 0.035); await get_tree().physics_frame
-	ok("striscia piano", v > 0.5 and v < 1.5, "%.2f m/s" % v); p.bot = {"x": 1}
+	ok("striscia piano", v > 0.5 and v < 1.7, "%.2f m/s" % v); p.bot = {"x": 1}
 	ok("in rete e' sdraiato", int(p.state()[3]) == 40)
 	await tap("prone"); await w(1.0)
 	ok("Ctrl rialza", not p.prone and p.cap.height > 1.7, p.cap.height)

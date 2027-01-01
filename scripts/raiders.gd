@@ -152,12 +152,24 @@ func _physics_process(dt: float) -> void:
 	_acc += dt
 	if _acc < 0.1: return
 	var tg := enemies._targets() + enemies.mates.as_targets()
+	var ears := enemies._targets().map(func(t): return t[1])
 	for g in groups.duplicate():
 		_group(g, _acc, tg)
+		if not g.has("talk"): g.talk = Chiacchiere.new(_say, _hush)
+		g.talk.tick(_acc, g, ears)
 		if g.has("wild") and (g.men.is_empty() or not g.awake or g.lost > 25.0):      # pattuglia persa: sparisce
+			g.talk.stop()
 			for m in g.men: men.erase(m.id)
 			groups.erase(g)
 	_acc = 0.0
+
+func _say(id: int, key: String, take: int, pitch: float, db: float, far: float) -> void: Net.send_effect("npc_say", [id, key, take, pitch, db, far])
+func _hush(id: int) -> void: Net.send_effect("npc_hush", [id])
+
+## Uno sparo li' vicino: smettono di chiacchierare.
+func heard(p: Vector3) -> void:
+	for g in groups:
+		if g.awake and g.has("talk") and not g.men.is_empty() and g.men[0].pos.distance_to(p) < 45.0: g.talk.still = 6.0
 
 func _group(g: Dictionary, dt: float, tg: Array) -> void:
 	if g.men.is_empty(): return
@@ -533,6 +545,7 @@ func _shaman(m: Dictionary, g: Dictionary, dt: float) -> void:
 	m.gun = randf_range(Bal.HEX_COOL.x, Bal.HEX_COOL.y)
 	m.spell = 2 if eye.distance_to(q) < Bal.HEX_SLIDE.x - 1.0 else int(randf() < 0.35 and not T.is_empty())
 	Net.send_effect("hex_wind", [m.id, m.spell])
+	if g.has("talk"): g.talk.danger(m, "lancio")
 
 ## Il bagliore in cima al bastone, prima del lancio.
 func glow(id: int, spell: int) -> void:
@@ -713,11 +726,13 @@ static func look_of(id: int) -> int:
 
 func gone(id: int) -> void:
 	if vis.has(id):
+		Sfx.hush("r%d" % id)
 		vis[id].queue_free()
 		vis.erase(id)
 		_seen.erase(id)
 
 func _process(dt: float) -> void:
 	for id in _seen.keys():
+		Sfx.follow("r%d" % id, vis[id].position + Vector3.UP * 1.5)
 		_seen[id] += dt
 		if _seen[id] > 1.0: gone(id)

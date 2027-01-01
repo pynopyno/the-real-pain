@@ -611,14 +611,14 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
 	if not mouths.is_empty():
 		for j in range(pr.spike.size() - 1, -1, -1):
-			if CaveGen.Insenature.at_mouth(mouths, org + (pr.spike[j] as Transform3D).origin, 2.3): pr.spike.remove_at(j); pr.col.remove_at(j)
+			if CaveGen.Insenature.at_mouth(mouths, org + (pr.spike[j] as Transform3D).origin, 2.8): pr.spike.remove_at(j); pr.col.remove_at(j)
 		# e niente oggetti, ossa o ciottoli: starebbero sospesi sul foro o nasconderebbero l'imbocco
-		var clear := func(t: Transform3D) -> bool: return not CaveGen.Insenature.at_mouth(mouths, org + t.origin, 2.1)
+		var clear := func(t: Transform3D) -> bool: return not CaveGen.Insenature.at_mouth(mouths, org + t.origin, 2.6)
 		for w: String in ["cap", "rim", "red", "bone"]: pr[w] = pr[w].filter(clear)
 		for w: String in ["junk", "plant"]: pr[w] = pr[w].filter(func(x): return clear.call(x[2]))
 	# pietre staccate ai piedi delle pareti: le piu' grosse sono solide, le altre solo da vedere
 	var loose := _scree(g, k, org, verts, norms, cols, pr)
-	if not mouths.is_empty(): loose = loose.filter(func(x): return not CaveGen.Insenature.at_mouth(mouths, org + (x[1] as Transform3D).origin, 2.3))      # un sasso non tappa l'imbocco
+	if not mouths.is_empty(): loose = loose.filter(func(x): return not CaveGen.Insenature.at_mouth(mouths, org + (x[1] as Transform3D).origin, 2.8))      # un sasso non tappa l'imbocco
 	# La fisica conserva la triangolazione originale e i proxy degli ostacoli.
 	for x in loose:
 		if x[3]:

@@ -6,6 +6,10 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.58", "notes": [
+		["+", "Gli esploratori nemici parlano: bisbigliano, ridono, si zittiscono. Se ti vedono, uno dà l'allarme."],
+		["-", "Le insenature hanno imbocchi irregolari, e molte partono larghe e poi si stringono."],
+	]},
 	{"v": "0.57", "notes": [
 		["-", "Ancora più respiro dopo un'ondata: da 60 a 120 secondi, da 50 a 100 in profondità."],
 	]},
