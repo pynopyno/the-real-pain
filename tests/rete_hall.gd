@@ -28,7 +28,8 @@ func check(s, size):
 		avanti[l.a].append(l.b)
 		indietro[l.b].append(l.a)
 	var reach := visita(avanti, 0)
-	var safe := visita(indietro, g.halls.size() - 1)
+	var safe := {}
+	for k in range(g.fin0(), g.halls.size()): safe.merge(visita(indietro, k))
 	var n = 0; var m = 0
 	for k in g._ip: n += g._ip[k].size(); m = max(m, g._ip[k].size())
 	print("seed %d | %s | hall %d link %d %s nascosti %d | uscite per hall %.1f | %d x %d m, prof %d | via sicura %d m, risalita max %.0f | laghi %d cascate %d fiumi %d | prim %d, per cella %.1f max %d | casse %d ristori %d | %d ms" % [s, "OK" if bad.is_empty() and safe.size() == g.halls.size() and reach.size() == g.halls.size() else "FAIL senza uscita %d non raggiunte %d" % [g.halls.size() - safe.size(), g.halls.size() - reach.size()], g.halls.size(), g.links.size(), kinds, hid, float(g.links.size()) / g.halls.size(), mx.x - mn.x, mx.z - mn.z, g.depth, g.length_of(g.path), up, g.lakes.size(), g.lakes.filter(func(x): return not x.fall.is_empty()).size(), g.rivers.filter(func(x): return x.push).size(), g._pa.size(), float(n) / g._ip.size(), m, g.caches.size(), g.rests.size(), t])

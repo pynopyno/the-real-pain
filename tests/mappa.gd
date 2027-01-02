@@ -39,16 +39,17 @@ class Foglio extends Control:
 				for vo in l.gaps: diam(P.call(vo), Color("ff3b3b"), 5.0)
 			for c in G.caches: if not c.has("rich"): draw_rect(Rect2(P.call(c.pos) - Vector2(2.5, 2.5), Vector2(5, 5)), Color("8de07a"))
 			for r in G.rests: draw_circle(P.call(r.pos), 5, Color("ff7a2a"), true, -1, true)
-			for q in [[G.start_pos, "BIVACCO", Color("ff7a2a")], [G.exit_pos, "BOTOLA", Color("ff3b3b")]]:
-				var p = P.call(q[0]); draw_arc(p, 13, 0, TAU, 32, q[2], 3.5, true); txt(p + Vector2(18, -9), q[1], 24, Color.WHITE, true)
+			for k in G.tops.size() + G.fins.size():
+				var su = k < G.tops.size(); var p = P.call(G.tops[k] if su else G.fins[k - G.tops.size()])
+				draw_arc(p, 13, 0, TAU, 32, Color("ff7a2a") if su else Color("ff3b3b"), 3.5, true); txt(p + Vector2(18, -9), ("ENTRATA %d" % (k + 1)) if su else ("RIFUGIO %d" % (k - G.tops.size() + 1)), 24, Color.WHITE, true)
 		var st = 50 if DP < 600 else 100; var y = 0
 		while y <= DP + 20:
 			var p = Vector2(26, o.y + y*s); txt(p + Vector2(0, 7), "-%d m" % y, 19, Color(1, 1, 1, 0.65)); draw_line(p + Vector2(82, 0), Vector2(size.x - 330, p.y), Color(1, 1, 1, 0.06), 1); y += st
 		txt(Vector2(26, 52), titolo, 36, Color.WHITE, true)
-		txt(Vector2(26, 84), "Vista di lato: si scende dal bivacco alla botola", 21, Color(1, 1, 1, 0.7))
+		txt(Vector2(26, 84), "Vista di lato: si scende dalle entrate ai rifugi", 21, Color(1, 1, 1, 0.7))
 		txt(Vector2(26, sotto), "Vista dall'alto, stessa scala", 21, Color(1, 1, 1, 0.7))
 		var x = size.x - 305; y = 120; txt(Vector2(x, y), "Legenda", 25, Color.WHITE, true); y += 38
-		draw_line(Vector2(x, y-7), Vector2(x+34, y-7), Color.WHITE, 4); draw_line(Vector2(x, y-7), Vector2(x+34, y-7), Color("2f6bff"), 2); txt(Vector2(x+46, y), "via principale piu' breve", 19, Color.WHITE); y += 30
+		draw_line(Vector2(x, y-7), Vector2(x+34, y-7), Color.WHITE, 4); draw_line(Vector2(x, y-7), Vector2(x+34, y-7), Color("2f6bff"), 2); txt(Vector2(x+46, y), "una delle vie piu' brevi", 19, Color.WHITE); y += 30
 		var cnt = {}
 		for l in G.links: cnt[l.kind] = cnt.get(l.kind, 0) + 1
 		for k in COL:
@@ -65,7 +66,9 @@ class Foglio extends Control:
 	func diam(p, c, r): draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r-1), p + Vector2(r+1, 0), p + Vector2(0, r+1), p + Vector2(-r-1, 0)]), c)
 func _ready():
 	await get_tree().process_frame
-	var tg = float(dev.a.get("taglia", "0")); main._do_host(); Net.start_expedition(int(dev.a.get("seed", "1000")), tg); g = main.game
+	var tg = float(dev.a.get("taglia", "0")); main._do_host(); Net.start_expedition(int(dev.a.get("seed", "1000")), tg)
+	if dev.a.has("livello"): Net.level = int(dev.a.livello); main._go(0.0); await get_tree().process_frame
+	g = main.game
 	while g.loading(): await get_tree().process_frame
 	var G = g.gen; var F = Foglio.new(); F.G = G; F.E = g.enemies; F.K = COL; F.N = NOME
 	F.f = load("res://assets/fonts/body.woff2") if ResourceLoader.exists("res://assets/fonts/body.woff2") else ThemeDB.fallback_font; F.fb = load("res://assets/fonts/bold.woff2")
@@ -80,7 +83,7 @@ func _ready():
 	var im = Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	for x in 128: for y in 128: im.set_pixel(x, y, Color(1, 1, 1, clampf(63.0 - Vector2(x - 63.5, y - 63.5).length(), 0, 1)))
 	im.generate_mipmaps(); F.disc = ImageTexture.create_from_image(im); F.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	F.W = best; F.DP = -G.exit_pos.y; F.s = clampf(1750.0/best, 1.6, 4.0)
+	F.W = best; F.DP = -lo.y; F.s = clampf(1750.0/best, 1.6, 4.0)
 	F.titolo = "The Real Pain, " + ("primo livello di spedizione" if tg == 0 else "livello intero" if tg == 1 else "taglia %.2f" % tg)
 	var m = 25.0*F.s; F.o = Vector2(130 + m - lo.x*F.s, 130 + m + hi.y*F.s); var h1 = 130 + 2*m + (hi.y - lo.y)*F.s
 	F.sotto = h1 + 40; F.o2 = Vector2(F.o.x, h1 + 60 + m - lo.z*F.s)

@@ -11,6 +11,9 @@ const ENTITY := 6
 const CREATURE := 7
 const FRIEND := 8
 
+## Le altre specie, dodici posti (0.63, committente): un lizard invece di quattro, tre chupacabra, e quattro ragni in piu'.
+const MIX := [LIZARD, CHUP, CHUP, CHUP, FRIEND, FRIEND, FRIEND, FRIEND, BASE, BASE, BASE, BASE]
+
 static func shuffle(a: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(a.size()-1, 0, -1):
 		var j := rng.randi_range(0,i)
@@ -18,7 +21,7 @@ static func shuffle(a: Array, rng: RandomNumberGenerator) -> void:
 		a[j] = a[i]
 		a[i] = prev
 
-## Con slot sufficienti, 20% (arrotondato per difetto), 10%, il resto
+## Con slot sufficienti, 20% (arrotondato per difetto) di ragni piu' quelli di MIX, 10%, il resto
 ## dopo gli NPC va alle altre specie. I guardiani non si cancellano mai.
 static func plan(total: int, people: int, ordinary: int, tiny: int, min_z: int, max_z: int, water: int, models: bool, rng: RandomNumberGenerator) -> Dictionary:
 	# Nelle insenature entrano solo ragnetti. Anche usando tutte le tane
@@ -61,19 +64,19 @@ static func plan(total: int, people: int, ordinary: int, tiny: int, min_z: int, 
 		var bag := []
 		for i in mini(ordinary - deck.size(), usable-zeds-spider-flies):
 			if bag.is_empty():
-				bag = [CHUP, LIZARD, FRIEND]
-				if water > 0: bag.append_array([ENTITY, CREATURE])
+				bag = MIX.duplicate()
+				if water > 0: bag.append_array([ENTITY, ENTITY, ENTITY, ENTITY, CREATURE, CREATURE, CREATURE, CREATURE])
 				shuffle(bag,rng)
 			var k: int = bag.pop_back()
 			if k == ENTITY or k == CREATURE:
 				if water > 0: water -= 1
-				else: k = [CHUP, LIZARD, FRIEND][rng.randi_range(0,2)]
+				else: k = MIX[rng.randi_range(0,MIX.size()-1)]
 			deck.append(k)
 	shuffle(deck,rng)
 	return {"deck":deck, "tiny":burrows, "zombies":zeds}
 
 ## Le ondate sono esclusivamente di mostri. Mazzi lunghi per evitare
-## che il decimo posto sia sempre un ragno. Gli zombie arrivano a parte.
+## che si ripetano sempre allo stesso modo. Gli zombie arrivano a parte.
 ## I cacciatori speciali a distanza non inseguono lungo la scia.
 var hunters := []
 var issued := 0
@@ -81,11 +84,11 @@ var spiders := 0
 
 func hunter(rng: RandomNumberGenerator) -> int:
 	if hunters.is_empty():
-		for i in 10: hunters.append_array([BASE, BASE, ROACH, CHUP, CHUP, CHUP, CHUP, LIZARD, LIZARD, LIZARD])
+		for i in 10: hunters.append_array([BASE, BASE, BASE, BASE, BASE, ROACH, CHUP, CHUP, CHUP, LIZARD])
 		shuffle(hunters,rng)
 	issued += 1
-	# I ragni non superano un quinto nemmeno nei prefissi incompleti.
-	if hunters.back() == BASE and (spiders + 1) * 5 > issued:
+	# I ragni non superano la meta' nemmeno nei prefissi incompleti.
+	if hunters.back() == BASE and (spiders + 1) * 2 > issued:
 		for i in hunters.size():
 			if hunters[i] != BASE:
 				hunters[-1] = hunters[i]

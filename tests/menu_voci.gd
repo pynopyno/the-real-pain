@@ -22,6 +22,6 @@ func _ready():
 	await press("Ospita"); ok("campo", main.ui.name == "Lobby"); ok("niente livelli", not texts().any(func(t): return "Sandbox" in t), texts())
 	ok("regole", await press("Regole") and main.ui.name == "Regole"); var m = main.profile.mob; await press(Bal.MOB_NAMES[m]); ok("difficolta' cambia", main.profile.mob != m and main.ui.name == "Regole"); main.profile.mob = m
 	await press("+"); ok("bot", int(main.profile.bots) == 1); await press("−"); ok("senza bot", int(main.profile.bots) == 0)
-	for x in ["automatici", "profondità"]: main.profile.v_limit = Bal.BORGHI_MAX; main._rules_page(); await w(0.1); ok("apre " + x, await press(x) and main.ui.name != "Regole", main.ui.name); await press("Annulla"); ok("annulla torna alle regole", main.ui.name == "Regole", main.ui.name)
+	for x in ["automatici", "rifugi ogni"]: main.profile.v_limit = Bal.BORGHI_MAX; main._rules_page(); await w(0.1); ok("apre " + x, await press(x) and main.ui.name != "Regole", main.ui.name); await press("Annulla"); ok("annulla torna alle regole", main.ui.name == "Regole", main.ui.name)
 	await esc(); ok("Esc torna al campo", main.ui.name == "Lobby"); await press("Lascia"); ok("lascia", main.ui.name == "Menu")
 	print("FALLITI ", fails); get_tree().quit()

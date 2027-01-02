@@ -16,7 +16,7 @@ func genera(g, dens: Vector4i, limite: int) -> void:
 	var siti := []
 	var lo := clampi(dens.z, 20, 100)
 	var hi := clampi(dens.w, lo, 100)
-	for i in range(1, g.halls.size() - 1):
+	for i in g.inner():
 		var h: Dictionary = g.halls[i]
 		if not h.lake:
 			siti.append(["hall", i, Vector3(h.pos.x,h.floor + 1.65,h.pos.z), Vector3.ZERO, h.r, dens.x])
@@ -851,7 +851,7 @@ func _loggia(o: Vector3,b: Basis,r: float) -> void:
 		h.soft.append(["jar",Vector3(side*2.46,0.03,-1.5),FR,rng.randi()])
 	h.lamps.append(Vector3(0,1.92,-5.7))
 	_registra(h)
-	# Protegge il passaggio coperto anche da stalattiti e sassi di superficie.
+	# Protegge il passaggio coperto anche dai sassi di superficie.
 	var via:={"a":o+b.z*r,"b":b,"l":l,"p":0.0,"fine":l,"dy":0.0}
 	gen.corsie.append(via)
 	gen._insert(gen._ci,gen.corsie.size()-1,AABB(via.a,Vector3.ZERO).expand(fine).grow(4.9))

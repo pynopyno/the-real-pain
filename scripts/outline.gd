@@ -71,7 +71,7 @@ func near(o: Vector3) -> Dictionary:
 	var out := {}
 	var g := game.gen
 	for i in g.caches.size():
-		if not Net.opened.has(i) and _dist(o, g.caches[i].pos) < FAR:
+		if not Net.opened.has(i) and _dist(o, g.caches[i].pos) < FAR and game._cache_nodes[i].get_child_count() > 0:
 			out["c%d" % i] = {"node": game._cache_nodes[i], "pos": g.caches[i].pos, "part": 0.0}
 	for id in Net.objs:
 		var ob: Dictionary = Net.objs[id]

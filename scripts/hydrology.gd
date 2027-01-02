@@ -31,7 +31,7 @@ func _init(g: CaveGen) -> void:
 		var work := func(i: int) -> void:
 			var J: Array = jobs[i]
 			_channel(g, done[i], J[0], J[1], J[2], J[3], J[4], J[5])
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, jobs.size(), -1, true))
+		CaveGen.spread(work, jobs.size())
 		for i in jobs.size(): for r: Dictionary in done[i]: _index(r, jobs[i][1])
 	# Prima si indicizzano TUTTI i letti, poi si può intercettare anche il corso sotto il pozzo.
 	g.falls.clear()

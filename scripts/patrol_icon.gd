@@ -27,7 +27,7 @@ class Marker extends Sprite3D:
 		if awake_at > 0.0: return
 		awake_at = 0.105 + (actor.pid % 5) * 0.009
 		var cam := get_viewport().get_camera_3d()
-		if cam == null or actor.down or not actor.is_visible_in_tree() or not cam.is_position_in_frustum(global_position):
+		if cam == null or actor.down or not actor.is_visible_in_tree() or cam.global_position.distance_to(global_position) > Bal.ICON_FAR or not cam.is_position_in_frustum(global_position):
 			visible = false
 			return
 		# Il test di profondità copre il simbolo. Questo raggio nasconde anche

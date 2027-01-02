@@ -611,11 +611,9 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 		var nf := cr / area if area > 1e-5 else norms[ia]
 		faces[j] = va; faces[j + 1] = vb; faces[j + 2] = vc
 		fn[j] = nf; fn[j + 1] = nf; fn[j + 2] = nf
-	# dettagli fusi in due sole mesh: roccia (con stalattiti) e oggetti
+	# dettagli fusi in due sole mesh: roccia e oggetti
 	var pr := _props(g, k, org, verts, norms, cols, Ground.new(faces, fn))
 	if not mouths.is_empty():
-		for j in range(pr.spike.size() - 1, -1, -1):
-			if CaveGen.Insenature.at_mouth(mouths, org + (pr.spike[j] as Transform3D).origin, 2.8): pr.spike.remove_at(j); pr.col.remove_at(j)
 		# e niente oggetti, ossa o ciottoli: starebbero sospesi sul foro o nasconderebbero l'imbocco
 		var clear := func(t: Transform3D) -> bool: return not CaveGen.Insenature.at_mouth(mouths, org + t.origin, 2.6)
 		for w: String in ["cap", "rim", "red", "bone"]: pr[w] = pr[w].filter(clear)
@@ -667,8 +665,6 @@ static func build(g: CaveGen, k: Vector3i) -> Dictionary:
 	var indices := _refine(verts, norms, cols, zones, idx)
 	var offset := verts.size()
 	for x in loose: _merge(x[0], x[1], x[2], verts, norms, cols)
-	for j in pr.spike.size():
-		_merge("spike", pr.spike[j], pr.col[j], verts, norms, cols)
 	for x in blocks:
 		for j in range(0, x[0].size(), 3):
 			var nb: Vector3 = (x[0][j + 2] - x[0][j]).cross(x[0][j + 1] - x[0][j]).normalized()
@@ -799,7 +795,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 			ok = ok and not g.home_near(org + q, r + 0.6) and not g.boulder_near(org + q, r + 0.5) and _su_pendio(g,org+q)==INF
 			for list: Array in [g.caches, g.rests]:
 				for o in list: ok = ok and o.pos.distance_squared_to(org + q) > 9.0
-			if not ok or (org + q).distance_to(g.start_pos) < 4.0 or (org + q).distance_to(g.exit_pos) < 4.0: continue
+			if not ok or g.off_top(org + q) < 4.0 or g.off_fin(org + q) < 4.0: continue
 			var col := c[i]
 			out.append([kind, Transform3D(b, q + Vector3.UP * r * 0.18), Color(col.r * tone, col.g * tone, col.b * tone, col.a), wide and r > 0.32])
 	return out
@@ -807,7 +803,7 @@ static func _scree(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, gr: Ground) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([g.seed_v, g.level, k.x, k.y, k.z])
-	var out := {"spike": [], "cap": [], "rim": [], "lure": [], "red": [], "bone": [], "col": [], "lights": [], "digs": [], "junk": [], "plant": [], "pool": [], "bugs": []}
+	var out := {"cap": [], "rim": [], "lure": [], "red": [], "bone": [], "lights": [], "digs": [], "junk": [], "plant": [], "pool": [], "bugs": []}
 	var bio := g.biome_at(org.y)
 	var fung := g._n3.get_noise_3dv(org * 1.7 + Vector3(500, 0, 0)) > 0.12
 	for t in mini(70, v.size() / 8):
@@ -817,18 +813,8 @@ static func _props(g: CaveGen, k: Vector3i, org: Vector3, v: PackedVector3Array,
 		if g.gate_near(org + p, 0.8): continue
 		if g.statue_near(org + p, 0.7): r = 0.9      # attorno alle statue niente
 		var yaw := Basis(Vector3.UP, rng.randf() * TAU)
-		if nn.y < -0.72 and r < 0.5:
-			var h := rng.randf_range(0.5, 2.8)
-			var w := rng.randf_range(0.25, 0.65)
-			if _su_pendio(g,org+p)!=INF: continue
-			out.spike.append(Transform3D(Basis(Vector3.RIGHT, PI) * yaw * Basis.from_scale(Vector3(w, h, w)), p + Vector3.UP * 0.25))
-			out.col.append(c[i])
-		elif nn.y > 0.78:
-			if r < 0.10:
-				var h := rng.randf_range(0.3, 1.1)
-				out.spike.append(Transform3D(yaw * Basis.from_scale(Vector3(0.6, h, 0.6)), p + Vector3.DOWN * 0.15))
-				out.col.append(c[i])
-			elif r < 0.125 and fung and bio != 3:
+		if nn.y > 0.78:
+			if r >= 0.10 and r < 0.125 and fung and bio != 3:
 				for j in rng.randi_range(1, 4):
 					var sc := rng.randf_range(0.10, 0.26)
 					var q := gr.at(p + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)))
@@ -1120,7 +1106,7 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 	mr.seed = hash([g.seed_v, g.level, k, "vene"])
 	if mr.randf() < Bal.VEINS * wide:
 		var q := gr.flat(v[floors[mr.randi() % floors.size()]], 0.2)
-		if not q.is_empty() and not g.statue_near(org + q[0], 0.8) and (g.start_pos - org).distance_to(q[0]) > 7.0:
+		if not q.is_empty() and not g.statue_near(org + q[0], 0.8) and g.off_top(org + q[0]) > 7.0:
 			var x := mr.randf()
 			var kind := "v_iron"
 			for u: String in Bal.VEIN_KINDS:
@@ -1146,7 +1132,7 @@ static func _plants(g: CaveGen, k: Vector3i, org: Vector3, gr: Ground, floors: P
 	# aiuole luminose, rare e piccole
 	if floors.size() > 20 and rng.randf() < Bal.GLADES:
 		var q := gr.at(v[pick.call()])
-		if not q.is_empty() and (g.start_pos - org).distance_to(q[0]) > 10.0:
+		if not q.is_empty() and g.off_top(org + q[0]) > 10.0:
 			var col: Color = BLOOM[rng.randi() % 3]
 			var many := 0
 			for t in rng.randi_range(7, 13):

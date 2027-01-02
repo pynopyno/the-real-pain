@@ -323,7 +323,7 @@ static func route(r,m:Dictionary,g:Dictionary,dt:float) -> Vector3:
 		g.erase("path")
 		return NONE
 	var q:Vector3=g.path[idx]
-	if r.gen.sheltered(q) or q.distance_to(r.gen.start_pos)<65:
+	if r.gen.sheltered(q) or r.gen.off_top(q)<65:
 		g.erase("path")
 		return NONE
 	var nxt:int=idx+g.dir

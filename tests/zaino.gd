@@ -39,7 +39,7 @@ func _ready():
 	for k in Bal.SCRAP:
 		p.bag = Bag.new(1); p.bag.add(k, 1); p.scrap(p.bag, p.bag.st[0]); ok("smonta " + k, total(p.bag) == Bal.SCRAP[k], total(p.bag))
 	# troppo pieno: finisce a terra, e si riprende
-	p.bag = Bag.new(0); p.sack = null; p.bag.add("wood", Bal.info("wood").stack * 2); p.add_item("rope", 20); p.add_item("rope", 2); await w(0.3)
+	p.bag = Bag.new(0); p.sack = null; p.quicks.fill("wood"); p.bag.add("wood", Bal.info("wood").stack * 2); p.add_item("rope", 20); p.add_item("rope", 2); await w(0.3)
 	ok("cio' che non entra resta a terra", p.count("rope") == 20 and things("drop").size() == 1 and not overlaps(p.bag), total(p.bag))
 	p.bag.grow(1); Net.take(things("drop")[0]); await w(0.3); ok("si riprende", p.count("rope") == 22 and things("drop").is_empty())
 	p.bag = Bag.new(1); p.bag.add("club", 1, 3); p.toss("club", 1, 3); p.bag.remove("club"); await w(0.3); Net.take(things("drop")[0]); await w(0.3); ok("l'usura resta", p.bag.uses("club") == 3)
@@ -140,6 +140,7 @@ func _ready():
 	ok("ricarica con la bombola", await _reload_foam())
 	Net.place("foam", {"pos": p.chest() + Vector3.UP * 9}); await w(0.2); var fid = things("foam"); if not fid.is_empty(): Net.objs[fid[0]].data.t0 = -999.0
 	await w(3); ok("si scioglie da sola", fid.size() == 1 and things("foam").is_empty())
+	print("  vivo ", p.alive, " vita ", int(p.hp), " ", g.hud.final_sub)
 	# lampada
 	p.bag.add("lamp", 1); p._select(Bal.HAND_ITEMS.find("lamp")); await tap("use"); await w(0.3); ok("lampada posata, i ragni la evitano", things("lamp").size() == 1 and not g.enemies.light_on(p.chest()).is_empty())
 	# rampino

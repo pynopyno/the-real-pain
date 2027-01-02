@@ -13,7 +13,7 @@ func _init():
 		out.e.append([e.a,e.b,e.safe,pts(e.pts),e.get("inlet",""),e.get("outlet","")])
 		if e.safe and (e.get("inlet","lato")!="lato" or e.get("outlet","lato")!="lato"): issues+=1
 		if e.get("inlet","")=="pavimento" and (g.halls[e.a].lake or e.a==0): issues+=1
-		if e.get("outlet","")=="volta" and e.b==g.halls.size()-1: issues+=1
+		if e.get("outlet","")=="volta" and e.b>=g.fin0(): issues+=1
 	for e in g.ends:
 		out.ends.append([e.hall,e.kind,pts(e.pts)])
 		var wet = g.water_at(g.drop(e.pos,12.)+Vector3.UP*.1).x > 0.

@@ -9,7 +9,7 @@ func _ready():
 	# griglia: le stesse caselle del disegno
 	var n = []; for k in 6: n.append(Bag.new(k, 3).cells.size())
 	ok("caselle: 20, 38, 56, 72, 88, 100", n == [20, 38, 56, 72, 88, 100], n)
-	var b = Bag.new(5, 3); ok("cintura solo per attrezzi", not b.fits("ration", -2, 0, false) and b.fits("rope", -2, 0, false) and b.fits("ration", 0, 0, false))
+	var b = Bag.new(5, 3); ok("in cintura entra tutto, a mano", b.fits("ration", -2, 0, false) and b.fits("rope", -2, 0, false) and b.fits("ration", 0, 0, false))
 	ok("viola chiuso senza ninnolo", not b.fits("metal", 6, 8, false)); b.add("charm", 2); ok("ninnoli nelle gialle", b.charms() == 2 and b.fits("metal", 6, 8, false) and b.fits("metal", -2, 8, false), b.data())
 	b.st.append({"k": "metal", "n": 1, "x": -2, "y": 8, "r": false, "d": -1}); ok("ninnolo bloccato se il viola e' pieno", b.charm_stuck()); b.st.pop_back(); ok("libero se e' vuoto", not b.charm_stuck())
 	b = Bag.new(5, 3); b.add("charm", 2); for i in 200: b.add(["metal", "rope", "pistol", "club", "L2", "ration", "boots"][i % 7], 1)

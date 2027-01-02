@@ -47,7 +47,7 @@ func _physics_process(dt: float) -> void:
 		done.append(t[1])
 		if not _t.has(id): _t[id] = fresh()
 		var c: Dictionary = _t[id]
-		if t[1].distance_to(gen.start_pos) < Bal.MEET_SAFE or _resting(t[1]) or enemies.bosses.busy(t[1]): continue
+		if gen.off_top(t[1]) < Bal.MEET_SAFE or _resting(t[1]) or enemies.bosses.busy(t[1]): continue
 		if stock(t[1]) <= 0:
 			c.queue = 0      # zona ripulita: qui non nasce piu' nessuno
 			_tell(t[1])
@@ -310,7 +310,7 @@ func _den(t: Array, tg: Array) -> Dictionary:
 			if e != Vector3.INF and seats.all(func(x): return x.distance_to(e) > 0.8) and _hidden(e + Vector3.UP, tg, 15.0): seats.append(e)
 		way = road
 		way.reverse()
-	if seats.is_empty() or seats[0].distance_to(gen.start_pos) < Bal.MEET_SAFE or gen.water_at(seats[0]).x > 0.6: return {}
+	if seats.is_empty() or gen.off_top(seats[0]) < Bal.MEET_SAFE or gen.water_at(seats[0]).x > 0.6: return {}
 	way.insert(0, seats[0] + Vector3.UP * 1.4)
 	way.append(at)
 	return {"seats": seats, "way": way, "sure": true, "n": 0, "far": seats[0], "m": {"pos": seats[0], "side": 1.0 if randf() < 0.5 else -1.0, "sp": 0.0}}
@@ -340,7 +340,7 @@ func _lair(q: Vector3) -> Vector3:
 		if w < 0.0: return Vector3.INF
 		p = q + e * w
 	for k in 8: p += gen.normal(p, 0.5) * clampf(gen.sdf(p) + 0.32, -0.6, 0.6)
-	if absf(gen.sdf(p) + 0.32) > 0.25 or p.distance_to(gen.start_pos) < Bal.MEET_SAFE or not enemies.light_on(p).is_empty(): return Vector3.INF
+	if absf(gen.sdf(p) + 0.32) > 0.25 or gen.off_top(p) < Bal.MEET_SAFE or not enemies.light_on(p).is_empty(): return Vector3.INF
 	return p
 
 ## Nessuno deve vederlo comparire: dietro la roccia, oppure alle spalle di tutti. "any" = accetta anche lontano in vista, se non c'e' di meglio.
@@ -443,14 +443,16 @@ func way_on(who: Dictionary, n: Dictionary, eye: Vector3) -> Vector3:
 	who["ri"] = i
 	return w[mini(i, w.size() - 1)]
 
-## Cio' che un ragno aveva addosso: di solito munizioni, a volte una batteria.
+## Cio' che lascia una bestia: poche munizioni, ogni tanto una risorsa sola.
 func spoils(s: Dictionary) -> void:
 	var it := {}
 	if randf() < Bal.DROP_AMMO:
-		if randf() < 0.65: it["bullets"] = randi_range(4, 8) + s.size * 4
-		else: it["shells"] = randi_range(2, 4) + s.size * 2
+		if randf() < 0.65: it["bullets"] = randi_range(3, 6) + s.size * 2
+		else: it["shells"] = randi_range(1, 2) + s.size
 	if randf() < 0.05 + s.size * 0.05: it["battery"] = 1
-	if randf() < 0.08 + s.size * 0.14: it["exotic"] = 1 + s.size / 2
+	var left: Array = Bal.REMAINS_OF[s.get("species", 0)]
+	if not left.is_empty() and randf() < Bal.REMAINS: it[left.pick_random()] = 1
+	if s.size == 2 and randf() < 0.25: it["exotic"] = it.get("exotic", 0) + 1
 	if it.is_empty(): return
 	_bags[Net._next] = 120.0
 	Net.drop_items(gen.drop(s.pos + s.up * 0.5, 80.0) + Vector3.UP * 0.03, it)

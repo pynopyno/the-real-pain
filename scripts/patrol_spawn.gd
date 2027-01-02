@@ -23,7 +23,7 @@ static func _remember(index:Dictionary,p:Vector3) -> void:
 	index[cell].append(p)
 
 static func _safe(r,p:Vector3,hall:int,others:Dictionary) -> bool:
-	if not p.is_finite() or p.distance_to(r.gen.start_pos)<Bal.ZED_SAFE+20: return false
+	if not p.is_finite() or r.gen.off_top(p)<Bal.ZED_SAFE+20: return false
 	if hall>=0:
 		var h:Dictionary=r.gen.halls[hall]
 		if Vector2(p.x-h.pos.x,p.z-h.pos.z).length() > h.r*.94 or absf(p.y-h.floor)>maxf(4.0,h.r*.42): return false
@@ -36,7 +36,7 @@ static func _safe(r,p:Vector3,hall:int,others:Dictionary) -> bool:
 static func _try(r,q:Vector3,hall:int,count:int,spacing:float,state:Dictionary,source:String) -> bool:
 	var budget:int=state.left
 	if budget<2 or r._crowded(state.centers,q,spacing): return false
-	if q.distance_to(r.gen.start_pos)<Bal.ZED_SAFE+20 or r.gen.sheltered(q) or r.gen.sdf(q)>-.8: return false
+	if r.gen.off_top(q)<Bal.ZED_SAFE+20 or r.gen.sheltered(q) or r.gen.sdf(q)>-.8: return false
 	var p:Vector3=r.ground(r.gen.drop(q,40.)+Vector3.UP*.30)
 	if not p.is_finite() or r._crowded(state.centers,p,spacing) or not _safe(r,p,hall,state.occupied): return false
 	if source in ["pozzo","imbocco"] and q.y-p.y>6.0: return false

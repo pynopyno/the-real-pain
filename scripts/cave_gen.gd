@@ -9,8 +9,15 @@ var seed_v := 0
 var level := 1
 var size := 1.0                        ## lunghezza del livello, vedi Bal.SIZES
 var depth := 0.0
-var start_pos := Vector3.ZERO
-var exit_pos := Vector3.ZERO
+var start_pos := Vector3.ZERO          ## l'entrata da cui si arriva: una di tops, vedi enter()
+var exit_pos := Vector3.ZERO           ## il rifugio piu' vicino a quell'entrata
+## Una caverna e' un chilometro di discesa: in fondo ha piu' rifugi a quote diverse, e quella sotto comincia da quegli stessi punti.
+## Le vie quindi non si riuniscono mai in una sola. Entrate e rifugi hanno lo stesso numero d'ordine (gates[].n).
+var tops := PackedVector3Array()       ## pavimento davanti a ogni entrata; halls[k] e' la sua sala
+var fins := PackedVector3Array()       ## lo stesso per i rifugi in fondo; halls[fin0() + k]
+var away := PackedVector3Array()       ## per ogni entrata, da che parte si va: primo punto della sua discesa
+var _plan_up := []                     ## [Vector3]: pianta e scarto di quota (y) delle entrate e dei rifugi
+var _plan_down := []
 var halls: Array[Dictionary] = []      ## nodi: {pos, floor, r, band, lake, h, ports}
 var rooms: Array[Dictionary] = []      ## sale lungo le gallerie: {pos, floor, r, link}
 var links: Array[Dictionary] = []      ## archi: {a, b, kind, safe, hidden, pts, climb}
@@ -88,7 +95,7 @@ func _factor(x: float) -> float:
 func _shape_halls() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "forme"])
-	for i in range(1, halls.size() - 1):
+	for i in inner():
 		var h := halls[i]
 		if h.get("fisso",false): continue
 		var y: float = h.pos.y
@@ -133,9 +140,9 @@ func _mouths(c: Dictionary, ia: int, ib: int, da: Vector3, db: Vector3, tries: i
 	g.seed = hash([seed_v,level,ia,ib,"bocche",tries])
 	var roll := g.randf()
 	var fall: float = a.floor - b.pos.y
-	var down: bool = roll < .15 and ia > 0 and not a.lake and a.r >= 12. and not _floor_ports.has(ia)
+	var down: bool = roll < .15 and ia >= tops.size() and not a.lake and a.r >= 12. and not _floor_ports.has(ia)
 	# I pozzi si possono presentare in coppia, oppure avere un solo imbocco verticale.
-	var roof: bool = ((roll >= .15 and roll < .35) or (down and g.randf() < .6)) and ib < halls.size()-1 and not _roof_ports.has(ib)
+	var roof: bool = ((roll >= .15 and roll < .35) or (down and g.randf() < .6)) and ib < fin0() and not _roof_ports.has(ib)
 	var u: Vector3 = Vector3(a.pos.x,a.floor+1.35,a.pos.z) + da * a.r * g.randf_range(.12,.26)
 	var y1: float = a.pos.y - 1.41*a.r - 7.
 	var y2: float = b.pos.y + 1.41*b.r + 7.
@@ -152,8 +159,8 @@ func _mouths(c: Dictionary, ia: int, ib: int, da: Vector3, db: Vector3, tries: i
 		c.outlet = "volta"
 	if down or roof: return
 	if roll >= .65 or roll < .35: return
-	var incoming := (g.randf() < .5 or ia == 0) and ib < halls.size()-1
-	if not incoming and ia == 0: return
+	var incoming := (g.randf() < .5 or ia < tops.size()) and ib < fin0()
+	if not incoming and ia < tops.size(): return
 	var hall := b if incoming else a
 	var tilt := roll >= .55
 	var d: float = minf(hall.r*.72,g.randf_range(5.5,15.0))
@@ -224,7 +231,7 @@ func _blind_alleys() -> void:
 		var tmp: String = kinds[i]
 		kinds[i] = kinds[j]
 		kinds[j] = tmp
-	for i in range(1,halls.size()-1):
+	for i in inner():
 		if ends.size() >= 4 and g.randf() > .68: continue
 		var h := halls[i]
 		for t in 14:
@@ -327,9 +334,11 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 		braziers[i] = drop(braziers[i], 16.0)
 	for i in heaps.size():
 		heaps[i] = drop(heaps[i], 8.0)
-	start_pos = drop(start_pos, 20.0)
-	var side := (path[1] - start_pos).normalized().rotated(Vector3.UP, 1.9)
-	rests.append({"pos": drop(start_pos + side * 2.6 + Vector3.UP * 1.5), "kind": 0, "yaw": atan2(side.x, side.z)})
+	for k in tops.size():      # un bivacco davanti a ogni entrata: rests[k]
+		tops[k] = drop(tops[k], 20.0)
+		var side := camp_side(k)
+		rests.append({"pos": drop(tops[k] + side * 2.6 + Vector3.UP * 1.5), "kind": 0, "yaw": atan2(side.x, side.z)})
+	start_pos = tops[0]
 	# pochi ristori, ben distanziati lungo la discesa
 	var want := maxi(1, roundi(_rng.randi_range(Bal.REST_PER_LEVEL.x, Bal.REST_PER_LEVEL.y) * size))
 	for i in want:
@@ -340,13 +349,11 @@ func _init(p_seed: int, p_level: int, p_size := 1.0, dens := Bal.BORGHI, limite 
 		best = drop(best, 14.0)
 		if best.distance_to(rests[-1].pos) > 60.0:
 			rests.append({"pos": best, "kind": _rng.randi_range(0, 1), "yaw": _rng.randf() * TAU})
-	exit_pos = drop(exit_pos, 30.0)
-	if level > 1: Passaggio.dig(self, true)
-	var down := Passaggio.dig(self, false)
-	if not down.is_empty():
-		exit_pos = down.o
-		path.append(down.door)
-		path.append(down.o)
+	for k in fins.size(): fins[k] = drop(fins[k], 30.0)
+	if level > 1:
+		for k in tops.size(): Passaggio.dig(self, true, k)
+	for k in fins.size(): Passaggio.dig(self, false, k)
+	enter(0)
 	var old := _sc.size()
 	_rubble()
 	_open_ways(old)
@@ -384,7 +391,7 @@ func _recesses() -> void:
 	g.seed = hash([seed_v, level, "rientranze"])
 	var all: Array[Dictionary] = halls + rooms
 	var from := []      # [punto sul pavimento, verso, quanto dista la parete, vie da non toccare, sala]
-	for i in range(1, all.size()):
+	for i in range(tops.size(), all.size()):
 		var X := all[i]
 		if X.lake or X.r < 5.5: continue
 		for t in (2 if i < halls.size() else 1):
@@ -429,7 +436,7 @@ func _recess(p: Vector3, d: Vector3, hz: float, n: int, ways: Array, X: Dictiona
 func _homes() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "case"])
-	var keep := PackedVector3Array([start_pos, exit_pos])
+	var keep := _posts()
 	for c in caches: keep.append(c.pos)
 	for r in rests: keep.append(r.pos)
 	keep.append_array(braziers)
@@ -794,7 +801,7 @@ func lair() -> int:
 	var last: int = halls[-1].band
 	var out := -1
 	var best := -1e9
-	for i in range(1, halls.size() - 1):
+	for i: int in inner():
 		var H: Dictionary = halls[i]
 		if H.band < 1 or H.band >= last or H.r < 8.0: continue
 		if rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
@@ -806,9 +813,9 @@ func lair() -> int:
 func deep_lair() -> int:
 	var end := halls.size() - 1
 	var top: float = halls[0].pos.y
-	var out := end      # nei livelli corti solo la sala della botola e' abbastanza in fondo: aspetta li'
+	var out := maxi(tops.size(), fin0() - 1)      # se nessuna va bene, l'ultima prima dei rifugi: mai dentro un rifugio
 	var best := -1e9
-	for i in range(1, end):
+	for i: int in inner():
 		var H: Dictionary = halls[i]
 		if (top - H.pos.y) / (top - halls[end].pos.y) < Bal.BOSS_DEEP or H.r < 8.0: continue
 		if rests.any(func(r): return r.pos.distance_to(H.pos) < H.r + 8.0): continue
@@ -823,7 +830,7 @@ var _si := {}                     ## cella -> statue che la toccano
 func _statues() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "statue"])
-	var keep := PackedVector3Array([start_pos, exit_pos])
+	var keep := _posts()
 	for c in caches: keep.append(c.pos)
 	for r in rests: keep.append(r.pos)
 	keep.append_array(braziers)
@@ -850,7 +857,7 @@ func _statues() -> void:
 		var H: Dictionary = wide[hi]
 		var hall := hi < halls.size()
 		if not hall and H.r < 7.0: continue
-		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y) and hi > 0: continue
+		if g.randf() > (Bal.STATUES.x if hall else Bal.STATUES.y) and hi >= tops.size(): continue
 		var segs := []
 		var radius: float = H.r*1.8+12.
 		var low := _bcell(H.pos-Vector3.ONE*radius)
@@ -870,15 +877,15 @@ func _statues() -> void:
 		else: tall.append(g.randf_range(2.2, 5.0))
 		for i in (g.randi_range(0, 3) if hall else 0): tall.append(g.randf_range(1.9, 4.5))
 		for want: float in tall:
-			if hi == 0: want = 2.3 + want * 0.1      # al bivacco: una, sempre, ad altezza d'uomo
-			var list: Array = ["incappucciato", "angelo", "velata", "monaci", "santa"] if hi == 0 else Statues.BIG if want > 5.0 else Statues.SMALL
+			if hi < tops.size(): want = 2.3 + want * 0.1      # al bivacco: una, sempre, ad altezza d'uomo
+			var list: Array = ["incappucciato", "angelo", "velata", "monaci", "santa"] if hi < tops.size() else Statues.BIG if want > 5.0 else Statues.SMALL
 			var kind: String = list[g.randi() % list.size()]
 			for o in statues:      # due uguali nella stessa sala no
 				if o.kind == kind and o.pos.distance_to(H.pos) < H.r * 2.0: kind = list[(list.find(kind) + 1) % list.size()]
 			var lean := g.randf_range(0.05, 0.2) if g.randf() < 0.3 and want < 12.0 else 0.0
 			var best := {}
-			var giant := hi > 0 and want > 12.0      # colossi: si cerca a lungo, e si prova anche con le figure piu' strette
-			for t in (150 if giant else 120 if hi == 0 else 26):
+			var giant := hi >= tops.size() and want > 12.0      # colossi: si cerca a lungo, e si prova anche con le figure piu' strette
+			for t in (150 if giant else 120 if hi < tops.size() else 26):
 				if giant and t % 14 == 13: kind = Statues.BIG[(t / 14 + hi) % Statues.BIG.size()]
 				# le vie si fermano a mezzo raggio dal centro: i colossi stanno li' in mezzo, le altre dove capita
 				var p: Vector3 = H.pos + _dir(g.randf() * TAU) * H.r * (g.randf() * 0.25 if t % (4 if giant else 2) == 0 and want > 9.0 else sqrt(g.randf()) * 0.95)
@@ -967,8 +974,14 @@ func boulder_near(p: Vector3, m: float) -> bool:
 		if Massi.dist(boulders[i], p) < m: return true
 	return false
 
+static var gentle := false      ## si sta giocando: lo scavo in sottofondo non prende tutti i processori, o la fisica si mette in coda e lo schermo si ferma
+
+## Lo stesso lavoro su piu' processori, aspettando che finisca.
+static func spread(work: Callable, count: int) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, count, maxi(1, OS.get_processor_count() / 4) if gentle else -1, not gentle))
+
 func _boulders() -> void:
-	var keep := PackedVector3Array([start_pos, exit_pos])
+	var keep := _posts()
 	for list: Array in [caches, rests, traps, vaults, liquids]:
 		for c in list: keep.append(c.pos)
 	for list: PackedVector3Array in [braziers, heaps, piles, altars, pools]: keep.append_array(list)
@@ -994,7 +1007,7 @@ func _boulders() -> void:
 	var got: Array[Array] = []
 	got.resize(big.size())
 	var look := func(i: int) -> void: got[i] = _boulders_in(wide[big[i]], big[i], big[i] in dens, keep, segs, grid)
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(look, big.size(), -1, true))
+	spread(look, big.size())
 	for list: Array in got:
 		for m: Dictionary in list:
 			if boulders.any(func(o): return o.pos.distance_to(m.pos) < o.r + m.r + 1.5) or boulder_near(m.pos + Vector3.UP, m.r + 1.6): continue      # due sale che si toccano
@@ -1101,7 +1114,7 @@ func _scatter() -> void:
 		var q := drop(p, 34.0)
 		if home_near(q, 1.2): continue
 		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.75 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
-		var ok := q.distance_to(start_pos) > 8.0 and q.distance_to(exit_pos) > 5.0
+		var ok := off_top(q) > 8.0 and off_fin(q) > 5.0
 		for o in piles: ok = ok and o.distance_to(q) > 5.0
 		for c in caches: ok = ok and c.pos.distance_to(q) > 3.0
 		if ok: piles.append(q)
@@ -1117,7 +1130,7 @@ func _scatter() -> void:
 		var q := drop(p, 34.0)
 		if home_near(q, 1.5): continue
 		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.85 or water_at(q).x > 0.1 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
-		var ok := q.distance_to(start_pos) > 15.0 and q.distance_to(exit_pos) > 5.0
+		var ok := off_top(q) > 15.0 and off_fin(q) > 5.0
 		for o in pools: ok = ok and o.distance_to(q) > 25.0
 		for o in piles: ok = ok and o.distance_to(q) > 2.5
 		for c in caches: ok = ok and c.pos.distance_to(q) > 2.5
@@ -1136,7 +1149,7 @@ func _scatter() -> void:
 			var q := drop(p, 34.0)
 			if home_near(q, 1.5): continue
 			if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.88 or water_at(q).x > 0.05 or sdf(q + Vector3.UP * 1.3) > -1.0: continue
-			var ok := q.distance_to(start_pos) > 18.0 and q.distance_to(exit_pos) > 6.0
+			var ok := off_top(q) > 18.0 and off_fin(q) > 6.0
 			for o in altars: ok = ok and o.distance_to(q) > 30.0
 			for o in pools: ok = ok and o.distance_to(q) > 3.0
 			for o in piles: ok = ok and o.distance_to(q) > 3.0
@@ -1161,7 +1174,7 @@ func _scatter() -> void:
 		var q := drop(p, 34.0)
 		if home_near(q, 1.5): continue
 		if p.y - q.y > 32.0 or normal(q, 0.6).y < 0.88 or water_at(q).x > 0.05 or sdf(q + Vector3.UP * 1.3) > -0.7: continue
-		var ok := q.distance_to(start_pos) > 8.0 and q.distance_to(exit_pos) > 5.0
+		var ok := off_top(q) > 8.0 and off_fin(q) > 5.0
 		for o in liquids: ok = ok and o.pos.distance_to(q) > 12.0
 		for o in pools: ok = ok and o.distance_to(q) > 4.0
 		for o in altars: ok = ok and o.distance_to(q) > 3.0
@@ -1203,20 +1216,27 @@ var _busy := {}                   ## spazio occupato: cella da 24 m -> [[punto, 
 func _layout() -> void:
 	var target := _r(Bal.DEPTH_MIN, Bal.DEPTH_MAX) * size
 	var h0 := _r(0, TAU)
-	start_pos = Vector3.ZERO
-	halls.append({"pos": Vector3.ZERO, "floor": -3.6, "r": 9.0, "band": 0, "lake": false, "h": h0, "ports": [h0 - 1.9]})
+	target = Bal.KM * size      # un chilometro tondo fra un giro di rifugi e l'altro (il sorteggio sopra resta: muove il caso di tutto il resto)
+	_plan_up = [Vector3.ZERO] if level == 1 else refuges(seed_v, size)
+	_plan_down = refuges(Bal.below(seed_v), size)
+	var gates0 := []
+	for k in _plan_up.size():
+		var at: Vector3 = _plan_up[k]
+		if k > 0: h0 = _r(0, TAU)
+		halls.append({"pos": at, "floor": at.y - 3.6, "r": 9.0, "band": 0, "lake": false, "h": h0, "ports": [h0 - 1.9]})
+		tops.append(at)
+		gates0.append(k)
+	start_pos = tops[0]
 	var nb := maxi(3, int(round(target / 112.0)))
 	var gap := target / nb
-	var bands := [[0]]
+	var bands := [gates0]
 	if _settori: _settori.pianifica(seed_v,level,nb,target)
 	for b in range(1, nb):
 		bands.append(_settori.fascia(self,b,nb,bands[b-1]) if _settori else _place_band(b,nb,gap,bands[b-1]))
-	# sala finale con la botola: tutta la rete converge qui
-	var mid := Vector3.ZERO
-	for i in bands[nb - 1]: mid += halls[i].pos
-	mid /= bands[nb - 1].size()
-	bands.append([_hall(Vector3(mid.x, -target, mid.z), _r(13, 16), nb, false)])
-	var fin: Dictionary = halls[-1]
+	# le sale dei rifugi, sempre le ultime di halls
+	var last := []
+	for at: Vector3 in _plan_down: last.append(_hall(Vector3(at.x, at.y - target, at.z), _r(13, 16), nb, false))
+	bands.append(last)
 	depth = target
 	if variety>1: _shape_halls()
 	if _settori: _settori.modelli(self,bands)
@@ -1229,27 +1249,32 @@ func _layout() -> void:
 			if tipo in ["verticale","risalita"]:
 				_settori.unisci(self,bands[b][0],bands[b+1][0],tipo)
 			elif tipo in ["piano","lungo"]:
-				for k in range(1,bands[b].size()):
-					_settori.unisci(self,bands[b][k-1],bands[b][k],tipo)
+				var fila: Array = bands[b].filter(func(i): return _settori.sue.has(i))
+				for k in range(1,fila.size()):
+					_settori.unisci(self,fila[k-1],fila[k],tipo)
 				if tipo=="piano" and _settori.dado("anello",b).randf()<.64:
-					_connect(bands[b].front(),bands[b].back(),"galleria",false)
+					_connect(fila.front(),fila.back(),"galleria",false)
 
 	# 1) le discese sicure, che nessun altro collegamento potra' poi bucare
 	for b in nb:
-		if _settori and _settori.eventi.get(b,"") in ["risalita","verticale"]: continue
-		var uscite: Array = _settori.estremi(b,bands,false) if _settori else bands[b]
-		var arrivi: Array = _settori.estremi(b+1,bands,true) if _settori else bands[b+1]
+		var uscite: Array = _settori.estremi(bands[b],false) if _settori else bands[b]
+		var arrivi: Array = _settori.estremi(bands[b+1],true) if _settori else bands[b+1]
 		var fed := {}
 		for i in uscite:
-			var j := _nearest(i, arrivi, [])
-			if _connect(i, j, "galleria", true): fed[j] = true
+			var j := _safe_way(i, arrivi, true)
+			if j >= 0: fed[j] = true
 		for j in arrivi:
-			if not fed.has(j):
-				_connect(_nearest(j, uscite, []), j, "galleria", true)
+			if not fed.has(j): _safe_way(j, uscite, false)
+		# e spesso una seconda discesa verso un'altra sala: la strada si sceglie piu' volte, e si cambia lato
+		for i in uscite:
+			if _rng.randf() > Bal.FORKS: continue
+			var went := links.filter(func(l): return l.a == i and l.safe).map(func(l): return l.b)
+			var j := _nearest(i, arrivi, went)
+			if not j in went and _flat(halls[i].pos).distance_to(_flat(halls[j].pos)) < 330.0: _connect(i, j, "galleria", true, true)
 	# 2) le alternative: verso il basso, di lato, due fasce piu' giu', da risalire
 	for b in nb:
 		for i in bands[b]:
-			if _settori and _settori.occupate.has(b): continue
+			if _settori and _settori.sue.has(i): continue
 			var used := []
 			for l in links:
 				if l.a == i: used.append(l.b)
@@ -1271,11 +1296,13 @@ func _layout() -> void:
 				var j := _nearest(i, bands[b - 1], [])
 				_connect(j, i, "camino", false)
 	# 3) vicoli ciechi con qualcosa in fondo
-	for i in range(1, halls.size() - 1):
+	for i in inner():
 		if not blind_paths and _rng.randf() < 0.45: _branch(i)
 
-	exit_pos = Vector3(fin.pos.x, fin.floor + 2.0, fin.pos.z)
-	braziers.append(fin.pos + _dir(fin.h + 1.4) * 5.0)
+	for i: int in last:
+		var fin: Dictionary = halls[i]
+		fins.append(Vector3(fin.pos.x, fin.floor + 2.0, fin.pos.z))
+		braziers.append(fin.pos + _dir(fin.h + 1.4) * 5.0)
 	_rooms()
 	_holes()
 	_niches()
@@ -1284,20 +1311,100 @@ func _layout() -> void:
 	_route()
 	_reserve_landings()
 
-## Quanto lontano dall'asse puo' stare una hall: la rete si apre fino a meta' e poi si richiude.
+## I rifugi fra una caverna e quella che nasce da key: x e z in pianta, y = quanto stanno sopra o sotto il chilometro tondo.
+## Dipendono solo dal seme di sotto, cosi' le due caverne li mettono negli stessi punti senza doversi parlare.
+static func refuges(key: int, sz: float) -> Array:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([key, "rifugi"])
+	var wide := Bal.CAVE_WIDTH * 0.5 * minf(1.0, pow(sz, 0.7)) * Bal.REFUGE_REACH
+	var room := int(PI * wide * wide / (Bal.REFUGE_GAP * Bal.REFUGE_GAP))      # quanti ce ne stanno senza toccarsi
+	var n := clampi(g.randi_range(Bal.REFUGES.x, Bal.REFUGES.y), 2, maxi(2, mini(room, 10)))
+	var out := []
+	for k in n:
+		var best := Vector3.ZERO
+		var far := -1.0
+		for t in 40:
+			var p := _dir(g.randf() * TAU) * wide * sqrt(g.randf())
+			var d := 1e9
+			for o: Vector3 in out: d = minf(d, Vector2(o.x - p.x, o.z - p.z).length())
+			if out.is_empty(): d = p.length()
+			if d > far: far = d; best = p
+		out.append(best)
+	var step := Bal.REFUGE_RISE * minf(1.0, sz * 1.5)
+	var order := range(n)
+	for k in range(n - 1, 0, -1):
+		var j := g.randi_range(0, k)
+		var t: int = order[k]; order[k] = order[j]; order[j] = t
+	for k in n: out[k].y = lerpf(-step, step, (order[k] + g.randf_range(0.1, 0.9)) / n)
+	return out
+
+## Prima sala in fondo, e tutte quelle di mezzo.
+func fin0() -> int: return halls.size() - _plan_down.size()
+func inner() -> Array: return range(_plan_up.size(), fin0())
+
+## Da quale entrata si arriva. Vuoto o sbagliato: la piu' vicina che c'e'.
+func enter(k: int) -> void:
+	k = clampi(k, 0, tops.size() - 1)
+	start_pos = tops[k]
+	_route(k)
+
+func camp_side(k: int) -> Vector3:
+	return _flat(away[k] - tops[k]).normalized().rotated(Vector3.UP, 1.9)
+
+## Quanto dista l'entrata piu' vicina: li' attorno si arriva, e niente deve aspettare chi arriva.
+func off_top(p: Vector3) -> float:
+	var d := INF
+	for t in tops: d = minf(d, t.distance_to(p))
+	return d
+
+func off_fin(p: Vector3) -> float:
+	var d := INF
+	for t in fins: d = minf(d, t.distance_to(p))
+	for G in gates: d = minf(d, G.o.distance_to(p))
+	return d
+
+func _posts() -> PackedVector3Array:
+	var out := tops + fins
+	for G in gates: out.append(G.o)
+	return out
+
+## La quota dell'entrata piu' alta: la nube parte da sopra.
+func roof() -> float:
+	var y := -INF
+	for t in tops: y = maxf(y, t.y)
+	return y
+
+## Di quanto sale o scende la rete in quel punto per raccordare entrate e rifugi, che non stanno alla stessa quota. t = 0 in cima, 1 in fondo.
+func _slant(p: Vector3, t: float) -> float:
+	var out := 0.0
+	for side in 2:
+		var sum := 0.0
+		var tot := 0.0
+		for o: Vector3 in (_plan_up if side == 0 else _plan_down):
+			var w := 1.0 / maxf(400.0, pow(Vector2(o.x - p.x, o.z - p.z).length_squared(), 1.5) * 0.05)
+			sum += o.y * w
+			tot += w
+		out += sum / tot * (1.0 - t if side == 0 else t)
+	return out
+
+## Quanto lontano dall'asse puo' stare una hall: dal bivacco la rete si apre, e poi resta larga.
 func _spread(b: int, nb: int) -> float:
-	return Bal.CAVE_WIDTH * _wide() * 0.5 * sin(PI * pow(float(b) / nb, 0.85))
+	var mid := Bal.CAVE_WIDTH * _wide() * 0.5
+	var t := float(b) / nb
+	var s := sin(PI * pow(t, 0.85))
+	return mid * (s + (1.0 - s) * Bal.REFUGE_REACH * (t if level == 1 else 1.0))
 
 ## I livelli corti sono anche piu' stretti; quelli lunghi non si allargano, o il PC fatica a generarli.
 func _wide() -> float:
 	return minf(1.0, pow(size, 0.7))
 
-func _place_band(b: int, nb: int, gap: float, up: Array) -> Array:
-	var out := []
+## had = sale gia' messe in questa fascia da un settore, shun = punti da cui stare alla larga.
+func _place_band(b: int, nb: int, gap: float, up: Array, had := [], shun := PackedVector3Array()) -> Array:
+	var out := had.duplicate()
 	var rad := _spread(b, nb)
-	var n := clampi(int(round(1.4 + Bal.HALLS_PER_BAND * _wide() * sin(PI * float(b) / nb))), 2, 12)
+	var n := clampi(int(round(1.4 + Bal.HALLS_PER_BAND * _wide() * maxf(sin(PI * float(b) / nb), rad / (Bal.CAVE_WIDTH * _wide() * 0.5)))), 2, 12)
 	var reach := maxf(150.0, absf(rad - _spread(b - 1, nb)) + 70.0)
-	for k in n:
+	for k in (n if had.is_empty() else maxi(2, n - 1)):
 		var best := Vector3.INF
 		var bs := -1e9
 		for t in 24:
@@ -1307,19 +1414,41 @@ func _place_band(b: int, nb: int, gap: float, up: Array) -> Array:
 			var s := 260.0
 			for o in out: s = minf(s, _flat(halls[o].pos).distance_to(p))
 			if s < 85.0: continue
+			if _crowd(p, shun) < 78.0: continue
 			s += p.length() * 0.25
 			if s > bs: bs = s; best = p
 		if best != Vector3.INF:
-			out.append(_hall(Vector3(best.x, -gap * b + _r(-16, 16), best.z), _r(12, 22), b, _rng.randf() < Bal.LAKES))
+			out.append(_hall(Vector3(best.x, -gap * b + _slant(best, float(b) / nb) + _r(-16, 16), best.z), _r(12, 22), b, _rng.randf() < Bal.LAKES))
 	# nessuna hall sopra deve restare troppo lontana da questa fascia
 	for i in up:
 		var u := _flat(halls[i].pos)
 		var near := 1e9
 		for o in out: near = minf(near, _flat(halls[o].pos).distance_to(u))
 		if near > 230.0 or out.is_empty():
-			var p := u.limit_length(maxf(rad, 30.0)) + _dir(_r(0, TAU)) * 30.0
-			out.append(_hall(Vector3(p.x, -gap * b + _r(-16, 16), p.z), _r(12, 20), b, _rng.randf() < Bal.LAKES))
+			_extra(out, u.limit_length(maxf(rad, 30.0)), b, nb, gap, shun)
+	if b == nb - 1:      # e nessun rifugio troppo lontano da questa: ci si deve poter arrivare senza gallerie interminabili
+		for at: Vector3 in _plan_down:
+			var near := 1e9
+			for o in out: near = minf(near, _flat(halls[o].pos).distance_to(_flat(at)))
+			if near > 170.0: _extra(out, _flat(at), b, nb, gap, shun)
 	return out
+
+func _crowd(p: Vector3, shun: PackedVector3Array) -> float:
+	var d := 1e9
+	for q in shun: d = minf(d, Vector2(q.x - p.x, q.z - p.z).length())
+	return d
+
+## Una sala in piu' vicino a u, dove c'e' piu' posto.
+func _extra(out: Array, u: Vector3, b: int, nb: int, gap: float, shun: PackedVector3Array) -> void:
+	var p := u
+	var bs := -1.0
+	for t in 12:
+		var q := u + _dir(_r(0, TAU)) * _r(25.0, 45.0 + t * 8.0)
+		var s := minf(90.0, _crowd(q, shun))
+		for o in out: s = minf(s, _flat(halls[o].pos).distance_to(q))
+		if s > bs + 1.0: bs = s; p = q
+	if bs < 50.0: return
+	out.append(_hall(Vector3(p.x, -gap * b + _slant(p, float(b) / nb) + _r(-16, 16), p.z), _r(12, 20), b, _rng.randf() < Bal.LAKES))
 
 func _hall(p: Vector3, rad: float, band: int, lake: bool) -> int:
 	halls.append({"pos": p, "floor": p.y - rad * 0.42, "r": rad, "band": band, "lake": lake, "h": _r(0, TAU), "ports": []})
@@ -1331,8 +1460,8 @@ func _build_hall(i: int) -> void:
 	var rad: float = H.r
 	var d := _dir(H.h)
 	_occupy(c, rad * 1.45, i)
-	if i == 0:
-		_prim(c, d * 6.0, 9.0, 8.0, 0.4)
+	if i < tops.size():
+		_prim(c, c + d * 6.0, 9.0, 8.0, 0.4)
 		return
 	_prim(c - d * rad * 0.35, c + d * rad * 0.35, rad, rad * 0.92, 0.42)
 	if H.band == halls[-1].band:
@@ -1349,6 +1478,19 @@ func _build_hall(i: int) -> void:
 	if _rng.randf() < 0.3: braziers.append(c + _dir(_r(0, TAU)) * rad * 0.72)
 	if _rng.randf() < 0.5: _cache(c + _dir(_r(0, TAU)) * rad * 0.7)
 	_spots.append(c + _dir(_r(0, TAU)) * rad * 0.7)
+
+## Una discesa sicura fra i e la sala piu' vicina di among. Con tante sale affiancate la prima scelta puo' dover bucare un'altra via:
+## allora si provano le due dopo, e solo se non va nessuna si accetta l'incrocio. Restituisce la sala, -1 se niente.
+func _safe_way(i: int, among: Array, down: bool) -> int:
+	var skip := []
+	var best := _nearest(i, among, [])
+	var far := _flat(halls[i].pos).distance_to(_flat(halls[best].pos)) + 110.0
+	for t in 3:
+		var j := _nearest(i, among, skip)
+		if j in skip or _flat(halls[i].pos).distance_to(_flat(halls[j].pos)) > far: break
+		skip.append(j)
+		if _connect(i if down else j, j if down else i, "galleria", true, true): return j
+	return best if _connect(i if down else best, best if down else i, "galleria", true) else -1
 
 func _nearest(i: int, among: Array, skip: Array) -> int:
 	var best: int = among[0]
@@ -1676,27 +1818,32 @@ func _well(c: Dictionary, lip: Vector3, dep: float, r: float, d: Vector3) -> Vec
 	c.pts.append_array([lip, top, bot])
 	return Vector3(hc.x, hc.y - hr * 0.42 + 1.45, hc.z)
 
-func _connect(ia: int, ib: int, kind: String, safe: bool) -> bool:
+## clean = niente incroci, a costo di rinunciare.
+func _connect(ia: int, ib: int, kind: String, safe: bool, clean := false) -> bool:
 	if ia == ib: return false
-	if _settori and not safe and _settori.attraversa(halls[ia].band,halls[ib].band): return false
+	if _settori and not safe and _settori.attraversa(ia): return false
 	_form.seed = hash([seed_v,level,ia,ib,kind,"gallerie"])
 	_stretch = _factor(_form.randf())
 	_width = _factor(_form.randf())
 	var best := {}
 	var bh := 1 << 30
+	var others := 0
 	for t in (32 if safe else 22):
 		var c := _candidate(ia, ib, kind, safe, t)
 		if c.is_empty(): continue
 		var h := _self_hits(c.prims)
-		if h < bh: h += _hits(c.prims, ia, ib, bh)
+		var o := _hits(c.prims, ia, ib, bh) if h < bh else 0
+		h += o * (4 if safe else 1)      # meglio un tornante stretto che il pavimento bucato da un'altra via
 		if _settori and safe and _settori.pozzo_sul_portale(c.pts): h += 50
-		if h < bh: bh = h; best = c
+		if h < bh: bh = h; best = c; others = o
 		if h == 0: break
-	if best.is_empty() or (bh > 0 and not safe):
+	if best.is_empty() or (bh > 0 and not safe) or (clean and others > 0):
 		return false
+	crossed += int(others > 0)
 	_registra(ia,ib,kind,safe,best)
 	return true
 
+var crossed := 0      ## discese sicure che ne incrociano un'altra: per le prove, meno sono meglio e'
 func _registra(ia: int, ib: int, kind: String, safe: bool, best: Dictionary, settore := "") -> void:
 	for q in best.prims:
 		if q.size() > 6: _shaft[_pa.size()] = true
@@ -1738,7 +1885,7 @@ func _candidate(ia: int, ib: int, kind: String, safe: bool, tries: int) -> Dicti
 	var fb := Vector3(B.pos.x, B.floor + 1.45, B.pos.z)
 	var mode := 1 if kind == "strettoia" else (2 if kind == "fiume" else 0)
 	# le scorciatoie si nascondono: in alto sulla parete, o dietro un cumulo di rifiuti
-	if not safe and ia > 0 and kind != "fiume" and (not high_ports or tries>=17) and _rng.randf() < Bal.HIDDEN:
+	if not safe and ia >= tops.size() and kind != "fiume" and (not high_ports or tries>=17) and _rng.randf() < Bal.HIDDEN:
 		c.hidden = true
 		if _rng.randf() < 0.55:
 			fa.y += _r(4.5, 8.0)
@@ -1967,9 +2114,9 @@ func _holes() -> void:
 	g.seed = hash([seed_v, level, "buchi"])
 	var all: Array[Dictionary] = halls + rooms
 	for X in all: _file(X)
-	for i in range(1, all.size()):
+	for i in range(tops.size(), all.size()):
 		var X := all[i]
-		if i == halls.size() - 1 or X.lake or X.r < 7.0: continue
+		if i in range(fin0(), halls.size()) or X.lake or X.r < 7.0: continue
 		var odds: float = Bal.HOLES.x if i < halls.size() else (Bal.HOLES.y if links[X.link].safe else Bal.HOLES.z)
 		if g.randf() > odds: continue
 		for t in 9:
@@ -2020,10 +2167,7 @@ func _hole_exit(chain: Array, first: Dictionary, hi: int) -> bool:
 	near.sort_custom(func(u, v): return u[0] < v[0])
 	for i in mini(7, near.size()):
 		var W: Dictionary = near[i][1]
-		if _settori and not _settori.tagli.is_empty():
-			var origine: int = hi if hi<halls.size() else links[first.link].a
-			var arrivo: int = links[W.link].b if W.has("link") else halls.find(W)
-			if arrivo<0 or _settori.attraversa(halls[origine].band,halls[arrivo].band): continue
+		if _settori and _settori.attraversa(hi if hi < halls.size() else int(links[first.link].a)): continue
 		var da := _flat(W.pos - Z.pos).normalized()
 		var a0: Vector3 = Vector3(Z.pos.x, Z.floor + 1.45, Z.pos.z) + da * Z.r * 0.5
 		var a1: Vector3 = Vector3(Z.pos.x, Z.floor + 1.45, Z.pos.z) + da * (Z.r * 1.1 + 2.0)
@@ -2083,9 +2227,9 @@ func _niches() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "nicchie"])
 	var all: Array[Dictionary] = halls + rooms
-	for i in range(1, all.size()):
+	for i in range(tops.size(), all.size()):
 		var X := all[i]
-		if i == halls.size() - 1 or X.r < 6.5: continue
+		if i in range(fin0(), halls.size()) or X.r < 6.5: continue
 		if g.randf() > (Bal.NICHES.x if i < halls.size() else Bal.NICHES.y): continue
 		var ways := _through(X, i)
 		for t in 6:
@@ -2129,9 +2273,9 @@ func _treasure(p: Vector3, best: bool, g: RandomNumberGenerator) -> void:
 	for i in g.randi_range(2, 3) + int(best): lt.append(g.randi_range(0, Bal.LOOT.size() - 1))
 	caches.append({"pos": p, "kind": "crate", "items": it, "loot": lt, "yaw": g.randf() * TAU, "rich": true})
 
-## Il percorso a piedi piu' corto dal bivacco alla botola, usando solo discese sicure.
-func _route() -> void:
-	var dist := {0: 0.0}
+## Il percorso a piedi piu' corto da un'entrata al rifugio piu' vicino, usando solo discese sicure.
+func _route(start := 0) -> void:
+	var dist := {start: 0.0}
 	var from := {}
 	# Dijkstra: la quota e l'ordine degli id non stabiliscono più la progressione.
 	var adiacenze := {}
@@ -2139,26 +2283,41 @@ func _route() -> void:
 		if not l.safe: continue
 		if not adiacenze.has(l.a): adiacenze[l.a] = []
 		adiacenze[l.a].append(l)
-	var aperti := {0:true}
+	var aperti := {start:true}
+	var k := -1
 	while not aperti.is_empty():
 		var i: int = aperti.keys()[0]
 		for j in aperti:
 			if dist[j]<dist[i] or (dist[j]==dist[i] and j<i): i=j
 		aperti.erase(i)
-		if i==halls.size()-1: break
+		if i >= fin0() and (gates.is_empty() or not gate_of(false, i - fin0()).is_empty()):
+			k = i
+			break
 		for l in adiacenze.get(i,[]):
 			var d: float = dist[i] + length_of(l.pts)
 			if d < dist.get(l.b, INF):
 				dist[l.b] = d
 				from[l.b] = l
 				aperti[l.b] = true
-	var k := halls.size() - 1
+	var fin := maxi(k - fin0(), 0)
 	var seq := []
-	while k != 0 and from.has(k):
+	while k != start and from.has(k):
 		seq.push_front(from[k]); k = from[k].a
-	path = PackedVector3Array([start_pos])
+	path = PackedVector3Array([tops[start]])
 	for l in seq: path.append_array(l.pts)
+	exit_pos = fins[fin]
 	path.append(exit_pos)
+	var G := gate_of(false, fin)
+	if not G.is_empty():
+		exit_pos = G.o
+		path.append(G.door)
+		path.append(G.o)
+	if not away.is_empty(): return
+	for i in tops.size():
+		var to: Vector3 = tops[i] + _dir(halls[i].h)
+		for l in links:
+			if l.a == i and l.safe: to = l.pts[0]; break
+		away.append(path[1] if i == start else to)
 
 static func length_of(p: PackedVector3Array) -> float:
 	var t := 0.0
@@ -2299,7 +2458,7 @@ func _cache(p: Vector3, rich := false) -> void:
 func _rubble() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "rocce"])
-	var keep := PackedVector3Array([start_pos, exit_pos])
+	var keep := _posts()
 	for c in caches: keep.append(c.pos)
 	for r in rests: keep.append(r.pos)
 	keep.append_array(braziers)
@@ -2396,7 +2555,7 @@ var nooks := {}                   ## cella -> [[fondo, imbocco, verso della rocc
 func _folds() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = hash([seed_v, level, "pieghe"])
-	var keep := PackedVector3Array([start_pos, exit_pos])
+	var keep := _posts()
 	for c in caches: keep.append(c.pos)
 	for r in rests: keep.append(r.pos)
 	keep.append_array(braziers)
@@ -2580,11 +2739,20 @@ static func cell(p: Vector3) -> Vector3i:
 func has_cell(k: Vector3i) -> bool:
 	return _ip.has(k)
 
-## Il passaggio in cima (up) o in fondo; vuoto se non c'e'.
+## Il passaggio dell'entrata in uso (up) o del rifugio piu' vicino ad essa; vuoto se non c'e'.
 func gate(up: bool) -> Dictionary:
+	return gate_of(up, maxi(tops.find(start_pos), 0)) if up else gate_near_to(false, exit_pos)
+
+func gate_of(up: bool, n: int) -> Dictionary:
 	for G in gates:
-		if G.up == up: return G
+		if G.up == up and G.n == n: return G
 	return {}
+
+func gate_near_to(up: bool, p: Vector3) -> Dictionary:
+	var best := {}
+	for G in gates:
+		if G.up == up and (best.is_empty() or G.o.distance_squared_to(p) < best.o.distance_squared_to(p)): best = G
+	return best
 
 func gate_near(p: Vector3, m: float) -> bool:
 	for i in _gi.get(cell(p), _none):

@@ -56,7 +56,7 @@ static func _pick(e: Enemies, s: Dictionary, from: Vector3, kind: int) -> Vector
 		if l < 2.6: continue
 		var q := from + d * ((l - 0.4) if kind == CRAWL and hit else (l - 1.2) * randf_range(0.7, 1.0))
 		if kind == CRAWL and not hit: q = gen.drop(q, 30.0)
-		if q.distance_to(gen.start_pos) < 60.0 or e.director._resting(q) or not e.light_on(q).is_empty(): continue
+		if gen.off_top(q) < 60.0 or e.director._resting(q) or not e.light_on(q).is_empty(): continue
 		var v := l * 0.35 + d.dot(head) * 5.0 - maxf(0.0, q.distance_to(s.den) - Bal.ROAM_DEN) * 0.6 + randf() * 3.0
 		if shun != NONE: v += (q.distance_to(shun) - from.distance_to(shun)) * 1.5
 		for o: Vector3 in e.crowd: if o.distance_squared_to(q) < 100.0 and o.distance_squared_to(s.pos) > 0.01: v -= 3.0

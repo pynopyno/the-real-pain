@@ -6,6 +6,23 @@ extends RefCounted
 const SHOWS := 3
 const MANY := 3                ## versioni saltate mostrate al massimo
 const LIST := [
+	{"v": "0.63", "notes": [
+		["+", "Una grotta sola e larga: ogni 1000 metri circa ci sono da 2 a 10 rifugi, lontani fra loro e a quote diverse."],
+		["+", "Dal rifugio scelto si riparte da lì: campo, fuoco e mercante a ogni entrata."],
+		["+", "Più bivi: la stessa discesa si fa per strade diverse, anche di lato."],
+		["+", "La prima caverna si scava mentre siete al campo."],
+		["+", "La fame cala il 40% più piano."],
+		["+", "Zaino pieno? Le cose vanno da sole nella cintura o in uno slot rapido libero."],
+		["+", "Lizard Monster rari e sempre a terra, meno chupacabra, più ragni."],
+		["+", "Ogni nemico può lasciare una risorsa, una sola. Meno munizioni."],
+		["+", "Grotta più viva: cespugli, muschio, radici nei pozzi, cumuli di spazzatura e ferraglia. Case abbandonate: muffa, mensole storte, cocci a terra. È solo aspetto."],
+		["+", "Murales sulle pareti: pochi, ma cercateli. Qualche hall è dipinta fino a 10 metri."],
+		["+", "Premi M: la mappa della grotta, di lato e dall'alto, con i rifugi."],
+		["-", "Via le stalattiti: soffitti e pavimenti liberi."],
+		["-", "Teschio e bandiera si vedono solo entro 11 metri."],
+		["-", "Il bastone runico non colpisce più: para e lancia le rune. I tiri si parano solo con lo scudo."],
+		["-", "Per scendere il gruppo deve trovarsi nello stesso rifugio."],
+	]},
 	{"v": "0.62", "notes": [
 		["+", "Tre combattenti salvati: scegli chi scende dal menu o dal campo."],
 		["+", "Lizard Monster: un ottavo della vita."],

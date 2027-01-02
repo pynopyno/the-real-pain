@@ -8,7 +8,7 @@ func _ready():
 	p = g.player; var G = g.gen; var E = g.enemies; var B = E.bosses; E.director.set_physics_process(false); E.raiders.groups.clear(); E.zombies.men.clear(); await w(1)
 	main.profile.know = []; main.profile.trophies = [0, 0, 0]
 	ok("ha una tana", E.lair > 0 and not B.b.is_empty(), [E.lair, B.b.get("kind", -1)]); var H = G.halls[E.lair]
-	ok("lontano da partenza e botola", H.pos.distance_to(G.start_pos) > 30 and (E.lair < G.halls.size() - 1 or Net.boss)); if Net.boss: ok("oltre i tre quarti", H.pos.y / G.halls[-1].pos.y >= Bal.BOSS_DEEP, H.pos.y / G.halls[-1].pos.y)
+	ok("lontano da partenza e botola", H.pos.distance_to(G.start_pos) > 30 and (E.lair < G.fin0() or Net.boss)); if Net.boss: ok("oltre i tre quarti", H.pos.y / G.halls[-1].pos.y >= Bal.BOSS_DEEP, H.pos.y / G.halls[-1].pos.y)
 	ok("niente tane nella sua hall", E.nests.all(func(n): return n.hall != E.lair))
 	E.nests.clear(); E.sims.clear(); E.zones.clear(); kind = B.b.kind; ok("dorme", B.b.st == 0)
 	var at = null

@@ -48,7 +48,7 @@ func _coves(rng: RandomNumberGenerator) -> void:
 		for i in rng.randi_range(1, 1 + c.pts.size() / 25):
 			var p: Vector3 = c.pts[rng.randi_range(1, c.pts.size() - 2)]
 			var kind := rng.randi_range(LIZARD, ARMADILLO) if rng.randf() < 0.75 else rng.randi() % 4
-			if kind <= SNAKE and p.distance_to(gen.start_pos) < Bal.PET_SAFE: continue
+			if kind <= SNAKE and gen.off_top(p) < Bal.PET_SAFE: continue
 			spawn(p, kind, rng.randf() * TAU)
 
 func _put(c: Vector3, r: float, rng: RandomNumberGenerator) -> void:
@@ -59,7 +59,7 @@ func _put(c: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 		if gen.sdf(q) > -0.6: continue
 		var p := floor_at(gen, gen.drop(q, 60.0))
 		if p == NONE or gen.water_at(p).x > 0.05: continue
-		if kind <= SNAKE and (p.distance_to(gen.start_pos) < Bal.PET_SAFE or enemies.director._resting(p)): continue
+		if kind <= SNAKE and (gen.off_top(p) < Bal.PET_SAFE or enemies.director._resting(p)): continue
 		spawn(p, kind, a)
 		return
 
@@ -278,20 +278,22 @@ func _process(dt: float) -> void:
 # ------------------------------------------------------------- l'asino al bivacco
 
 ## Fermo accanto al fuoco, mai sulla via d'uscita ne' dove si nasce.
-static func mule_spot(g: CaveGen) -> Vector3:
-	var side := (g.path[1] - g.start_pos).normalized().rotated(Vector3.UP, 1.9)
-	var fire := g.drop(g.start_pos + side * 2.6 + Vector3.UP * 1.5)
-	var tent := g.drop(g.start_pos + side * 6.2 + Vector3.UP * 2.0)
+static func mule_spot(g: CaveGen, n := 0) -> Vector3:
+	var top := g.tops[n]
+	var side := g.camp_side(n)
+	var ways := g._through(g.halls[n], n)
+	var fire := g.drop(top + side * 2.6 + Vector3.UP * 1.5)
+	var tent := g.drop(top + side * 6.2 + Vector3.UP * 2.0)
 	var best := NONE
 	var score := 1e9
 	for i in 96:
-		var q := g.start_pos + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 24.0) * (4.0 + i / 24 * 1.0)
+		var q := top + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 24.0) * (4.0 + i / 24 * 1.0)
 		var p := floor_at(g, g.drop(q + Vector3.UP * 1.5, 6.0))
-		if p == NONE or absf(p.y - g.start_pos.y) > 1.2 or p.distance_to(fire) < 2.4 or p.distance_to(tent) < 3.0 or g.water_at(p).x > 0.0: continue
-		var way := 1e9
-		for k in mini(g.path.size() - 1, 6): way = minf(way, Geometry3D.get_closest_point_to_segment(p, g.path[k], g.path[k + 1]).distance_to(p))
-		var up := g.gate(true)
-		if not up.is_empty(): way = minf(way, Geometry3D.get_closest_point_to_segment(p, g.start_pos, up.door).distance_to(p))
+		if p == NONE or absf(p.y - top.y) > 1.2 or p.distance_to(fire) < 2.4 or p.distance_to(tent) < 3.0 or g.water_at(p).x > 0.0: continue
+		var way := g._way_off(p, ways)
+		way = minf(way, Geometry3D.get_closest_point_to_segment(p, top, g.away[n]).distance_to(p))
+		var up := g.gate_of(true, n)
+		if not up.is_empty(): way = minf(way, Geometry3D.get_closest_point_to_segment(p, top, up.door).distance_to(p))
 		if way < 2.2 or g.sdf(p + Vector3.UP * 1.4) > -1.35: continue
 		var tilt := 0.0
 		for a in 6:
@@ -301,14 +303,14 @@ static func mule_spot(g: CaveGen) -> Vector3:
 		if tilt < 0.45 and s < score: score = s; best = p
 	return best
 
-static func mule(g: Game) -> Node3D:
+static func mule(g: Game, k := 0) -> Node3D:
 	if not has_model(4): return null
-	var p := mule_spot(g.gen)
+	var p := mule_spot(g.gen, k)
 	if p == NONE: return null
 	var b := model(4, g.gen.seed_v)
 	var n: Node3D = b[0]
-	var side := (g.gen.path[1] - g.gen.start_pos).normalized().rotated(Vector3.UP, 1.9)
-	var fire := g.gen.start_pos + side * 2.6
+	var side := g.gen.camp_side(k)
+	var fire := g.gen.tops[k] + side * 2.6
 	n.name = "Asino"
 	n.position = p
 	n.rotation.y = atan2(-(fire.x - p.x), -(fire.z - p.z)) + 0.9      # di tre quarti verso il fuoco

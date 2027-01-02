@@ -234,9 +234,9 @@ static func _mouths(g: CaveGen, r: RandomNumberGenerator) -> Array[Dictionary]:
 	var got: Array[Dictionary] = []
 	got.resize(tries.size())
 	var look := func(i: int) -> void: got[i] = _mouth(g, tries[i][0], tries[i][1])
-	if not tries.is_empty(): WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(look, tries.size(), -1, true))
+	if not tries.is_empty(): CaveGen.spread(look, tries.size())
 	for m: Dictionary in got:
-		if m.is_empty() or m.p.distance_to(g.start_pos) < 9.0 or m.p.distance_to(g.exit_pos) < 9.0: continue
+		if m.is_empty() or g.off_top(m.p) < 9.0 or g.off_fin(m.p) < 9.0: continue
 		var k := Vector3i((m.p / 6.0).floor())
 		var ok := true
 		for dx in range(-1, 2): for dy in range(-1, 2): for dz in range(-1, 2):

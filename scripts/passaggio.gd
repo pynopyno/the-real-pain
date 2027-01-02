@@ -12,22 +12,26 @@ const GAP := 1.25       ## quanto lo scavo e' piu' grande della stanza
 const MOUTH := Vector2(2.2, 3.5)      ## mezza larghezza e altezza dell'andito davanti alla porta
 
 ## Scava stanza e andito nella parete della sala. up = in cima (da li' si arriva), se no in fondo.
-static func dig(g: CaveGen, up: bool) -> Dictionary:
-	var c: Vector3 = g.start_pos if up else g.exit_pos
+static func dig(g: CaveGen, up: bool, n := 0) -> Dictionary:
+	var c: Vector3 = g.tops[n] if up else g.fins[n]
 	var off := []      # [punto, quanto starne lontani]
 	if up:
-		var side := (g.path[1] - c).normalized().rotated(Vector3.UP, 1.9)
+		var side := g.camp_side(n)
 		off = [[c + side * 2.6, 2.6], [c + side * 6.2, 4.0]]
 	for p in g.braziers: if p.distance_to(c) < 30.0: off.append([p, 2.4])
 	for k in g.caches: if k.pos.distance_to(c) < 30.0: off.append([k.pos, 2.0])
-	var turn: float = g.halls[0 if up else -1].h
+	var turn: float = g.halls[n if up else g.fin0() + n].h
 	var best := {}
-	for extra: float in [2.0, 5.0, 9.0, 14.0, 22.0, 32.0]:
+	var ways := []
+	for t in 72: ways.append(_walk(g, c, CaveGen._dir(turn + t * TAU / 72.0)))
+	# prima dove si arriva senza gradini, a costo di un andito piu' lungo; poi ci si accontenta
+	for lim: Vector2 in [Vector2(0.36, 2.0), Vector2(0.36, 5.0), Vector2(0.36, 9.0), Vector2(0.36, 14.0), Vector2(0.7, 2.0), Vector2(0.7, 9.0), Vector2(0.7, 22.0), Vector2(1.3, 14.0), Vector2(1.3, 32.0)]:
+		var extra := lim.y
 		var score := 1e9
 		for t in 72:
 			var d := CaveGen._dir(turn + t * TAU / 72.0)
-			var way := _walk(g, c, d)
-			if way.is_empty() or way.step > (0.7 if extra < 14.0 else 1.3): continue
+			var way: Dictionary = ways[t]
+			if way.is_empty() or way.step > lim.x: continue
 			var s: float = way.step * 3.0 + way.far * 0.03
 			if s >= score: continue
 			var end: Vector3 = c + d * (way.far + extra)
@@ -43,7 +47,7 @@ static func dig(g: CaveGen, up: bool) -> Dictionary:
 	var z: Vector3 = best.d if up else -best.d
 	var b := Basis(Vector3.UP, atan2(z.x, z.z))
 	var o: Vector3 = best.o
-	var G := {"o": o, "b": b, "up": up, "yaw": atan2(z.x, z.z), "xf": Transform3D(b, o), "run": best.extra + 3.0}
+	var G := {"o": o, "b": b, "up": up, "n": n, "yaw": atan2(z.x, z.z), "xf": Transform3D(b, o), "run": best.extra + 3.0}
 	_cut(g, o + Vector3.UP * (H + GAP - 1.1) * 0.5, b, Vector3(W * 0.5 + GAP, (H + GAP + 1.1) * 0.5, L * 0.5 + 1.1))
 	var run: float = best.extra + 3.0 + WALL
 	_cut(g, o - best.d * (L * 0.5 + run * 0.5 - 0.75) + Vector3.UP * (MOUTH.y - 0.15) * 0.5, b, Vector3(MOUTH.x, (MOUTH.y + 0.15) * 0.5, run * 0.5 + 0.75))

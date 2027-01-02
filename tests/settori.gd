@@ -101,10 +101,10 @@ func verifica(seme: int, taglia: float, livello: int, modo: int) -> void:
 			err.append("complesso fuori misura nella fascia %d" % fascia)
 	if not arriva(g, {}, true):
 		err.append("nessuna via sicura fino alla botola")
-	# Isolare una sola risalita per volta. Includere pozzi, buchi e scorciatoie:
+	# La rete gira attorno al settore, ma chi entra nella conca ne esce solo risalendo (0.63). Una risalita per volta. Includere pozzi, buchi e scorciatoie:
 	# testare solo la via sicura o tagliare tutte le salite insieme nasconderebbe i bypass.
 	for fascia in tagli:
-		if arriva(g, tagli[fascia], false):
+		if tagli[fascia].keys().any(func(i): return arriva(g, tagli[fascia], false, g.links[i].a)):
 			err.append("risalita aggirabile nella fascia %d" % fascia)
 	if modo == 0 and not presenti.is_empty():
 		err.append("settori attivi nella modalità classica")
@@ -113,18 +113,18 @@ func verifica(seme: int, taglia: float, livello: int, modo: int) -> void:
 	errori += err.size()
 	print("SEME ", seme, " | ", ms, " ms | ", presenti, " | ", "OK" if err.is_empty() else "FAIL")
 
-func arriva(g, esclusi: Dictionary, sicuri: bool) -> bool:
+func arriva(g, esclusi: Dictionary, sicuri: bool, da := 0) -> bool:
 	var vicini := {}
 	for i in g.links.size():
 		var arco: Dictionary = g.links[i]
 		if esclusi.has(i) or (sicuri and not arco.safe): continue
 		if not vicini.has(arco.a): vicini[arco.a] = []
 		vicini[arco.a].append(arco.b)
-	var visti := {0: true}
-	var pila: Array[int] = [0]
+	var visti := {da: true}
+	var pila: Array[int] = [da]
 	while not pila.is_empty():
 		var nodo: int = pila.pop_back()
-		if nodo == g.halls.size() - 1: return true
+		if nodo >= g.fin0(): return true
 		for altro in vicini.get(nodo, []):
 			if visti.has(altro): continue
 			visti[altro] = true

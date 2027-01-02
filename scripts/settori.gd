@@ -6,7 +6,10 @@ var quote: Array[float] = [0.0]
 var eventi := {}       # fascia di partenza -> tipo
 var occupate := {}     # anche l'eventuale seconda fascia di un settore
 var tagli: Array[int] = []
-var esterni := {}      # i soli punti di ingresso e di uscita di un tratto
+var sue := {}          # le sale dei settori: la rete normale della stessa fascia gli passa accanto
+var chiuse_in := {}    # sale a cui si arriva, o da cui si esce, solo per la via del settore
+var chiuse_out := {}
+var conche := {}       # sale da cui si esce solo risalendo
 var leve := {}         # indice Hall -> tipo di sala guidata
 var centri := {}       # per le coppie verticali o in contropendenza
 var versi := {}
@@ -85,14 +88,17 @@ func fascia(g, b: int, n: int, sopra: Array) -> Array:
 		centri[b] = punto.limit_length(g._spread(b,n)*0.63) + fianco*r.randf_range(-48.,48.)
 		versi[b] = d
 	var c: Vector3 = centri[primo]
+	# tutto il settore segue la pendenza che la rete ha al suo centro: dentro le quote relative restano quelle
+	var alto: float = g._slant(c,float(b if tipo!="risalita" else primo)/n)
+	var largo := PackedVector3Array([c])
 	if tipo=="verticale":
 		# La spina verticale rimane fuori dalle due piazze: nessun vuoto sotto i piedi.
 		var dir := -1. if b==primo else 1.
 		var raggio := r.randf_range(16.,21.)
-		out.append(_nodo(g,c+d*dir*53.,-quote[b],raggio,b,b!=primo and r.randf()<0.48))
+		out.append(_nodo(g,c+d*dir*53.,-quote[b]+alto,raggio,b,b!=primo and r.randf()<0.48))
 	elif tipo=="risalita":
 		var rialzo := r.randf_range(7.0,8.5)
-		var pav := -quote[primo] + (0. if b==primo else rialzo)
+		var pav := -quote[primo] + alto + (0. if b==primo else rialzo)
 		out.append(_nodo(g,c+d*(-52. if b==primo else 52.),pav,15.,b,false))
 	else:
 		var count := 2 if tipo=="lungo" else r.randi_range(Bal.SETTORI_PIANO.x,Bal.SETTORI_PIANO.y)
@@ -101,10 +107,20 @@ func fascia(g, b: int, n: int, sopra: Array) -> Array:
 		for j in count:
 			var s := float(j) - (count-1)*0.5
 			var p := c+d*tratto*s+fianco*(sin(s*piega+1.4)*tratto*.75+r.randf_range(-5.,5.))
-			var pav := -quote[b]+r.randf_range(-5.,5.)
+			var pav := -quote[b]+alto+r.randf_range(-5.,5.)
 			out.append(_nodo(g,p,pav,r.randf_range(12.,20.),b,tipo=="piano" and r.randf()<.21))
-		esterni[b] = [out.front(),out.back()]
-	return out
+		for j in count:
+			if j>0: chiuse_in[out[j]] = true
+			if j<count-1: chiuse_out[out[j]] = true
+			if j==0: continue
+			for t in range(1,6): largo.append(g.halls[out[j-1]].pos.lerp(g.halls[out[j]].pos,t/6.))
+	if tipo in ["verticale","risalita"]:
+		for t: float in [-90.,-45.,45.,90.]: largo.append(c+d*t)
+		(chiuse_out if b==primo else chiuse_in)[out[0]] = true
+		if tipo=="risalita" and b==primo: conche[out[0]] = true
+	for i in out: sue[i] = true
+	# Il settore non si prende piu' la fascia intera: attorno la rete continua, e nessuno e' costretto a passare di qui.
+	return g._place_band(b,n,quote[b]/b,sopra,out,largo)
 
 func modelli(g, fasce: Array) -> void:
 	for b in range(1,fasce.size()-1):
@@ -124,14 +140,12 @@ func modelli(g, fasce: Array) -> void:
 func modello(g, i: int) -> void:
 	Sale.scava(g,i,leve[i],dado("scultura",i))
 
-func attraversa(a: int, b: int) -> bool:
-	for k in tagli:
-		if mini(a,b)<=k and maxi(a,b)>k: return true
-	return false
+## Da una conca si esce solo risalendo: niente scorciatoie.
+func attraversa(da: int) -> bool:
+	return conche.has(da)
 
-func estremi(b: int, fasce: Array, entrata: bool) -> Array:
-	if esterni.has(b): return [esterni[b][0 if entrata else 1]]
-	return fasce[b]
+func estremi(sale: Array, entrata: bool) -> Array:
+	return sale.filter(func(i): return not (chiuse_in if entrata else chiuse_out).has(i))
 
 # Se la prima calata curva indietro sul portale, il pozzo può mangiare il
 # pavimento prima della curva. Preferire un altro tracciato fra i candidati.

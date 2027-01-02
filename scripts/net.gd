@@ -28,7 +28,7 @@ signal parley_result(id: int, serial: int, result: Dictionary)
 
 const PORT := 7777
 const BEACON := 7778
-const VERSION := 51
+const VERSION := 52
 const MAX_PLAYERS := 8
 
 var my_name := "Esploratore"
@@ -54,8 +54,10 @@ var boss := false        ## boss garantito, oltre i tre quarti della discesa: lo
 var loot := 1            ## quota di oggetti che contengono qualcosa (Bal.LOOTS), la decide l'host
 var seed_v := 0
 var deep := 0.0          ## metri gia' scesi prima di questa caverna: la profondita' mostrata e' continua
-var deep_next := 0.0     ## solo host: quanto varra' nella caverna sotto
-var carry_over: Callable ## solo host: cio' che e' a terra nel passaggio, gia' con le posizioni della caverna sotto
+var via := 0             ## da quale rifugio si e' scesi: la stessa entrata per tutti
+var deep_at: Callable    ## solo host: quanto varra' deep nella caverna sotto, scendendo dal rifugio dato
+var carry_over: Callable ## solo host: cio' che e' a terra in quel rifugio, gia' con le posizioni della caverna sotto
+signal hinted(key: Array)      ## l'host dice quale caverna verra' per prima: la si scava intanto che si e' al campo
 var _sealing := false
 var objs := {}           ## id -> {kind, data}
 var opened := {}
@@ -174,7 +176,7 @@ func _hello(n: String, c: Color, b: int, v: int) -> void:
 		# puo' ancora calarsi finche' la nube non ha preso il bivacco iniziale
 		players[id].status = "cave" if level == 1 and _elapsed < Bal.grace_seconds(size, cloud) else "wait"
 		swarm = count_foes()      # da adesso ne arrivano di piu'
-		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale, deep)
+		_full.rpc_id(id, players, seed_v, level, _elapsed, objs, opened, lit, size, sandbox, swarm, cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale, deep, via)
 	_push()
 	_say.rpc("man|" + n.left(18) + " si è unito")
 
@@ -184,8 +186,9 @@ func _refuse(r: String) -> void:
 	failed.emit(r)
 
 @rpc("authority", "reliable")
-func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int, dp: float) -> void:
+func _full(pl: Dictionary, s: int, l: int, e: float, o: Dictionary, op: Dictionary, li: Dictionary, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int, dp: float, k: int) -> void:
 	deep = dp
+	via = k
 	borghi = dens
 	limite_borghi = tetto
 	cave_form = form
@@ -243,25 +246,25 @@ func start_expedition(s := 0, fixed := 1.0) -> void:
 		players[id].loot = 0
 		players[id].depth = 0.0
 		players[id].map = 0
-	deep_next = 0.0
 	_sealing = false
-	_begin(s if s != 0 else randi() % 1000000 + 1, 1)
+	_begin(s if s != 0 else randi() % 1000000 + 1, 1, 0)
 
-func _begin(s: int, l: int) -> void:
+func _begin(s: int, l: int, k: int) -> void:
 	for id in players:
 		players[id].ready = false
 		if l > 1 and players[id].status == "wait":
 			players[id].status = "cave"
-	var keep: Dictionary = carry_over.call() if l > 1 and carry_over.is_valid() else {}
+	var keep: Dictionary = carry_over.call(k) if l > 1 and carry_over.is_valid() else {}
 	_push()
-	_level.rpc(s, l, size_at(l), sandbox, count_foes(), cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale, deep_next, keep)
+	_level.rpc(s, l, size_at(l), sandbox, count_foes(), cloud, loot, boss, borghi, limite_borghi, cave_form, depth_scale, deep_at.call(k) if l > 1 and deep_at.is_valid() else 0.0, k, keep)
 
 func size_at(l: int) -> float:
 	return size if sandbox else minf(Bal.size_of_level(l) * depth_scale, Bal.CAVE_MAX)
 
 @rpc("authority", "call_local", "reliable")
-func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int, dp: float, keep: Dictionary) -> void:
+func _level(s: int, l: int, sz: float, sb: bool, mb: float, cl: int, lt: int, bs: bool, dens: Vector4i, tetto: int, form: Vector3i, mult: int, dp: float, k: int, keep: Dictionary) -> void:
 	deep = dp
+	via = k
 	borghi = dens
 	limite_borghi = tetto
 	cave_form = form
@@ -291,10 +294,17 @@ func _map_req(l: int) -> void:
 func _seal(on: bool) -> void:
 	sealed.emit(on)
 
-## Tutti i vivi sono nel passaggio e hanno la caverna sotto.
+## Tutti i vivi sono nello stesso rifugio e hanno la caverna sotto.
 func gathered() -> bool:
 	var alive := players.values().filter(func(q): return q.status == "cave")
-	return not alive.is_empty() and alive.all(func(q): return q.ready and int(q.get("map", 0)) == level + 1)
+	return not alive.is_empty() and alive.all(func(q): return q.ready and int(q.get("via", 0)) == int(alive[0].get("via", 0)) and int(q.get("map", 0)) == level + 1)
+
+func tell_first(key: Array) -> void:
+	if active() and multiplayer.is_server() and not running and players.size() > 1: _hint.rpc(key)
+
+@rpc("authority", "call_remote", "reliable")
+func _hint(key: Array) -> void:
+	hinted.emit(key)
 
 ## La porta si chiude, poi si riconta: se intanto qualcuno e' rimasto fuori (rialzato, appena entrato) si riapre.
 func _descend() -> void:
@@ -305,17 +315,18 @@ func _descend() -> void:
 	await get_tree().create_timer(Bal.SEAL_TIME).timeout
 	_sealing = false
 	if not running or level != l or not multiplayer.is_server(): return
-	if gathered(): _begin(Bal.below(seed_v), level + 1)
+	if gathered(): _begin(Bal.below(seed_v), level + 1, int(players.values().filter(func(q): return q.status == "cave")[0].get("via", 0)))
 	else: _seal.rpc(false)
 
-func set_ready(v: bool) -> void:
-	_ready_req.rpc_id(1, v)
+func set_ready(v: bool, k := 0) -> void:
+	_ready_req.rpc_id(1, v, k)
 
 @rpc("any_peer", "call_local", "reliable")
-func _ready_req(v: bool) -> void:
+func _ready_req(v: bool, k: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if players.has(id) and players[id].status == "cave":
 		players[id].ready = v
+		players[id].via = k
 		_push()
 		_check_progress()
 

@@ -39,7 +39,7 @@ func _ready():
 	p.bot["grab"] = true; await steps(5); p.bot.erase("grab"); await steps(5); p.bot.erase("use"); await w(0.2); ok("rinunciata a meta' non parte", M.bolts.is_empty() and p.charge == 0 and is_equal_approx(p.mana, 96), p.mana)
 	p.bot["use"] = true; await w(1.3); ok("pronta aspetta", p.charge == 1.0 and is_equal_approx(p.mana, 96)); if foto: await pic("pronta")
 	p.bot["grab"] = true; await steps(5); p.bot.erase("grab"); await steps(5); p.bot.erase("use"); await steps(10); ok("il destro rinuncia", is_equal_approx(p.mana, 96) and p.charge == 0, p.mana)
-	await hold_rune("staff"); p._rune = "r_fire"; var s0 = p.stamina; p.bot["use"] = true; await w(0.08); p.bot.erase("use"); await w(0.1); ok("bastone, clic: colpisce", p._blow_t > 0 and is_equal_approx(p.mana, 96) and p.stamina < s0, p._blow_t)
+	await hold_rune("staff"); p._rune = "r_fire"; var s0 = p.stamina; p.bot["use"] = true; await w(0.08); p.bot.erase("use"); await w(0.1); ok("bastone, clic: non colpisce", p._blow_t <= 0 and p._swing.is_empty() and is_equal_approx(p.mana, 96), [p._blow_t, p.mana, s0])
 	await w(1.0); p.bot["use"] = true; await w(1.3); ok("bastone, tenuto: carica", p.charge == 1.0, p.charge); if foto: await pic("bastone")
 	p.mana = 96; p._mana_wait = 1e6; p.bot.erase("use"); await steps(5); ok("bastone: parte la brace", is_equal_approx(p.mana, 86) and p.item() == "staff", p.mana); await w(1.0); await hold_rune("r_fire"); p._mana_wait = 0; p.mana = 50; await w(4); ok("un ventesimo del fiato, piu' lo Spirito", absf((p.mana - 50) / 4.0 - 17.0 / 20.0 * (1.0 + p.hero.v("mana_regen"))) < 0.1 and p.hero.v("mana_regen") > 0.5, [(p.mana - 50) / 4.0, p.hero.v("mana_regen")])
 	# da vicinissimo la runa parte lo stesso

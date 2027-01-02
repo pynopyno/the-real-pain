@@ -7,7 +7,7 @@ func _ready():
 	p = g.player; var G = g.gen; g.enemies.zombies.set_physics_process(false); g.enemies.set_physics_process(false); g.enemies.raiders.set_physics_process(false); g.hud.visible = false
 	var per = {}; for x in G.hides: per[x.hall] = per.get(x.hall, 0) + 1
 	print("  nascondigli %d in %d hall su %d" % [G.hides.size(), per.size(), G.halls.size()])
-	var ord = range(1, G.halls.size() - 1); ord.sort_custom(func(a, b): return per.get(a, 0) > per.get(b, 0))
+	var ord = G.inner(); ord.sort_custom(func(a, b): return per.get(a, 0) > per.get(b, 0))
 	for i in 3:
 		var H = G.halls[ord[mini(i * 3, ord.size() - 1)]]; var c = G.drop(H.pos, 80) + Vector3.UP * 2.0
 		await put(c); p.frozen = true; p.global_position = c; p.torch_on = false; p.pitch = -0.12; p.yaw = i * 2.0

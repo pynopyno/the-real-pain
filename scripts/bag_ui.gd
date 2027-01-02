@@ -13,7 +13,7 @@ const HELD := Rect2(1346, 24, 70, 70)       ## cio' che si impugna senza averlo 
 const LEFT := 770.0
 const HEAD := [28.0, 186.0, 332.0, 470.0]      ## titoli della colonna di sinistra
 const BAR := 612.0                    ## riga sotto la griglia
-const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  mira o para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  borse porta melma (ancora G: la prossima); destro mira, sinistro tenuto dà forza", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala; svuota la borsa in mano", "H  posa la borsa (con Tab aperto: lo zaino)", "Y  segno sulla parete", "F  torcia      K  scheda e perk", "T (tieni)  teletrasporto alla base"]
+const HELP := ["WASD  muoviti, arrampicati", "Shift  corri      C  accovacciati", "Clic destro  afferra o lascia la parete", "Destro tenuto  mira o para; in parete, estrae l'arma", "Spazio  salta, slancio in parete", "Clic  usa ciò che hai in mano", "Arco: tieni il clic per tendere, lascia per scoccare", "R  ricarica      V  colpo in mischia", "1 … 8  slot rapidi: li riempi tu da qui", "Q  picchetti (tieni: corda, scala, piccozza, rampino)", "G  borse porta melma (ancora G: la prossima); destro mira, sinistro tenuto dà forza", "B  rune e canti (tieni: scegli), clic per usarli", "Rotella  scorre ciò che possiedi", "E  interagisci, fruga, agganciati", "Z  sgancia corda o cordino", "X (tieni)  recupera corda, picchetto, scala; svuota la borsa in mano", "H  posa la borsa (con Tab aperto: lo zaino)", "Y  segno sulla parete", "F  torcia      K  scheda e perk      M  mappa", "T (tieni)  teletrasporto alla base"]
 ## Posti dell'equipaggiamento, disposti come nel disegno.
 const SLOT := {
 	"head": Rect2(582, 72, 62, 62), "body": Rect2(582, 140, 62, 62), "handl": Rect2(522, 149, 44, 44), "handr": Rect2(660, 149, 44, 44),
@@ -510,7 +510,7 @@ func _ask() -> Dictionary:
 	if not Rect2i(-2, 0, 10, 10).has_point(c): return {}
 	var zone := _zone(c)
 	if not pl.bag.cells.has(c): return {"title": "Casella chiusa", "text": ["", "Si apre con uno zaino.", "Si apre ingrandendo lo zaino.", "Si apre ingrandendo lo zaino, poi con un ninnolo.", "Si apre con una cintura o un marsupio."][zone]}
-	if zone == Bag.BELT: return {"title": "Cintura", "text": "Solo armi e attrezzi. Quello che è appeso qui non pesa."}
+	if zone == Bag.BELT: return {"title": "Cintura", "text": "Armi e attrezzi appesi qui non pesano. Il resto ci va solo se altrove non entra, e pesa."}
 	if zone == Bag.CHARM and pl.bag.charms() <= Bag._corner(c): return {"title": "Casella chiusa", "text": "Si apre mettendo un ninnolo in una casella ocra."}
 	return {}
 
@@ -614,7 +614,7 @@ func _grid(b: Bag, org: Vector2) -> void:
 			draw_rect(r.grow(-1.5), Color(ZONES[Bag.CHARM], 0.9), false, 1.5)
 			continue
 		draw_rect(r, Color(ZONES[b.cells[c]], 0.72))
-	for s in b.st: if s.x != Bag.HELD: _stack(s, org + Vector2(s.x, s.y) * Z, 1.0)
+	for s in b.st: if s.x < Bag.HELD: _stack(s, org + Vector2(s.x, s.y) * Z, 1.0)
 
 func _stack(s: Dictionary, pos: Vector2, a: float) -> void:
 	var r := Rect2(pos, Vector2(Bag.size_of(s.k, s.r)) * Z).grow(-3.0)

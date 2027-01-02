@@ -12,14 +12,17 @@ func _ready():
 	o = Net.players.keys().filter(func(i): return i != Net.me())[0]
 	for l in [2, 3]:
 		ok(n + "caverna sotto pronta per tutti", await until(func(): return Net.players.values().all(func(q): return int(q.get("map", 0)) == l), 40.0))
-		var G = g.gen.gate(false); var side = G.b.x * (1.5 if H else -1.5)
+		var giu = g.gen.gates.filter(func(x): return not x.up); var G = giu[l % 2]; var side = G.b.x * (1.5 if H else -1.5)
 		if H: await put(G.o + side + Vector3.UP * 0.3); ok("H uno solo non basta", Net.level == l - 1 and await until(func(): return Net.players[1].ready, 3.0)); await w(1.5); ok("H ancora qui", Net.level == l - 1); Net.send_effect("vieni", [])
 		else:
 			var go = [false]; Net.effect.connect(func(k, _d): if k == "vieni": go[0] = true)
 			await until(func(): return go[0], 30.0)
-			if l == 2: p.frozen = true; p.global_position = G.o + side + Vector3.UP * 0.1; await w(0.2); p.frozen = false
+			if l == 2:
+				var altro = giu[(l + 1) % 2]; p.frozen = true; p.global_position = altro.o + Vector3.UP * 0.1; await w(0.2); p.frozen = false
+				ok("C pronto, ma in un altro rifugio", await until(func(): return Net.players[Net.me()].ready and Net.players[Net.me()].via == altro.n, 4.0)); await w(2.5); ok("C non si scende divisi", Net.level == 1)
+				p.frozen = true; p.global_position = G.o + side + Vector3.UP * 0.1; await w(0.2); p.frozen = false
 			else: p.frozen = true; p.global_position = G.o + side + Vector3.UP * 0.1; await get_tree().physics_frame; p.damage(999, "prova"); ok("C morto nel passaggio", not p.alive)
-		var t = Time.get_ticks_msec(); var old = g; ok(n + "si scende", await until(func(): return Net.level == l and main.game != null and main.game != old, 12.0), Time.get_ticks_msec() - t); ok(n + "senza schermate", main.ui == null)
+		var t = Time.get_ticks_msec(); var old = g; ok(n + "si scende", await until(func(): return Net.level == l and main.game != null and main.game != old, 18.0), Time.get_ticks_msec() - t); ok(n + "senza schermate", main.ui == null)
 		g = main.game; await until(func(): return not g.loading()); calm(); p = g.player; var B = g.gen.gate(true)
 		if l == 2:
 			p.bot = {"x": 1}; var q = B.xf.affine_inverse() * p.global_position; ok(n + "ognuno al suo posto", absf(q.x - (1.5 if H else -1.5)) < 0.4, q)

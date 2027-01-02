@@ -4,7 +4,7 @@ func _ready():
 	var H = dev.a.get("ruolo","host") == "host"
 	if H:
 		await get_tree().process_frame
-		main._do_host(); Net.bots = 2; Net.mob = 1.3; Net.cloud = 0; Net.start_expedition(1001); g = main.game
+		main._do_host(); Net.bots = 2; Net.mob = 1.3; Net.cloud = 0; Net.start_expedition(int(dev.a.get("seed", "1001")), 0.3); g = main.game
 		while g.loading(): await get_tree().process_frame
 		while Net.players.size() < 2: await get_tree().process_frame
 		var n0 = g.enemies.sims.size(); var best = 99.0

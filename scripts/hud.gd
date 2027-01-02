@@ -64,8 +64,12 @@ func _ready() -> void:
 	sheet.main = game.main
 	sheet.game = game
 	add_child(sheet)
+	map.hud = self
+	map.game = game
+	add_child(map)
 
 var sheet := SheetUi.new()
+var map := MappaUi.new()       ## mappa della grotta
 var cook := CookUi.new()      ## menu del fuoco
 
 func intro() -> void:
@@ -145,9 +149,13 @@ func _process(dt: float) -> void:
 	for i in range(_msgs.size() - 1, -1, -1):
 		_msgs[i][1] -= dt
 		if _msgs[i][1] <= 0.0: _msgs.remove_at(i)
-	if cook.visible and (Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("interact") and _cook_t > 0.3): cook.close()
+	if map.visible and (Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("map")): map.close()
+	elif Input.is_action_just_pressed("map") and (ui.visible or game.input_ok()):
+		ui.close()
+		map.toggle()
+	elif cook.visible and (Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("interact") and _cook_t > 0.3): cook.close()
 	elif Input.is_action_just_pressed("bag") and (ui.visible or game.input_ok() or DisplayServer.get_name() == "headless"): ui.toggle()
-	if Input.is_action_just_pressed("sheet") and (sheet.visible or ui.visible or game.input_ok()):
+	if Input.is_action_just_pressed("sheet") and not map.visible and (sheet.visible or ui.visible or game.input_ok()):
 		ui.close()
 		sheet.toggle()
 	var p := game.player
@@ -184,7 +192,7 @@ func _draw_hud() -> void:
 	if _intro > 0.0:
 		var a := clampf(minf(_intro, 6.5 - _intro) * 0.8, 0, 1)
 		_t(Vector2(S.x * 0.5, S.y * 0.30), CaveGen.BIOME_NAME[game.gen.biome_at(0)], 84, Color(BONE, a), f_t, C)
-		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), "il passaggio è a %d m" % int(Net.deep - game.gen.exit_pos.y), 25, Color(BONE, a * 0.8), f_b, C)
+		_t(Vector2(S.x * 0.5, S.y * 0.30 + 42), _refuges(), 25, Color(BONE, a * 0.8), f_b, C)
 	var y := S.y - 200.0
 	for i in range(-1 if ui.visible or sheet.visible else _msgs.size() - 1, -1, -1):
 		var m: Array = _msgs[i]
@@ -900,12 +908,17 @@ func _center(S: Vector2, p: Player) -> void:
 	if info != "":
 		_t(Vector2(S.x * 0.5, y), info, 21, RED if p.mode == Player.M.CLIMB and p.rock >= 2 else BONE, f_b, C)
 
-## Profondimetro: tu, i compagni, la nube che scende e il passaggio.
+## A che profondita' stanno i prossimi rifugi.
+func _refuges() -> String:
+	var ys := Array(game.gen.fins).map(func(p): return int(Net.deep - p.y))
+	return "%d rifugi, fra %d e %d m" % [ys.size(), ys.min(), ys.max()]
+
+## Profondimetro: tu, i compagni, la nube che scende e i rifugi.
 func _gauge(S: Vector2) -> void:
 	var x := S.x - 58.0
 	var y0 := 70.0
 	var h := S.y - 210.0
-	var dep := game.gen.depth
+	var dep := game.gen.depth + Bal.REFUGE_RISE
 	var at := func(wy: float) -> float: return y0 + clampf(-wy / dep, 0, 1) * h
 	_c.draw_line(Vector2(x, y0), Vector2(x, y0 + h), Color(BONE, 0.35), 2)
 	for i in range(ceili(Net.deep / 100.0), int((Net.deep + dep) / 100.0) + 1):
@@ -916,7 +929,7 @@ func _gauge(S: Vector2) -> void:
 	var ty := game.toxic_y()
 	var fy: float = at.call(ty)
 	if ty < 0: _c.draw_rect(Rect2(x - 5, y0, 10, fy - y0), Color(TOX, 0.75))
-	_c.draw_rect(Rect2(x - 8, y0 + h - 2, 16, 5), RED)
+	for f in game.gen.fins: _c.draw_rect(Rect2(x - 8, at.call(f.y) - 1, 16, 3), RED)
 	for id in Net.states:
 		if id != Net.me() and Net.players.has(id) and Net.players[id].status == "cave":
 			_c.draw_circle(Vector2(x, at.call(Net.states[id][0].y)), 5, Net.players[id].color.lightened(0.25))
@@ -941,7 +954,7 @@ func _team(_S: Vector2) -> void:
 	for id in Net.players:
 		var q: Dictionary = Net.players[id]
 		if q.status == "cave":
-			alive += 1; rdy += int(q.ready)
+			alive += 1; rdy += int(q.ready and (not Net.players[Net.me()].ready or q.get("via", 0) == Net.players[Net.me()].get("via", 0)))
 		if id == Net.me(): continue
 		var tag: String = {"cave": "", "dead": "morto", "out": "in superficie", "wait": "in attesa", "lobby": ""}[q.status]
 		_c.draw_rect(Rect2(36, y - 15, 5, 18), q.color)
@@ -956,4 +969,4 @@ func _team(_S: Vector2) -> void:
 		_c.draw_colored_polygon(PackedVector2Array([Vector2(46, y - 14), Vector2(56, y - 1), Vector2(50, y - 1), Vector2(50, y + 8), Vector2(42, y + 8), Vector2(42, y - 1), Vector2(36, y - 1)]), YEL)
 		_t(Vector2(66, y + 6), "Perk disponibile!  [K]", 22, YEL, f_h)
 		y += 34
-	if rdy > 0: _t(Vector2(36, y + 6), "Nel passaggio: %d / %d" % [rdy, alive] if rdy < alive or Net.gathered() else "La via di sotto si sta aprendo", 22, YEL, f_h)
+	if rdy > 0: _t(Vector2(36, y + 6), "Nel rifugio: %d / %d" % [rdy, alive] if rdy < alive or Net.gathered() else "La via di sotto si sta aprendo", 22, YEL, f_h)

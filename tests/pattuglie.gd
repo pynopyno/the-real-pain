@@ -85,7 +85,7 @@ func _ready():
 	gr.awake=true
 	var start:Vector3=lead.pos
 	r._group(gr,.1,tg)
-	ok("tregua in dialogo",lead.pos==start and lead.prey.is_empty() and gr.mood==Raiders.CALM)
+	ok("tregua in dialogo",lead.pos==start and lead.prey.is_empty() and gr.mood==Raiders.CALM,[lead.pos.distance_to(start),lead.prey,gr.mood])
 	lead.duck=true
 	var wire:=r.packet(lead.pos)
 	r.see(wire.slice(0,8))

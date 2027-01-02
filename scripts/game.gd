@@ -28,9 +28,10 @@ var _send := 0.0
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
 var _scam: Camera3D
-var _gates := {}      ## vero = in cima, falso = in fondo -> Stanza
-var _within := false
-var _fire: OmniLight3D
+var _ups := {}        ## stanze in cima, per numero d'entrata -> Stanza
+var _downs := {}      ## e quelle dei rifugi in fondo
+var _within := -1     ## il rifugio in cui sto, -1 = fuori
+var _hearths: Array[OmniLight3D] = []      ## i fuochi dei bivacchi
 var _drip := 3.0
 var dread: Dread
 var outline: Outline
@@ -41,8 +42,9 @@ var arriving := false      ## si arriva dal passaggio: niente buio, niente attes
 
 func _ready() -> void:
 	if gen == null: gen = CaveGen.new(Net.seed_v, Net.level, Net.size, Net.borghi, Net.limite_borghi, Net.cave_form)
+	gen.enter(Net.via)
 	_make_env()
-	world = CaveWorld.new()
+	world = preload("res://scripts/bordi_mondo.gd").new()      # rive, cespugli, rottami e arredi sopra la roccia (0.63, da Codex): solo aspetto
 	world.quality = int(main.profile.quality)
 	add_child(world)
 	_rope_mat = ShaderMaterial.new()
@@ -106,7 +108,7 @@ func _ready() -> void:
 		add_child(player)
 		var a := TAU * (Net.players.keys().find(Net.me())) / 8.0
 		player.global_position = gen.drop(gen.start_pos + Vector3(cos(a) * 2.2, 2.0, sin(a) * 2.2)) + Vector3.UP * 0.25
-		var f := gen.path[1] - gen.path[0]
+		var f := gen.away[maxi(gen.tops.find(gen.start_pos), 0)] - gen.start_pos
 		player.yaw = atan2(-f.x, -f.z)
 		var G := gen.gate(true)
 		if not G.is_empty():      # si arriva dal passaggio, nello stesso punto e con lo stesso sguardo di un istante prima
@@ -125,8 +127,9 @@ func _ready() -> void:
 			player.frozen = false
 	else:
 		world.start(gen, gen.start_pos)
+	_build_near(player.global_position if player else gen.start_pos, 60000)
 	_loading = false
-	if _gates.has(true): _gates[true].swing(1, true)
+	for k in _ups: _ups[k].swing(1, true, k != Net.via)
 	hud.intro()
 	outline = Outline.new()
 	outline.game = self
@@ -178,7 +181,29 @@ var segreti := Segreti.new()
 var _far: Array = []      # [nodo, distanza]
 var _far_t := 0.0
 
+## Cose lontane ancora da costruire: [punto, distanza, come si fa]. In un chilometro sono migliaia, farle tutte all'arrivo fermava lo schermo per secondi.
+var _later: Array = []
+
+func later(p: Vector3, dist: float, make: Callable) -> void:
+	_later.append([p, dist + 12.0, make])
+
+## Costruisce quelle a portata, poche alla volta: le altre al giro dopo.
+func _build_near(c: Vector3, budget := 4000) -> void:
+	var t := Time.get_ticks_usec()
+	var i := _later.size() - 1
+	while i >= 0:
+		var l: Array = _later[i]
+		if l[0].distance_squared_to(c) < l[1] * l[1]:
+			_later[i] = _later[-1]
+			_later.pop_back()
+			l[2].call()
+			if Time.get_ticks_usec() - t > budget:
+				_far_t = 0.0      # ce ne possono essere altre: si riprende al prossimo fotogramma
+				return
+		i -= 1
+
 func _cull_far(c: Vector3) -> void:
+	_build_near(c)
 	for f in _far:
 		var v: bool = f[0].global_position.distance_squared_to(c) < f[1] * f[1]
 		if f[0].visible != v:
@@ -186,10 +211,10 @@ func _cull_far(c: Vector3) -> void:
 
 # --------------------------------------------------------- luoghi del livello
 
-func _build_places() -> void:
-	# bivacco iniziale
-	var c := gen.start_pos
-	var side := (gen.path[1] - c).normalized().rotated(Vector3.UP, 1.9)
+## Il bivacco davanti a un'entrata: fuoco, tenda e asino.
+func _camp(k: int) -> void:
+	var c := gen.tops[k]
+	var side := gen.camp_side(k)
 	var fp := gen.drop(c + side * 2.6 + Vector3.UP * 1.5)
 	var fire := Node3D.new()
 	fire.position = fp
@@ -198,7 +223,7 @@ func _build_places() -> void:
 	for i in 5:
 		ViewModel.part(fire, ViewModel.cyl(0.05, 0.06, 0.8), w, Vector3(0, 0.12, 0), Vector3(PI / 2 - 0.25, i * 1.256, 0))
 	ViewModel.flame(fire, Vector3(0, 0.55, 0), Vector2(0.9, 1.1))
-	_fire = _omni(fire, Vector3(0, 0.9, 0), Color(1, 0.55, 0.22), 2.4, 13.0, true)
+	_hearths.append(_omni(fire, Vector3(0, 0.9, 0), Color(1, 0.55, 0.22), 2.4, 13.0, true))
 	var tp := gen.drop(c + side * 6.2 + Vector3.UP * 2.0)
 	var tent := Node3D.new()
 	tent.position = tp
@@ -208,13 +233,19 @@ func _build_places() -> void:
 	ViewModel.part(tent, pr, ViewModel.mat(Color(0.42, 0.09, 0.05), 0.9), Vector3(0, 0.75, 0))
 	pr = PrismMesh.new(); pr.size = Vector3(1.4, 1.2, 0.02)
 	ViewModel.part(tent, pr, ViewModel.mat(Color(0.01, 0.01, 0.01), 1.0), Vector3(0, 0.55, -1.505))
-	Critters.mule(self)
+	_far.append([fire, 70.0])
+	_far.append([tent, 70.0])
+	var ass := Critters.mule(self, k)
+	if ass: _far.append([ass, 70.0])
+
+func _build_places() -> void:
+	for k in gen.tops.size(): _camp(k)
 	bottega = Bottega.new()
 	bottega.game = self
 	add_child(bottega)
 	bottega.build()
 	for r in gen.rests:
-		_rest(r, r == gen.rests[0])
+		_rest(r, gen.rests.find(r) < gen.tops.size())
 	# casse e cadaveri
 	for i in gen.caches.size():
 		var k: Dictionary = gen.caches[i]
@@ -222,50 +253,25 @@ func _build_places() -> void:
 		n.position = k.pos
 		n.rotation.y = k.yaw
 		add_child(n)
-		if k.kind == "corpse":
-			_corpse(n, Color(0.55, 0.07, 0.05).lerp(Color(0.25, 0.24, 0.2), float(i % 4) * 0.25), i % 3 == 0, i * 3 % Body.NAMES.size())
-		else:
-			if k.kind == "stash":      # un fagotto col colore del mestiere
-				var tone: Color = {"cura": Color(0.52, 0.47, 0.40), "mensa": Color(0.36, 0.22, 0.12), "guardia": Color(0.24, 0.12, 0.10), "scuola": Color(0.12, 0.24, 0.24)}.get(k.tema, Color(0.30, 0.24, 0.16))
-				var sack := Node3D.new()
-				sack.name = "lid"
-				n.add_child(sack)
-				var cl := ViewModel.mat(tone, 0.95)
-				ViewModel.part(sack, ViewModel.box(Vector3(0.36, 0.22, 0.30)), cl, Vector3(0, 0.11, 0), Vector3(0, 0.2, 0.04))
-				ViewModel.part(sack, ViewModel.cyl(0.05, 0.13, 0.14), cl, Vector3(0.01, 0.28, 0), Vector3(0.1, 0, 0.12))
-				ViewModel.part(sack, ViewModel.torus(0.04, 0.07), ViewModel.mat(Color(0.26, 0.17, 0.09), 0.9), Vector3(0.0, 0.26, 0))
-				_cache_nodes.append(n)
-				continue
-			var wood := ViewModel.mat(Color(0.23, 0.15, 0.09) if not k.has("vault") else Color(0.15, 0.12, 0.10), 0.95)
-			if k.has("vault"):
-				for x: float in [-0.3, 0.3]: ViewModel.part(n, ViewModel.box(Vector3(0.08, 0.53, 0.64)), ViewModel.mat(Color(0.42, 0.28, 0.13), 0.4, Color.BLACK, 0.7), Vector3(x, 0.26, 0))
-			ViewModel.part(n, ViewModel.box(Vector3(0.9, 0.5, 0.6)), wood, Vector3(0, 0.25, 0))
-			var lid := ViewModel.part(n, ViewModel.box(Vector3(0.96, 0.08, 0.66)), ViewModel.mat(Color(0.30, 0.28, 0.27), 0.5, Color.BLACK, 0.6), Vector3(0, 0.53, 0))
-			lid.name = "lid"
-			if k.has("schema"): ViewModel.part(lid, ViewModel.cyl(0.04, 0.04, 0.5), ViewModel.mat(Color(0.75, 0.82, 0.9), 0.8, Color(0.10, 0.22, 0.32)), Vector3(0, 0.08, 0), Vector3(0, 0.5, PI / 2))      # il rotolo dello schema
 		_cache_nodes.append(n)
+		later(k.pos, 45.0, _cache_look.bind(i))
 	# punti luce
 	for p in gen.braziers:
 		var n := Node3D.new()
 		n.position = p
 		add_child(n)
-		var stone := ViewModel.mat(Color(0.16, 0.15, 0.15), 0.9)
-		ViewModel.part(n, ViewModel.cyl(0.18, 0.4, 1.5), stone, Vector3(0, 0.7, 0))
-		ViewModel.part(n, ViewModel.cyl(0.6, 0.25, 0.4), stone, Vector3(0, 1.6, 0))
-		for j in 3:
-			ViewModel.part(n, ViewModel.box(Vector3(0.03, 0.34, 0.02)), ViewModel.mat(Color(0.35, 0.02, 0.01), 1.0, Color(0.5, 0.02, 0.0)), Vector3(sin(j * 2.1) * 0.27, 0.95, cos(j * 2.1) * 0.27), Vector3(0, j * 2.1, 0.4 * (j - 1)))
+		later(p, 85.0, _brazier_look.bind(n))
 		_braz.append(n)
 	# i passaggi: da quello in cima si arriva, da quello in fondo si scende
 	for G in gen.gates:
 		var st := Stanza.new()
 		add_child(st)
 		st.build(G)
-		_gates[G.up] = st
+		(_ups if G.up else _downs)[G.n] = st
 		if not G.up: st.swing(0, true, true)
+		_far.append([st, 90.0])
 	for n in _cache_nodes: _far.append([n, 45.0])
 	for n in _braz: _far.append([n, 85.0])
-	_far.append([fire, 70.0])
-	_far.append([tent, 70.0])
 	_water_view = WaterView.new(self)
 	# nube
 	var pm := PlaneMesh.new(); pm.size = Vector2(130, 130)
@@ -279,6 +285,39 @@ func _build_places() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_tox.append(m)
+
+func _brazier_look(n: Node3D) -> void:
+	var stone := ViewModel.mat(Color(0.16, 0.15, 0.15), 0.9)
+	ViewModel.part(n, ViewModel.cyl(0.18, 0.4, 1.5), stone, Vector3(0, 0.7, 0))
+	ViewModel.part(n, ViewModel.cyl(0.6, 0.25, 0.4), stone, Vector3(0, 1.6, 0))
+	for j in 3:
+		ViewModel.part(n, ViewModel.box(Vector3(0.03, 0.34, 0.02)), ViewModel.mat(Color(0.35, 0.02, 0.01), 1.0, Color(0.5, 0.02, 0.0)), Vector3(sin(j * 2.1) * 0.27, 0.95, cos(j * 2.1) * 0.27), Vector3(0, j * 2.1, 0.4 * (j - 1)))
+
+## Cassa, fagotto o cadavere: si costruisce quando qualcuno si avvicina.
+func _cache_look(i: int) -> void:
+	var k: Dictionary = gen.caches[i]
+	var n := _cache_nodes[i]
+	if k.kind == "corpse":
+		_corpse(n, Color(0.55, 0.07, 0.05).lerp(Color(0.25, 0.24, 0.2), float(i % 4) * 0.25), i % 3 == 0, i * 3 % Body.NAMES.size())
+	else:
+		if k.kind == "stash":      # un fagotto col colore del mestiere
+			var tone: Color = {"cura": Color(0.52, 0.47, 0.40), "mensa": Color(0.36, 0.22, 0.12), "guardia": Color(0.24, 0.12, 0.10), "scuola": Color(0.12, 0.24, 0.24)}.get(k.tema, Color(0.30, 0.24, 0.16))
+			var sack := Node3D.new()
+			sack.name = "lid"
+			n.add_child(sack)
+			var cl := ViewModel.mat(tone, 0.95)
+			ViewModel.part(sack, ViewModel.box(Vector3(0.36, 0.22, 0.30)), cl, Vector3(0, 0.11, 0), Vector3(0, 0.2, 0.04))
+			ViewModel.part(sack, ViewModel.cyl(0.05, 0.13, 0.14), cl, Vector3(0.01, 0.28, 0), Vector3(0.1, 0, 0.12))
+			ViewModel.part(sack, ViewModel.torus(0.04, 0.07), ViewModel.mat(Color(0.26, 0.17, 0.09), 0.9), Vector3(0.0, 0.26, 0))
+			return
+		var wood := ViewModel.mat(Color(0.23, 0.15, 0.09) if not k.has("vault") else Color(0.15, 0.12, 0.10), 0.95)
+		if k.has("vault"):
+			for x: float in [-0.3, 0.3]: ViewModel.part(n, ViewModel.box(Vector3(0.08, 0.53, 0.64)), ViewModel.mat(Color(0.42, 0.28, 0.13), 0.4, Color.BLACK, 0.7), Vector3(x, 0.26, 0))
+		ViewModel.part(n, ViewModel.box(Vector3(0.9, 0.5, 0.6)), wood, Vector3(0, 0.25, 0))
+		var lid := ViewModel.part(n, ViewModel.box(Vector3(0.96, 0.08, 0.66)), ViewModel.mat(Color(0.30, 0.28, 0.27), 0.5, Color.BLACK, 0.6), Vector3(0, 0.53, 0))
+		lid.name = "lid"
+		if k.has("schema"): ViewModel.part(lid, ViewModel.cyl(0.04, 0.04, 0.5), ViewModel.mat(Color(0.75, 0.82, 0.9), 0.8, Color(0.10, 0.22, 0.32)), Vector3(0, 0.08, 0), Vector3(0, 0.5, PI / 2))      # il rotolo dello schema
+	if Net.opened.has(i): _open_vis(i)
 
 const WaterView = preload("res://scripts/water_view.gd")
 var _water_view: WaterView
@@ -469,7 +508,8 @@ var fires := {}            ## falo' posati: id -> punto. Stanno anche in lamps, 
 
 ## Quanto dista il fuoco acceso piu' vicino: bivacco, falo', bracieri.
 func fire_far(p: Vector3) -> float:
-	var d := _fire.global_position.distance_to(p)
+	var d := INF
+	for h in _hearths: d = minf(d, h.global_position.distance_to(p))
 	for id in fires: d = minf(d, fires[id].distance_to(p))
 	for i in Net.lit: d = minf(d, (gen.braziers[i] + Vector3.UP).distance_to(p))
 	return d
@@ -781,7 +821,7 @@ func _bonus() -> Dictionary:
 	return {k: Bal.WOOD if k == "wood" else 1}
 
 func _open_vis(i: int) -> void:
-	var l := _cache_nodes[i].get_node_or_null("lid")
+	var l := _cache_nodes[i].get_node_or_null("lid")      # se non e' ancora costruita ci pensa _cache_look
 	if l and gen.caches[i].kind == "stash": l.hide()
 	elif l:
 		l.position = Vector3(0, 0.38, 0.42)
@@ -1049,7 +1089,8 @@ func light_at(p: Vector3) -> float:
 		if lamps[id].distance_to(p) < 9.0: v = 1.0
 	for b in magic.lights():
 		if b.pos.distance_to(p) < Bal.ORB_R * b.k: v = 1.0
-	if _fire.global_position.distance_to(p) < 11.0: v = 1.0
+	for h in _hearths:
+		if h.global_position.distance_to(p) < 11.0: v = 1.0
 	for id in Net.states:
 		if id != Net.me() and Net.states[id][4] and Net.states[id][0].distance_to(p) < 11.0: v = 1.0
 	return v
@@ -1127,7 +1168,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 	var se2 := segreti.aim(o, test, bs, best)
 	bs = se2[0]
 	best = se2[1]
-	var dig := "[Click] Colpisci" if Bal.MELEE.has(p.item()) and p.count(p.item()) > 0 else "[V] Colpisci"
+	var dig := "[Click] Colpisci" if Bal.hits(p.item()) and p.count(p.item()) > 0 else "[V] Colpisci"
 	for i in gen.piles.size():
 		if absf(gen.piles[i].y - o.y) > 3.0 or Net.opened.has(Bal.HEAP + i): continue
 		var s: float = test.call(gen.piles[i] + Vector3.UP * 0.2, 1.1, 2.8, 0.25)
@@ -1170,7 +1211,7 @@ func find_target(o: Vector3, d: Vector3, p: Player) -> Dictionary:
 		if p.is_on_floor() and not p.sitting and absf(rp.y - p.global_position.y) < 1.6 and rp.distance_to(p.global_position) < 2.6:
 			var s: float = test.call(rp + Vector3.UP * 0.3, 1.9, 3.0, 0.35)
 			if s < bs:
-				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i == 0 else "Ristoro", "text": "[E] Siediti e cucina" if i == 0 else "[E] Siediti e riprendi fiato"}
+				bs = s; best = {"type": "rest", "id": i, "name": "Bivacco" if i < gen.tops.size() else "Ristoro", "text": "[E] Siediti e cucina" if i < gen.tops.size() else "[E] Siediti e riprendi fiato"}
 	for i in bottega.spots.size():
 		if absf(bottega.spots[i].pos.y - o.y) > 5.0: continue
 		var s: float = test.call(bottega.spots[i].pos + Vector3.UP * 1.1, 0.6, 3.4, 0.0)
@@ -1193,25 +1234,28 @@ func in_passage(p: Vector3) -> bool:
 
 ## Chi entra nel passaggio in fondo e' pronto a scendere, chi ne esce no. Nessun tasto.
 func _passage() -> void:
-	var G := gen.gate(false)
-	if G.is_empty() or _loading: return
-	var on := player != null and player.alive and Passaggio.inside(G, player.global_position, 0.7)
-	if on == _within: return
-	_within = on
+	if _loading or _downs.is_empty(): return
+	var at := -1
+	if player != null and player.alive:
+		for G in gen.gates:
+			if not G.up and Passaggio.inside(G, player.global_position, 0.7): at = G.n
+	if at == _within: return
+	_within = at
+	var on := at >= 0
 	if on and main.hero.exists():      # la caverna sotto si popola in base a quanto si e' cresciuti fin qui
 		var k: Dictionary = Net.players[Net.me()].get("pack", {}).duplicate()
 		k.lv = main.hero.total()
 		Net.show_pack(k)
-	if player != null and player.alive: Net.set_ready(on)
+	if player != null and player.alive: Net.set_ready(on, maxi(at, 0))
 
 func _on_sealed(on: bool) -> void:
-	if _gates.has(false): _gates[false].swing(0, not on)
+	for k in _downs: _downs[k].swing(0, not on)
 
-## Cio' che giace nel passaggio scende col gruppo: [id -> oggetto] con le posizioni della caverna sotto. Solo host.
-func carry_over(below: CaveGen) -> Dictionary:
+## Cio' che giace nel rifugio n scende col gruppo: [id -> oggetto] con le posizioni della caverna sotto. Solo host.
+func carry_over(below: CaveGen, n := 0) -> Dictionary:
 	var out := {}
-	var A := gen.gate(false)
-	var B := below.gate(true)
+	var A := gen.gate_of(false, n)
+	var B := below.gate_of(true, n)
 	if A.is_empty() or B.is_empty(): return out
 	var t: Transform3D = B.xf * (A.xf as Transform3D).affine_inverse()
 	for id: int in Net.objs:
@@ -1311,8 +1355,8 @@ func toxic_y() -> float:
 	var g := Bal.grace_seconds(Net.size, Net.cloud)
 	var t := (Net.elapsed() - g) / (Bal.level_seconds(Net.size, Net.cloud) - g)
 	if t < 0.0:
-		return 26.0 - 10.0 * clampf(Net.elapsed() / g, 0, 1)
-	return lerpf(16.0, -gen.depth - 14.0, minf(t, 1.0))
+		return gen.roof() + 26.0 - 10.0 * clampf(Net.elapsed() / g, 0, 1)
+	return lerpf(gen.roof() + 16.0, -gen.depth - Bal.REFUGE_RISE - 14.0, minf(t, 1.0))
 
 func _process(dt: float) -> void:
 	var fp := focus_pos()
@@ -1340,7 +1384,7 @@ func _process(dt: float) -> void:
 	_update_lines()
 	_update_ghost()
 	var t := Time.get_ticks_msec() * 0.001
-	_fire.light_energy = 2.3 + 0.35 * sin(t * 9.0 + sin(t * 5.0) * 2.0)
+	for h in _hearths: h.light_energy = 2.3 + 0.35 * sin(t * 9.0 + h.global_position.x + sin(t * 5.0) * 2.0)
 	for l in get_tree().get_nodes_in_group("glow"): l.light_energy = 1.8 + 0.25 * sin(t * 8.0 + l.global_position.x + sin(t * 5.0) * 2.0)
 	for l in get_tree().get_nodes_in_group("flick"):
 		l.visible = sin(t * 13.0 + l.global_position.x) + sin(t * 3.1 + l.global_position.y) > -0.7

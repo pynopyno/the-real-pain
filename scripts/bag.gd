@@ -15,6 +15,8 @@ const STEPS := [
 ]
 const MAX_PACK := 5
 const HELD := 40                  ## colonna di cio' che si impugna senza averlo messo via (0.50): fuori dalla griglia, una pila sola
+const SLOT := 50                  ## come HELD, ma e' infilato in uno slot rapido perche' altrove non entrava (0.63)
+const OUT := -3                   ## per _place: ovunque tranne la cintura
 const HALF := -2                  ## per _place: basta che tocchi la cintura
 const BELTS := [Rect2i(-2, 0, 2, 2), Rect2i(6, 0, 2, 2)]
 ## Cio' che si puo' appendere alla cintura: armi, attrezzi, utensili.
@@ -58,7 +60,7 @@ func gird(b: int) -> Array:
 	return out
 
 func _in(s: Dictionary) -> bool:
-	if s.x == HELD: return true
+	if s.x >= HELD: return true
 	var z := size_of(s.k, s.r)
 	for x in z.x:
 		for y in z.y:
@@ -72,7 +74,7 @@ func split() -> Bag:
 	for s in st:
 		var z := size_of(s.k, s.r)
 		var pocket := true
-		if s.x != HELD: for x in z.x:
+		if s.x < HELD: for x in z.x:
 			for y in z.y: pocket = pocket and cells.get(Vector2i(s.x + x, s.y + y), -1) in [BASE, BELT]
 		(mine if pocket else out.st).append(s)
 	st = mine
@@ -129,7 +131,7 @@ func _free(k: String, x: int, y: int, r: bool, t: Dictionary, only := -1) -> boo
 			if not cells.has(c) or t.has(c): return false
 			var zone: int = cells[c]
 			if only >= 0 and zone != only: return false
-			if zone == BELT and not k in HANGS: return false
+			if only == OUT and zone == BELT: return false
 			if zone == CHARM and (k == "charm" or charms() <= _corner(c)): return false
 	return true
 
@@ -169,10 +171,10 @@ func lead(s: Dictionary) -> void:
 			st.push_front(s)
 			return
 
-## Armi e attrezzi vanno prima alla cintura, quelli troppo grandi almeno con una parte (over), i ninnoli negli ampliamenti.
+## Armi e attrezzi vanno prima alla cintura, il resto solo se altrove non entra (0.63), quelli troppo grandi almeno con una parte (over), i ninnoli negli ampliamenti.
 func _place(k: String, over := true) -> Array:
 	var t := _taken()
-	for only: int in ([BELT, HALF, -1] if k in HANGS and over else [BELT, -1] if k in HANGS else ([PLUS, -1] if k == "charm" else [-1])):
+	for only: int in ([BELT, HALF, -1] if k in HANGS and over else [BELT, -1] if k in HANGS else ([PLUS, OUT, -1] if k == "charm" else [OUT, -1])):
 		for r in [false, true]:
 			for y in range(-1, 10):
 				for x in range(-2, 8):
@@ -223,11 +225,11 @@ func hung(s: Dictionary) -> bool:
 			if cells.get(Vector2i(s.x + x, s.y + y), -1) == BELT: return true
 	return false
 
-## Cio' che e' appeso alla cintura non pesa (0.47).
+## Armi e attrezzi appesi alla cintura non pesano (0.47); il resto si'.
 func weight() -> float:
 	var w := 0.0
 	for s in st:
-		if not hung(s): w += s.n * float(Bal.info(s.k).kg)
+		if not hung(s) or not s.k in HANGS: w += s.n * float(Bal.info(s.k).kg)
 	return w
 
 func value() -> int:
@@ -237,12 +239,21 @@ func value() -> int:
 
 ## Rimette in ordine, prima i ninnoli (aprono caselle), poi gli oggetti grandi. Se cosi' non entra tutto lascia com'era.
 func sort() -> bool:
-	var h := held()
-	if h.is_empty(): return fill(st)
-	var ok := fill(st.filter(func(s): return not is_same(s, h)))
-	if not is_same(held(), h): st.append(h)
-	_stow_at(h)
+	var off := st.filter(func(s): return s.x >= HELD)
+	if off.is_empty(): return fill(st)
+	var ok := fill(st.filter(func(s): return s.x < HELD))
+	for s in off:
+		if not st.any(func(q): return is_same(q, s)): st.append(s)
+		_stow_at(s)
 	return ok
+
+## Le pile che stanno solo negli slot rapidi.
+func slotted() -> Array:
+	return st.filter(func(s): return s.x == SLOT)
+
+## Chi sta in uno slot torna fra le altre cose appena c'e' posto.
+func settle() -> void:
+	for s in slotted(): _stow_at(s)
 
 ## Cio' che si ha in mano senza che occupi caselle, {} se niente.
 func held() -> Dictionary:

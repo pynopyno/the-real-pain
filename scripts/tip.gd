@@ -211,7 +211,7 @@ static func numbers(k: String) -> Array:
 			out.append(["Testa", "×%s" % String.num(w.head, 1)])
 		if w.mag > 1: out.append(["Caricatore", str(w.mag)])
 		if w.reload > 0.0: out.append(["Ricarica", "%s s" % String.num(w.reload, 1)])
-	elif Bal.MELEE.has(k):
+	elif Bal.hits(k):
 		out.append(["Danno", "%d" % Bal.MELEE[k].dmg])
 		out.append(["Un colpo ogni", "%s s" % String.num(Bal.MELEE[k].cool, 1)])
 	elif Bal.RUNES.has(k):

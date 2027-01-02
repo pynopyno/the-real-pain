@@ -62,6 +62,7 @@ Parti a **mani nude**: a pugni si rompe la spazzatura per trovare oggetti, ma ci
 | H | posa a terra la borsa che hai in mano |
 | Y (vicino a una parete) | strisci la mano sulla roccia e lasci il tuo segno, uno ogni 40 secondi: serve a ricordare dove sei passato. Lo vedono tutti, ma solo se ci batte la luce |
 | K | scheda dell'esploratore e carte |
+| M | mappa della grotta: di lato e dall'alto; rotella per ingrandire |
 | Tab, Esc | zaino, costruzione e comandi; pausa |
 
 **Contorno grigio:** entro 2 metri, tutto cio' che si puo' frugare, scavare o raccogliere ha un contorno grigio, piu' chiaro su quello che stai guardando. Quando e' vuoto il contorno sparisce. I **picchetti piantati** ne hanno uno color ambra che si vede fino a 8 metri.
@@ -99,12 +100,12 @@ Si scelgono creando l'esploratore, insieme alla professione.
 - Lo schianto del Colosso e i vermi non si parano: ci si sposta.
 
 ## Equipaggiamento e slot rapidi (Tab)
-- **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio, solo armi e attrezzi: quello che e' appeso li' non pesa), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
+- **Griglia:** 12 caselle di tasche (verdi), 4 per ogni cintura (muschio: armi e attrezzi appesi li' non pesano, il resto ci finisce solo quando altrove non entra, e pesa), lo zaino (petrolio), i suoi ampliamenti (ocra). Un **ninnolo** in una casella ocra apre un angolo rosso.
 - **Zaino:** cinque grandezze. Ogni volta che lo ingrandisci, o ci cuci quello di un morto, si apre un altro pezzo della griglia.
 - **Addosso:** testa, corpo, due guanti, pantaloni, scarpe, due cinture e sei accessori. Si trovano su cadaveri e casse, o si cuciono nella scheda Vestiti. Clic destro per indossare o togliere, oppure trascina.
-- **Peso:** conta zaino, tasche, borsa e vestiti; la cintura no. Fino a meta' del limite cammini a passo pieno, poi rallenti; in parete ogni chilo si sente un poco. Il numero e' chiaro, ambra oltre la meta', rosso oltre l'85%: passaci sopra il mouse per il dettaglio.
+- **Peso:** conta zaino, tasche, borsa e vestiti; armi e attrezzi in cintura no. Fino a meta' del limite cammini a passo pieno, poi rallenti; in parete ogni chilo si sente un poco. Il numero e' chiaro, ambra oltre la meta', rosso oltre l'85%: passaci sopra il mouse per il dettaglio.
 - **Quanto si porta (0.52):** i materiali pesano un decimo di prima, armi e attrezzi la meta'. Una pila tiene 60 pezzi di legno o metallo, 48 picchetti, 256 colpi di pistola. Cibi e ingredienti si ammucchiano solo se danno esattamente gli stessi effetti.
-- **Slot rapidi:** parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
+- **Slot rapidi:** a zaino pieno, cio' che si usa in mano si infila da solo in uno slot libero (una pila). Parti con quattro, con cintura da attrezzi e marsupio arrivi a otto. Trascina un oggetto su uno slot, o puntalo e premi il numero.
 - **Bonus e malus:** i riquadri sopra le barre compaiono solo quando c'e' qualcosa in corso.
 - Se torni in superficie tieni vestiti, zaino e oggetti: la dotazione del campo completa solo cio' che manca. I tesori vanno nel deposito.
 
@@ -157,7 +158,7 @@ Passa il mouse su qualunque oggetto, nello zaino, nella borsa, addosso, al campo
 La dotazione e' gia' decisa: 18 picchetti, una corda, una benda, borraccia e gli oggetti della professione. Al campo vedi lo zaino con cui parte ogni giocatore. L'Officina puo' aggiungere scorte e materiali.
 
 ## Il mercante nella grotta
-Uno sta sempre al bivacco di partenza. Gli altri, due o tre al primo livello e fino a dieci nei piu' profondi, stanno solo nelle hall grandi, lontano da crateri e buchi. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
+Uno sta a ogni entrata, subito fuori dal rifugio da cui si arriva. Gli altri stanno solo nelle hall grandi, lontano da crateri e buchi. Si apre con E: compri coi tuoi crediti e la roba va nello zaino. I tesori quaggiu' li paga il 60%: chi li riporta al campo li vende interi.
 
 ## Pozze di liquidi
 Nelle sale ci sono pozze di **urina**, **sangue**, **olio** e **linfa** luminosa, da due a quattro quarti ciascuna. Con un'**ampolla vuota** nello zaino premi **E**: ne riempi una e la pozza cala, per tutti. Servono per le pozioni, per la cucina (tranne l'urina) e per costruire: con l'urina si fa la polvere da sparo, con l'olio i falo' costano meno. Finito il liquido, l'ampolla torna vuota.
@@ -192,12 +193,12 @@ Dai tasti in alto giri il campo. Tutto cio' che sta qui resta anche se l'esplora
 - **Brace** (10) scoppia dove colpisce. **Frana** (24) investe chi hai davanti. **Lume** (12) resta sospeso dove miri. **Soffio** (45) cura te, e un po' meno i compagni entro 6 metri. **Piuma** (26) fa cadere piu' piano per un po': un volo da 9 metri fa un terzo di danno in meno, da molto in alto si muore lo stesso. **Scorza** (36) assorbe i colpi.
 - Soffio e Scorza valgono per intero **una volta al minuto per persona**, chiunque li lanci: subito dopo fanno quasi niente. Per le ferite servono anche bende, pozioni e riposo.
 - Il mana torna dopo qualche secondo senza lanciare (piu' in fretta se sei pratico di Rune), e molto prima seduti a un fuoco. Tutti ne hanno 40; ogni punto di **Intelletto** ne aggiunge 15 e rinforza le rune, lo **Spirito** lo fa tornare piu' in fretta. Torna a un ventesimo della velocita' del fiato: circa 0,85 al secondo, il 15% in piu' per ogni punto di Spirito.
-- Il **bastone runico** rinforza le rune del 20% finche' lo porti. Tenendolo in mano un click colpisce, tenuto premuto carica l'ultima runa scelta con **B**. Si costruisce con legno e materiale esotico.
+- Il **bastone runico** rinforza le rune del 20% finche' lo porti. In mano **non colpisce**: col destro para come un'arma da mischia, col click tenuto carica l'ultima runa scelta con **B**. Si costruisce con legno e materiale esotico.
 - Gli **altari runici** nelle sale danno una runa a chi li tocca (E tenuto premuto) e riempiono il mana a chi e' vicino. Valgono una volta. Le rune le vende anche il mercante.
 - Lo **Sciamano** parte col bastone e la runa della brace.
 
 ## Fame, sete, freddo e cucina
-- **Fame e sete** calano in fretta: da pieno a vuoto in circa tredici minuti la fame, quasi nove la sete. Porta cibo e riempi la borraccia a ogni pozza. Sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
+- **Fame e sete** calano di continuo: da pieno a vuoto in quasi ventidue minuti la fame, quasi nove la sete. Porta cibo e riempi la borraccia a ogni pozza. Sotto un terzo hai meno stamina e riprendi fiato piu' lentamente. A zero perdi vita, ma da sole non ti uccidono. Le trovi con **Tab**, sotto "Bisogni"; quando pesano compare un riquadro in basso a sinistra.
 - **Freddo e caldo:** il ghiaccio gela, le viscere bruciano, e piu' scendi peggio e'. L'acqua bagna: raffredda per quasi un minuto. Vestiti pesanti riparano dal freddo, bandana e pantaloni da lavoro dal caldo. La costituzione aiuta con tutto.
 - **Borraccia:** ne hai una, quattro sorsi. In mano, tieni premuto per bere; con **E** guardando l'acqua bevi e la riempi. Al bivacco si riempie da sola. Senza borraccia bevi dalle mani, e a volte ti avveleni.
 - **Fuoco:** bivacco, bracieri accesi e **falo' da campo** (3 legno e 1 stoffa, dura 4 minuti). Scalda, si siede con E e la vita torna piano.
@@ -242,7 +243,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 ## Crediti, schemi e boss
 - **Crediti:** arrivano dai tesori venduti al mercante e dai contratti. Al campo base, in **Officina**, li spendi in migliorie permanenti: piu' scorte alla partenza, tasche piu' grandi, batterie che durano di piu', materiali in partenza. Ognuno ha i suoi.
 - **Schemi:** piccozza, rampino, protezioni, scudo, siero, arco, balestra, batteria e bombola di schiuma si costruiscono solo dopo averne trovato lo schema. Sono nelle casse delle nicchie da scalare (funghi ambrati in alto). Chi apre la cassa lo insegna a tutti, e resta imparato anche se muori.
-- **Boss:** dal secondo livello in poi ce n'e' uno per livello. Sta in una grande sala verso il fondo e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche al primo livello, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
+- **Boss:** dal secondo chilometro in poi ce n'e' uno per tratto. Sta in una grande sala verso il fondo, mai in un rifugio, e non e' obbligatorio affrontarlo. Al campo l'host puo' scegliere **Boss: certo**: c'e' anche nel primo chilometro, e sempre nell'ultimo quarto della discesa. Nei livelli corti aspetta nella sala della botola. Chi lo abbatte fa guadagnare a tutta la spedizione un **trofeo** (serve per le migliorie piu' alte) e uno schema, e lascia bottino e munizioni.
   - **La Matriarca:** ragno enorme. Si impenna prima di mordere, sputa a ventaglio e chiama la covata.
   - **Il Colosso:** quando picchia a terra salta, o stai in parete. Se carica, fallo finire contro la roccia: resta stordito e i colpi valgono doppio. Da lontano lancia massi.
   - **Il Verme Antico:** quando la roccia trema, spostati. Si puo' colpire solo mentre e' fuori.
@@ -278,7 +279,7 @@ Il gioco non si ferma mentre lo zaino e' aperto.
 Lungo la strada a volte il pavimento manca da parete a parete, con funghi ambrati sull'orlo. Non si salta: afferra la parete e passa di lato. Un picchetto a meta' ti fa riprendere fiato.
 
 ## Spedizione
-- **Discesa senza fine:** la prima caverna e' corta (circa 300 m), quelle sotto sono sempre piu' lunghe e pericolose, fino a circa 3000 m dalla settima in poi. In fondo a ognuna c'e' una **stanza di pietra con due porte**, illuminata: quando tutti i vivi sono dentro la porta alle spalle si chiude e si apre quella di sotto. Non c'e' niente da premere. Zaino, ferite e cio' che e' a terra nella stanza restano com'erano; indietro non si torna. La profondita' continua a salire, in metri.
+- **Discesa senza fine:** la grotta non finisce mai e non si stringe mai in una strada sola. Ogni 1000 metri circa ci sono **da 2 a 10 rifugi**, lontani fra loro e a quote diverse (fino a 75 m sopra o sotto): stanze di pietra con due porte, illuminate, segnate in rosso sulla scala della profondita'. Basta trovarne uno. Quando tutti i vivi sono **nello stesso rifugio** la porta si chiude, e se ne apre un'altra sulla grotta di sotto: si esce in un punto diverso a seconda del rifugio scelto, con un campo, un fuoco e un mercante. Niente da premere: zaino, ferite e cio' che e' a terra nella stanza restano com'erano. Non si torna indietro.
 - La nube si regola sulla lunghezza e sulla scelta dell'host al campo: **facile** parte dopo **40 minuti** di gioco, qualunque sia la lunghezza; **difficile** dopo 10 minuti nel livello piu' corto, 20 in quello intero, 32 nel doppio; **medio** sta a meta' fra le due (25, 30, 36). Partita, impiega sempre lo stesso tempo a coprire tutto: 18 minuti nel piu' corto, un'ora in quello intero. **Spenta** serve per le prove: la nube non arriva mai.
 
 ## Compagni bot e difficolta'
@@ -304,7 +305,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Ragni**, in tre taglie. Al buio li riconosci dagli occhi: gialli i piccoli, verdi i medi, rossi i grossi. Il fascio della torcia abbaglia i primi due per un attimo; solo la melma, i bracieri e il bivacco li tengono lontani. Un colpo in testa vale doppio.
 - **Bestiario (dal menu principale):** otto specie si dividono le tane con i ragni. Li' le vedi da vicino, con vita e modo di attaccare.
   - **BGE Spider** sputa saliva, **Recluse Spider** ti trascina con la tela da 26 metri (tre colpi di V per liberarti). Colpiscono solo da lontano e **scappano se ti avvicini**.
-  - **Chupcabra** corre a terra e ignora la torcia. **Roach** vola, e scarta se lo tieni nel mirino per due secondi. **Lizard Monster** morde e lancia magie: servono almeno cinque colpi.
+  - **Chupcabra** corre a terra e ignora la torcia. **Roach** vola, e scarta se lo tieni nel mirino per due secondi. **Lizard Monster**, raro, morde e lancia magie, e non sale sulle pareti.
   - **Backroom Entity** e **Creature** stanno nell'acqua; la seconda ha una corazza da rompere prima. Lasciano **carne degli abissi**, da cuocere, e **icore**: con una radice e un'ampolla da' l'Infuso di luce.
   - **Monster** e' cieco e segue i rumori: non fa male, ma ti stringe per otto secondi.
 - **Nessuno aspetta fermo:** mostri e zombie sono sparsi fra sale e gallerie e girano di continuo, gli esploratori nemici pattugliano. Chi abita una casa si muove fra le sue stanze.
@@ -316,7 +317,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 - **Vermi:** dove vedi buchi nella roccia, chi sta in parete li sveglia, e ancora di piu' martellate e spari. Quando la roccia si sbriciola, spostati subito.
 - **Arrivano ovunque**, anche nei tunnel e alle spalle, dalle pieghe del soffitto e del pavimento. A volte un minuto di silenzio, a volte in dieci. Piu' scendi, piu' sono. In parete e in corda ne arrivano molti meno, sulla via dei funghi blu di piu'.
 - **Zombie:** ti aspettano nelle sale, nelle case e nelle gallerie. Le orde escono dalle case o da gallerie che non hai ancora percorso, mai da dove sei appena passato. Pelle verde, occhi rossi, braccia tese. Vagano piano finche' non ti vedono (al buio solo da vicino, con la torcia accesa da lontano) o non sentono uno sparo. Colpiscono solo da vicino: alzano le braccia mezzo secondo prima, e se ti sposti vanno a vuoto. Non si arrampicano e correndo li semini.
-- **Altri esploratori:** sono sei nemici su dieci, in squadre da 2 a 7 con un capo (la corona); dal sesto livello si trovano anche bande da 8 a 20. Sopra la testa hanno un segno: **teschio** = ostili, **bandiera bianca** = in pace, arresi o in fuga. Sei mestieri: guerriero, veterano, sciamano, bardo, medico, cuoco. Usano pistola, pompa, **arco**, **balestra**, armi da mischia o bastone runico; si coprono a turno, si riparano dietro i massi, aggirano, si curano. Un colpo interrompe chi si fascia o prepara un incantesimo. Se le prendono si ritirano, anche calandosi con una corda che poi sparisce, e l'ultimo rimasto puo' arrendersi. Le squadre a volte si combattono fra loro. Uccise, non ne arrivano altre fino al livello dopo. Lasciano quasi sempre una scorta del loro mestiere, di rado l'arma.
+- **Altri esploratori:** sono sei nemici su dieci, in squadre da 2 a 7 con un capo (la corona); dal sesto livello si trovano anche bande da 8 a 20. Sopra la testa, entro 11 metri, hanno un segno: **teschio** = ostili, **bandiera bianca** = in pace, arresi o in fuga. Sei mestieri: guerriero, veterano, sciamano, bardo, medico, cuoco. Usano pistola, pompa, **arco**, **balestra**, armi da mischia o bastone runico; si coprono a turno, si riparano dietro i massi, aggirano, si curano. Un colpo interrompe chi si fascia o prepara un incantesimo. Se le prendono si ritirano, anche calandosi con una corda che poi sparisce, e l'ultimo rimasto puo' arrendersi. Le squadre a volte si combattono fra loro. Uccise, non ne arrivano altre fino al livello dopo. Lasciano quasi sempre una scorta del loro mestiere, di rado l'arma.
 - **Parlare:** con **E** da vicino a chi ha la bandiera bianca. Puoi chiedergli chi e', comprare una scorta (una per squadra) o risparmiare chi si arrende. Se gli spari, torna ostile e non si arrende piu'.
 - Zombie ed esploratori nemici trovano la strada attorno agli ostacoli e saltano giu' da sporgenze fino a 6 metri; si issano su gradoni fino a 1,7.
 - **Mira:** il mirino mostra dove finiscono davvero i colpi. **Senza mirare si spara quasi a caso.** Tieni premuto il tasto destro: lo schermo si avvicina un poco e il mirino si stringe, in due secondi e mezzo se non hai mai sparato, in mezzo secondo se sei un maestro. Ogni colpo lo riapre, quindi a raffica spara bene solo chi e' pratico. Il rinculo e' forte e cala con la maestria.
@@ -338,7 +339,7 @@ Li sceglie l'host nel campo base, prima di partire. Con gli amici in partita i p
 Apri la cartella con Godot 4.6.3 (versione standard) importando `project.godot`, poi F5.
 - `scripts/balance.gd`: tutti i numeri di bilanciamento
 - `scripts/cave_gen.gd`: forma delle caverne, tipi di ambiente, biomi, casse, ristori
-- `scripts/cave_world.gd`: mesh, spazzatura, funghi, stalattiti
+- `scripts/cave_world.gd`: mesh, spazzatura, funghi
 - `scripts/player.gd`: movimento, arrampicata, fisica delle corde
 - `scripts/bag.gd`, `scripts/bag_ui.gd`: zaino a griglia e sua finestra
 - `scripts/game.gd`: oggetti piazzati, nube, luci

@@ -14,6 +14,13 @@ const FOG_DAMAGE := 5.0            ## vita al secondo dentro la nube
 const DEPTH_MIN := 1320.0          ## il divario e' stretto apposta: il livello dopo e' sempre piu' profondo
 const DEPTH_MAX := 1680.0
 const CAVE_WIDTH := 1150.0         ## larghezza massima della rete, a meta' discesa
+const KM := 1500.0                 ## metri di discesa per taglia intera: con SPAN fa un chilometro
+const SPAN := 2.0 / 3.0            ## taglia di ogni tratto fra un giro di rifugi e l'altro (richiesta del committente: uno ogni chilometro)
+const REFUGES := Vector2i(4, 10)   ## quanti rifugi in fondo a un tratto; nelle caverne piccole quanti ce ne stanno, almeno due
+const REFUGE_REACH := 0.82         ## quanto si allargano, rispetto alla rete
+const REFUGE_GAP := 165.0          ## spazio per ciascuno
+const FORKS := 0.55                 ## quante sale hanno una seconda discesa a piedi
+const REFUGE_RISE := 75.0          ## sopra o sotto il chilometro tondo
 const HALLS_PER_BAND := 6.0        ## hall affiancate nella fascia piu' larga (circa)
 const TUNNEL := Vector2(6.0, 18.0) ## metri di galleria tra una sala e l'altra
 const ROOMS := Vector2(0.3, 0.6)  ## soglie: sale piccole, medie, il resto grandi
@@ -237,6 +244,8 @@ const FOE_GUNS := {
 }
 const NOBODY := 10                 ## chi gioca senza esploratore vale come questo livello
 ## Tipo di un'arma, senza il gradino: "pistol3" -> "pistol".
+## Con questa si colpisce? Il bastone runico para e basta.
+static func hits(k: String) -> bool: return MELEE.has(k) and MELEE[k].dmg > 0.0
 static func kin(k: String) -> String: return k.left(-1) if k in TIERS else k
 ## Le armi migliorate, da fuoco e da mischia (0.46). La chiave senza numero e' la prima, la piu' scarsa.
 const TIERS := ["pistol2", "pistol3", "shotgun2", "shotgun3", "club2", "club3", "blade2", "blade3", "axe2", "axe3", "maul2", "maul3", "spear2", "spear3"]
@@ -422,7 +431,9 @@ const MEET_WALK := 1.6                     ## sulla discesa a piedi (funghi blu)
 const HOLE_FOES := 0.35                    ## tane e vermi nei buchi e nelle sale sotto, rispetto al resto
 const MEET_BEHIND := 0.2                   ## quota che arriva alle spalle, sul percorso appena fatto
 const FOLD_STEP := Vector2(12.0, 26.0)     ## metri tra una piega e l'altra nei tunnel
-const DROP_AMMO := 0.5             ## probabilita' che un ragno morto lasci munizioni
+const DROP_AMMO := 0.3             ## probabilita' che una bestia morta lasci munizioni
+const REMAINS := 0.3               ## probabilita' che lasci una risorsa: sempre una sola (0.63, committente: "qualche risorsa ma molto poca")
+const REMAINS_OF := [["fiber", "fiber", "exotic"], ["fiber", "exotic"], ["fiber", "exotic"], ["meat", "fiber"], ["fiber", "rubber"], ["meat", "exotic"], [], [], ["cloth", "exotic"]]      ## per specie (Fauna)
 const SLIME_COST := 1.0            ## unita' di borsa per lancio (Sling), su dieci
 const SLIME_REGEN := 0.055         ## unita' al secondo, in ogni borsa addosso che contiene melma
 const SLIME_LIGHT := 3.0           ## unita' per accendere un braciere
@@ -506,7 +517,7 @@ const THINGS := {
 	"shotgun": {"name": "Pompa logora", "kg": 1.6, "size": Vector2i(3, 1), "text": "Tre cartucce, lenta da caricare. Serve solo da vicino e vuole due mani."},
 	"shotgun2": {"name": "Fucile a pompa", "kg": 1.8, "size": Vector2i(3, 1), "text": "Forte entro 4 metri, oltre 14 fa poco. Vuole due mani."},
 	"shotgun3": {"name": "Pompa da guerra", "kg": 2.1, "size": Vector2i(3, 1), "text": "Devastante da vicino, scalcia moltissimo. Vuole due mani."},
-	"staff": {"name": "Bastone runico", "kg": 0.7, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mano: un clic colpisce, tenuto premuto carica l'ultima runa scelta."},
+	"staff": {"name": "Bastone runico", "kg": 0.7, "size": Vector2i(1, 3), "col": Color(0.44, 0.62, 0.50), "text": "Finché lo porti le rune sono più forti del 20%. In mano para come un'arma e, tenendo premuto, lancia l'ultima runa scelta. Non colpisce."},
 	"r_fire": {"name": "Runa della brace", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "10 mana. Una brace che scoppia dove colpisce."},
 	"r_slide": {"name": "Runa della frana", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "24 mana. Investe tutto ciò che hai davanti, fino a 7 metri."},
 	"r_light": {"name": "Runa del lume", "kg": 0.3, "col": Color(0.80, 0.54, 0.28), "text": "12 mana. Un lume resta sospeso dove miri, anche a 24 metri. I ragni lo evitano."},
@@ -767,7 +778,7 @@ const SONG_TIME := 45.0
 const SONG_R := 14.0
 const SONG_HEARD := 18.0           ## fin qui sveglia gli zombie, ninna nanna esclusa
 ## Bisogni: fame e sete vanno da 100 (a posto) a 0, il calore da -100 (gelo) a 100 (arsura).
-const HUNGER := 7.68               ## punti al minuto: quadruplicata nella 0.43, poi -20% nella 0.46, richieste del committente
+const HUNGER := 4.608              ## punti al minuto: quadruplicata nella 0.43, -20% nella 0.46, a tre quinti nella 0.63, richieste del committente
 const THIRST := 11.52
 const NEED_LOW := 35.0             ## sotto qui si comincia a sentirne il peso
 const NEED_HURT := 0.2             ## vita al secondo a zero, o gelati, o arsi...
@@ -782,6 +793,7 @@ const FIRE_R := 6.0                ## scalda fin qui
 const COOK_R := 4.5
 const FIRE_LIFE := 240.0
 const DIRTY := 0.35                ## bere a mani nude: probabilita' di avvelenarsi
+const ICON_FAR := 11.0             ## metri entro cui si vede se un gruppo e' ostile: da lontano tradiva dove stava andando (0.63)
 const LEG_DROP := 0.35             ## ragni che lasciano una zampa buona
 const SHROOMS := 0.14              ## funghi da mangiare e radici, probabilita' per blocco di pavimento
 const ROOTS := 0.12
@@ -802,7 +814,7 @@ const SCRAP := {
 const MELEE := {
 	# tre livelli (0.46): i primi sotto le armi della 0.45, i secondi circa uguali, i terzi poco sopra. Prima le migliori: V prende la prima che c'e'
 	"club3": {"dmg": 74.0, "cool": 0.64}, "blade3": {"dmg": 50.0, "cool": 0.39}, "club2": {"dmg": 56.0, "cool": 0.68}, "blade2": {"dmg": 38.0, "cool": 0.42},
-	"club": {"dmg": 42.0, "cool": 0.72}, "blade": {"dmg": 28.0, "cool": 0.45}, "machete": {"dmg": 27.0, "cool": 0.55}, "staff": {"dmg": 28.0, "cool": 0.6},
+	"club": {"dmg": 42.0, "cool": 0.72}, "blade": {"dmg": 28.0, "cool": 0.45}, "machete": {"dmg": 27.0, "cool": 0.55}, "staff": {"dmg": 0.0, "cool": 0.6},      # 0 = non colpisce: para soltanto, e lancia le rune (0.63, committente)
 	# a due mani: "land" = quando arriva, "cost" = stamina, "reach" = metri, "arc" = quanti ne prende, "stun" = stordisce
 	"axe3": {"dmg": 98.0, "cool": 0.92, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 4}, "axe2": {"dmg": 74.0, "cool": 0.98, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 3}, "axe": {"dmg": 56.0, "cool": 1.05, "land": 0.20, "cost": 11.0, "reach": 2.8, "arc": 2},
 	"maul3": {"dmg": 158.0, "cool": 1.25, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "maul2": {"dmg": 118.0, "cool": 1.32, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true}, "maul": {"dmg": 88.0, "cool": 1.4, "land": 0.27, "cost": 15.0, "reach": 2.7, "stun": true},
@@ -845,7 +857,6 @@ const FEATHER_FALL := 0.75         ## con la piuma si precipita con tre quarti d
 const ALTAR := 200000              ## indici degli altari in Net.opened
 const ALTAR_R := 12.0
 const ALTARS := Vector3(0.30, 0.06, 4.0)     ## probabilita' per hall, per sala, quanti al massimo. Uno c'e' sempre
-const STAFF_TAP := 0.2             ## col bastone in mano: sotto questi secondi e' una bastonata, oltre si carica la runa
 ## mana, attesa dopo il lancio; cast secondi di carica col mouse premuto, piu' lunghi piu' la runa conta; dmg danno, r raggio o portata, hp vita o scorza, time secondi
 const RUNES := {
 	"r_fire": {"mana": 10.0, "cool": 0.55, "cast": 0.9, "dmg": 34.0, "r": 2.4},
@@ -949,4 +960,4 @@ static func level_seconds(size: float, cloud := 2) -> float:
 	return grace_seconds(size, cloud) + (LEVEL_MINUTES.x + LEVEL_MINUTES.y * size) * 120.0 - _hard_grace(size)
 ## La discesa e' una sola: dal primo seme escono tutti quelli sotto.
 static func below(s: int) -> int: return hash([s, "sotto"]) % 1000000 + 1
-static func size_of_level(level: int) -> float: return SIZES[clampi(level - 1, 0, SIZES.size() - 1)]
+static func size_of_level(_level: int) -> float: return SPAN

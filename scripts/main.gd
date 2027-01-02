@@ -53,6 +53,7 @@ func _ready() -> void:
 		elif i >= Bal.CLEAR and i < Bal.CLEAR + 100000: _deed("village")
 		elif i >= Bal.VAULT and i < Bal.TRAP: _deed("vault"))
 	Net.failed.connect(func(r): _err = r; var back := "unisci" if _joining else ""; _joining = false; _menu(back))
+	Net.hinted.connect(_first)
 	Net.joined.connect(func(): _joining = false; if not Net.running: _lobby())
 	Net.players_changed.connect(func(): if ui and ui.name == "Lobby": _lobby())
 	Net.servers_changed.connect(func(): if ui and ui.name == "Menu" and _servers: _fill_servers())
@@ -328,7 +329,7 @@ func save() -> void:
 
 func _inputs() -> void:
 	var k := {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "crouch": KEY_C, "prone": KEY_CTRL, "interact": KEY_E,
-		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "rune": KEY_B, "tag": KEY_Y, "melee": KEY_V, "reload": KEY_R,
+		"untie": KEY_Z, "piton": KEY_Q, "recover": KEY_X, "light": KEY_F, "slime": KEY_G, "teleport": KEY_T, "bag": KEY_TAB, "sheet": KEY_K, "sack": KEY_H, "rune": KEY_B, "tag": KEY_Y, "map": KEY_M, "melee": KEY_V, "reload": KEY_R,
 		"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "slot6": KEY_6, "slot7": KEY_7, "slot8": KEY_8, "slot9": KEY_9, "slot10": KEY_0}
 	for a in k:
 		InputMap.add_action(a)
@@ -738,6 +739,7 @@ func kit_fits() -> bool:
 func _lobby() -> void:
 	_bury()
 	_show_pack()
+	_scout_first()
 	Net.listen_servers(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _page("Lobby")
@@ -857,6 +859,11 @@ func _go(sz: float) -> void:
 		_with_hero(_new_ready)
 		return
 	_summary = []
+	_rules()
+	Net.start_expedition(_seed1 if sz == 0.0 else 0, sz)
+
+## Le regole dell'host, dal profilo alla partita.
+func _rules() -> void:
 	Net.bots = int(profile.bots)
 	Net.mob = Bal.MOBS[clampi(int(profile.mob), 0, Bal.MOBS.size() - 1)]
 	Net.cloud = clampi(int(profile.cloud), 0, Bal.CLOUDS.size() - 1)
@@ -866,7 +873,6 @@ func _go(sz: float) -> void:
 	Net.limite_borghi = int(profile.get("v_limit", Bal.BORGHI_MAX))
 	Net.depth_scale = _depth_scale()
 	Net.cave_form = _cave_form()
-	Net.start_expedition(0, sz)
 
 func _rule(k: String, n: int) -> void:
 	profile[k] = n
@@ -902,7 +908,7 @@ func _rules_page() -> void:
 	line.call("Boss", "certo" if int(profile.boss) > 0 else "a sorte", func(): _rule("boss", 1 - int(profile.boss)), "Certo: ce n'è sempre uno, in fondo.")
 	var cap := int(profile.get("v_limit", Bal.BORGHI_MAX))
 	line.call("Villaggi", "nessuno" if cap == 0 else ("massimo %d" % cap if cap > 0 else "automatici"), _borghi_ui, "Quanti e dove.")
-	line.call("Caverna", "profondità ×%d" % _depth_scale(), _cave_ui, "Forma, imbocchi e vicoli ciechi.")
+	line.call("Caverna", "rifugi ogni %d m" % roundi(Bal.KM * minf(Bal.SPAN * _depth_scale(), Bal.CAVE_MAX)), _cave_ui, "Forma, imbocchi e vicoli ciechi.")
 	_gap(v, 12)
 	_btn(v, "Torna al campo", _lobby, 230).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -931,14 +937,14 @@ func _on_level() -> void:
 		var p := game.player
 		carry = {"bag": p.bag, "sack": p.sack, "gear": p.gear, "quicks": p.quicks, "hp": p.hp, "fed": p.fed, "meal": p.meal, "meal_d": p.meal_d, "meal_fx": p.meal_fx, "brews": p.brews, "hunger": p.hunger, "thirst": p.thirst, "temp": p.temp, "fatigue": p.fatigue, "fuel": p.torch_fuel, "sling": p.sling, "mana": p.mana, "hand": p.hand, "torch": p.torch_on, "mags": p.mags}
 		for k: String in STAY: carry[k] = p.get(k)
-		var G := game.gen.gate(false)
+		var G := game.gen.gate_of(false, Net.via)      # Net.via e' gia' quello da cui si scende
 		if not G.is_empty() and Passaggio.inside(G, p.global_position, -0.3): carry.room = {"pos": (G.xf as Transform3D).affine_inverse() * p.global_position, "yaw": p.yaw - G.yaw, "pitch": p.pitch}
 	_drop_game()
 	if ui:
 		ui.queue_free(); ui = null
 	Net.listen_servers(false)
 	var prepared: CaveGen = _ahead.get("map") if _ahead.get("key", []) == _key(Net.level) else null
-	_ahead = {}
+	if prepared != null or _digging.is_empty(): _ahead = {}
 	if prepared == null and Net.size >= .45 and (_dev == null or not _dev.a.has("script") or _dev.a.has("async")):
 		prepared = await _prepare_map()
 		if not prepared: return
@@ -950,6 +956,7 @@ func _on_level() -> void:
 	game.sens = profile.sens
 	add_child(game)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_seed1 = 0
 	_look_ahead()
 
 func load_player(p: Player) -> void:
@@ -1022,6 +1029,7 @@ func _input(e: InputEvent) -> void:
 		if game.hud.cook.visible: game.hud.cook.close()
 		elif game.hud.ui.visible: game.hud.ui.close()
 		elif game.hud.sheet.visible: game.hud.sheet.close()
+		elif game.hud.map.visible: game.hud.map.close()
 		elif camp_ui.stall: camp_ui.leave()
 		else: _toggle_pause()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and ui and ui.visible:      # indietro di una schermata
@@ -1097,7 +1105,7 @@ func _cave_ui() -> void:
 	var controls := _col(row,700)
 	var info := _col(row,600)
 	var fields := []
-	for item in [["Profondità",_depth_scale()],["Variabilità locale",form.x]]:
+	for item in [["Metri fra i rifugi",_depth_scale()],["Variabilità locale",form.x]]:
 		var line := _row(controls,16)
 		_lab(line,item[0],23).custom_minimum_size = Vector2(220,48)
 		var bar := HSlider.new()
@@ -1119,11 +1127,11 @@ func _cave_ui() -> void:
 	ends.text = "Varia i vicoli ciechi"
 	ends.button_pressed = form.z > 0
 	controls.add_child(ends)
-	_lab(info,"Dislivello stimato",28,Hud.BONE,true)
+	_lab(info,"Rifugi",28,Hud.BONE,true)
 	var desc := _lab(info,"",23,Hud.YEL)
 	var update := func(_x=0.):
 		var one := minf(Bal.size_of_level(1) * fields[0].value, Bal.CAVE_MAX)
-		desc.text = "Primo tratto    %d – %d m" % [roundi(Bal.DEPTH_MIN*one),roundi(Bal.DEPTH_MAX*one)]
+		desc.text = "Un giro di rifugi ogni %d m" % roundi(Bal.KM*one)
 	fields[0].value_changed.connect(update)
 	update.call()
 	var hint := _lab(info,"Più profondità aggiunge fasce e sale. Le mappe più estese richiedono più tempo e memoria durante la generazione.",21,Hud.BONE)
@@ -1161,7 +1169,8 @@ func _key(l: int) -> Array:
 func _look_ahead() -> void:
 	var id := _generation
 	var l := Net.level + 1
-	Net.deep_next = Net.deep - game.gen.exit_pos.y - 3.6
+	var under := Net.deep + game.gen.depth
+	Net.deep_at = func(_k: int) -> float: return under
 	Net.carry_over = Callable()
 	if _dev and _dev.a.has("script") and not _dev.a.has("async"):      # le prove fanno a meno del filo
 		Net.tell_map(l)
@@ -1169,8 +1178,21 @@ func _look_ahead() -> void:
 	await get_tree().create_timer(4.0).timeout
 	while _dig: await get_tree().process_frame      # ne sta ancora finendo una di prima
 	if id != _generation or not Net.running: return
-	var k := _key(l)
+	var map := await _dig_map(_key(l))
+	if id != _generation or not Net.running or map == null: return
+	# se nel rifugio c'e' qualcuno la profondita' non salta: le due stanze possono stare a quote diverse di qualche metro
+	Net.deep_at = func(k: int) -> float:
+		var A := game.gen.gate_of(false, k) if game else {}
+		var B := map.gate_of(true, k)
+		return under if A.is_empty() or B.is_empty() else Net.deep - A.o.y + B.o.y
+	Net.carry_over = func(k: int) -> Dictionary: return game.carry_over(map, k) if game else {}
+	Net.tell_map(l)
+
+## Scava una caverna in un filo lento e la mette da parte in _ahead. Un filo per volta.
+func _dig_map(k: Array) -> CaveGen:
 	var box := {}
+	_digging = k
+	CaveGen.gentle = game != null
 	_dig = Thread.new()
 	_dig.start(func():
 		var g := CaveGen.new(k[0], k[1], k[2], k[3], k[4], k[5])
@@ -1179,14 +1201,30 @@ func _look_ahead() -> void:
 	while _dig.is_alive(): await get_tree().process_frame
 	_dig.wait_to_finish()
 	_dig = null
-	if id != _generation or not Net.running or not box.has("map"): return
-	var map: CaveGen = box.map
-	map._main_id = OS.get_thread_caller_id()
-	_ahead = {"key": k, "map": map}
-	var up := map.gate(true)
-	if not up.is_empty(): Net.deep_next = Net.deep - game.gen.exit_pos.y + up.o.y
-	Net.carry_over = func() -> Dictionary: return game.carry_over(map) if game else {}
-	Net.tell_map(l)
+	_digging = []
+	if not box.has("map"): return null
+	box.map._main_id = OS.get_thread_caller_id()
+	_ahead = {"key": k, "map": box.map}
+	return box.map
+
+var _digging := []      ## la chiave di quella che si sta scavando
+var _seed1 := 0         ## il seme della prossima spedizione, gia' deciso al campo
+
+## La prima caverna si scava mentre si e' al campo base: quando si parte e' pronta, o quasi. Gli ospiti fanno lo stesso.
+func _scout_first() -> void:
+	if not Net.active() or not multiplayer.is_server() or Net.running or (_dev and _dev.a.has("script") and not _dev.a.has("campo")): return
+	if _seed1 == 0: _seed1 = randi() % 1000000 + 1
+	_rules()
+	var k := [_seed1, 1, minf(Bal.size_of_level(1) * Net.depth_scale, Bal.CAVE_MAX), Net.borghi, Net.limite_borghi, Net.cave_form]
+	Net.tell_first(k)
+	_first(k)
+
+func _first(k: Array) -> void:
+	_wanted = k
+	while _dig: await get_tree().process_frame
+	if Net.running or _wanted != k or _ahead.get("key", []) == k: return
+	_dig_map(k)
+var _wanted := []
 
 # Solo dati nel worker. La scena e l'indice della schiuma restano sul thread principale.
 var _generation := 0
@@ -1200,12 +1238,23 @@ func _prepare_map() -> CaveGen:
 	var villages := Net.borghi
 	var cap := Net.limite_borghi
 	var form := Net.cave_form
+	var mine := _key(lv)
 	var screen := _page("Discesa")
 	_lab(screen,"Preparazione della discesa",46,Hud.BONE,true)
-	_lab(screen,"Seme %d   /   Circa %d m fino al passaggio" % [key,roundi(1500*sz)],25,Hud.YEL)
+	_lab(screen,"Seme %d   /   Circa %d m fino ai rifugi" % [key,roundi(Bal.KM*sz)],25,Hud.YEL)
 	var clock := _lab(screen,"Scavo delle gallerie",22)
 	var start := Time.get_ticks_msec()
 	Net.generating = true
+	while _digging == mine:      # la stava gia' scavando dal campo: si aspetta quella
+		await get_tree().process_frame
+		if id != _generation: return null
+		if is_instance_valid(clock): clock.text = "Scavo delle gallerie   ·   %d s" % int((Time.get_ticks_msec()-start)/1000.)
+	if _ahead.get("key", []) == mine:
+		Net.generating = false
+		var ready: CaveGen = _ahead.map
+		_ahead = {}
+		return ready if Net.running else null
+	CaveGen.gentle = false
 	# un filo tutto suo: dentro, la generazione usa gia' WorkerThreadPool e da li' si aspetterebbe da sola
 	_job = Thread.new()
 	var job := _job

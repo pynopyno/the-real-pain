@@ -42,7 +42,7 @@ func _ready() -> void:
 			if left <= 0: break
 			var q: Vector3 = h.pos + (h.inv as Basis).inverse() * (h.spots[(from + i) % h.spots.size()] as Vector3)
 			var p := enemies.raiders.ground(q + Vector3.UP * 0.3)
-			if p == NONE or p.distance_to(gen.start_pos) < Bal.ZED_SAFE: continue
+			if p == NONE or gen.off_top(p) < Bal.ZED_SAFE: continue
 			var z := _rise(p, rng.randf() * TAU)
 			z.lair = true
 			z.house = h
@@ -88,7 +88,7 @@ func _pack(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
 		var q := c + d * r * sqrt(rng.randf())
 		if gen.sdf(q) > -0.6: continue
 		var p := enemies.raiders.ground(gen.drop(q, 60.0) + Vector3.UP * 0.3)
-		if p == NONE or gen.water_at(p).x > 0.6 or p.distance_to(gen.start_pos) < Bal.ZED_SAFE or enemies.director._resting(p): continue
+		if p == NONE or gen.water_at(p).x > 0.6 or gen.off_top(p) < Bal.ZED_SAFE or enemies.director._resting(p): continue
 		_rise(p, a)
 		n -= 1
 
@@ -331,8 +331,8 @@ func hurt(id: int, dmg: float, from: Vector3) -> void:
 		_left(z.borgo)
 	var it := {}
 	if z.has("chief"): it["key"] = 1
-	if randf() < 0.30: it["cloth"] = randi_range(1, 2)
-	if randf() < 0.20: it["bullets"] = randi_range(4, 10)
+	if randf() < 0.30: it[["cloth", "cloth", "wood", "metal"].pick_random()] = 1
+	if randf() < 0.20: it["bullets"] = randi_range(2, 5)
 	if randf() < 0.08: it["battery"] = 1
 	if randf() < 0.08: it["bandage"] = 1
 	if randf() < 0.03: it["pistol"] = 1

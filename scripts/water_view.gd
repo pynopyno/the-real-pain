@@ -13,24 +13,12 @@ func _init(game: Game) -> void:
 	mat.render_priority = -1
 	lake_mat.set_shader_parameter("disc", true)
 	for i in 4: wakes.append(Vector4(0,0,0,10))
-	for l in g.lakes:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var count: int = l.rim.size()
-		for i in count:
-			for j in [-1, i, (i+1)%count]:
-				var angle: float = TAU*j/count
-				var p := Vector3.ZERO if j == -1 else Vector3(cos(angle),0,sin(angle))*float(l.rim[j])
-				st.set_normal(Vector3.UP)
-				st.set_color(Color(0.0,1.0,0.0))
-				st.set_uv(Vector2(p.x,p.z))
-				st.set_uv2(Vector2(0.5, 0.0 if j == -1 else 1.0))
-				st.add_vertex(p)
-		_place(game, st.commit(), lake_mat, l.pos, 90)
+	# le superfici si costruiscono avvicinandosi
+	for l in g.lakes: game.later(l.pos, 90.0, _lake.bind(game, l))
 	for r in g.flow.runs:
 		var p: PackedVector3Array = r.p
 		var pivot := p[p.size()/2]
-		_place(game, _sheet(r, pivot), mat, pivot, 82.0 + r.dist[-1])
+		game.later(pivot, 82.0 + r.dist[-1], func(): _place(game, _sheet(r, pivot), mat, pivot, 82.0 + r.dist[-1]))
 	var splash := ShaderMaterial.new()
 	splash.render_priority = 1
 	splash.shader = preload("res://shaders/impact_water.gdshader")
@@ -40,7 +28,22 @@ func _init(game: Game) -> void:
 		var up := Vector3.UP
 		if h.hit == -2: up = g.normal(h.p,0.23)
 		if up.length_squared() < 0.1: up = Vector3.UP
-		_place(game, _splash(up, h.radius, h.v, h.hit >= 0), splash, h.p+up*0.035, 54)
+		game.later(h.p, 54.0, func(): _place(game, _splash(up, h.radius, h.v, h.hit >= 0), splash, h.p+up*0.035, 54))
+
+func _lake(game: Game, l: Dictionary) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count: int = l.rim.size()
+	for i in count:
+		for j in [-1, i, (i+1)%count]:
+			var angle: float = TAU*j/count
+			var p := Vector3.ZERO if j == -1 else Vector3(cos(angle),0,sin(angle))*float(l.rim[j])
+			st.set_normal(Vector3.UP)
+			st.set_color(Color(0.0,1.0,0.0))
+			st.set_uv(Vector2(p.x,p.z))
+			st.set_uv2(Vector2(0.5, 0.0 if j == -1 else 1.0))
+			st.add_vertex(p)
+	_place(game, st.commit(), lake_mat, l.pos, 90)
 
 static func _place(game: Game, mesh: Mesh, mat: Material, p: Vector3, limit: float) -> void:
 	var m := MeshInstance3D.new()

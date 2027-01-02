@@ -128,7 +128,7 @@ func _place() -> void:
 		if absf(gen.sdf(p) + HOVER) > 0.25 or _fixed_light(p) or gen.sheltered(p): continue
 		var nest := {"pos": p, "n": gen.normal(p), "sp": [], "max": some(mini(n, 6) * Net.swarm), "grow": 0.0, "mad": 0.0, "f": f, "hall": -1 if room else hi, "alert": 0.0}
 		nests.append(nest)
-		_web(nest, rng)
+		game.later(p, 60.0, _web.bind(nest.pos, nest.n, rng.randi()))
 	# nelle gallerie ce ne sono piu' che nelle sale: piccole tane sul soffitto
 	for l in gen.links:
 		var pts: PackedVector3Array = l.pts
@@ -142,7 +142,7 @@ func _place() -> void:
 				var roll := rng.randf()
 				var a := rng.randf() * TAU
 				var n := rng.randf_range(1.5, 2.5 + f)
-				if roll > lerpf(Bal.TUNNEL_NESTS.x, Bal.TUNNEL_NESTS.y, f) or q.distance_to(gen.start_pos) < 70.0 or gen.sdf(q) > -0.8: continue
+				if roll > lerpf(Bal.TUNNEL_NESTS.x, Bal.TUNNEL_NESTS.y, f) or gen.off_top(q) < 70.0 or gen.sdf(q) > -0.8: continue
 				var t := gen.march(q, Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6), 14.0)
 				if t < 1.0: continue
 				var p := q + Vector3(cos(a) * 0.6, 0.8, sin(a) * 0.6) * (t - HOVER)
@@ -167,7 +167,7 @@ func _place() -> void:
 			holes.append([p, gen.normal(p)])
 		if holes.size() < 3: continue
 		zones.append({"holes": holes, "ag": 0.0, "cool": 0.0, "warned": false, "hp": Bal.WORM_HP})
-		_holes(holes, rng)
+		game.later(holes[0][0], 130.0, _holes.bind(holes, rng.randi()))
 	_inhabit()
 
 ## Nelle insenature: ogni tanto uno o due ragni piccoli, di rado il verme.
@@ -182,7 +182,7 @@ func _inhabit() -> void:
 		var web := r.randf() / maxf(0.01, thin())
 		var j := r.randi_range(q.size() / 3, q.size() * 2 / 3)
 		var many := r.randi_range(1, 2)
-		if q[0].distance_to(gen.start_pos) < 70.0 or q[-1].distance_to(gen.start_pos) < 70.0: continue
+		if gen.off_top(q[0]) < 70.0 or gen.off_top(q[-1]) < 70.0: continue
 		if worm < Bal.COVE_WORMS and q.size() > 12:
 			var holes := []
 			for k in range(3, q.size() - 2, 5):
@@ -190,7 +190,7 @@ func _inhabit() -> void:
 				holes.append([q[k] + Vector3.UP * z.y, Vector3.DOWN])
 			if holes.size() < 2: continue
 			zones.append({"holes": holes, "ag": 0.0, "cool": 0.0, "warned": false, "hp": Bal.WORM_HP, "cove": i})
-			_holes(holes, r)
+			game.later(holes[0][0], 130.0, _holes.bind(holes, r.randi()))
 		elif web < Bal.COVE_SPIDERS:
 			var nest := {"pos": q[j] + Vector3.UP * HOVER * 0.6, "n": Vector3.UP, "sp": [], "max": many, "grow": 0.0, "mad": 0.0, "f": gen.danger(q[j].y), "hall": -1, "alert": 0.0, "tiny": true}
 			nest.seats = []
@@ -337,11 +337,14 @@ func _spawn(nest: Dictionary, summoned:=false, species:=-1) -> void:
 		else: return
 	fauna.assign(s,gen,species)
 	if species != Fauna.ROACH and s.species == Fauna.ROACH:
-		# Niente suolo per un terrestre: la lucertola può appoggiarsi alla parete.
+		# Niente suolo per un terrestre: al suo posto un ragno, che sta anche in parete.
 		# Non trasformare questo posto misto in un moscone in eccesso.
 		s.pos = nest.pos
 		s.up = nest.n
-		fauna.assign(s,gen,Fauna.LIZARD)
+		s.size = size
+		s.hp = Z.hp
+		s.hov = HOVER * Z.scale
+		fauna.assign(s,gen,Fauna.BASE)
 	_next_id += 1
 	nest.sp.append(s)
 	sims[s.id] = s
@@ -354,9 +357,9 @@ func _scatter(nest: Dictionary) -> void:
 		if k in [6, 7]: continue      # vivono nell'acqua: assign li ha gia' messi al loro posto
 		for j in 5:
 			var q := Ronda.stray(gen, nest.pos + nest.n * 1.2)
-			if q.distance_to(gen.start_pos) < 70.0 or gen.sdf(q) > -0.7 or lair >= 0 and q.distance_to(gen.halls[lair].pos) < gen.halls[lair].r + 6.0: continue
+			if gen.off_top(q) < 70.0 or gen.sdf(q) > -0.7 or lair >= 0 and q.distance_to(gen.halls[lair].pos) < gen.halls[lair].r + 6.0: continue
 			var up := Vector3.UP
-			if k in [3, 8]: q = fauna.floor_at(gen, q, Fauna.HEIGHT[k], 40.0)
+			if k in [3, 5, 8]: q = fauna.floor_at(gen, q, Fauna.HEIGHT[k], 40.0)
 			elif k != 4:
 				var d := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
 				var t := gen.march(q, d, 30.0)
@@ -372,7 +375,7 @@ func _scatter(nest: Dictionary) -> void:
 			break
 
 func _fixed_light(p: Vector3) -> bool:
-	if p.distance_to(gen.start_pos) < 60.0: return true
+	if gen.off_top(p) < 60.0: return true
 	for r in gen.rests:
 		if r.pos.distance_to(p) < 14.0: return true
 	return false
@@ -424,7 +427,7 @@ func light_on(p: Vector3) -> Array:
 	for i in Net.lit: src.append([gen.braziers[i], 15.0])
 	for i in game.lamps: src.append([game.lamps[i], Bal.LAMP_R])
 	for b in game.magic.lights(): src.append([b.pos, Bal.LAMP_R * b.k])
-	src.append([gen.start_pos, 40.0])
+	for t in gen.tops: src.append([t, 40.0])
 	for s in src:
 		var d: float = s[1] - s[0].distance_to(p)
 		if d > deep: deep = d; best = s
@@ -544,7 +547,7 @@ func _pursue(s: Dictionary, dt: float, tg: Array) -> void:
 	s.cool -= dt
 	s.t -= dt
 	s.angry = s.get("angry", 0.0) - dt
-	if s.get("species",0) in [3,4,6,7,8]:
+	if s.get("species",0) >= Fauna.CHUP:
 		fauna.step(self,s,dt,tg)
 		return
 	var shy := Bal.SHY.has(s.get("species", 0))
@@ -582,7 +585,7 @@ func _pursue(s: Dictionary, dt: float, tg: Array) -> void:
 	# contro gli esploratori la furia vince la paura della luce
 	if not T.is_empty():
 		bd = pos.distance_to(T[1])
-	var brave: bool = s.get("species",0)==5 or not T.is_empty() and T[0] < 0 and s.nest.mad > 0.0
+	var brave: bool = not T.is_empty() and T[0] < 0 and s.nest.mad > 0.0
 	var Z: Dictionary = Bal.SPIDER_SIZES[s.size]
 	var goal := home
 	var speed := 2.4
@@ -652,7 +655,6 @@ func _pursue(s: Dictionary, dt: float, tg: Array) -> void:
 			Net.send_effect("spider_bite", [s.id, (T[1]-pos).normalized()])
 			if T[0] <= -Mates.BASE: mates.hurt(-T[0], Z.bite)
 			elif T[0] < 0: raiders.hurt(-T[0], Z.bite, 0)
-			elif s.get("species",0)==5:Net.hit_player(T[0],"fauna_5",Fauna.BITE[5],pos)
 			else: Net.hit_player(T[0], "spider", Z.bite, pos)
 	if s.nest.has("way") and s.st in [ATTACK, HOME] and s.cool <= 0.0:
 		# chi e' in caccia, se non ti vede, segue la scia invece di puntare dritto contro la roccia
@@ -1112,7 +1114,7 @@ func _on_struck(kind: String, id: int, dmg: float, from: Vector3) -> void:
 		else:
 			# piu' e' grosso, meno lo fermi
 			s.cool = maxf(s.cool, Bal.SPIDER_STAGGER / (1.0 + s.size))
-			if s.get("species",0) in [0,1,2,5] and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
+			if s.get("species",0) <= 2 and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 0.8 / (1.0 + s.size))
 	elif kind == "raider": raiders.hurt(id, dmg, 1, from)
 	elif kind == "zombie": zombies.hurt(id, dmg, from)
 	elif kind == "boss": bosses.hurt(dmg)
@@ -1137,7 +1139,7 @@ func _on_parried(kind: String, id: int, from: Vector3) -> void:
 	if kind == "spider" and sims.has(id):
 		var s: Dictionary = sims[id]
 		s.cool = maxf(s.cool, Bal.PARRY_STUN)
-		if s.get("species",0) in [0,1,2,5] and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 1.0 / (1.0 + s.size))
+		if s.get("species",0) <= 2 and not s.has("leap"): crawl(s, (s.pos - from).normalized(), 1.0 / (1.0 + s.size))
 	elif kind == "zombie" and zombies.men.has(id):
 		zombies.men[id].stun = maxf(zombies.men[id].stun, Bal.PARRY_STUN)
 		zombies.men[id].wind = 0.0
@@ -1772,14 +1774,16 @@ func _decor(m: ArrayMesh, at: Vector3, dist: float) -> void:
 	game._far.append([i, dist])
 
 ## Ragnatele e sacche d'uova: segnalano una tana.
-func _web(nest: Dictionary, rng: RandomNumberGenerator) -> void:
+func _web(c: Vector3, up: Vector3, dice: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = dice
 	var k := Bake.new()
-	var c: Vector3 = nest.pos
+	var egg := _ball(7)
 	var pts := []
 	for i in 13:
-		var d: Vector3 = (nest.n * 0.5 + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))).normalized()
-		var t := gen.march(c + nest.n * 0.6, d, 7.0)
-		if t > 0.5: pts.append(nest.n * 0.6 + d * t)
+		var d: Vector3 = (up * 0.5 + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))).normalized()
+		var t := gen.march(c + up * 0.6, d, 7.0)
+		if t > 0.5: pts.append(up * 0.6 + d * t)
 	for i in pts.size():
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[(i + 1 + rng.randi() % 3) % pts.size()]
@@ -1787,20 +1791,24 @@ func _web(nest: Dictionary, rng: RandomNumberGenerator) -> void:
 	for i in rng.randi_range(3, 7):
 		var q := c + Vector3(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.2, 1.2), rng.randf_range(-1.6, 1.6))
 		for j in 3: q += gen.normal(q, 0.5) * clampf(gen.sdf(q) + 0.08, -0.8, 0.8)
-		k.add(_ball(7), Transform3D(Basis.from_scale(Vector3(0.34, 0.46, 0.34) * rng.randf_range(0.6, 1.3)), q - c), Color(0.52, 0.49, 0.40, 0.02))
+		k.add(egg, Transform3D(Basis.from_scale(Vector3(0.34, 0.46, 0.34) * rng.randf_range(0.6, 1.3)), q - c), Color(0.52, 0.49, 0.40, 0.02))
 	_decor(k.mesh(), c, 60.0)
 
 ## Buchi dei vermi: neri, con un bordo di terra smossa.
-func _holes(holes: Array, rng: RandomNumberGenerator) -> void:
+func _holes(holes: Array, dice: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = dice
 	var c: Vector3 = holes[0][0]
 	var k := Bake.new()
+	var black := _ball()
+	var clod := _ball(5)
 	for h in holes:
 		var b := Basis(Quaternion(Vector3.UP, h[1])) if h[1].y > -0.99 else Basis(Vector3.RIGHT, PI)
 		var r := rng.randf_range(0.38, 0.62)
-		k.add(_ball(), Transform3D(b * Basis.from_scale(Vector3(r * 2.0, 0.5, r * 2.0)), h[0] - c + h[1] * 0.06), Color(0.004, 0.003, 0.003, 0.0))
+		k.add(black, Transform3D(b * Basis.from_scale(Vector3(r * 2.0, 0.5, r * 2.0)), h[0] - c + h[1] * 0.06), Color(0.004, 0.003, 0.003, 0.0))
 		for i in 8:
 			var a := TAU * i / 8.0 + rng.randf() * 0.4
-			k.add(_ball(5), Transform3D(b * Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.36, 0.55, 0.42) * rng.randf_range(0.7, 1.5)), h[0] - c + b * Vector3(cos(a) * r * 1.1, 0.12, sin(a) * r * 1.1)), Color(0.15, 0.10, 0.075, 0.0))
+			k.add(clod, Transform3D(b * Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.36, 0.55, 0.42) * rng.randf_range(0.7, 1.5)), h[0] - c + b * Vector3(cos(a) * r * 1.1, 0.12, sin(a) * r * 1.1)), Color(0.15, 0.10, 0.075, 0.0))
 	_decor(k.mesh(), c, 130.0)
 
 # Soltanto presentazione locale. Nessuna modifica alle collisioni o ai danni.

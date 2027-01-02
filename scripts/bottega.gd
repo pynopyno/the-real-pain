@@ -22,7 +22,7 @@ static func scout(g: CaveGen) -> void:
 
 ## Le hall piu' grandi, sparse dall'alto in basso: una ogni tre circa, piu' uno al bivacco di partenza; mai quella della botola o la tana del boss (0.51).
 static func find(g: CaveGen, lair := -1) -> Array:
-	var big := range(1, g.halls.size() - 1).filter(func(i): return i != lair and g.halls[i].r >= Bal.SHOP_LEAST)
+	var big := g.inner().filter(func(i): return i != lair and g.halls[i].r >= Bal.SHOP_LEAST)
 	big.sort_custom(func(a, b): return g.halls[a].r > g.halls[b].r)
 	var want := clampi(ceili(g.halls.size() * Bal.SHOPS.x), int(Bal.SHOPS.y), int(Bal.SHOPS.z))
 	var wide := big.filter(func(i): return g.halls[i].r >= Bal.SHOP_HALL)
@@ -30,10 +30,11 @@ static func find(g: CaveGen, lair := -1) -> Array:
 	wide.sort()
 	var out := []
 	var used := {}
-	var first := at_camp(g)
-	if first != Critters.NONE:
-		var to: Vector3 = g.rests[0].pos - first
-		out.append({"pos": first, "yaw": atan2(-to.x, -to.z), "hall": 0})
+	for k in g.tops.size():      # uno a ogni entrata: da qualunque rifugio si arrivi, lo si trova
+		var first := at_camp(g, k)
+		if first == Critters.NONE: continue
+		var to: Vector3 = g.rests[k].pos - first
+		out.append({"pos": first, "yaw": atan2(-to.x, -to.z), "hall": k})
 		want += 1
 	var parts := want - out.size()
 	for c in parts:      # un tratto della discesa per ciascuno, e li' la sala piu' larga in cui c'e' posto
@@ -58,23 +59,24 @@ static func _add(g: CaveGen, i: int, out: Array, tries := 96) -> bool:
 	return true
 
 ## Al bivacco di partenza c'e' sempre (richiesta del committente): vicino al fuoco, dove il terreno intorno e' piu' tranquillo.
-static func at_camp(g: CaveGen) -> Vector3:
-	var c: Vector3 = g.rests[0].pos
-	var side := (g.path[1] - g.start_pos).normalized().rotated(Vector3.UP, 1.9)
-	var off := [c, g.drop(g.start_pos + side * 6.2 + Vector3.UP * 2.0)]
-	var mule := Critters.mule_spot(g)
+static func at_camp(g: CaveGen, n := 0) -> Vector3:
+	var c: Vector3 = g.rests[n].pos
+	var top := g.tops[n]
+	var side := g.camp_side(n)
+	var off := [c, g.drop(top + side * 6.2 + Vector3.UP * 2.0)]
+	var mule := Critters.mule_spot(g, n)
 	if mule != Critters.NONE: off.append(mule)
-	var pits := g.hides.filter(func(h): return h.solid < 0 and h.hall == 0)
-	var ways := g._through(g.halls[0], 0)
-	var up := g.gate(true)
-	if not up.is_empty(): ways.append(PackedVector3Array([g.start_pos + Vector3.UP * 1.5, up.door + Vector3.UP * 1.5]))
+	var pits := g.hides.filter(func(h): return h.solid < 0 and h.hall == n)
+	var ways := g._through(g.halls[n], n)
+	var up := g.gate_of(true, n)
+	if not up.is_empty(): ways.append(PackedVector3Array([top + Vector3.UP * 1.5, up.door + Vector3.UP * 1.5]))
 	var best := Critters.NONE
 	var score := 1e9
 	for k in 144:
 		var q := c + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 24.0) * (2.8 + k / 24 * 0.8)
 		var p := Critters.floor_at(g, g.drop(q + Vector3.UP * 1.5, 6.0))
 		if p == Critters.NONE or absf(p.y - c.y) > 1.2 or g.water_at(p).x > 0.0 or g.sdf(p + Vector3.UP * 1.3) > -0.9: continue
-		if off.any(func(o): return o.distance_to(p) < 2.6) or p.distance_to(g.start_pos) < 3.2 or g._way_off(p + Vector3.UP * 1.5, ways) < 1.9: continue
+		if off.any(func(o): return o.distance_to(p) < 2.6) or p.distance_to(top) < 3.2 or g._way_off(p + Vector3.UP * 1.5, ways) < 1.9: continue
 		var s := rough(g, p) * 4.0 + p.distance_to(c) * 0.1
 		if pits.any(func(h): return Vector2(h.pos.x - p.x, h.pos.z - p.z).length() < h.r * 1.3 + 2.5): s += 6.0
 		if s < score: score = s; best = p
@@ -84,7 +86,7 @@ static func at_camp(g: CaveGen) -> Vector3:
 static func place(g: CaveGen, i: int, tries := 96) -> Vector3:
 	var H: Dictionary = g.halls[i]
 	var ways := g._through(H, i)
-	var off := PackedVector3Array([g.start_pos, g.exit_pos])
+	var off := g._posts()
 	for r in g.rests: off.append(r.pos)
 	for c in g.caches: off.append(c.pos)
 	off.append_array(g.braziers)

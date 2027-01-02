@@ -49,7 +49,7 @@ func survey(gen, lair: int) -> void:
 	water.shuffle()
 
 func _water_point(gen,p:Vector3,lair:int) -> void:
-	if gen.sheltered(p) or p.distance_to(gen.start_pos)<60.0: return
+	if gen.sheltered(p) or gen.off_top(p)<60.0: return
 	if lair>=0 and p.distance_to(gen.halls[lair].pos)<gen.halls[lair].r+4.:return
 	if gen.water_at(p-Vector3.UP*.15).x>0 and gen.sdf(p+Vector3.UP*.4)<-.7:
 		water.append(p)
@@ -59,7 +59,7 @@ func floor_at(gen,p:Vector3,h:float,dist:float) -> Vector3:
 	if t<0. or t>dist:return Vector3.INF
 	var f:=p+Vector3.DOWN*t
 	var q:=f+Vector3.UP*h
-	if gen.normal(f,.45).y<.56 or gen.sdf(q)>-.34 or gen.sdf(q+Vector3.UP*(h*.62))>-.22:return Vector3.INF
+	if gen.normal(f,.45).y<.56 or gen.sdf(q)>-minf(.34,h*.6) or gen.sdf(q+Vector3.UP*(h*.62))>-.22:return Vector3.INF
 	if gen.water_at(f).x>.48 or gen.in_cove(q)>=0:return Vector3.INF
 	return q
 
@@ -76,8 +76,8 @@ func assign(s:Dictionary,gen,k:int) -> void:
 			s.pos=at+Vector3.UP*.27
 			s.surface=at.y
 		else:
-			k=[CHUP,ROACH,LIZARD,FRIEND].pick_random()
-	if k in [CHUP,FRIEND]:
+			k=[CHUP,ROACH,FRIEND].pick_random()
+	if k in [CHUP,LIZARD,FRIEND]:
 		var center:Vector3=p+s.up*1.35
 		var found:=Vector3.INF
 		for j in 12:
@@ -109,7 +109,7 @@ func assign(s:Dictionary,gen,k:int) -> void:
 		s.size=0 if k==CHUP else (1 if k in [ROACH,ENTITY] else 2)
 		s.hp=Bal.SPIDER_SIZES[s.size].hp if k in [CHUP,ROACH] else HEALTH[k]
 		s.hov=HEIGHT[k]
-		if k!=LIZARD:s.up=Vector3.UP
+		s.up=Vector3.UP
 	elif k!=BASE:
 		s.hov=HEIGHT[k]*Bal.SPIDER_SIZES[s.size].scale
 
@@ -273,7 +273,7 @@ func step(e,s:Dictionary,dt:float,tg:Array) -> void:
 	# in acqua non puo' inseguire chi lo colpisce dalla riva: si allontana invece di restare a farsi colpire
 	if k in [ENTITY,CREATURE] and angry and not prey.is_empty() and best>7.:goal=p+(p-prey[1])
 	# in ondata, finche' non vede la preda segue la strada come i ragni, invece di puntare dritto contro la roccia
-	if s.nest.has("way") and s.quit<=0. and k in [CHUP,ROACH] and (prey.is_empty() or not s.see) and not (s.age>40. and not s.met):
+	if s.nest.has("way") and s.quit<=0. and k in [CHUP,ROACH,LIZARD] and (prey.is_empty() or not s.see) and not (s.age>40. and not s.met):
 		s.track=s.get("track",0.)-dt
 		if s.track<=0.:
 			s.track=.4
@@ -284,6 +284,8 @@ func step(e,s:Dictionary,dt:float,tg:Array) -> void:
 		s.chase+=dt
 		s.lost=0. if s.see else s.lost+dt
 		if s.lost>Bal.SPIDER_LOST or s.chase>s.grit:s.quit=1e9 if s.nest.has("wild") else Bal.SPIDER_REST
+	# il lizard si ferma a lanciare, sempre coi piedi a terra
+	if k==LIZARD and s.quit<=0. and not prey.is_empty() and prey[0]>0 and e._shoot(s,prey,best,dt):return
 	var dodging:bool=k==ROACH and s.evade>0.
 	if not dodging and not prey.is_empty() and best<REACH[k] and s.see:
 		if s.cool>0.:return

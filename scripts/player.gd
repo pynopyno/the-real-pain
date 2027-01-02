@@ -31,7 +31,6 @@ func embrace(id:int) -> void:
 	aiming=false
 	pull=0.
 	charge=0.
-	_staff_t=-1.
 	_charge_off=true
 
 func let_go(id:int) -> void:
@@ -318,6 +317,7 @@ func add_item(k: String, n: int, d := -1.0) -> void:
 	n = bag.add(k, n, d)
 	if n > 0 and sack: n = sack.add(k, n, d)
 	if n > 0 and bag.sort(): n = bag.add(k, n, d)      # prima di lasciarlo a terra prova a riordinare
+	if n > 0: n = _slot_in(k, n, d)
 	if k in Bal.QUICK: fill_quick()
 	if n == 1 and Bal.info(k).has("wear"):      # nelle tasche non entra, ma se il posto addosso e' libero si indossa
 		var to := gear.place(k)
@@ -329,6 +329,30 @@ func add_item(k: String, n: int, d := -1.0) -> void:
 		toss(k, n, d)
 		game.hud.left(k, n)
 		game.hud.say("Zaino pieno: [Tab]", "pack", true)
+
+## Zaino pieno, ma c'e' uno slot rapido libero: ci si infila una pila. Restituisce quanto resta fuori.
+func _slot_in(k: String, n: int, d: float) -> int:
+	if not k in Bal.HAND_ITEMS or k in ["fist", Sling.K] or bag.slotted().any(func(s): return s.k == k): return n
+	var i := quicks.find(k)
+	if i < 0 or i >= gear.quick():
+		i = -1
+		for j in gear.quick():
+			if quicks[j] == "" or count(quicks[j]) <= 0: i = j; break
+		if i < 0: return n
+		if k in quicks: quicks[quicks.find(k)] = ""
+		quicks[i] = k
+	var m := mini(n, int(Bal.info(k).get("stack", 1)))
+	bag.st.append({"k": k, "n": m, "x": Bag.SLOT, "y": 0, "r": false, "d": d if d >= 0.0 else float(Bal.info(k).get("uses", -1))})
+	return n - m
+
+## Chi stava in uno slot che non e' piu' suo: nello zaino se c'e' posto, se no a terra.
+func _unslot() -> void:
+	bag.settle()
+	for s in bag.slotted():
+		if quicks.find(s.k) in range(gear.quick()): continue
+		bag.st = bag.st.filter(func(q): return not is_same(q, s))
+		toss(s.k, s.n, s.d)
+		game.hud.left(s.k, s.n)
 
 ## Cosa si puo' impugnare, indossare o mettere in spalla da terra senza raccoglierlo (0.50): [oggetto, verbo], [] se niente.
 func grasp(ob: Dictionary) -> Array:
@@ -434,6 +458,7 @@ func geared() -> void:
 	hero.wear(gear.fx())
 	hp = minf(hp, max_hp())
 	for s in bag.gird(gear.belts()): add_item(s.k, s.n, s.d)
+	_unslot()
 	fill_quick()
 
 ## Indossa un oggetto gia' tolto dallo zaino. Cio' che c'era torna fra le mie cose.
@@ -688,7 +713,7 @@ func rise(pos: Vector3, bags: Dictionary) -> void:
 	mode = M.WALK
 	wheel = {}; hammer = {}; untie(); _release_time = 0.; _exit_key=0.; target = {}; _mantle = {}; _ladder = {}
 	hold = {"what": "", "t": 0.0, "need": 1.0}
-	reloading = 0.0; charge = 0.0; _staff_t = -1.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
+	reloading = 0.0; charge = 0.0; _air_speed = 0.0; _air_t = 0.0; _brake = 0.0
 	sitting = false
 	prone = false; _lie = false; cap.radius = 0.34
 	crouched = true      # si rialza da solo se sopra c'e' posto
@@ -1133,7 +1158,7 @@ func _vitals(dt: float) -> void:
 		bleed -= v
 		if hp > v: hp -= v
 		else: damage(v + 1.0, "dissanguato")
-	if global_position.y < -gen.depth - 60.0:
+	if global_position.y < -gen.depth - Bal.REFUGE_RISE - 70.0:
 		damage(999, "caduto nel nulla")
 
 ## Quanto manca un bisogno: 0 a posto, 1 a secco.
@@ -2255,13 +2280,15 @@ func _actions(dt: float) -> void:
 		_select(_back)
 		_back = -1
 	if tapped("melee") and not (prone and two()):
-		if gun() != "" or Bal.cast(item()) or item() == Sling.K: _back = hand
+		if gun() != "" or Bal.cast(item()) or item() in [Sling.K, "staff"]: _back = hand
 		_blow()
 	elif gun() != "":
 		pass
+	elif use and item() == "staff":
+		game.hud.say("Serve una runa", "staff", true)
 	elif use and item() != Sling.K and not Bal.cast(item()) and not game.enemies.aimed(cam.global_position, -cam.global_basis.z, Bal.HAMMER_REACH).is_empty():
 		_blow()
-	elif use and Bal.MELEE.has(item()) and count(item()) > 0: _blow()
+	elif use and Bal.hits(item()) and count(item()) > 0: _blow()
 	elif not hammer.is_empty():
 		_hammer(dt, use)
 	elif use:
@@ -2324,6 +2351,7 @@ func set_quick(i: int, k: String) -> bool:
 	var was := quicks.find(k)
 	if was >= 0: quicks[was] = quicks[i]
 	quicks[i] = k
+	_unslot()
 	Sfx.play("pickup", -14.0, 1.2)
 	return true
 
@@ -2551,7 +2579,6 @@ func _select(i: int) -> void:
 		hammer = {}
 		pull = 0.0
 		charge = 0.0
-		_staff_t = -1.0
 		if _back < 0: _gun_t = maxf(_gun_t, Bal.DRAW.get(item(), 0.0) / (1.0 + hero.v("draw")))      # tempo di estrarla
 		_vm.swap()
 		Sfx.play("pickup", -16.0, 1.3)
@@ -2865,7 +2892,6 @@ func _gun(dt: float, use: bool) -> void:
 	if mags[g] <= 0: _reload(g)
 
 var charge := 0.0             ## runa che si carica, da 0 a 1: parte lasciando il tasto, e sotto 1 rende molto meno (Magic.worth)
-var _staff_t := -1.0           ## da quanto e' premuto col bastone in mano; -1 = no
 var _charge_off := false      ## rinunciato, o manca il mana: si aspetta che il tasto torni su
 
 ## La runa che il click lancia: quella in mano, o col bastone l'ultima scelta fra quelle che si hanno. "" = nessuna.
@@ -2883,33 +2909,24 @@ func _charge(dt: float) -> void:
 	if not down: _charge_off = false
 	if mode == M.MANTLE or wheel_open() or not game.input_ok() and bot.is_empty():
 		charge = 0.0
-		_staff_t = -1.0
 		_charge_off = down
 		return
-	if (charge > 0.0 or _staff_t >= 0.0) and key("grab"):
+	if charge > 0.0 and key("grab"):
 		charge = 0.0
-		_staff_t = -1.0
 		_charge_off = down
 		return
 	var k := rune()
 	if not down:
 		var c := charge
-		var tap := _staff_t >= 0.0 and _staff_t < Bal.STAFF_TAP
 		charge = 0.0
-		_staff_t = -1.0
 		if c >= Bal.CAST_LEAST: game.magic.cast(self, k, c)
-		elif tap: _blow()
 		return
 	if _charge_off or _blow_t > 0.0: return
-	if item() == "staff":      # un tocco e' una bastonata: la carica comincia dopo
-		_staff_t = maxf(_staff_t, 0.0) + dt
-		if _staff_t < Bal.STAFF_TAP: return
 	if charge <= 0.0:
 		if mana < Magic.cost(self, k):
 			game.hud.say("Mana: serve %d" % int(Magic.cost(self, k)), k, true)
 			Sfx.play("empty", -12.0, 0.8)
 			_charge_off = true
-			_staff_t = -1.0
 			return
 		Sfx.play("teleport", -24.0, 1.8)
 	var was := charge
@@ -3092,9 +3109,9 @@ func _fire(W: Dictionary, g: String) -> void:
 ## La migliore arma da mischia che ho, o le mani.
 func melee() -> String:
 	var one := _one_free()
-	if Bal.MELEE.has(item()) and count(item()) > 0 and not (one and item() in Bal.TWO): return item()
+	if Bal.hits(item()) and count(item()) > 0 and not (one and item() in Bal.TWO): return item()
 	for k in Bal.MELEE:
-		if count(k) > 0 and not (one and k in Bal.TWO): return k
+		if Bal.hits(k) and count(k) > 0 and not (one and k in Bal.TWO): return k
 	return "fist"
 
 func _blow() -> void:
